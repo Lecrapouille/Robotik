@@ -8,6 +8,7 @@
 #include "RobotIK/Simulation/Package/RunReport.hpp"
 
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
+#include "RobotIK/Common/Text.hpp"
 #include "RobotIK/Mission/Agenda.hpp"
 #include "RobotIK/Robot/Motion/MotionLimits.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
@@ -24,57 +25,6 @@
 
 namespace robotik
 {
-
-// -----------------------------------------------------------------------------
-//! Escapes a string as a JSON string.
-static std::string quoted(std::string_view p_text)
-{
-    std::string result = "\"";
-    for (char const character : p_text)
-    {
-        switch (character)
-        {
-            case '"':
-                result += "\\\"";
-                break;
-            case '\\':
-                result += "\\\\";
-                break;
-            case '\n':
-                result += "\\n";
-                break;
-            case '\t':
-                result += "\\t";
-                break;
-            default:
-                if (static_cast<unsigned char>(character) < 0x20U)
-                {
-                    std::ostringstream code;
-                    code << "\\u" << std::hex << std::setw(4)
-                         << std::setfill('0') << static_cast<int>(character);
-                    result += code.str();
-                }
-                else
-                {
-                    result += character;
-                }
-        }
-    }
-    return result + "\"";
-}
-
-// -----------------------------------------------------------------------------
-//! Prints a finite number, or null when it is not.
-static std::string number(double p_value)
-{
-    if (!std::isfinite(p_value))
-    {
-        return "null";
-    }
-    std::ostringstream stream;
-    stream << std::setprecision(10) << p_value;
-    return stream.str();
-}
 
 // -----------------------------------------------------------------------------
 //! One line for the joints of estimated limits, grouped by robot:
@@ -373,112 +323,136 @@ void writeText(RunReport const& p_report, std::ostream& p_out)
 }
 
 // -----------------------------------------------------------------------------
+//! A list in JSON. With an indent, one item per line; without, on one line.
+template <typename Items, typename Text>
+static std::string
+listOf(Items const& p_items, std::string const& p_indent, Text p_text)
+{
+    if (p_items.empty())
+    {
+        return "[]";
+    }
+    if (p_indent.empty())
+    {
+        return "[" + joined(p_items, ", ", p_text) + "]";
+    }
+    std::string const line = "\n" + p_indent + "  ";
+    return "[" + line + joined(p_items, "," + line, p_text) + "\n" + p_indent +
+           "]";
+}
+
+// -----------------------------------------------------------------------------
+//! A map of names in JSON, on one line.
+template <typename Entries, typename Text>
+static std::string mapOf(Entries const& p_entries, Text p_text)
+{
+    return "{" +
+           joined(p_entries,
+                  ", ",
+                  [&](auto const& p_entry)
+                  {
+                      return jsonText(p_entry.first) + ": " +
+                             p_text(p_entry.second);
+                  }) +
+           "}";
+}
+
+// -----------------------------------------------------------------------------
+static std::string toJson(bool p_value)
+{
+    return p_value ? "true" : "false";
+}
+
+// -----------------------------------------------------------------------------
+static std::string toJson(PlanSummary const& p_plan)
+{
+    return "{ \"time\": " + jsonNumber(p_plan.time.value()) +
+           ", \"cause\": " + jsonText(p_plan.cause) +
+           ", \"result\": " + jsonText(p_plan.result) +
+           ", \"expanded\": " + std::to_string(p_plan.expanded) +
+           ", \"milliseconds\": " +
+           jsonNumber(p_plan.elapsed.value() * 1000.0) +
+           ", \"steps\": " + listOf(p_plan.steps, "", jsonText) + " }";
+}
+
+// -----------------------------------------------------------------------------
+static std::string toJson(Check const& p_check)
+{
+    return "{ \"name\": " + jsonText(p_check.text) +
+           ", \"phase\": " + jsonText(toString(p_check.phase)) +
+           ", \"verdict\": " + jsonText(toString(p_check.verdict)) +
+           ", \"value\": " + jsonNumber(p_check.value) +
+           ", \"expected\": " + jsonText(p_check.expected) +
+           ", \"time\": " + jsonNumber(p_check.time.value()) +
+           ", \"detail\": " + jsonText(p_check.detail) + " }";
+}
+
+// -----------------------------------------------------------------------------
+static std::string toJson(RunRecord const& p_run)
+{
+    std::string text = "{\n";
+    auto const add = [&text](char const* p_name, std::string const& p_value)
+    { text += "      " + jsonText(p_name) + ": " + p_value + ",\n"; };
+    add("case", jsonText(p_run.case_id));
+    add("scenario", jsonText(p_run.scenario));
+    add("seed", std::to_string(p_run.seed));
+    add("inputs", mapOf(p_run.inputs, jsonText));
+    add("outcome", jsonText(p_run.outcome));
+    add("time", jsonNumber(p_run.time.value()));
+    add("passed", toJson(p_run.passed));
+    add("perception", jsonText(p_run.perception));
+    add("physics", jsonText(p_run.physics));
+    add("localization", jsonText(p_run.localization));
+    add("locomotion", jsonText(p_run.locomotion));
+    add("hearing", jsonText(p_run.hearing));
+    add("estimated_limits", listOf(p_run.estimated_limits, "", jsonText));
+    // What a run may not have is left out.
+    if (!p_run.error.empty())
+    {
+        add("error", jsonText(p_run.error));
+    }
+    if (PlannerSummary const& planner = p_run.planner; planner.used)
+    {
+        add("planner",
+            "{\n        \"state\": " + jsonText(planner.state) +
+                ",\n        \"replans\": " + std::to_string(planner.replans) +
+                ",\n        \"failure\": " + jsonText(planner.failure) +
+                ",\n        \"plans\": " +
+                listOf(planner.plans,
+                       "        ",
+                       [](PlanSummary const& p_plan)
+                       { return toJson(p_plan); }) +
+                "\n      }");
+    }
+    if (!p_run.goals.empty())
+    {
+        add("goals", listOf(p_run.goals, "      ", jsonText));
+    }
+    if (!p_run.story.empty())
+    {
+        add("story", listOf(p_run.story, "      ", jsonText));
+    }
+    add("metrics",
+        mapOf(p_run.metrics,
+              [](std::optional<double> const& p_value)
+              { return p_value ? jsonNumber(*p_value) : "null"; }));
+    return text + "      \"assertions\": " +
+           listOf(p_run.checks,
+                  "      ",
+                  [](Check const& p_check) { return toJson(p_check); }) +
+           "\n    }";
+}
+
+// -----------------------------------------------------------------------------
 void writeJson(RunReport const& p_report, std::ostream& p_out)
 {
-    p_out << "{\n  \"experiment\": " << quoted(p_report.experiment)
-          << ",\n  \"passed\": " << (passed(p_report) ? "true" : "false")
-          << ",\n  \"runs\": [";
-    for (std::size_t i = 0; i < p_report.runs.size(); ++i)
-    {
-        RunRecord const& run = p_report.runs[i];
-        p_out << (i == 0U ? "\n" : ",\n") << "    {\n"
-              << "      \"case\": " << quoted(run.case_id) << ",\n"
-              << "      \"scenario\": " << quoted(run.scenario) << ",\n"
-              << "      \"seed\": " << run.seed << ",\n"
-              << "      \"inputs\": {";
-        for (std::size_t k = 0; k < run.inputs.size(); ++k)
-        {
-            p_out << (k == 0U ? "" : ", ") << quoted(run.inputs[k].first)
-                  << ": " << quoted(run.inputs[k].second);
-        }
-        p_out << "},\n"
-              << "      \"outcome\": " << quoted(run.outcome) << ",\n"
-              << "      \"time\": " << number(run.time.value()) << ",\n"
-              << "      \"passed\": " << (run.passed ? "true" : "false")
-              << ",\n"
-              << "      \"perception\": " << quoted(run.perception) << ",\n"
-              << "      \"physics\": " << quoted(run.physics) << ",\n"
-              << "      \"localization\": " << quoted(run.localization) << ",\n"
-              << "      \"locomotion\": " << quoted(run.locomotion) << ",\n"
-              << "      \"hearing\": " << quoted(run.hearing) << ",\n"
-              << "      \"estimated_limits\": [";
-        for (std::size_t k = 0; k < run.estimated_limits.size(); ++k)
-        {
-            p_out << (k == 0 ? "" : ", ") << quoted(run.estimated_limits[k]);
-        }
-        p_out << "],\n";
-        if (!run.error.empty())
-        {
-            p_out << "      \"error\": " << quoted(run.error) << ",\n";
-        }
-        if (run.planner.used)
-        {
-            PlannerSummary const& planner = run.planner;
-            p_out << "      \"planner\": {\n"
-                  << "        \"state\": " << quoted(planner.state) << ",\n"
-                  << "        \"replans\": " << planner.replans << ",\n"
-                  << "        \"failure\": " << quoted(planner.failure) << ",\n"
-                  << "        \"plans\": [";
-            for (std::size_t p = 0; p < planner.plans.size(); ++p)
-            {
-                PlanSummary const& plan = planner.plans[p];
-                p_out << (p == 0U ? "\n" : ",\n")
-                      << "          { \"time\": " << number(plan.time.value())
-                      << ", \"cause\": " << quoted(plan.cause)
-                      << ", \"result\": " << quoted(plan.result)
-                      << ", \"expanded\": " << plan.expanded
-                      << ", \"milliseconds\": "
-                      << number(plan.elapsed.value() * 1000.0)
-                      << ", \"steps\": [";
-                for (std::size_t k = 0; k < plan.steps.size(); ++k)
-                {
-                    p_out << (k == 0U ? "" : ", ") << quoted(plan.steps[k]);
-                }
-                p_out << "] }";
-            }
-            p_out << (planner.plans.empty() ? "]\n" : "\n        ]\n")
-                  << "      },\n";
-        }
-        auto lines = [&p_out](char const* p_name,
-                              std::vector<std::string> const& p_lines)
-        {
-            if (p_lines.empty())
-            {
-                return;
-            }
-            p_out << "      \"" << p_name << "\": [";
-            for (std::size_t k = 0; k < p_lines.size(); ++k)
-            {
-                p_out << (k == 0U ? "\n        " : ",\n        ")
-                      << quoted(p_lines[k]);
-            }
-            p_out << "\n      ],\n";
-        };
-        lines("goals", run.goals);
-        lines("story", run.story);
-        p_out << "      \"metrics\": {";
-        for (std::size_t m = 0; m < run.metrics.size(); ++m)
-        {
-            auto const& [name, value] = run.metrics[m];
-            p_out << (m == 0U ? "" : ", ") << quoted(name) << ": "
-                  << (value ? number(*value) : std::string("null"));
-        }
-        p_out << "},\n      \"assertions\": [";
-        for (std::size_t c = 0; c < run.checks.size(); ++c)
-        {
-            Check const& check = run.checks[c];
-            p_out << (c == 0U ? "\n" : ",\n")
-                  << "        { \"name\": " << quoted(check.text)
-                  << ", \"phase\": " << quoted(toString(check.phase))
-                  << ", \"verdict\": " << quoted(toString(check.verdict))
-                  << ", \"value\": " << number(check.value)
-                  << ", \"expected\": " << quoted(check.expected)
-                  << ", \"time\": " << number(check.time.value())
-                  << ", \"detail\": " << quoted(check.detail) << " }";
-        }
-        p_out << (run.checks.empty() ? "]\n" : "\n      ]\n") << "    }";
-    }
-    p_out << (p_report.runs.empty() ? "]\n}\n" : "\n  ]\n}\n");
+    p_out << "{\n  \"experiment\": " << jsonText(p_report.experiment)
+          << ",\n  \"passed\": " << toJson(passed(p_report))
+          << ",\n  \"runs\": "
+          << listOf(p_report.runs,
+                    "  ",
+                    [](RunRecord const& p_run) { return toJson(p_run); })
+          << "\n}\n";
 }
 
 } // namespace robotik

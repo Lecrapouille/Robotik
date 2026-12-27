@@ -6,11 +6,13 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
+
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Planning/Backchaining.hpp"
 #include "RobotIK/Autonomy/Planning/PlanGraph.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningEngine.hpp"
 #include "RobotIK/Autonomy/Planning/TreeText.hpp"
+#include "RobotIK/Common/Text.hpp"
 
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
@@ -236,23 +238,22 @@ Result<void> PlanExecutor::check(Goal const& p_goal) const
             "planner.method pabt grows its tree from a goal list: "
             "goal_pddl is for the search only");
     }
-    std::string errors;
+    std::vector<std::string> errors;
     for (Literal const& literal : p_goal.literals)
     {
         if (Result<void> const fits = m_knowledge.check(literal); !fits)
         {
-            errors += (errors.empty() ? "" : "; ") + toString(literal) + ": " +
-                      fits.error();
+            errors.push_back(toString(literal) + ": " + fits.error());
         }
         else if (std::ranges::any_of(literal.atom.args,
                                      [](std::string const& p_arg)
                                      { return p_arg.starts_with('?'); }))
         {
-            errors += (errors.empty() ? "" : "; ") + toString(literal) +
-                      ": name the objects, not a variable";
+            errors.push_back(toString(literal) +
+                             ": name the objects, not a variable");
         }
     }
-    return errors.empty() ? success() : robotik::failure(errors);
+    return errors.empty() ? success() : robotik::failure(joined(errors, "; "));
 }
 
 // -----------------------------------------------------------------------------
@@ -330,73 +331,81 @@ TreeClock PlanExecutor::treeClock() const
 }
 
 // -----------------------------------------------------------------------------
+void PlanExecutor::search()
+{
+    std::string cause = m_history.empty() ? std::string("start") : m_failure;
+    if (m_spec.method != PlannerMethod::Backchaining)
+    {
+        plan(std::move(cause));
+        return;
+    }
+    if (m_backchain.conditions.empty())
+    {
+        m_backchain = backchainTree(m_goal.literals);
+    }
+    compileBackchain(std::move(cause));
+}
+
+// -----------------------------------------------------------------------------
+void PlanExecutor::execute()
+{
+    m_check_failure.clear();
+    m_failed.clear();
+    bt::Status const status = m_tree->tick();
+    if (status == bt::Status::SUCCESS)
+    {
+        if (std::string missing = missingGoal(); missing.empty())
+        {
+            m_state = PlanState::Succeeded;
+        }
+        else
+        {
+            retry(std::move(missing));
+        }
+        return;
+    }
+    if (status != bt::Status::FAILURE)
+    {
+        return;
+    }
+    std::string cause =
+        m_check_failure.empty() ? stepFailure() : m_check_failure;
+    std::size_t const failed = failingStep();
+    if (failed < m_steps.size())
+    {
+        m_steps[failed] = StepStatus::Failed;
+    }
+    // The steps still running stop; the skills asked by others go on.
+    m_tree->halt();
+    // PA-BT: a condition no action was put under yet grows the tree.
+    // Else an action failed: try again later.
+    bool const reactive = m_spec.method == PlannerMethod::Backchaining;
+    if (reactive && grow())
+    {
+        compileBackchain(m_failure);
+        return;
+    }
+    bool const stuck =
+        reactive && failed >= m_steps.size() && !m_failure.empty();
+    retry(stuck ? m_failure : std::move(cause));
+}
+
+// -----------------------------------------------------------------------------
 Status PlanExecutor::tick(CellContext const& p_context)
 {
     m_context = &p_context;
     m_now = p_context.time;
-    bool const reactive = m_spec.method == PlannerMethod::Backchaining;
     if (m_state == PlanState::Waiting && p_context.time >= m_resume)
     {
         m_state = PlanState::Planning;
     }
     if (m_state == PlanState::Planning)
     {
-        std::string cause =
-            m_history.empty() ? std::string("start") : m_failure;
-        if (reactive)
-        {
-            if (m_backchain.conditions.empty())
-            {
-                m_backchain = backchainTree(m_goal.literals);
-            }
-            compileBackchain(std::move(cause));
-        }
-        else
-        {
-            plan(std::move(cause));
-        }
+        search();
     }
     if (m_state == PlanState::Executing)
     {
-        m_check_failure.clear();
-        m_failed.clear();
-        bt::Status const status = m_tree->tick();
-        if (status == bt::Status::SUCCESS)
-        {
-            std::string missing = missingGoal();
-            if (missing.empty())
-            {
-                m_state = PlanState::Succeeded;
-            }
-            else
-            {
-                retry(std::move(missing));
-            }
-        }
-        else if (status == bt::Status::FAILURE)
-        {
-            std::string cause =
-                m_check_failure.empty() ? stepFailure() : m_check_failure;
-            std::size_t const failed = failingStep();
-            if (failed < m_steps.size())
-            {
-                m_steps[failed] = StepStatus::Failed;
-            }
-            // The steps still running stop; the skills asked by others go on.
-            m_tree->halt();
-            // PA-BT: a condition no action was put under yet grows the tree.
-            // Else an action failed: try again later.
-            if (reactive && grow())
-            {
-                compileBackchain(m_failure);
-            }
-            else
-            {
-                bool const stuck =
-                    reactive && failed >= m_steps.size() && !m_failure.empty();
-                retry(stuck ? m_failure : std::move(cause));
-            }
-        }
+        execute();
     }
     m_context = nullptr;
     switch (m_state)
@@ -608,14 +617,13 @@ std::string PlanExecutor::title(std::size_t p_step) const
 //! "1" for the end of step 1, "start of 1" for its start.
 static std::string toText(std::vector<PlanEvent> const& p_events)
 {
-    std::string text;
-    for (PlanEvent const& event : p_events)
-    {
-        text += (text.empty() ? "" : ", ") +
-                std::string(event.end ? "" : "start of ") +
-                std::to_string(event.step + 1U);
-    }
-    return text;
+    return joined(p_events,
+                  ", ",
+                  [](PlanEvent const& p_event)
+                  {
+                      return (p_event.end ? "" : "start of ") +
+                             std::to_string(p_event.step + 1U);
+                  });
 }
 
 // -----------------------------------------------------------------------------

@@ -9,6 +9,7 @@
 #include "RobotIK/Common/Raise.hpp"
 
 #include "RobotIK/Common/SExpression.hpp"
+#include "RobotIK/Common/Text.hpp"
 
 #include <array>
 #include <charconv>
@@ -79,26 +80,6 @@ static std::string format(double p_value)
     return error == std::errc{} ? std::string(text.data(), end) : "?";
 }
 
-// -----------------------------------------------------------------------------
-//! Reads a whole word as a number, or nothing.
-static std::optional<double> numberOf(std::string_view p_word)
-{
-    double value = 0.0;
-    std::string_view word = p_word;
-    if (!word.empty() && word.front() == '+')
-    {
-        word.remove_prefix(1U);
-    }
-    auto const [end, error] =
-        std::from_chars(word.data(), word.data() + word.size(), value);
-    if (word.empty() || error != std::errc{} ||
-        end != word.data() + word.size())
-    {
-        return std::nullopt;
-    }
-    return value;
-}
-
 namespace
 {
 
@@ -134,7 +115,7 @@ public:
             return index;
         }
         SExpression const& head = p_node.items.front();
-        if (head.kind != SExpression::Kind::Atom || numberOf(head.text))
+        if (head.kind != SExpression::Kind::Atom || toNumber(head.text))
         {
             return fail(head, "a list starts with an operator or a query name");
         }
@@ -146,7 +127,8 @@ public:
                 return index;
             }
         }
-        if (ConditionQuery const* query = findQuery(head.text))
+        if (ConditionQuery const* query =
+                findQuery(m_vocabulary.queries, head.text))
         {
             ROBOTIK_TRY(bind(index, *query, p_node));
             return index;
@@ -196,25 +178,11 @@ private:
     }
 
     // -----------------------------------------------------------------------------
-    //! The query named @p_name, or null.
-    ConditionQuery const* findQuery(std::string_view p_name) const
-    {
-        for (ConditionQuery const& query : m_vocabulary.queries)
-        {
-            if (query.name == p_name)
-            {
-                return &query;
-            }
-        }
-        return nullptr;
-    }
-
-    // -----------------------------------------------------------------------------
     //! A number or a metric name.
     Result<void> atom(std::uint32_t p_index, SExpression const& p_node)
     {
         ConditionNode& node = m_out.nodes[p_index];
-        if (std::optional<double> const number = numberOf(p_node.text))
+        if (std::optional<double> const number = toNumber(p_node.text))
         {
             node.op = Op::Number;
             node.number = *number;
@@ -229,7 +197,7 @@ private:
                 return success();
             }
         }
-        if (findQuery(p_node.text) != nullptr)
+        if (findQuery(m_vocabulary.queries, p_node.text) != nullptr)
         {
             return fail(p_node, "'" + p_node.text + "' is a query: write (" +
                              p_node.text + " ...) with its arguments");
@@ -265,8 +233,7 @@ private:
         std::vector<std::uint32_t> children;
         for (std::size_t i = 1; i < p_node.items.size(); ++i)
         {
-            std::uint32_t child = 0U;
-            ROBOTIK_TRY_ASSIGN(child, compile(p_node.items[i]));
+            ROBOTIK_TRY_LET(child, compile(p_node.items[i]));
             children.push_back(child);
         }
         // compile() may grow the nodes: index again, do not keep a reference.
@@ -570,21 +537,14 @@ private:
 Result<Condition> compileCondition(std::string_view p_text,
                                    ConditionVocabulary const& p_vocabulary)
 {
-    Result<SExpression> parsed = parseSExpression(p_text);
-    if (!parsed)
-    {
-        return failure("condition '" + std::string(p_text) + "': " +
-                       parsed.error());
-    }
+    ROBOTIK_TRY_LET(parsed,
+                    within("condition '" + std::string(p_text) + "'",
+                           parseSExpression(p_text)));
     Condition condition;
     condition.text = std::string(p_text);
-    Result<std::uint32_t> const compiled =
-        Compiler(p_text, p_vocabulary, condition).compile(parsed.value());
-    if (!compiled)
-    {
-        return failure("condition '" + std::string(p_text) + "': " +
-                       compiled.error());
-    }
+    ROBOTIK_TRY(
+        within("condition '" + std::string(p_text) + "'",
+               Compiler(p_text, p_vocabulary, condition).compile(parsed)));
     return condition;
 }
 

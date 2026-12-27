@@ -91,7 +91,7 @@ public:
     //! same noise.
     //! @param p_seed Seed of the noise.
     // -------------------------------------------------------------------------
-    void setSeed(Seed p_seed)
+    void setSeed(Seed p_seed) override
     {
         m_random = Random(p_seed);
     }

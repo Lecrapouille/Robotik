@@ -240,6 +240,47 @@ public:
 };
 
 // -----------------------------------------------------------------------------
+TEST(Simulation, EveryRobotHasItsEmergencyStop)
+{
+    // The red button of the simulator requests each urgent skill: with two
+    // robots, no skill is named "Stop".
+    auto opened =
+        robotik::require(robotik::StandaloneSimulation::open(twoArms()));
+    robotik::Simulation& simulation = opened.simulation();
+    robotik::SkillScheduler& skills = simulation.mission().skills();
+    EXPECT_EQ(skills.find("Stop"), robotik::NO_SKILL);
+    std::vector<robotik::SkillId> stops;
+    for (robotik::SkillId id = 0; id < skills.size(); ++id)
+    {
+        if (skills.description(id).urgent)
+        {
+            stops.push_back(id);
+        }
+    }
+    ASSERT_EQ(stops.size(), 2U);
+    EXPECT_NE(skills.description(stops[0]).robot,
+              skills.description(stops[1]).robot);
+
+    // A skill that never ends holds the first robot.
+    robotik::SkillId const work = skills.add(
+        robotik::SkillSpec{ .name = "Work",
+                            .resources = skills.description(stops[0]).resources,
+                            .robot = skills.description(stops[0]).robot },
+        std::make_unique<IdleSkill>());
+    skills.request(work);
+    simulation.step(robotik::Seconds(0.01));
+    ASSERT_EQ(skills.state(work), robotik::SkillState::Running);
+    for (robotik::SkillId const stop : stops)
+    {
+        skills.request(stop);
+    }
+    simulation.step(robotik::Seconds(0.01));
+    EXPECT_EQ(skills.state(stops[0]), robotik::SkillState::Running);
+    EXPECT_EQ(skills.state(stops[1]), robotik::SkillState::Running);
+    EXPECT_NE(skills.state(work), robotik::SkillState::Running);
+}
+
+// -----------------------------------------------------------------------------
 TEST(Simulation, CellContextNamesNoRobot)
 {
     auto opened =

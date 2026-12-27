@@ -126,6 +126,45 @@ StepFootprint footprint(ActionSchema const& p_action,
     return result;
 }
 
+//! before[i][j]: event i must happen before event j (i < j in plan order).
+using Before = std::vector<std::vector<bool>>;
+
+// ----------------------------------------------------------------------------
+//! Transitive closure, in plan order (i < k < j): what comes before the event
+//! k comes before all that k comes before.
+static void close(Before& p_before)
+{
+    std::size_t const count = p_before.size();
+    for (std::size_t k = 0U; k < count; ++k)
+    {
+        for (std::size_t i = 0U; i < k; ++i)
+        {
+            if (!p_before[i][k])
+            {
+                continue;
+            }
+            for (std::size_t j = k + 1U; j < count; ++j)
+            {
+                p_before[i][j] = p_before[i][j] || p_before[k][j];
+            }
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------
+//! True when i -> j follows from some i -> k -> j.
+static bool isImplied(Before const& p_before, std::size_t p_i, std::size_t p_j)
+{
+    for (std::size_t k = p_i + 1U; k < p_j; ++k)
+    {
+        if (p_before[p_i][k] && p_before[k][p_j])
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 // ----------------------------------------------------------------------------
 std::vector<StepOrder> orderSteps(std::span<StepFootprint const> p_steps)
 {
@@ -156,8 +195,7 @@ std::vector<StepOrder> orderSteps(std::span<StepFootprint const> p_steps)
                            : p_steps[p_event.step].start;
     };
 
-    // before[i][j]: event i must happen before event j (i < j in plan order).
-    std::vector<std::vector<bool>> before(m, std::vector<bool>(m, false));
+    Before before(m, std::vector<bool>(m, false));
     for (std::size_t j = 0U; j < m; ++j)
     {
         for (std::size_t i = 0U; i < j; ++i)
@@ -179,39 +217,16 @@ std::vector<StepOrder> orderSteps(std::span<StepFootprint const> p_steps)
                              exclude(p_steps[a.step], p_steps[b.step])));
         }
     }
-    // Transitive closure, in plan order (i < k < j).
-    for (std::size_t k = 0U; k < m; ++k)
-    {
-        for (std::size_t i = 0U; i < k; ++i)
-        {
-            if (!before[i][k])
-            {
-                continue;
-            }
-            for (std::size_t j = k + 1U; j < m; ++j)
-            {
-                before[i][j] = before[i][j] || before[k][j];
-            }
-        }
-    }
+    close(before);
     // Reduction: keep i -> j unless some i -> k -> j; drop start -> own end.
     std::vector<StepOrder> result(n);
     for (std::size_t j = 0U; j < m; ++j)
     {
         for (std::size_t i = 0U; i < j; ++i)
         {
-            bool implied = false;
-            for (std::size_t k = i + 1U; k < j && !implied; ++k)
-            {
-                implied = before[i][k] && before[k][j];
-            }
-            if (!before[i][j] || implied)
-            {
-                continue;
-            }
             PlanEvent const& a = events[i];
             PlanEvent const& b = events[j];
-            if (a.step == b.step)
+            if (!before[i][j] || a.step == b.step || isImplied(before, i, j))
             {
                 continue;
             }

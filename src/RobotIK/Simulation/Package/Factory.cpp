@@ -22,22 +22,18 @@ namespace robotik
 Result<Factory> Factory::open(std::filesystem::path const& p_file,
                               std::filesystem::path const& p_plugins)
 {
-    FactoryDesc desc;
-    ROBOTIK_TRY_ASSIGN(desc, loadFactory(p_file));
+    ROBOTIK_TRY_LET(desc, loadFactory(p_file));
     std::vector<StandaloneSimulation> cells;
     cells.reserve(desc.cells.size());
     for (FactoryDesc::Cell const& cell : desc.cells)
     {
         StandaloneSimulation::PluginSetup setup;
         setup.plugins = p_plugins;
-        Result<StandaloneSimulation> opened =
-            StandaloneSimulation::openPlugin(cell.scenario, std::move(setup));
-        if (!opened)
-        {
-            return failure(desc.file.string() + ", cell '" + cell.id +
-                           "': " + opened.error());
-        }
-        cells.push_back(opened.take());
+        ROBOTIK_TRY_LET(opened,
+                        within(desc.file.string() + ", cell '" + cell.id + "'",
+                               StandaloneSimulation::openPlugin(
+                                   cell.scenario, std::move(setup))));
+        cells.push_back(std::move(opened));
     }
     return open(std::move(desc), std::move(cells));
 }

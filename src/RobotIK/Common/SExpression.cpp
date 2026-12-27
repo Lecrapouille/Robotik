@@ -23,7 +23,11 @@ public:
 
     // -----------------------------------------------------------------------------
     //! @param p_text Text to read; it must outlive the reader.
-    explicit SExpressionReader(std::string_view p_text) : m_text(p_text) {}
+    //! @param p_empty_lists @c () is a list.
+    SExpressionReader(std::string_view p_text, bool p_empty_lists)
+        : m_text(p_text), m_empty_lists(p_empty_lists)
+    {
+    }
 
     // -----------------------------------------------------------------------------
     //! Reads the whole text as one expression.
@@ -35,8 +39,7 @@ public:
         {
             return fail(m_at, "empty condition");
         }
-        SExpression expression;
-        ROBOTIK_TRY_ASSIGN(expression, read());
+        ROBOTIK_TRY_LET(expression, read());
         skipBlanks();
         if (m_at != m_text.size())
         {
@@ -51,10 +54,17 @@ public:
 private:
 
     // -----------------------------------------------------------------------------
-    //! The error of the character at @p_offset.
-    static Failure fail(std::size_t p_offset, std::string const& p_why)
+    //! The error of the character at @p_offset: its column, or its line in a
+    //! text of several lines.
+    [[nodiscard]] Failure fail(std::size_t p_offset,
+                               std::string const& p_why) const
     {
-        return failure("column " + std::to_string(p_offset + 1U) + ": " + p_why);
+        bool const lines = m_text.find('\n') != std::string_view::npos;
+        auto const place =
+            lines ? std::ranges::count(m_text.substr(0U, p_offset), '\n')
+                  : static_cast<std::ptrdiff_t>(p_offset);
+        return failure((lines ? "line " : "column ") +
+                       std::to_string(place + 1) + ": " + p_why);
     }
 
     // -----------------------------------------------------------------------------
@@ -105,8 +115,7 @@ private:
             skipBlanks();
             while (m_at < m_text.size() && m_text[m_at] != ')')
             {
-                SExpression item;
-                ROBOTIK_TRY_ASSIGN(item, read());
+                ROBOTIK_TRY_LET(item, read());
                 node.items.push_back(std::move(item));
                 skipBlanks();
             }
@@ -114,7 +123,7 @@ private:
             {
                 return fail(node.begin, "this '(' is not closed");
             }
-            if (node.items.empty())
+            if (node.items.empty() && !m_empty_lists)
             {
                 return fail(node.begin, "empty list ()");
             }
@@ -150,6 +159,7 @@ private:
 
     //! Source text.
     std::string_view m_text;
+    bool m_empty_lists;
     //! Cursor in the text.
     std::size_t m_at = 0U;
 };
@@ -157,50 +167,10 @@ private:
 } // namespace
 
 // -----------------------------------------------------------------------------
-Result<SExpression> parseSExpression(std::string_view p_text)
+Result<SExpression> parseSExpression(std::string_view p_text,
+                                     bool p_empty_lists)
 {
-    return SExpressionReader(p_text).readAll();
-}
-
-// -----------------------------------------------------------------------------
-//! Number of single-letter edits from @p_a to @p_b (Levenshtein distance).
-static std::size_t editDistance(std::string_view p_a, std::string_view p_b)
-{
-    std::vector<std::size_t> row(p_b.size() + 1U);
-    for (std::size_t j = 0; j < row.size(); ++j)
-    {
-        row[j] = j;
-    }
-    for (std::size_t i = 1; i <= p_a.size(); ++i)
-    {
-        std::size_t diagonal = row[0];
-        row[0] = i;
-        for (std::size_t j = 1; j <= p_b.size(); ++j)
-        {
-            std::size_t const above = row[j];
-            std::size_t const change = p_a[i - 1U] == p_b[j - 1U] ? 0U : 1U;
-            row[j] = std::min({ row[j] + 1U, row[j - 1U] + 1U, diagonal + change });
-            diagonal = above;
-        }
-    }
-    return row.back();
-}
-
-// -----------------------------------------------------------------------------
-std::string closestWord(std::string_view p_word,
-                        std::vector<std::string_view> const& p_known)
-{
-    std::string_view closest;
-    std::size_t best = p_word.size() / 3U + 1U;
-    for (std::string_view known : p_known)
-    {
-        if (std::size_t const d = editDistance(p_word, known); d <= best)
-        {
-            best = d;
-            closest = known;
-        }
-    }
-    return std::string(closest);
+    return SExpressionReader(p_text, p_empty_lists).readAll();
 }
 
 } // namespace robotik

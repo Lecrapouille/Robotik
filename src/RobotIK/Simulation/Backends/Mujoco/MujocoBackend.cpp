@@ -7,12 +7,14 @@
 
 #include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
 
+#include "RobotIK/Simulation/Backends/Mujoco/MujocoRollers.hpp"
+#include "RobotIK/Simulation/Backends/Mujoco/MujocoTools.hpp"
+
 #include <mujoco/mujoco.h>
 
 #include <pugixml.hpp>
 
 #include <algorithm>
-#include <array>
 #include <atomic>
 #include <cmath>
 #include <filesystem>
@@ -24,28 +26,19 @@
 
 #include <unistd.h>
 
-#define ROTOR_ARMATURE 0.1
-#define JOINT_DAMPING 0.5
-// A wheel drive holds its speed: its loop cancels the viscous friction that
-// JOINT_DAMPING models, which the P velocity loop of RobotIo cannot do.
-#define HUB_DAMPING 0.01
-// Rollers turn freely on their axle.
-#define ROLLER_ARMATURE 1e-5
-#define ROLLER_DAMPING 1e-4
-#define ROLLER_MASS 0.02
-// Roller radius per metre of wheel radius, and length margin so the
-// rollers of a wheel overlap and its rim stays round.
-#define ROLLER_THICKNESS 0.22
-#define ROLLER_OVERLAP 1.15
-// A ball caster slides: this friction wins over the floor (geom priority).
-#define CASTER_FRICTION 0.01
-// A layout and its URDF may differ by this much at most.
-#define WHEEL_TOLERANCE 0.01
-#define MAX_SUBSTEPS 50
-#define MAX_RAY_HOPS 16
-
 namespace robotik
 {
+
+static constexpr double ROTOR_ARMATURE = 0.1;
+static constexpr double JOINT_DAMPING = 0.5;
+// A wheel drive holds its speed: its loop cancels the viscous friction that
+// JOINT_DAMPING models, which the P velocity loop of RobotIo cannot do.
+static constexpr double HUB_DAMPING = 0.01;
+static constexpr int MAX_SUBSTEPS = 50;
+static constexpr int MAX_RAY_HOPS = 16;
+// Names of what the backend adds to a model.
+static constexpr char const* BASE_JOINT = "robotik_base";
+static constexpr char const* FLOOR_GEOM = "robotik_floor";
 
 //! One robot bound to the backend: its MuJoCo names start with @c prefix.
 struct MujocoBackend::Member
@@ -70,6 +63,21 @@ struct MujocoBackend::Member
     int free_dof = -1;
 };
 
+//! Removes a file with the object that holds it.
+struct RemoveFile
+{
+    // -----------------------------------------------------------------------------
+    void operator()(std::filesystem::path const* p_file) const
+    {
+        std::error_code ignored;
+        std::filesystem::remove(*p_file, ignored);
+        delete p_file;
+    }
+};
+
+//! A file that nobody needs after the run; null: no such file.
+using TemporaryFile = std::unique_ptr<std::filesystem::path const, RemoveFile>;
+
 struct MujocoBackend::Impl
 {
     struct Chain
@@ -77,8 +85,15 @@ struct MujocoBackend::Impl
         std::string name;
         std::string root;
         std::filesystem::path source;
-        std::filesystem::path parsed;
+        //! The file that MuJoCo reads, when it cannot read the source.
+        TemporaryFile corrected;
         ChainOptions options;
+
+        // -----------------------------------------------------------------------------
+        [[nodiscard]] std::filesystem::path const& file() const noexcept
+        {
+            return corrected ? *corrected : source;
+        }
     };
 
     //! @c child_mount of @c child hangs on @c parent_mount of @c parent.
@@ -98,15 +113,57 @@ struct MujocoBackend::Impl
     // -----------------------------------------------------------------------------
     Chain* find(std::string const& p_name)
     {
-        for (Chain& chain : chains)
+        auto const found = std::ranges::find(chains, p_name, &Chain::name);
+        return found == chains.end() ? nullptr : &*found;
+    }
+
+    // -----------------------------------------------------------------------------
+    //! The chain that @p p_chain hangs from, or null: it stands in the world.
+    Chain* carrierOf(Chain const& p_chain)
+    {
+        auto const graft =
+            std::ranges::find(grafts, p_chain.name, &Graft::child);
+        return graft == grafts.end() ? nullptr : find(graft->parent);
+    }
+
+    // -----------------------------------------------------------------------------
+    //! What stands before the MuJoCo names of a chain: nothing for the host.
+    [[nodiscard]] std::string prefixOf(Chain const& p_chain) const
+    {
+        return p_chain.name == host ? std::string() : p_chain.options.prefix;
+    }
+
+    // -----------------------------------------------------------------------------
+    //! The chain of a robot: the host for no prefix, else the first chain with
+    //! this prefix that does not hang from a chain of the same prefix (its
+    //! tool does).
+    Chain const& requireChain(std::string const& p_prefix)
+    {
+        for (Chain const& chain : chains)
         {
-            if (chain.name == p_name)
+            Chain const* const carrier = carrierOf(chain);
+            bool const tool = carrier != nullptr && carrier->name != host &&
+                              carrier->options.prefix == chain.options.prefix;
+            bool const wanted = p_prefix.empty()
+                                    ? chain.name == host
+                                    : chain.name != host && !tool &&
+                                          chain.options.prefix == p_prefix;
+            if (wanted)
             {
-                return &chain;
+                return chain;
             }
         }
-        return nullptr;
+        throw std::runtime_error("MuJoCo: no chain loaded with prefix '" +
+                                 p_prefix + "'");
     }
+
+    //! Gives the joint loops of a robot what they add: the mass matrix and
+    //! the bias of the last forward pass.
+    void feedLoops(Member const& p_member, bool p_compensate);
+    //! Applies the effort that the loops computed.
+    void applyEfforts(Member const& p_member, bool p_compensate);
+    //! Copies the position and the speed of the joints of a robot.
+    void measureJoints(Member const& p_member) const;
 
     mjModel* model = nullptr;
     mjData* data = nullptr;
@@ -141,14 +198,6 @@ struct MujocoBackend::Impl
     {
         mj_deleteData(data);
         mj_deleteModel(model);
-        for (Chain const& chain : chains)
-        {
-            if (chain.parsed != chain.source)
-            {
-                std::error_code ignored;
-                std::filesystem::remove(chain.parsed, ignored);
-            }
-        }
     }
 };
 
@@ -192,6 +241,23 @@ static mjsBody* findMount(mjSpec* p_spec, std::string const& p_name)
 }
 
 // -----------------------------------------------------------------------------
+//! Body named @p p_name in @p p_spec; the error says @p p_mount of
+//! @p p_chain, without prefix.
+static mjsBody* requireMount(mjSpec* p_spec,
+                             std::string const& p_name,
+                             std::string const& p_chain,
+                             std::string const& p_mount)
+{
+    mjsBody* const mount = findMount(p_spec, p_name);
+    if (mount == nullptr)
+    {
+        throw std::runtime_error("MuJoCo: '" + p_chain +
+                                 "' has no link or joint '" + p_mount + "'");
+    }
+    return mount;
+}
+
+// -----------------------------------------------------------------------------
 static std::vector<mjsBody*> rootBodies(mjSpec* p_spec)
 {
     std::vector<mjsBody*> roots;
@@ -217,13 +283,7 @@ static void hang(mjSpec* p_host,
     mjsFrame* const frame = mjs_addFrame(p_parent, nullptr);
     if (frame != nullptr)
     {
-        frame->pos[0] = p_offset.position.x;
-        frame->pos[1] = p_offset.position.y;
-        frame->pos[2] = p_offset.position.z;
-        frame->quat[0] = p_offset.rotation.w;
-        frame->quat[1] = p_offset.rotation.x;
-        frame->quat[2] = p_offset.rotation.y;
-        frame->quat[3] = p_offset.rotation.z;
+        put(p_offset, frame->pos, frame->quat);
     }
     if (frame == nullptr ||
         mjs_attach(frame->element, p_child->element, p_prefix.c_str(), "") ==
@@ -239,13 +299,13 @@ static void hang(mjSpec* p_host,
 // MuJoCo requires a moving body to have non-zero mass and resistance to
 // acceleration. Robot model files often omit these values. Small defaults let
 // the file load without changing the model seen by Pinocchio or Compages.
-static std::filesystem::path
-withInertia(std::filesystem::path const& p_filename)
+// The copy that has them, or null when the file needs nothing.
+static TemporaryFile withInertia(std::filesystem::path const& p_filename)
 {
     pugi::xml_document document;
     if (!document.load_file(p_filename.c_str()))
     {
-        return p_filename;
+        return nullptr;
     }
 
     bool changed = false;
@@ -267,12 +327,15 @@ withInertia(std::filesystem::path const& p_filename)
             inertial.append_child("origin").append_attribute("xyz") = "0 0 0";
             inertial.append_child("mass").append_attribute("value") = "1";
             pugi::xml_node inertia = inertial.append_child("inertia");
-            inertia.append_attribute("ixx") = "0.01";
-            inertia.append_attribute("ixy") = "0";
-            inertia.append_attribute("ixz") = "0";
-            inertia.append_attribute("iyy") = "0.01";
-            inertia.append_attribute("iyz") = "0";
-            inertia.append_attribute("izz") = "0.01";
+            for (auto const& [name, value] : { std::pair{ "ixx", "0.01" },
+                                               std::pair{ "ixy", "0" },
+                                               std::pair{ "ixz", "0" },
+                                               std::pair{ "iyy", "0.01" },
+                                               std::pair{ "iyz", "0" },
+                                               std::pair{ "izz", "0.01" } })
+            {
+                inertia.append_attribute(name) = value;
+            }
             changed = true;
         }
     }
@@ -298,19 +361,19 @@ withInertia(std::filesystem::path const& p_filename)
 
     if (!changed)
     {
-        return p_filename;
+        return nullptr;
     }
 
     // One file per instance: parallel environments load the same model.
     static std::atomic<unsigned> s_counter{ 0U };
-    std::filesystem::path const output =
+    TemporaryFile output(new std::filesystem::path(
         std::filesystem::temp_directory_path() /
         ("robotik-" + std::to_string(::getpid()) + "-" +
-         std::to_string(s_counter++) + "-" + p_filename.filename().string());
-    if (!document.save_file(output.c_str()))
+         std::to_string(s_counter++) + "-" + p_filename.filename().string())));
+    if (!document.save_file(output->c_str()))
     {
         throw std::runtime_error("Cannot write a MuJoCo URDF copy to " +
-                                 output.string());
+                                 output->string());
     }
     return output;
 }
@@ -335,7 +398,7 @@ edit(mjSpec* p_spec, MujocoOptions const& p_options, std::string const& p_root)
     if (p_options.floating_base)
     {
         mjsJoint* joint = mjs_addFreeJoint(root);
-        mjs_setName(joint->element, "robotik_base");
+        mjs_setName(joint->element, BASE_JOINT);
     }
     if (p_options.floor)
     {
@@ -344,7 +407,7 @@ edit(mjSpec* p_spec, MujocoOptions const& p_options, std::string const& p_root)
         floor->size[0] = floor->size[1] = 0.0;
         floor->size[2] = 1.0;
         floor->friction[0] = p_options.floor_friction;
-        mjs_setName(floor->element, "robotik_floor");
+        mjs_setName(floor->element, FLOOR_GEOM);
     }
     for (auto const& [link, friction] : p_options.friction)
     {
@@ -354,12 +417,9 @@ edit(mjSpec* p_spec, MujocoOptions const& p_options, std::string const& p_root)
             throw std::runtime_error("MuJoCo: no link '" + link +
                                      "' for the friction option");
         }
-        for (mjsElement* geom = mjs_firstChild(body, mjOBJ_GEOM, 0);
-             geom != nullptr;
-             geom = mjs_nextChild(body, geom, 0))
-        {
-            mjs_asGeom(geom)->friction[0] = friction;
-        }
+        forEachGeom(body,
+                    [value = friction](mjsGeom& p_geom) noexcept
+                    { p_geom.friction[0] = value; });
     }
     for (auto const& [name, armature] : p_options.armature)
     {
@@ -373,74 +433,63 @@ edit(mjSpec* p_spec, MujocoOptions const& p_options, std::string const& p_root)
     }
 }
 
-//! Joint positions kept while a weld is on, so the arm can be restored.
-struct HeldPose
-{
-    std::unordered_map<std::string, double> qpos;
-    double free_qpos[7] = {};
-    bool has_free = false;
-};
+//! Joint positions kept while the model is compiled again, by joint name.
+using HeldPose = std::unordered_map<std::string, std::vector<mjtNum>>;
 
 // -----------------------------------------------------------------------------
-//! Saves every joint position so a later restore can undo a weld.
-static HeldPose holdPose(mjModel* p_model, mjData* p_data)
+//! Calls @p p_visit with the name of each joint that keeps its position, the
+//! place of that position and its size: the arms, and the base of the host.
+template <typename Visit>
+static void forEachHeldJoint(mjModel const& p_model, Visit p_visit)
 {
-    HeldPose held;
-    if (p_model == nullptr || p_data == nullptr)
+    for (int joint = 0; joint < p_model.njnt; ++joint)
     {
-        return held;
-    }
-    for (int joint = 0; joint < p_model->njnt; ++joint)
-    {
-        char const* const name = mj_id2name(p_model, mjOBJ_JOINT, joint);
+        char const* const name = mj_id2name(&p_model, mjOBJ_JOINT, joint);
         if (name == nullptr)
         {
             continue;
         }
-        int const address = p_model->jnt_qposadr[joint];
-        if (p_model->jnt_type[joint] == mjJNT_HINGE ||
-            p_model->jnt_type[joint] == mjJNT_SLIDE)
+        int const type = p_model.jnt_type[joint];
+        bool const base =
+            type == mjJNT_FREE && std::string_view(name) == BASE_JOINT;
+        if (base || type == mjJNT_HINGE || type == mjJNT_SLIDE)
         {
-            held.qpos.emplace(name, p_data->qpos[address]);
+            p_visit(name, p_model.jnt_qposadr[joint], base ? 7 : 1);
         }
-        else if (p_model->jnt_type[joint] == mjJNT_FREE &&
-                 std::string(name) == "robotik_base")
-        {
-            mju_copy(held.free_qpos, p_data->qpos + address, 7);
-            held.has_free = true;
-        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+//! Saves the joint positions of a model, so that the next one starts there.
+static HeldPose holdPose(mjModel const* p_model, mjData const* p_data)
+{
+    HeldPose held;
+    if (p_model != nullptr && p_data != nullptr)
+    {
+        forEachHeldJoint(*p_model,
+                         [&](char const* p_name, int p_address, int p_size)
+                         {
+                             mjtNum const* const q = p_data->qpos + p_address;
+                             held.try_emplace(p_name, q, q + p_size);
+                         });
     }
     return held;
 }
 
 // -----------------------------------------------------------------------------
-//! Writes a saved joint pose back into the MuJoCo state.
+//! Writes saved joint positions back into the MuJoCo state.
 static void
-restorePose(mjModel* p_model, mjData* p_data, HeldPose const& p_held)
+restorePose(mjModel const& p_model, mjData& p_data, HeldPose const& p_held)
 {
-    for (int joint = 0; joint < p_model->njnt; ++joint)
-    {
-        char const* const name = mj_id2name(p_model, mjOBJ_JOINT, joint);
-        if (name == nullptr)
+    forEachHeldJoint(
+        p_model,
+        [&](char const* p_name, int p_address, int /*p_size*/)
         {
-            continue;
-        }
-        int const address = p_model->jnt_qposadr[joint];
-        if (p_model->jnt_type[joint] == mjJNT_HINGE ||
-            p_model->jnt_type[joint] == mjJNT_SLIDE)
-        {
-            if (auto const found = p_held.qpos.find(name);
-                found != p_held.qpos.end())
+            if (auto const found = p_held.find(p_name); found != p_held.end())
             {
-                p_data->qpos[address] = found->second;
+                std::ranges::copy(found->second, p_data.qpos + p_address);
             }
-        }
-        else if (p_held.has_free && p_model->jnt_type[joint] == mjJNT_FREE &&
-                 std::string(name) == "robotik_base")
-        {
-            mju_copy(p_data->qpos + address, p_held.free_qpos, 7);
-        }
-    }
+        });
 }
 
 // -----------------------------------------------------------------------------
@@ -471,26 +520,11 @@ MujocoBackend::MujocoBackend(MujocoOptions p_options)
 MujocoBackend::~MujocoBackend() = default;
 
 // -----------------------------------------------------------------------------
-static void writePose(mjsBody* p_body, Pose const& p_pose)
-{
-    p_body->pos[0] = p_pose.position.x;
-    p_body->pos[1] = p_pose.position.y;
-    p_body->pos[2] = p_pose.position.z;
-    p_body->quat[0] = p_pose.rotation.w;
-    p_body->quat[1] = p_pose.rotation.x;
-    p_body->quat[2] = p_pose.rotation.y;
-    p_body->quat[3] = p_pose.rotation.z;
-}
-
-// -----------------------------------------------------------------------------
 static void setFriction(mjsBody* p_body, double p_friction)
 {
-    for (mjsElement* geom = mjs_firstChild(p_body, mjOBJ_GEOM, 0);
-         geom != nullptr;
-         geom = mjs_nextChild(p_body, geom, 0))
-    {
-        mjs_asGeom(geom)->friction[0] = p_friction;
-    }
+    forEachGeom(p_body,
+                [p_friction](mjsGeom& p_geom) noexcept
+                { p_geom.friction[0] = p_friction; });
     for (mjsElement* child = mjs_firstChild(p_body, mjOBJ_BODY, 0);
          child != nullptr;
          child = mjs_nextChild(p_body, child, 0))
@@ -505,16 +539,12 @@ static void addFreeBox(mjSpec* p_host, FreeBox const& p_box)
     mjsBody* const world = mjs_findBody(p_host, "world");
     mjsBody* const body = mjs_addBody(world, nullptr);
     mjs_setName(body->element, p_box.name.c_str());
-    writePose(body, p_box.pose);
+    put(p_box.pose, body->pos, body->quat);
     body->mass = p_box.mass;
     // The centre of mass is the box centre. Without it, an explicit inertia
     // takes the body position as centre of mass: the box tips over.
-    body->ipos[0] = body->ipos[1] = body->ipos[2] = 0.0;
-    body->iquat[0] = 1.0;
-    body->iquat[1] = body->iquat[2] = body->iquat[3] = 0.0;
-    body->inertia[0] = p_box.inertia.x.value();
-    body->inertia[1] = p_box.inertia.y.value();
-    body->inertia[2] = p_box.inertia.z.value();
+    put(Pose{ Vector3::ZERO, Quaternion{} }, body->ipos, body->iquat);
+    put(plain(p_box.inertia), body->inertia);
     body->explicitinertial = 1;
     if (!p_box.fixed)
     {
@@ -523,9 +553,7 @@ static void addFreeBox(mjSpec* p_host, FreeBox const& p_box)
     }
     mjsGeom* const geom = mjs_addGeom(body, nullptr);
     geom->type = mjGEOM_BOX;
-    geom->size[0] = 0.5 * p_box.size.x;
-    geom->size[1] = 0.5 * p_box.size.y;
-    geom->size[2] = 0.5 * p_box.size.z;
+    put(p_box.size * 0.5, geom->size);
     geom->friction[0] = p_box.friction;
     mjs_setName(geom->element, (p_box.name + "_geom").c_str());
 }
@@ -550,44 +578,24 @@ std::string MujocoBackend::loadRobot(std::filesystem::path const& p_urdf,
 std::string MujocoBackend::load(std::filesystem::path const& p_urdf,
                                 ChainOptions const& p_options)
 {
-    std::filesystem::path const parsed = withInertia(p_urdf);
-    std::string root_name;
-    try
+    Impl::Chain chain{ {}, {}, p_urdf, withInertia(p_urdf), p_options };
+    SpecPtr const spec = parseSpec(chain.file());
+    std::vector<mjsBody*> const roots = rootBodies(spec.get());
+    if (roots.empty())
     {
-        SpecPtr const spec = parseSpec(parsed);
-        std::vector<mjsBody*> const roots = rootBodies(spec.get());
-        if (roots.empty())
-        {
-            throw std::runtime_error("MuJoCo: '" + p_urdf.string() +
-                                     "' has no root link");
-        }
-        root_name = mjs_getString(mjs_getName(roots.front()->element));
+        throw std::runtime_error("MuJoCo: '" + p_urdf.string() +
+                                 "' has no root link");
     }
-    catch (...)
-    {
-        if (parsed != p_urdf)
-        {
-            std::error_code ignored;
-            std::filesystem::remove(parsed, ignored);
-        }
-        throw;
-    }
+    chain.root = mjs_getString(mjs_getName(roots.front()->element));
 
-    std::string name = urdfRobotName(p_urdf);
-    if (m_impl->find(name) != nullptr)
+    std::string const robot = urdfRobotName(p_urdf);
+    std::string name = robot;
+    for (int index = 2; m_impl->find(name) != nullptr; ++index)
     {
-        for (int index = 2;; ++index)
-        {
-            std::string candidate = name + "-" + std::to_string(index);
-            if (m_impl->find(candidate) == nullptr)
-            {
-                name = std::move(candidate);
-                break;
-            }
-        }
+        name = robot + "-" + std::to_string(index);
     }
-    m_impl->chains.push_back(
-        Impl::Chain{ name, std::move(root_name), p_urdf, parsed, p_options });
+    chain.name = name;
+    m_impl->chains.push_back(std::move(chain));
     invalidate();
     return name;
 }
@@ -675,13 +683,7 @@ bool MujocoBackend::placeBody(std::string const& p_body, Pose const& p_pose)
     }
     int const joint = model->body_jntadr[body];
     mjtNum* const qpos = data->qpos + model->jnt_qposadr[joint];
-    qpos[0] = p_pose.position.x;
-    qpos[1] = p_pose.position.y;
-    qpos[2] = p_pose.position.z;
-    qpos[3] = p_pose.rotation.w;
-    qpos[4] = p_pose.rotation.x;
-    qpos[5] = p_pose.rotation.y;
-    qpos[6] = p_pose.rotation.z;
+    put(p_pose, qpos, qpos + 3);
     mju_zero(data->qvel + model->jnt_dofadr[joint], 6);
     mj_forward(model, data);
     return true;
@@ -701,15 +703,7 @@ std::optional<Pose> MujocoBackend::bodyPose(std::string const& p_body) const noe
     {
         return std::nullopt;
     }
-    Pose pose{ Vector3::ZERO, Quaternion{} };
-    pose.position = Vector3(data->xpos[3 * body],
-                            data->xpos[3 * body + 1],
-                            data->xpos[3 * body + 2]);
-    pose.rotation = Quaternion(data->xquat[4 * body],
-                               data->xquat[4 * body + 1],
-                               data->xquat[4 * body + 2],
-                               data->xquat[4 * body + 3]);
-    return pose;
+    return poseOf(*data, body);
 }
 
 // -----------------------------------------------------------------------------
@@ -732,30 +726,19 @@ void MujocoBackend::attach(std::string const& p_robot1,
                                  (parent == nullptr ? p_robot1 : p_robot2) +
                                  "'");
     }
-    for (Impl::Graft const& graft : m_impl->grafts)
+    if (m_impl->carrierOf(*child) != nullptr)
     {
-        if (graft.child == p_robot2)
-        {
-            throw std::runtime_error("MuJoCo: '" + p_robot2 +
-                                     "' is already attached");
-        }
+        throw std::runtime_error("MuJoCo: '" + p_robot2 +
+                                 "' is already attached");
     }
     // An empty mount is the root link of its chain (a robot on a robot).
     std::string const parent_mount = p_joint1.empty() ? parent->root : p_joint1;
     std::string const child_mount = p_joint2.empty() ? child->root : p_joint2;
-    SpecPtr const parent_spec = parseSpec(parent->parsed);
-    SpecPtr const child_spec = parseSpec(child->parsed);
-    if (findMount(parent_spec.get(), parent_mount) == nullptr)
+    for (auto const& [chain, mount] :
+         { std::pair{ parent, parent_mount }, std::pair{ child, child_mount } })
     {
-        throw std::runtime_error("MuJoCo: '" + p_robot1 +
-                                 "' has no link or joint '" + parent_mount +
-                                 "'");
-    }
-    if (findMount(child_spec.get(), child_mount) == nullptr)
-    {
-        throw std::runtime_error("MuJoCo: '" + p_robot2 +
-                                 "' has no link or joint '" + child_mount +
-                                 "'");
+        SpecPtr const spec = parseSpec(chain->file());
+        static_cast<void>(requireMount(spec.get(), mount, chain->name, mount));
     }
     m_impl->grafts.push_back(
         Impl::Graft{ p_robot1, parent_mount, p_robot2, child_mount, p_offset });
@@ -801,273 +784,6 @@ void MujocoBackend::invalidate()
     }
 }
 
-//! A vector of three numbers for the roller geometry.
-using Triple = std::array<double, 3>;
-
-// -----------------------------------------------------------------------------
-//! @return The dot product of @p p_a and @p p_b.
-static double dot(Triple const& p_a, Triple const& p_b)
-{
-    return p_a[0] * p_b[0] + p_a[1] * p_b[1] + p_a[2] * p_b[2];
-}
-
-// -----------------------------------------------------------------------------
-//! @return The cross product of @p p_a and @p p_b.
-static Triple cross(Triple const& p_a, Triple const& p_b)
-{
-    return { p_a[1] * p_b[2] - p_a[2] * p_b[1],
-             p_a[2] * p_b[0] - p_a[0] * p_b[2],
-             p_a[0] * p_b[1] - p_a[1] * p_b[0] };
-}
-
-// -----------------------------------------------------------------------------
-//! @return @p p_a times @p p_k plus @p p_b times @p p_l.
-static Triple mix(Triple const& p_a, double p_k, Triple const& p_b, double p_l)
-{
-    return { p_a[0] * p_k + p_b[0] * p_l,
-             p_a[1] * p_k + p_b[1] * p_l,
-             p_a[2] * p_k + p_b[2] * p_l };
-}
-
-// -----------------------------------------------------------------------------
-//! @return @p p_a with a length of one (zero stays zero).
-static Triple unit(Triple const& p_a)
-{
-    double const norm = std::sqrt(dot(p_a, p_a));
-    return norm < 1e-12 ? p_a : mix(p_a, 1.0 / norm, p_a, 0.0);
-}
-
-// -----------------------------------------------------------------------------
-//! @return @p p_v in the frame of rotation @p p_mat (row major, local to
-//!   world): its transpose times @p p_v.
-static Triple toLocal(mjtNum const* p_mat, Triple const& p_v)
-{
-    return { p_mat[0] * p_v[0] + p_mat[3] * p_v[1] + p_mat[6] * p_v[2],
-             p_mat[1] * p_v[0] + p_mat[4] * p_v[1] + p_mat[7] * p_v[2],
-             p_mat[2] * p_v[0] + p_mat[5] * p_v[1] + p_mat[8] * p_v[2] };
-}
-
-// -----------------------------------------------------------------------------
-//! @return @p p_v out of the frame of rotation @p p_mat: @p p_mat times it.
-static Triple toWorld(mjtNum const* p_mat, Triple const& p_v)
-{
-    return { p_mat[0] * p_v[0] + p_mat[1] * p_v[1] + p_mat[2] * p_v[2],
-             p_mat[3] * p_v[0] + p_mat[4] * p_v[1] + p_mat[5] * p_v[2],
-             p_mat[6] * p_v[0] + p_mat[7] * p_v[1] + p_mat[8] * p_v[2] };
-}
-
-// -----------------------------------------------------------------------------
-//! Writes in @p p_quat (w, x, y, z) the turn that brings +Z onto @p p_axis.
-static void turnZOnto(Triple const& p_axis, double* p_quat)
-{
-    Triple const axis = unit(p_axis);
-    Triple const pivot = cross({ 0.0, 0.0, 1.0 }, axis);
-    double const sine = std::sqrt(dot(pivot, pivot));
-    if (sine < 1e-12)
-    {
-        bool const up = axis[2] > 0.0;
-        p_quat[0] = up ? 1.0 : 0.0;
-        p_quat[1] = up ? 0.0 : 1.0;
-        p_quat[2] = p_quat[3] = 0.0;
-        return;
-    }
-    double const half = 0.5 * std::atan2(sine, axis[2]);
-    p_quat[0] = std::cos(half);
-    for (int i = 0; i < 3; ++i)
-    {
-        p_quat[i + 1] = pivot[i] / sine * std::sin(half);
-    }
-}
-
-// -----------------------------------------------------------------------------
-//! Formats a length in millimetres for an error message.
-static std::string millimetres(double p_metres)
-{
-    return std::to_string(static_cast<int>(std::lround(p_metres * 1000.0))) +
-           " mm";
-}
-
-// -----------------------------------------------------------------------------
-//! Hangs the passive rollers of @p p_rollers on the wheels of one chain in
-//! @p p_host. @p p_probe is the model compiled without them, at its rest
-//! position: it gives the frames of the base @p p_root and of the hubs. Each
-//! roller turns on the line its contact would slide along: its axis mixes
-//! the rim direction and the hub axis, in the shares of the layout (45
-//! degrees for (1, 1), along the rim for an omni wheel). Writes the roller
-//! joints in @p p_passive and the hub joints in @p p_hubs.
-//! @throw std::runtime_error A wheel joint is missing, not where the layout
-//!   puts it, not horizontal, or turns the other way.
-static void addRollers(mjSpec* p_host,
-                       mjModel const* p_probe,
-                       mjData const* p_rest,
-                       ChainOptions::Rollers const& p_rollers,
-                       std::string const& p_prefix,
-                       int p_root,
-                       std::vector<std::string>& p_passive,
-                       std::vector<std::string>& p_hubs)
-{
-    WheelLayout const& layout = p_rollers.layout;
-    if (p_rollers.joints.size() != layout.countWheels())
-    {
-        throw std::runtime_error(
-            "MuJoCo: the rollers need one joint per wheel");
-    }
-    if (p_rollers.count < 3)
-    {
-        throw std::runtime_error("MuJoCo: a wheel needs three rollers or more");
-    }
-    std::string const root_name = mj_id2name(p_probe, mjOBJ_BODY, p_root);
-    mjtNum const* root_mat = p_rest->xmat + 9 * p_root;
-    Triple const root_pos{ p_rest->xpos[3 * p_root],
-                           p_rest->xpos[3 * p_root + 1],
-                           p_rest->xpos[3 * p_root + 2] };
-    Triple const down{ 0.0, 0.0, -1.0 };
-    int const count = p_rollers.count;
-    for (std::string const& caster : p_rollers.casters)
-    {
-        mjsBody* const body = mjs_findBody(p_host, (p_prefix + caster).c_str());
-        if (body == nullptr)
-        {
-            throw std::runtime_error("MuJoCo: no caster link '" + p_prefix +
-                                     caster + "'");
-        }
-        for (mjsElement* element = mjs_firstChild(body, mjOBJ_GEOM, 0);
-             element != nullptr;
-             element = mjs_nextChild(body, element, 0))
-        {
-            mjsGeom* const geom = mjs_asGeom(element);
-            geom->friction[0] = CASTER_FRICTION;
-            geom->priority = 1;
-        }
-    }
-    for (std::size_t k = 0; k < layout.countWheels(); ++k)
-    {
-        WheelLayout::Wheel const& wheel = layout.getWheel(k);
-        std::string const name = p_prefix + p_rollers.joints[k];
-        int const joint = mj_name2id(p_probe, mjOBJ_JOINT, name.c_str());
-        if (joint < 0 || p_probe->jnt_type[joint] != mjJNT_HINGE)
-        {
-            throw std::runtime_error("MuJoCo: no wheel joint '" + name + "'");
-        }
-        int const hub = p_probe->jnt_bodyid[joint];
-        mjtNum const* hub_mat = p_rest->xmat + 9 * hub;
-        Triple const hub_pos{ p_rest->xpos[3 * hub],
-                              p_rest->xpos[3 * hub + 1],
-                              p_rest->xpos[3 * hub + 2] };
-        // Hub axis and centre in the frame of the base.
-        Triple const axis = unit(toLocal(root_mat,
-                                         { p_rest->xaxis[3 * joint],
-                                           p_rest->xaxis[3 * joint + 1],
-                                           p_rest->xaxis[3 * joint + 2] }));
-        Triple const centre = toLocal(root_mat,
-                                      mix({ p_rest->xanchor[3 * joint],
-                                            p_rest->xanchor[3 * joint + 1],
-                                            p_rest->xanchor[3 * joint + 2] },
-                                          1.0,
-                                          root_pos,
-                                          -1.0));
-        double const dx = centre[0] - wheel.x.value();
-        double const dy = centre[1] - wheel.y.value();
-        if (std::hypot(dx, dy) > WHEEL_TOLERANCE)
-        {
-            throw std::runtime_error(
-                "MuJoCo: wheel joint '" + name + "' is " +
-                millimetres(std::hypot(dx, dy)) +
-                " away from where the mobile base puts its wheel");
-        }
-        if (std::abs(axis[2]) > 0.1)
-        {
-            throw std::runtime_error("MuJoCo: wheel joint '" + name +
-                                     "' does not turn on a horizontal axle");
-        }
-        // A positive turn drives the base along `rolling`; the rollers
-        // transmit only along `share`, the direction the layout gives.
-        Triple const rolling = unit(mix(cross(axis, down), -1.0, down, 0.0));
-        Triple const share = unit({ wheel.forward, wheel.lateral, 0.0 });
-        double const along = dot(share, rolling);
-        double const across = dot(share, axis);
-        if (along < 0.1)
-        {
-            throw std::runtime_error(
-                "MuJoCo: wheel joint '" + name +
-                "' turns the other way than the mobile base expects");
-        }
-        double const radius = wheel.radius.value();
-        double const thickness = ROLLER_THICKNESS * radius;
-        double const half =
-            ROLLER_OVERLAP * M_PI * radius / (count * std::max(along, 0.3));
-        mjsBody* const body =
-            mjs_findBody(p_host, mj_id2name(p_probe, mjOBJ_BODY, hub));
-        p_hubs.push_back(name);
-        if (wheel.kind == WheelLayout::Wheel::Kind::Fixed)
-        {
-            // A normal wheel: one tyre, it does not slide sideways.
-            mjsGeom* const geom = mjs_addGeom(body, nullptr);
-            geom->type = mjGEOM_CYLINDER;
-            geom->size[0] = radius;
-            geom->size[1] = thickness;
-            Triple const offset =
-                toLocal(hub_mat,
-                        mix(mix(toWorld(root_mat, centre), 1.0, root_pos, 1.0),
-                            1.0,
-                            hub_pos,
-                            -1.0));
-            std::copy(offset.begin(), offset.end(), geom->pos);
-            turnZOnto(toLocal(hub_mat, toWorld(root_mat, axis)), geom->quat);
-            geom->contype = 2;
-            geom->conaffinity = 1;
-            geom->friction[0] = geom->friction[1] = geom->friction[2] = 0.0;
-            continue;
-        }
-        for (int i = 0; i < count; ++i)
-        {
-            double const angle = 2.0 * M_PI * i / count;
-            Triple const normal =
-                mix(down, std::cos(angle), cross(axis, down), std::sin(angle));
-            Triple const tangent = mix(cross(axis, normal), -1.0, normal, 0.0);
-            Triple const roll = unit(mix(tangent, along, axis, across));
-            // From the base frame to the hub frame, through the world.
-            Triple const world = mix(
-                toWorld(root_mat, mix(centre, 1.0, normal, radius - thickness)),
-                1.0,
-                root_pos,
-                1.0);
-            Triple const position =
-                toLocal(hub_mat, mix(world, 1.0, hub_pos, -1.0));
-            Triple const roller_axis =
-                toLocal(hub_mat, toWorld(root_mat, roll));
-
-            std::string const roller = name + "_roller" + std::to_string(i);
-            mjsBody* const child = mjs_addBody(body, nullptr);
-            mjs_setName(child->element, roller.c_str());
-            std::copy(position.begin(), position.end(), child->pos);
-            mjsJoint* const hinge = mjs_addJoint(child, nullptr);
-            mjs_setName(hinge->element, roller.c_str());
-            hinge->type = mjJNT_HINGE;
-            std::copy(roller_axis.begin(), roller_axis.end(), hinge->axis);
-            hinge->armature = ROLLER_ARMATURE;
-            hinge->damping[0] = ROLLER_DAMPING;
-            mjsGeom* const geom = mjs_addGeom(child, nullptr);
-            geom->type = mjGEOM_ELLIPSOID;
-            geom->size[0] = geom->size[1] = thickness;
-            geom->size[2] = half;
-            turnZOnto(roller_axis, geom->quat);
-            // Rollers touch the floor and the world, never each other.
-            geom->contype = 2;
-            geom->conaffinity = 1;
-            geom->mass = ROLLER_MASS;
-            // MuJoCo keeps the larger friction of two geoms: the floor, or
-            // the other body, decides.
-            geom->friction[0] = geom->friction[1] = geom->friction[2] = 0.0;
-            // The deck sits above the rollers: no contact with it.
-            mjsExclude* const exclude = mjs_addExclude(p_host);
-            mjs_setString(exclude->bodyname1, root_name.c_str());
-            mjs_setString(exclude->bodyname2, roller.c_str());
-            p_passive.push_back(roller);
-        }
-    }
-}
-
 // ****************************************************************************
 //! The chains of an @ref Impl put together in the spec of one of them, the
 //! host. Its methods are the stages of @ref MujocoBackend::compile, in their
@@ -1093,33 +809,24 @@ struct MujocoBackend::Impl::Assembly
     //! @return The model, owned by the caller.
     [[nodiscard]] mjModel* build() const;
 
-    //! @return What stands before the MuJoCo names of a chain.
-    [[nodiscard]] std::string prefixOf(std::string const& p_chain) const;
     //! Two bodies that never collide.
     void exclude(std::string const& p_body1, std::string const& p_body2);
 
     Impl& impl;
-    //! Names of the chains that hang on another one.
-    std::unordered_set<std::string> children;
     Chain const* first = nullptr; //!< The chain of the host.
     std::unordered_map<std::string, SpecPtr> specs;
     mjSpec* host = nullptr;
     std::string host_root;            //!< Its root body.
-    std::vector<std::string> passive; //!< Joints of the rollers.
-    std::vector<std::string> hubs;    //!< Joints of the wheels with rollers.
+    RollerJoints rollers;             //!< Joints of the mobile bases.
 };
 
 // -----------------------------------------------------------------------------
 MujocoBackend::Impl::Assembly::Assembly(Impl& p_impl) : impl(p_impl)
 {
-    for (Graft const& graft : impl.grafts)
-    {
-        children.insert(graft.child);
-    }
     auto const found =
         std::ranges::find_if(impl.chains,
                              [this](Chain const& p_chain)
-                             { return !children.contains(p_chain.name); });
+                             { return impl.carrierOf(p_chain) == nullptr; });
     if (found == impl.chains.end())
     {
         throw std::runtime_error("MuJoCo: the kinematic chains form a cycle");
@@ -1128,7 +835,7 @@ MujocoBackend::Impl::Assembly::Assembly(Impl& p_impl) : impl(p_impl)
     impl.host = first->name;
     for (Chain const& chain : impl.chains)
     {
-        specs.emplace(chain.name, parseSpec(chain.parsed));
+        specs.emplace(chain.name, parseSpec(chain.file()));
     }
     host = specs.at(first->name).get();
     std::vector<mjsBody*> const roots = rootBodies(host);
@@ -1146,20 +853,11 @@ MujocoBackend::Impl::Assembly::Assembly(Impl& p_impl) : impl(p_impl)
 }
 
 // -----------------------------------------------------------------------------
-std::string
-MujocoBackend::Impl::Assembly::prefixOf(std::string const& p_chain) const
-{
-    Chain const* const chain = impl.find(p_chain);
-    return chain == nullptr || chain == first ? std::string()
-                                              : chain->options.prefix;
-}
-
-// -----------------------------------------------------------------------------
 void MujocoBackend::Impl::Assembly::hangFreeChains()
 {
     for (Chain const& chain : impl.chains)
     {
-        if (&chain == first || children.contains(chain.name))
+        if (&chain == first || impl.carrierOf(chain) != nullptr)
         {
             continue;
         }
@@ -1174,21 +872,6 @@ void MujocoBackend::Impl::Assembly::hangFreeChains()
 // -----------------------------------------------------------------------------
 void MujocoBackend::Impl::Assembly::hangGrafts()
 {
-    // Each mount is looked for in the spec that has it now.
-    auto const mountOf = [](mjSpec* p_spec,
-                            std::string const& p_name,
-                            std::string const& p_chain,
-                            std::string const& p_mount)
-    {
-        mjsBody* const mount = findMount(p_spec, p_name);
-        if (mount == nullptr)
-        {
-            throw std::runtime_error("MuJoCo: '" + p_chain +
-                                     "' has no link or joint '" + p_mount +
-                                     "'");
-        }
-        return mount;
-    };
     std::unordered_set<std::string> hung;
     bool progress = true;
     while (progress)
@@ -1197,21 +880,27 @@ void MujocoBackend::Impl::Assembly::hangGrafts()
         for (Graft const& graft : impl.grafts)
         {
             bool const ready =
-                !children.contains(graft.parent) || hung.contains(graft.parent);
+                impl.carrierOf(*impl.find(graft.parent)) == nullptr ||
+                hung.contains(graft.parent);
             if (!ready || hung.contains(graft.child))
             {
                 continue;
             }
-            mjsBody* const parent =
-                mountOf(host,
-                        prefixOf(graft.parent) + graft.parent_mount,
-                        graft.parent,
-                        graft.parent_mount);
-            mjsBody* const child = mountOf(specs.at(graft.child).get(),
-                                           graft.child_mount,
-                                           graft.child,
-                                           graft.child_mount);
-            hang(host, parent, child, prefixOf(graft.child), graft.offset);
+            // Each mount is looked for in the spec that has it now.
+            std::string const above = impl.prefixOf(*impl.find(graft.parent));
+            mjsBody* const parent = requireMount(host,
+                                                 above + graft.parent_mount,
+                                                 graft.parent,
+                                                 graft.parent_mount);
+            mjsBody* const child = requireMount(specs.at(graft.child).get(),
+                                                graft.child_mount,
+                                                graft.child,
+                                                graft.child_mount);
+            hang(host,
+                 parent,
+                 child,
+                 impl.prefixOf(*impl.find(graft.child)),
+                 graft.offset);
             hung.insert(graft.child);
             progress = true;
         }
@@ -1227,12 +916,12 @@ void MujocoBackend::Impl::Assembly::setRoots()
 {
     for (Chain const& chain : impl.chains)
     {
-        if (children.contains(chain.name))
+        if (impl.carrierOf(chain) != nullptr)
         {
             continue;
         }
         mjsBody* const root =
-            mjs_findBody(host, (prefixOf(chain.name) + chain.root).c_str());
+            mjs_findBody(host, (impl.prefixOf(chain) + chain.root).c_str());
         if (root == nullptr)
         {
             throw std::runtime_error("MuJoCo: chain '" + chain.name +
@@ -1240,7 +929,7 @@ void MujocoBackend::Impl::Assembly::setRoots()
         }
         if (&chain != first)
         {
-            writePose(root, chain.options.pose);
+            put(chain.options.pose, root->pos, root->quat);
             if (chain.options.floating)
             {
                 mjsJoint* const joint = mjs_addFreeJoint(root);
@@ -1325,16 +1014,15 @@ void MujocoBackend::Impl::Assembly::addRollers()
         {
             continue;
         }
-        std::string const prefix = prefixOf(chain.name);
+        std::string const prefix = impl.prefixOf(chain);
         robotik::addRollers(
             host,
-            probe.get(),
-            rest.get(),
+            *probe,
+            *rest,
             *chain.options.rollers,
             prefix,
             mj_name2id(probe.get(), mjOBJ_BODY, (prefix + chain.root).c_str()),
-            passive,
-            hubs);
+            rollers);
     }
 }
 
@@ -1342,12 +1030,10 @@ void MujocoBackend::Impl::Assembly::addRollers()
 //! Reflected rotor inertia and viscous friction of real gear motors. Without
 //! them a light wrist makes the explicit PD loop unstable at 1 ms. The free
 //! joint of a floating base is not a motor, nor a roller of a wheel.
-static void addMotorLosses(mjModel& p_model,
-                           std::vector<std::string> const& p_passive,
-                           std::vector<std::string> const& p_hubs)
+static void addMotorLosses(mjModel& p_model, RollerJoints const& p_rollers)
 {
     std::unordered_set<int> rollers;
-    for (std::string const& roller : p_passive)
+    for (std::string const& roller : p_rollers.passive)
     {
         rollers.insert(mj_name2id(&p_model, mjOBJ_JOINT, roller.c_str()));
     }
@@ -1365,7 +1051,7 @@ static void addMotorLosses(mjModel& p_model,
         p_model.dof_damping[dof] =
             std::max(p_model.dof_damping[dof], JOINT_DAMPING);
     }
-    for (std::string const& hub : p_hubs)
+    for (std::string const& hub : p_rollers.hubs)
     {
         int const joint = mj_name2id(&p_model, mjOBJ_JOINT, hub.c_str());
         p_model.dof_damping[p_model.jnt_dofadr[joint]] = HUB_DAMPING;
@@ -1413,7 +1099,7 @@ void MujocoBackend::compile()
     mj_deleteModel(m_impl->model);
     m_impl->data = nullptr;
     m_impl->model = fresh;
-    addMotorLosses(*fresh, assembly.passive, assembly.hubs);
+    addMotorLosses(*fresh, assembly.rollers);
     // A caller that knows its rotors (a small servo, far below the floors)
     // keeps its values.
     if (m_options.exact_inertia)
@@ -1421,9 +1107,9 @@ void MujocoBackend::compile()
         writeJoints(*fresh, m_options.armature, fresh->dof_armature);
         writeJoints(*fresh, m_options.damping, fresh->dof_damping);
     }
-    m_impl->floor = mj_name2id(fresh, mjOBJ_GEOM, "robotik_floor");
+    m_impl->floor = mj_name2id(fresh, mjOBJ_GEOM, FLOOR_GEOM);
     m_impl->data = mj_makeData(fresh);
-    restorePose(fresh, m_impl->data, held);
+    restorePose(*fresh, *m_impl->data, held);
     mj_forward(fresh, m_impl->data);
     m_impl->stale_wrenches = true;
     m_impl->dirty = false;
@@ -1443,9 +1129,7 @@ void MujocoBackend::join(RobotIo& p_robot, std::string const& p_prefix)
         compile();
     }
     std::vector<Member>& members = m_impl->members;
-    auto found = std::ranges::find_if(members,
-                                      [&](Member const& p_member) noexcept
-                                      { return p_member.robot == &p_robot; });
+    auto found = std::ranges::find(members, &p_robot, &Member::robot);
     if (found == members.end())
     {
         found = members.insert(members.end(), Member{});
@@ -1470,64 +1154,24 @@ void MujocoBackend::bind(Member& p_member)
         {
             continue;
         }
-        p_member.bindings[id].qpos = model->jnt_qposadr[joint];
-        p_member.bindings[id].dof = model->jnt_dofadr[joint];
-        p_member
-            .joint_of_dof[static_cast<std::size_t>(model->jnt_dofadr[joint])] =
-            id;
-        p_member.bindings[id].actuator =
-            mj_name2id(model, mjOBJ_ACTUATOR, name.c_str());
+        int const dof = model->jnt_dofadr[joint];
+        p_member.bindings[id] = { model->jnt_qposadr[joint],
+                                  dof,
+                                  mj_name2id(
+                                      model, mjOBJ_ACTUATOR, name.c_str()) };
+        p_member.joint_of_dof[static_cast<std::size_t>(dof)] = id;
     }
 
-    // The robot chain: the host for no prefix, else the first chain with
-    // this prefix that does not hang from a chain of the same prefix (its
-    // tool does). It stands in the world, or hangs from another robot (an
-    // arm on a mobile base).
-    Impl::Chain const* chain = nullptr;
-    bool carried = false;
-    for (Impl::Chain const& candidate : m_impl->chains)
-    {
-        Impl::Graft const* const graft = [&]() -> Impl::Graft const*
-        {
-            for (Impl::Graft const& item : m_impl->grafts)
-            {
-                if (item.child == candidate.name)
-                {
-                    return &item;
-                }
-            }
-            return nullptr;
-        }();
-        Impl::Chain const* const carrier =
-            graft == nullptr ? nullptr : m_impl->find(graft->parent);
-        bool const tool = carrier != nullptr && carrier->name != m_impl->host &&
-                          carrier->options.prefix == candidate.options.prefix;
-        bool const host = candidate.name == m_impl->host;
-        if (p_member.prefix.empty()
-                ? host
-                : (!host && !tool &&
-                   candidate.options.prefix == p_member.prefix))
-        {
-            chain = &candidate;
-            carried = graft != nullptr;
-            break;
-        }
-    }
-    if (chain == nullptr)
-    {
-        throw std::runtime_error("MuJoCo: no chain loaded with prefix '" +
-                                 p_member.prefix + "'");
-    }
-    std::string const prefix =
-        chain->name == m_impl->host ? std::string() : chain->options.prefix;
-    // A carried chain hangs from its carrier: reset must not move its root,
-    // and its base is the carrier link (RobotTeam::mount).
-    p_member.root =
-        carried ? -1
-                : mj_name2id(model, mjOBJ_BODY, (prefix + chain->root).c_str());
-    std::string const free = chain->name == m_impl->host
-                                 ? std::string("robotik_base")
-                                 : chain->name + "_free";
+    // The chain stands in the world, or hangs from another robot (an arm on a
+    // mobile base): then reset must not move its root, and its base is the
+    // carrier link (RobotTeam::mount).
+    Impl::Chain const& chain = m_impl->requireChain(p_member.prefix);
+    std::string const root = m_impl->prefixOf(chain) + chain.root;
+    p_member.root = m_impl->carrierOf(chain) != nullptr
+                        ? -1
+                        : mj_name2id(model, mjOBJ_BODY, root.c_str());
+    std::string const free =
+        chain.name == m_impl->host ? BASE_JOINT : chain.name + "_free";
     p_member.free_qpos = -1;
     p_member.free_dof = -1;
     if (int const joint = mj_name2id(model, mjOBJ_JOINT, free.c_str());
@@ -1549,21 +1193,16 @@ void MujocoBackend::reset(RobotIo& /*p_robot*/)
     for (Member const& member : m_impl->members)
     {
         Pose const& base = member.robot->getTrueBase().pose;
-        double const position[3] = { base.position.x,
-                                     base.position.y,
-                                     base.position.z };
-        double const quaternion[4] = {
-            base.rotation.w, base.rotation.x, base.rotation.y, base.rotation.z
-        };
         if (member.free_qpos >= 0)
         {
-            mju_copy(data->qpos + member.free_qpos, position, 3);
-            mju_copy(data->qpos + member.free_qpos + 3, quaternion, 4);
+            mjtNum* const free = data->qpos + member.free_qpos;
+            put(base, free, free + 3);
         }
         else if (member.root >= 0)
         {
-            mju_copy(model->body_pos + 3 * member.root, position, 3);
-            mju_copy(model->body_quat + 4 * member.root, quaternion, 4);
+            put(base,
+                model->body_pos + 3 * member.root,
+                model->body_quat + 4 * member.root);
         }
 
         for (JointId id = 0; id < member.bindings.size(); ++id)
@@ -1605,29 +1244,115 @@ void MujocoBackend::read(RobotIo& p_robot) noexcept
         double const* q = data->qpos + member.free_qpos;
         double const* v = data->qvel + member.free_dof;
         BaseState base;
-        base.pose.position = Vector3(q[0], q[1], q[2]);
-        base.pose.rotation = Quaternion(q[3], q[4], q[5], q[6]).normalized();
-        base.twist.linear = withUnit<LinearVelocity>(Vector3(v[0], v[1], v[2]));
-        base.twist.angular = withUnit<AngularVelocity>(
-            base.pose.rotation * Vector3(v[3], v[4], v[5]));
+        base.pose = { vectorAt(q), rotationAt(q + 3).normalized() };
+        base.twist.linear = withUnit<LinearVelocity>(vectorAt(v));
+        base.twist.angular =
+            withUnit<AngularVelocity>(base.pose.rotation * vectorAt(v + 3));
         member.robot->measureBase(base);
+    }
+}
+
+// -----------------------------------------------------------------------------
+void MujocoBackend::Impl::feedLoops(Member const& p_member, bool p_compensate)
+{
+    RobotIo& robot = *p_member.robot;
+    for (JointId id = 0; id < p_member.bindings.size(); ++id)
+    {
+        int const dof = p_member.bindings[id].dof;
+        if (dof < 0)
+        {
+            continue;
+        }
+        // Lower triangle in rows, columns ascending, the diagonal
+        // last: write each term and its mirror.
+        int const start = model->M_rowadr[dof];
+        int const end = start + model->M_rownnz[dof];
+        for (int k = start; k < end; ++k)
+        {
+            JointId const other =
+                p_member
+                    .joint_of_dof[static_cast<std::size_t>(model->M_colind[k])];
+            if (other != NO_JOINT)
+            {
+                robot.measureMass(id, other, data->M[k]);
+                robot.measureMass(other, id, data->M[k]);
+            }
+        }
+        // Gravity and Coriolis at the last mj_forward state.
+        double const bias = p_compensate ? data->qfrc_bias[dof] : 0.0;
+        if (robot.isPrismatic(id))
+        {
+            robot.measureBias(Prismatic{ id }, Force(bias));
+        }
+        else
+        {
+            robot.measureBias(Revolute{ id }, Torque(bias));
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+void MujocoBackend::Impl::applyEfforts(Member const& p_member,
+                                       bool p_compensate)
+{
+    for (JointId id = 0; id < p_member.bindings.size(); ++id)
+    {
+        Member::Binding const& joint = p_member.bindings[id];
+        if (joint.dof < 0)
+        {
+            continue;
+        }
+        // The effort includes the compensation (RobotIo biases).
+        double const effort = p_member.robot->getEffort(id);
+        if (joint.actuator < 0)
+        {
+            data->qfrc_applied[joint.dof] = effort;
+            continue;
+        }
+        // An actuator of the model has its own gear and control range: it gets
+        // the effort of the loop alone, in its unit; the compensation stays a
+        // joint torque, as an ideal drive gives it.
+        double const bias = p_compensate ? data->qfrc_bias[joint.dof] : 0.0;
+        double const gear = model->actuator_gear[6 * joint.actuator];
+        data->qfrc_applied[joint.dof] = bias;
+        data->ctrl[joint.actuator] =
+            (effort - bias) / (gear != 0.0 ? gear : 1.0);
+    }
+}
+
+// -----------------------------------------------------------------------------
+void MujocoBackend::Impl::measureJoints(Member const& p_member) const
+{
+    for (JointId id = 0; id < p_member.bindings.size(); ++id)
+    {
+        Member::Binding const& joint = p_member.bindings[id];
+        if (joint.qpos < 0)
+        {
+            continue;
+        }
+        double const q = data->qpos[joint.qpos];
+        double const v = data->qvel[joint.dof];
+        if (p_member.robot->isPrismatic(id))
+        {
+            p_member.robot->measureJoint(
+                Prismatic{ id }, Length(q), LinearVelocity(v));
+        }
+        else
+        {
+            p_member.robot->measureJoint(
+                Revolute{ id }, Radians(q), AngularVelocity(v));
+        }
     }
 }
 
 // -----------------------------------------------------------------------------
 void MujocoBackend::advance(Seconds p_dt) noexcept
 {
-    std::vector<Member>& members = m_impl->members;
-    if (members.empty())
-    {
-        return;
-    }
-    mjModel* model = m_impl->model;
-    mjData* data = m_impl->data;
-
+    std::vector<Member> const& members = m_impl->members;
     // The team refuses such a period before (RobotTeam::step answers
     // INVALID_PERIOD): here, in the cycle, the physics only stays still.
-    if (!(p_dt.value() > 0.0) || !std::isfinite(p_dt.value()))
+    if (members.empty() || !(p_dt.value() > 0.0) ||
+        !std::isfinite(p_dt.value()))
     {
         return;
     }
@@ -1635,122 +1360,37 @@ void MujocoBackend::advance(Seconds p_dt) noexcept
     // p_dt exactly. Use whole physics steps when it is an exact multiple of the
     // normal interval. Otherwise divide p_dt into equal steps, each no longer
     // than that interval. The physics time stays aligned with the robot clock.
-    double const wanted = m_options.timestep.value();
-    double const ratio = p_dt.value() / wanted;
+    double timestep = m_options.timestep.value();
+    double const ratio = p_dt.value() / timestep;
     int steps = static_cast<int>(std::lround(ratio));
-    double timestep = wanted;
     if (steps < 1 || std::abs(ratio - steps) > 1e-9 || steps > MAX_SUBSTEPS)
     {
         steps = std::clamp(
             static_cast<int>(std::ceil(ratio - 1e-9)), 1, MAX_SUBSTEPS);
         timestep = p_dt.value() / steps;
     }
+    mjModel* const model = m_impl->model;
+    mjData* const data = m_impl->data;
     model->opt.timestep = timestep;
+    // Only the actuated joints are compensated: a floating base falls.
+    bool const compensate = m_options.gravity_compensation;
 
     for (int i = 0; i < steps; ++i)
     {
-        // qfrc_bias holds gravity and Coriolis at the last mj_forward state.
-        // Only the actuated joints are compensated: a floating base falls.
-        bool const compensate = m_options.gravity_compensation;
         mju_zero(data->qfrc_applied, static_cast<int>(model->nv));
-        if (model->nu > 0)
-        {
-            mju_zero(data->ctrl, static_cast<int>(model->nu));
-        }
+        mju_zero(data->ctrl, static_cast<int>(model->nu));
         for (Member const& member : members)
         {
-            RobotIo& robot = *member.robot;
-            // Mass matrix and bias of the last mj_forward: what the joint
-            // loops add (feedforward, gravity and Coriolis compensation).
-            for (JointId id = 0; id < member.bindings.size(); ++id)
-            {
-                int const dof = member.bindings[id].dof;
-                if (dof < 0)
-                {
-                    continue;
-                }
-                // Lower triangle in rows, columns ascending, the diagonal
-                // last: write each term and its mirror.
-                int const start = model->M_rowadr[dof];
-                int const end = start + model->M_rownnz[dof];
-                for (int k = start; k < end; ++k)
-                {
-                    JointId const other =
-                        member.joint_of_dof[static_cast<std::size_t>(
-                            model->M_colind[k])];
-                    if (other != NO_JOINT)
-                    {
-                        robot.measureMass(id, other, data->M[k]);
-                        robot.measureMass(other, id, data->M[k]);
-                    }
-                }
-                double const bias = compensate ? data->qfrc_bias[dof] : 0.0;
-                if (robot.isPrismatic(id))
-                {
-                    robot.measureBias(Prismatic{ id }, Force(bias));
-                }
-                else
-                {
-                    robot.measureBias(Revolute{ id }, Torque(bias));
-                }
-            }
-            robot.control(Seconds(timestep));
-            for (JointId id = 0; id < member.bindings.size(); ++id)
-            {
-                Member::Binding const& binding = member.bindings[id];
-                if (binding.dof < 0)
-                {
-                    continue;
-                }
-                // The effort includes the compensation (RobotIo biases).
-                if (binding.actuator >= 0)
-                {
-                    // An actuator of the model has its own gear and control
-                    // range: it gets the effort of the loop alone, in its
-                    // unit; the compensation stays a joint torque, as an
-                    // ideal drive gives it.
-                    double const bias =
-                        compensate ? data->qfrc_bias[binding.dof] : 0.0;
-                    double const gear =
-                        model->actuator_gear[6 * binding.actuator];
-                    data->qfrc_applied[binding.dof] = bias;
-                    data->ctrl[binding.actuator] =
-                        (robot.getEffort(id) - bias) /
-                        (gear != 0.0 ? gear : 1.0);
-                }
-                else
-                {
-                    data->qfrc_applied[binding.dof] = robot.getEffort(id);
-                }
-            }
+            m_impl->feedLoops(member, compensate);
+            member.robot->control(Seconds(timestep));
+            m_impl->applyEfforts(member, compensate);
         }
-
         mj_step(model, data);
-
         for (Member const& member : members)
         {
-            for (JointId id = 0; id < member.bindings.size(); ++id)
-            {
-                Member::Binding const& binding = member.bindings[id];
-                if (binding.qpos >= 0)
-                {
-                    double const q = data->qpos[binding.qpos];
-                    double const v = data->qvel[binding.dof];
-                    if (member.robot->isPrismatic(id))
-                    {
-                        member.robot->measureJoint(
-                            Prismatic{ id }, Length(q), LinearVelocity(v));
-                    }
-                    else
-                    {
-                        member.robot->measureJoint(
-                            Revolute{ id }, Radians(q), AngularVelocity(v));
-                    }
-                }
-            }
+            m_impl->measureJoints(member);
         }
     }
-
     m_impl->stale_wrenches = true;
 }
 
@@ -1775,10 +1415,9 @@ std::vector<Contact> MujocoBackend::contactList() const
     for (int i = 0; i < data->ncon; ++i)
     {
         mjContact const& contact = data->contact[i];
-        result.push_back(
-            Contact{ bodyName(contact.geom[0]),
-                     bodyName(contact.geom[1]),
-                     Vector3(contact.pos[0], contact.pos[1], contact.pos[2]) });
+        result.push_back(Contact{ bodyName(contact.geom[0]),
+                                  bodyName(contact.geom[1]),
+                                  vectorAt(contact.pos) });
     }
     return result;
 }
@@ -1814,22 +1453,18 @@ std::optional<Length> MujocoBackend::raycast(Vector3 const& p_origin,
                                              Length p_max,
                                              std::string const& p_prefix) const
 {
-    int root = -1;
-    for (Member const& member : m_impl->members)
-    {
-        if (member.prefix == p_prefix)
-        {
-            root = member.root;
-            break;
-        }
-    }
+    auto const carrier =
+        std::ranges::find(m_impl->members, p_prefix, &Member::prefix);
+    int const root = carrier == m_impl->members.end() ? -1 : carrier->root;
     mjModel const* model = m_impl->model;
     mjData const* data = m_impl->data;
-    double origin[3] = { p_origin.x, p_origin.y, p_origin.z };
-    double const direction[3] = { p_direction.x, p_direction.y, p_direction.z };
+    mjtNum direction[3];
+    put(p_direction, direction);
     double travelled = 0.0;
     for (int hop = 0; hop < MAX_RAY_HOPS; ++hop)
     {
+        mjtNum origin[3];
+        put(p_origin + p_direction * travelled, origin);
         int geom = -1;
         double const distance = mj_ray(
             model, data, origin, direction, nullptr, 1, -1, &geom, nullptr);
@@ -1843,12 +1478,7 @@ std::optional<Length> MujocoBackend::raycast(Vector3 const& p_origin,
             return Length(travelled + distance);
         }
         // Robot geom: continue the ray behind it.
-        double const skip = distance + 1e-4;
-        travelled += skip;
-        for (int k = 0; k < 3; ++k)
-        {
-            origin[k] += skip * direction[k];
-        }
+        travelled += distance + 1e-4;
     }
     return std::nullopt;
 }
@@ -1877,9 +1507,8 @@ std::optional<Wrench> MujocoBackend::wrench(std::string const& p_link) const noe
                          data->subtree_com + 3 * model->body_rootid[body],
                          data->xmat + 9 * body);
     Wrench result;
-    result.torque =
-        withUnit<Torque>(Vector3(spatial[0], spatial[1], spatial[2]));
-    result.force = withUnit<Force>(Vector3(spatial[3], spatial[4], spatial[5]));
+    result.torque = withUnit<Torque>(vectorAt(spatial));
+    result.force = withUnit<Force>(vectorAt(spatial + 3));
     return result;
 }
 

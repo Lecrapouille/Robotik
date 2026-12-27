@@ -394,19 +394,13 @@ Result<void> RenderedScene::upload()
 {
     if (!m_uploaded)
     {
-        if (auto prepared = m_scene->prepare(); !prepared)
-        {
-            return failure(prepared.error());
-        }
+        ROBOTIK_TRY(m_scene->prepare());
         m_uploaded = true;
     }
     if (m_paint_dirty)
     {
         m_paint_dirty = false;
-        if (auto synced = m_paint.sync(); !synced)
-        {
-            return failure(synced.error());
-        }
+        ROBOTIK_TRY(m_paint.sync());
     }
     return {};
 }
@@ -475,22 +469,15 @@ Result<Image> RenderedScene::takePicture(Seconds p_now,
                                          std::uint32_t p_width,
                                          std::uint32_t p_height)
 {
-    if (auto sized = m_picture.resize(p_width, p_height); !sized)
-    {
-        return failure(sized.error());
-    }
+    ROBOTIK_TRY(m_picture.resize(p_width, p_height));
     compages::world::ViewFrame frame;
     frame.width = p_width;
     frame.height = p_height;
     update(p_now, frame);
     ROBOTIK_TRY(render(m_picture));
-    auto pixels = m_picture.readColor();
-    if (!pixels)
-    {
-        return failure(pixels.error());
-    }
+    ROBOTIK_TRY_LET(pixels, m_picture.readColor());
     // RGBA, the top row first, as RobotIK images: only the alpha goes.
-    return pictureOf(pixels.value(), p_width, p_height);
+    return pictureOf(pixels, p_width, p_height);
 }
 
 // -----------------------------------------------------------------------------

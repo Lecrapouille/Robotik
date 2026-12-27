@@ -406,6 +406,11 @@ private:
 
     //! Finds which nodes run each action, and lists the actions without one.
     void bindActions(PlanningDomain const& p_domain);
+    //! One tick in @ref PlanState::Planning: the search, or the tree of PA-BT.
+    void search();
+    //! One tick in @ref PlanState::Executing: ticks the tree, then plans again
+    //! or grows it when a step failed.
+    void execute();
     //! Asks for a plan, and compiles it once it is there.
     void plan(std::string p_cause);
     //! Reads the beliefs and builds the problem.

@@ -433,6 +433,11 @@ private:
     //! True pose of a frame of an entity (empty frame: its origin).
     [[nodiscard]] Pose framePose(Record const& p_record,
                                  std::string_view p_frame) const;
+    //! The same with the entity at @p p_base; throws std::invalid_argument for
+    //! a frame that it does not have.
+    [[nodiscard]] static Pose framePose(Record const& p_record,
+                                        std::string const& p_frame,
+                                        Pose const& p_base);
     //! Contacts of the entity with other entities, floor excluded.
     [[nodiscard]] int contactsOf(Record const& p_record,
                                  std::vector<Contact> const& p_contacts) const;
@@ -444,6 +449,15 @@ private:
     void plugMobileBases();
     //! The queries every cell answers (see @ref requireQuery).
     [[nodiscard]] std::vector<ConditionQuery> builtinQueries() const;
+    //! Answers @c (inside object container).
+    [[nodiscard]] bool isInside(Record const& p_object,
+                                Record const& p_container) const;
+    //! Answers @c (touching a b), or @c (on upper lower) with @p p_on.
+    [[nodiscard]] bool
+    isTouching(Record const& p_upper, Record const& p_lower, bool p_on) const;
+    //! The gripper of a resource; throws std::invalid_argument for another one.
+    [[nodiscard]] VacuumGripper const&
+    requireGripper(std::string const& p_name) const;
 
     //! ECS world of the entities.
     compages::world::World& m_world;

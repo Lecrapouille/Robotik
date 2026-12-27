@@ -158,12 +158,8 @@ Result<Viewer> Viewer::open(Options p_options)
     // window that the desktop hides (Wayland) does not stop it.
     glfwSwapInterval(0);
     // The web backend needs no loader: the pointer is not read there.
-    if (auto ready = compages::gpu::init(
-            reinterpret_cast<compages::gpu::LoadProc>(glfwGetProcAddress));
-        !ready)
-    {
-        return failure(ready.error());
-    }
+    ROBOTIK_TRY(compages::gpu::init(
+        reinterpret_cast<compages::gpu::LoadProc>(glfwGetProcAddress)));
     impl.started = true;
     return viewer;
 }

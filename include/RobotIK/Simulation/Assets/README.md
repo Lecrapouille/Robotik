@@ -18,7 +18,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../../doc/tools/
 
 ## 🧭 Rules
 
-Reads return a `Result`: `ConfigNode::checkKeys` refuses an unknown key, so a typo in a file is a load error with its file and key.
+A reader names each key once, with the variable that gets it: `ConfigNode::read(where, { { "duration", spec.duration }, { "seed", spec.seed } })`. A key that is not in the file leaves the variable as it is, so the default values are those of the struct. An unknown key is refused, with the closest known one ("did you mean"), so a typo in a file is a load error with its file and key. Reads return a `Result`.
 
 ## 🔗 See also
 

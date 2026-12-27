@@ -28,92 +28,87 @@ static Failure fail(std::string const& p_where, std::string const& p_what)
 }
 
 // -----------------------------------------------------------------------------
-//! @p_result, its error prefixed with @p_where unless it already names it.
-template <typename T>
-static Result<T> within(std::string const& p_where, Result<T> p_result)
-{
-    if (!p_result && !p_result.error().starts_with(p_where))
-    {
-        return fail(p_where, p_result.error());
-    }
-    return p_result;
-}
-
-// -----------------------------------------------------------------------------
 //! Read sensor error settings as one standard deviation or a map of sigma,
 //! bias, resolution and saturation: [min, max]. Sigma is the typical size of
 //! the random error.
 template <class Quantity>
-static Result<NoiseModel<Quantity>> noise(ConfigNode const& p_node,
-                                          std::string_view p_key)
+static Result<NoiseModel<Quantity>> noise(ConfigNode const& p_node)
 {
-    ConfigNode const& node = p_node.at(p_key);
     NoiseModel<Quantity> model;
-    if (node.isNull())
+    if (p_node.isScalar() && p_node.asNumber())
     {
-        return model;
+        model.sigma = Quantity(*p_node.asNumber());
     }
-    if (node.isScalar())
+    else if (!p_node.isMap())
     {
-        ROBOTIK_TRY_ASSIGN(model.sigma, p_node.quantity(p_key, Quantity(0.0)));
-        return model;
+        return failure("a noise is a number (sigma) or a map");
     }
-    ROBOTIK_TRY(
-        node.checkKeys({ "sigma", "bias", "resolution", "saturation" }, p_key));
-    ROBOTIK_TRY_ASSIGN(model.sigma, node.quantity("sigma", Quantity(0.0)));
-    ROBOTIK_TRY_ASSIGN(model.bias, node.quantity("bias", Quantity(0.0)));
-    ROBOTIK_TRY_ASSIGN(model.resolution,
-                       node.quantity("resolution", Quantity(0.0)));
-    if (node.has("saturation"))
+    std::optional<std::array<double, 2>> bounds;
+    ROBOTIK_TRY(p_node.read("noise",
+                            { { "sigma", model.sigma },
+                              { "bias", model.bias },
+                              { "resolution", model.resolution },
+                              { "saturation", bounds } }));
+    if (bounds)
     {
-        std::array<double, 2> bounds{};
-        ROBOTIK_TRY_ASSIGN(bounds, node.range("saturation"));
-        model.min = Quantity(bounds[0]);
-        model.max = Quantity(bounds[1]);
+        model.min = Quantity((*bounds)[0]);
+        model.max = Quantity((*bounds)[1]);
     }
     if (model.sigma < Quantity(0.0) || model.resolution < Quantity(0.0))
     {
-        return failure("'" + std::string(p_key) +
-                       "': sigma and resolution must not be negative");
+        return failure("noise: sigma and resolution must not be negative");
     }
     return model;
 }
 
 // -----------------------------------------------------------------------------
-//! Reads a camera mount, its resolution and its clip planes.
-static Result<CameraDesc>
-cameraConfig(std::string const& p_where, ConfigNode const& p_node, bool p_depth)
+//! Reads an angle, in degrees in the file.
+static Result<Radians> degrees(ConfigNode const& p_node)
 {
-    CameraDesc config;
-    config.parent = p_node.text("parent");
-    // Optical frame (z forward, x right, y down) in the parent link.
-    ROBOTIK_TRY_ASSIGN(config.mount, p_node.asPose());
-    ConfigNode const& resolution = p_node.at("resolution");
-    double width = 320.0;
-    double height = 240.0;
-    if (!resolution.isNull())
+    if (std::optional<double> const angle = p_node.asNumber())
     {
-        if (!resolution.isSequence() || resolution.items().size() != 2U ||
-            !resolution.items()[0].asNumber() ||
-            !resolution.items()[1].asNumber())
-        {
-            return fail(p_where, "resolution must be [width, height]");
-        }
-        width = *resolution.items()[0].asNumber();
-        height = *resolution.items()[1].asNumber();
+        return Radians(*angle * std::numbers::pi / 180.0);
     }
-    double fov = 70.0;
-    ROBOTIK_TRY_ASSIGN(fov, p_node.number("fov", fov));
-    fov *= std::numbers::pi / 180.0;
-    config.intrinsics =
-        CameraIntrinsics::fromFov(static_cast<std::uint32_t>(width),
-                                  static_cast<std::uint32_t>(height),
-                                  Radians(fov));
-    ROBOTIK_TRY_ASSIGN(config.frequency,
-                       p_node.quantity("frequency", Frequency(30.0)));
-    config.depth = p_depth;
-    ROBOTIK_TRY_ASSIGN(config.noise, p_node.number("noise", 0.0));
-    return config;
+    return failure("an angle in degrees is expected, not '" + p_node.scalar() +
+                   "'");
+}
+
+// -----------------------------------------------------------------------------
+//! Reads @c [width, height] in pixels.
+static Result<std::array<std::uint32_t, 2>> pixels(ConfigNode const& p_node)
+{
+    std::vector<ConfigNode> const& items = p_node.items();
+    if (items.size() != 2U || !items[0].asNumber() || !items[1].asNumber())
+    {
+        return failure("resolution must be [width, height]");
+    }
+    return std::array{ static_cast<std::uint32_t>(*items[0].asNumber()),
+                       static_cast<std::uint32_t>(*items[1].asNumber()) };
+}
+
+// -----------------------------------------------------------------------------
+//! Reads a camera mount, its resolution and its clip planes.
+static Result<void> readCamera(std::string const& p_where,
+                               ConfigNode const& p_node,
+                               CameraDesc& p_camera)
+{
+    std::array<std::uint32_t, 2> resolution{ 320U, 240U };
+    Radians fov(70.0 * std::numbers::pi / 180.0);
+    ROBOTIK_TRY(p_node.read(p_where,
+                            { "type",
+                              { "parent", p_camera.parent },
+                              "position",
+                              "rpy",
+                              "quaternion",
+                              { "resolution", resolution, pixels },
+                              { "fov", fov, degrees },
+                              { "frequency", p_camera.frequency },
+                              { "noise", p_camera.noise } }));
+    // Optical frame (z forward, x right, y down) in the parent link.
+    ROBOTIK_TRY_ASSIGN(p_camera.mount, p_node.asPose());
+    p_camera.intrinsics =
+        CameraIntrinsics::fromFov(resolution[0], resolution[1], fov);
+    return success();
 }
 
 // -----------------------------------------------------------------------------
@@ -125,10 +120,7 @@ static Result<SensorDesc> readSensor(std::string const& p_where,
     std::string const type = p_node.text("type");
     SensorDesc spec;
     spec.name = p_name;
-    double latency_s = 0.0;
-    ROBOTIK_TRY_ASSIGN(latency_s, p_node.number("latency", 0.0));
-    Seconds const latency(latency_s);
-    if (latency.value() < 0.0)
+    if (p_node.at("latency").asNumber().value_or(0.0) < 0.0)
     {
         return fail(p_where, "latency must not be negative");
     }
@@ -138,106 +130,72 @@ static Result<SensorDesc> readSensor(std::string const& p_where,
         {
             return fail(p_where, "cameras have no latency model");
         }
-        ROBOTIK_TRY(p_node.checkKeys({ "type",
-                                       "parent",
-                                       "position",
-                                       "rpy",
-                                       "quaternion",
-                                       "resolution",
-                                       "fov",
-                                       "frequency",
-                                       "noise",
-                                       "latency" },
-                                     p_where));
         spec.type = SensorDesc::Type::Camera;
-        ROBOTIK_TRY_ASSIGN(spec.camera,
-                           cameraConfig(p_where, p_node, type == "rgbd"));
+        spec.camera.depth = type == "rgbd";
+        ROBOTIK_TRY(readCamera(p_where, p_node, spec.camera));
     }
     else if (type == "imu")
     {
-        ROBOTIK_TRY(p_node.checkKeys({ "type",
-                                       "parent",
-                                       "position",
-                                       "rpy",
-                                       "quaternion",
-                                       "frequency",
-                                       "latency",
-                                       "accelerometer",
-                                       "gyroscope" },
-                                     p_where));
         spec.type = SensorDesc::Type::Imu;
-        spec.imu.parent = p_node.text("parent");
+        ROBOTIK_TRY(p_node.read(
+            p_where,
+            { "type",
+              { "parent", spec.imu.parent },
+              "position",
+              "rpy",
+              "quaternion",
+              { "frequency", spec.imu.frequency },
+              { "latency", spec.imu.latency },
+              { "accelerometer",
+                spec.imu.accelerometer,
+                noise<LinearAcceleration> },
+              { "gyroscope", spec.imu.gyroscope, noise<AngularVelocity> } }));
         ROBOTIK_TRY_ASSIGN(spec.imu.mount, p_node.asPose());
-        ROBOTIK_TRY_ASSIGN(spec.imu.frequency,
-                           p_node.quantity("frequency", spec.imu.frequency));
-        spec.imu.latency = latency;
-        ROBOTIK_TRY_ASSIGN(spec.imu.accelerometer,
-                           noise<LinearAcceleration>(p_node, "accelerometer"));
-        ROBOTIK_TRY_ASSIGN(spec.imu.gyroscope,
-                           noise<AngularVelocity>(p_node, "gyroscope"));
     }
     else if (type == "range")
     {
-        ROBOTIK_TRY(p_node.checkKeys({ "type",
-                                       "parent",
-                                       "position",
-                                       "rpy",
-                                       "quaternion",
-                                       "beams",
-                                       "fov",
-                                       "max_range",
-                                       "frequency",
-                                       "latency",
-                                       "noise" },
-                                     p_where));
         spec.type = SensorDesc::Type::Range;
         RangeScannerDesc& range = spec.range;
-        range.parent = p_node.text("parent");
+        ROBOTIK_TRY(p_node.read(p_where,
+                                { "type",
+                                  { "parent", range.parent },
+                                  "position",
+                                  "rpy",
+                                  "quaternion",
+                                  { "beams", range.beams },
+                                  { "fov", range.field_of_view, degrees },
+                                  { "max_range", range.max_range },
+                                  { "frequency", range.frequency },
+                                  { "latency", range.latency },
+                                  { "noise", range.noise, noise<Length> } }));
         ROBOTIK_TRY_ASSIGN(range.mount, p_node.asPose());
-        double beams = 0.0;
-        ROBOTIK_TRY_ASSIGN(beams, p_node.number("beams", range.beams));
-        range.beams = static_cast<std::uint32_t>(beams);
-        double fov = 360.0;
-        ROBOTIK_TRY_ASSIGN(fov, p_node.number("fov", fov));
-        range.field_of_view = Radians(fov * std::numbers::pi / 180.0);
-        double max_range = range.max_range.value();
-        ROBOTIK_TRY_ASSIGN(max_range, p_node.number("max_range", max_range));
-        range.max_range = Length(max_range);
-        ROBOTIK_TRY_ASSIGN(range.frequency,
-                           p_node.quantity("frequency", range.frequency));
-        range.latency = latency;
-        ROBOTIK_TRY_ASSIGN(range.noise, noise<Length>(p_node, "noise"));
     }
     else if (type == "force_torque")
     {
-        ROBOTIK_TRY(p_node.checkKeys(
-            { "type", "link", "frequency", "latency", "force", "torque" },
-            p_where));
         spec.type = SensorDesc::Type::ForceTorque;
         ForceTorqueDesc& force = spec.force_torque;
-        force.link = p_node.text("link");
+        ROBOTIK_TRY(p_node.read(p_where,
+                                { "type",
+                                  { "link", force.link },
+                                  { "frequency", force.frequency },
+                                  { "latency", force.latency },
+                                  { "force", force.force, noise<Force> },
+                                  { "torque", force.torque, noise<Torque> } }));
         if (force.link.empty())
         {
             return fail(p_where,
                         "a force/torque sensor needs the link it measures");
         }
-        ROBOTIK_TRY_ASSIGN(force.frequency,
-                           p_node.quantity("frequency", force.frequency));
-        force.latency = latency;
-        ROBOTIK_TRY_ASSIGN(force.force, noise<Force>(p_node, "force"));
-        ROBOTIK_TRY_ASSIGN(force.torque, noise<Torque>(p_node, "torque"));
     }
     else if (type == "microphone")
     {
-        ROBOTIK_TRY(p_node.checkKeys({ "type", "range" }, p_where));
         spec.type = SensorDesc::Type::Microphone;
-        double range = spec.microphone.range.value();
-        ROBOTIK_TRY_ASSIGN(range, p_node.number("range", range));
-        if (range <= 0.0)
+        ROBOTIK_TRY(p_node.read(
+            p_where, { "type", { "range", spec.microphone.range } }));
+        if (spec.microphone.range <= Length(0.0))
         {
             return fail(p_where, "range must be positive");
         }
-        spec.microphone.range = Length(range);
     }
     else
     {
@@ -260,23 +218,58 @@ static Result<SensorDesc> sensor(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-//! Reads a size of a mobile base: required and above zero.
-static Result<Length> size(std::string const& p_where,
-                           ConfigNode const& p_node,
-                           std::string const& p_kinematics,
-                           std::string_view p_key)
+//! The sizes of a mobile base in the file, in m; zero: not given.
+struct BaseSizes
 {
-    if (!p_node.has(p_key))
+    Length radius{ 0.0 };
+    Length track{ 0.0 };
+    Length axle{ 0.0 };
+    Length half_length{ 0.0 };
+    Length half_track{ 0.0 };
+    Length distance{ 0.0 };
+};
+
+// -----------------------------------------------------------------------------
+//! The wheel table of a mobile base, from its kind and its sizes.
+static Result<WheelLayout> layoutOf(std::string const& p_kinematics,
+                                    ConfigNode const& p_node,
+                                    BaseSizes const& p_sizes)
+{
+    // The sizes that each kind needs, required and above zero.
+    static std::map<std::string, std::vector<char const*>, std::less<>> const
+        NEEDS{ { "differential", { "radius", "track" } },
+               { "mecanum", { "radius", "half_length", "half_track" } },
+               { "kiwi", { "radius", "distance" } } };
+    auto const needs = NEEDS.find(p_kinematics);
+    if (needs == NEEDS.end())
     {
-        return fail(p_where,
-                    p_kinematics + " needs '" + std::string(p_key) + "'");
+        return failure("kinematics must be differential, mecanum or kiwi, "
+                       "not '" +
+                       p_kinematics + "'");
     }
-    ROBOTIK_TRY_LET(value, within(p_where, p_node.number(p_key, 0.0)));
-    if (!std::isfinite(value) || value <= 0.0)
+    for (std::string const key : needs->second)
     {
-        return fail(p_where, "'" + std::string(p_key) + "' must be above zero");
+        if (!p_node.has(key))
+        {
+            return failure(p_kinematics + " needs '" + key + "'");
+        }
+        double const size = p_node.at(key).asNumber().value_or(0.0);
+        if (!std::isfinite(size) || size <= 0.0)
+        {
+            return failure("'" + key + "' must be above zero");
+        }
     }
-    return Length(value);
+    if (p_kinematics == "differential")
+    {
+        return WheelLayout::differential(
+            p_sizes.radius, p_sizes.track, p_sizes.axle);
+    }
+    if (p_kinematics == "mecanum")
+    {
+        return WheelLayout::mecanum(
+            p_sizes.radius, p_sizes.half_length, p_sizes.half_track);
+    }
+    return WheelLayout::kiwi(p_sizes.radius, p_sizes.distance);
 }
 
 // -----------------------------------------------------------------------------
@@ -285,57 +278,31 @@ static Result<void> readMobileBase(std::string const& p_where,
                                    ConfigNode const& p_node,
                                    ActuatorDesc& p_spec)
 {
-    ROBOTIK_TRY(p_node.checkKeys({ "type",
-                                   "kinematics",
-                                   "joints",
-                                   "radius",
-                                   "track",
-                                   "axle",
-                                   "half_length",
-                                   "half_track",
-                                   "distance",
-                                   "reversed",
-                                   "casters",
-                                   "max_speed",
-                                   "max_turn",
-                                   "max_wheel_speed" },
-                                 p_where));
     p_spec.type = ActuatorDesc::Type::MobileBase;
-    p_spec.joints = p_node.strings("joints");
-    p_spec.casters = p_node.strings("casters");
-    std::string const kinematics = p_node.text("kinematics");
-    ROBOTIK_TRY_LET(radius, size(p_where, p_node, kinematics, "radius"));
-    Result<WheelLayout> layout = failure("");
-    if (kinematics == "differential")
-    {
-        ROBOTIK_TRY_LET(track, size(p_where, p_node, kinematics, "track"));
-        ROBOTIK_TRY_LET(axle, within(p_where, p_node.number("axle", 0.0)));
-        layout = WheelLayout::differential(radius, track, Length(axle));
-    }
-    else if (kinematics == "mecanum")
-    {
-        ROBOTIK_TRY_LET(length,
-                        size(p_where, p_node, kinematics, "half_length"));
-        ROBOTIK_TRY_LET(track, size(p_where, p_node, kinematics, "half_track"));
-        layout = WheelLayout::mecanum(radius, length, track);
-    }
-    else if (kinematics == "kiwi")
-    {
-        ROBOTIK_TRY_LET(distance,
-                        size(p_where, p_node, kinematics, "distance"));
-        layout = WheelLayout::kiwi(radius, distance);
-    }
-    else
-    {
-        return fail(p_where,
-                    "kinematics must be differential, mecanum or kiwi, not '" +
-                        kinematics + "'");
-    }
-    if (!layout)
-    {
-        return fail(p_where, layout.error());
-    }
-    std::size_t const count = layout.value().countWheels();
+    std::string kinematics;
+    BaseSizes sizes;
+    std::vector<std::string> reversed;
+    LinearVelocity speed(0.0);
+    AngularVelocity turn(0.0);
+    AngularVelocity wheel_speed(0.0);
+    ROBOTIK_TRY(p_node.read(p_where,
+                            { "type",
+                              { "kinematics", kinematics },
+                              { "joints", p_spec.joints },
+                              { "radius", sizes.radius },
+                              { "track", sizes.track },
+                              { "axle", sizes.axle },
+                              { "half_length", sizes.half_length },
+                              { "half_track", sizes.half_track },
+                              { "distance", sizes.distance },
+                              { "reversed", reversed },
+                              { "casters", p_spec.casters },
+                              { "max_speed", speed },
+                              { "max_turn", turn },
+                              { "max_wheel_speed", wheel_speed } }));
+    ROBOTIK_TRY_LET(layout,
+                    within(p_where, layoutOf(kinematics, p_node, sizes)));
+    std::size_t const count = layout.countWheels();
     if (p_spec.joints.size() != count)
     {
         return fail(p_where,
@@ -347,9 +314,9 @@ static Result<void> readMobileBase(std::string const& p_where,
     std::vector<WheelLayout::Wheel> wheels;
     for (std::size_t i = 0; i < count; ++i)
     {
-        wheels.push_back(layout.value().getWheel(i));
+        wheels.push_back(layout.getWheel(i));
     }
-    for (std::string const& joint : p_node.strings("reversed"))
+    for (std::string const& joint : reversed)
     {
         auto const found = std::ranges::find(p_spec.joints, joint);
         if (found == p_spec.joints.end())
@@ -362,21 +329,15 @@ static Result<void> readMobileBase(std::string const& p_where,
         wheel.forward = -wheel.forward;
         wheel.lateral = -wheel.lateral;
     }
-    ROBOTIK_TRY_LET(wheel_layout, within(p_where, WheelLayout::create(wheels)));
-    p_spec.wheels = wheel_layout;
-    ROBOTIK_TRY_LET(speed, within(p_where, p_node.number("max_speed", 0.0)));
-    ROBOTIK_TRY_LET(turn, within(p_where, p_node.number("max_turn", 0.0)));
-    ROBOTIK_TRY_LET(wheel,
-                    within(p_where, p_node.number("max_wheel_speed", 0.0)));
-    if (speed < 0.0 || turn < 0.0 || wheel < 0.0)
+    ROBOTIK_TRY_ASSIGN(p_spec.wheels,
+                       within(p_where, WheelLayout::create(wheels)));
+    if (speed.value() < 0.0 || turn.value() < 0.0 || wheel_speed.value() < 0.0)
     {
         return fail(p_where,
                     "max_speed, max_turn and max_wheel_speed must "
                     "not be negative (0: no limit)");
     }
-    p_spec.limits = { LinearVelocity(speed),
-                      AngularVelocity(turn),
-                      AngularVelocity(wheel) };
+    p_spec.limits = { speed, turn, wheel_speed };
     return {};
 }
 
@@ -392,15 +353,13 @@ static Result<ActuatorDesc> actuator(std::string const& p_where,
     std::string const type = p_node.text("type");
     if (type == "joint_group")
     {
-        ROBOTIK_TRY(p_node.checkKeys({ "type", "joints" }, where));
         spec.type = ActuatorDesc::Type::JointGroup;
-        spec.joints = p_node.strings("joints");
+        ROBOTIK_TRY(p_node.read(where, { "type", { "joints", spec.joints } }));
     }
     else if (type == "motor")
     {
-        ROBOTIK_TRY(p_node.checkKeys({ "type", "joint" }, where));
         spec.type = ActuatorDesc::Type::Motor;
-        spec.joints = p_node.strings("joint");
+        ROBOTIK_TRY(p_node.read(where, { "type", { "joint", spec.joints } }));
         if (spec.joints.size() != 1U)
         {
             return fail(where, "a motor needs one joint");
@@ -408,17 +367,15 @@ static Result<ActuatorDesc> actuator(std::string const& p_where,
     }
     else if (type == "vacuum")
     {
-        ROBOTIK_TRY(p_node.checkKeys({ "type", "parent", "length" }, where));
         spec.type = ActuatorDesc::Type::Vacuum;
-        spec.link = p_node.text("parent");
-        double length = 0.0;
-        ROBOTIK_TRY_ASSIGN(length, within(where, p_node.number("length", 0.0)));
-        spec.length = Length(length);
+        ROBOTIK_TRY(p_node.read(
+            where,
+            { "type", { "parent", spec.link }, { "length", spec.length } }));
     }
     else if (type == "speaker")
     {
-        ROBOTIK_TRY(p_node.checkKeys({ "type" }, where));
         spec.type = ActuatorDesc::Type::Speaker;
+        ROBOTIK_TRY(p_node.read(where, { "type" }));
     }
     else if (type == "mobile_base")
     {
@@ -434,23 +391,23 @@ static Result<ActuatorDesc> actuator(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
-//! Maps the type text of an entity onto its enum.
-static Result<EntityDesc::Type> entityType(std::string const& p_where,
-                                           std::string const& p_text)
+//! Reads the devices of a robot, a tool or the cell.
+static Result<void> readDevices(std::string const& p_where,
+                                ConfigNode const& p_node,
+                                std::vector<SensorDesc>& p_sensors,
+                                std::vector<ActuatorDesc>& p_actuators)
 {
-    if (p_text == "robot")
-        return EntityDesc::Type::Robot;
-    if (p_text == "tool")
-        return EntityDesc::Type::Tool;
-    if (p_text == "body")
-        return EntityDesc::Type::Body;
-    if (p_text == "prop")
-        return EntityDesc::Type::Prop;
-    if (p_text == "actor")
-        return EntityDesc::Type::Actor;
-    return fail(p_where,
-                "type must be robot, tool, body, prop or actor, not '" +
-                    p_text + "'");
+    for (auto const& [name, node] : p_node.at("sensors").entries())
+    {
+        ROBOTIK_TRY_LET(spec, sensor(p_where, name, node));
+        p_sensors.push_back(std::move(spec));
+    }
+    for (auto const& [name, node] : p_node.at("actuators").entries())
+    {
+        ROBOTIK_TRY_LET(spec, actuator(p_where, name, node));
+        p_actuators.push_back(std::move(spec));
+    }
+    return success();
 }
 
 // -----------------------------------------------------------------------------
@@ -459,51 +416,24 @@ static Result<ActorDesc> actorOf(std::string const& p_where,
                                  ConfigNode const& p_entity)
 {
     ConfigNode const& node = p_entity.at("actor");
-    std::string const where = p_where + ", actor";
-    ROBOTIK_TRY(node.checkKeys({ "height",
-                                 "radius",
-                                 "walk_speed",
-                                 "run_speed",
-                                 "turn_rate",
-                                 "turn_radius",
-                                 "model_yaw",
-                                 "model_scale",
-                                 "fade",
-                                 "clips",
-                                 "frames" },
-                               where));
     ActorDesc spec;
-    ROBOTIK_TRY_ASSIGN(spec.height, node.quantity("height", spec.height));
-    ROBOTIK_TRY_ASSIGN(spec.radius, node.quantity("radius", spec.radius));
-    ROBOTIK_TRY_ASSIGN(spec.walk_speed,
-                       node.quantity("walk_speed", spec.walk_speed));
-    ROBOTIK_TRY_ASSIGN(spec.run_speed,
-                       node.quantity("run_speed", spec.run_speed));
-    ROBOTIK_TRY_ASSIGN(spec.turn_rate,
-                       node.quantity("turn_rate", spec.turn_rate));
-    ROBOTIK_TRY_ASSIGN(spec.turn_radius,
-                       node.quantity("turn_radius", spec.turn_radius));
-    ROBOTIK_TRY_ASSIGN(spec.model_yaw,
-                       node.quantity("model_yaw", spec.model_yaw));
-    ROBOTIK_TRY_ASSIGN(spec.model_scale,
-                       node.number("model_scale", spec.model_scale));
-    ROBOTIK_TRY_ASSIGN(spec.fade, node.quantity("fade", spec.fade));
-    for (auto const& [role, clip] : node.at("clips").entries())
-    {
-        if (!clip.isScalar())
-        {
-            return fail(where,
-                        "clips." + role +
-                            " must be the name of a clip of the model");
-        }
-        spec.clips[role] = clip.scalar();
-    }
+    ROBOTIK_TRY(node.read(p_where + ", actor",
+                          { { "height", spec.height },
+                            { "radius", spec.radius },
+                            { "walk_speed", spec.walk_speed },
+                            { "run_speed", spec.run_speed },
+                            { "turn_rate", spec.turn_rate },
+                            { "turn_radius", spec.turn_radius },
+                            { "model_yaw", spec.model_yaw },
+                            { "model_scale", spec.model_scale },
+                            { "fade", spec.fade },
+                            { "clips", spec.clips },
+                            "frames" }));
     ConfigNode const& frames = node.at("frames");
     for (auto const& [name, value] : frames.entries())
     {
-        Vector3 point;
-        ROBOTIK_TRY_ASSIGN(point, frames.vector3(name, Vector3::ZERO));
-        spec.frames[name] = point;
+        ROBOTIK_TRY_ASSIGN(spec.frames[name],
+                           frames.vector3(name, Vector3::ZERO));
     }
     if (!spec.frames.contains("head"))
     {
@@ -517,26 +447,19 @@ static Result<ActorDesc> actorOf(std::string const& p_where,
 static Result<ShapeDesc> shape(std::string const& p_where,
                                ConfigNode const& p_entity)
 {
-    ConfigNode const& node = p_entity.at("shape");
-    ROBOTIK_TRY(node.checkKeys({ "type", "size" }, p_where + ", shape"));
     ShapeDesc spec;
-    std::string const type = node.text("type");
-    if (type == "box")
+    ConfigNode const& node = p_entity.at("shape");
+    if (!node.has("type"))
     {
-        spec.type = ShapeDesc::Type::Box;
+        return fail(p_where, "shape.type must be box or container");
     }
-    else if (type == "container")
-    {
-        spec.type = ShapeDesc::Type::Container;
-    }
-    else
-    {
-        return fail(p_where,
-                    "shape.type must be box or container, not '" + type + "'");
-    }
-    ROBOTIK_TRY_ASSIGN(spec.size, node.vector3("size", spec.size));
-    Vector3 color{ 0.8, 0.8, 0.8 };
-    ROBOTIK_TRY_ASSIGN(color, p_entity.vector3("color", color));
+    ROBOTIK_TRY(node.read(p_where + ", shape",
+                          { { "type",
+                              spec.type,
+                              { { "box", ShapeDesc::Type::Box },
+                                { "container", ShapeDesc::Type::Container } } },
+                            { "size", spec.size } }));
+    ROBOTIK_TRY_LET(color, p_entity.vector3("color", Vector3(0.8, 0.8, 0.8)));
     spec.color = { static_cast<float>(color.x),
                    static_cast<float>(color.y),
                    static_cast<float>(color.z) };
@@ -584,17 +507,15 @@ static Result<void> readJointRates(EntityDesc& p_spec,
     for (auto const& [joint, node] : p_joints.entries())
     {
         std::string const where = p_where + ": joints." + joint;
-        ROBOTIK_TRY(node.checkKeys({ "acceleration", "jerk" }, where));
+        double acceleration = std::numeric_limits<double>::infinity();
+        double jerk = acceleration;
+        ROBOTIK_TRY(node.read(
+            where, { { "acceleration", acceleration }, { "jerk", jerk } }));
         auto const found = types.value().find(joint);
         if (found == types.value().end())
         {
             return fail(where, "the model has no such moving joint");
         }
-        double const none = std::numeric_limits<double>::infinity();
-        double acceleration = none;
-        double jerk = none;
-        ROBOTIK_TRY_ASSIGN(acceleration, node.number("acceleration", none));
-        ROBOTIK_TRY_ASSIGN(jerk, node.number("jerk", none));
         if (!(acceleration > 0.0) || !(jerk > 0.0))
         {
             return fail(where, "acceleration and jerk must be positive");
@@ -616,6 +537,85 @@ static Result<void> readJointRates(EntityDesc& p_spec,
 }
 
 // -----------------------------------------------------------------------------
+//! Finds the model of an entity, and prepares a URDF file once at load.
+static Result<void> readModel(EntityDesc& p_spec,
+                              std::filesystem::path const& p_directory,
+                              AssetResolver const& p_assets)
+{
+    // A file name (not a model id) stays in the package.
+    ROBOTIK_TRY_ASSIGN(p_spec.model,
+                       isModelFile(p_spec.model_ref)
+                           ? packageFile(p_directory, p_spec.model_ref)
+                           : p_assets.resolveModel(p_spec.model_ref));
+    p_spec.model_folder = p_spec.model.parent_path();
+    if (p_spec.model.extension() == ".urdf")
+    {
+        // A joint that the URDF reader of the kinematics would refuse is a
+        // load error that names the joint.
+        ROBOTIK_TRY(readJointTypes(p_spec.model));
+        // Its meshes become absolute paths, found once here: the
+        // physics, the kinematics and the view know no scheme.
+        ROBOTIK_TRY_ASSIGN(p_spec.model,
+                           p_assets.prepareModel(p_spec.model, p_directory));
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! Reads @c attach: the entity that carries this one, and where.
+static Result<Attachment> readAttachment(ConfigNode const& p_node)
+{
+    Attachment attach;
+    std::string parent;
+    ROBOTIK_TRY(p_node.read("attach",
+                            { { "parent", parent },
+                              { "frame", attach.frame },
+                              { "transform", attach.transform } }));
+    std::tie(attach.parent, attach.parent_frame) = splitFrame(parent);
+    if (attach.parent.empty())
+    {
+        return failure("attach.parent must name an entity (entity.frame)");
+    }
+    return attach;
+}
+
+// -----------------------------------------------------------------------------
+//! Reads @c home: the rest value of each joint. The file gives plain
+//! numbers. The robot model identifies which numbers are angles in radians and
+//! which are lengths in metres.
+static Result<void> readHome(EntityDesc& p_spec, ConfigNode const& p_home)
+{
+    if (p_home.entries().empty())
+    {
+        return success();
+    }
+    ROBOTIK_TRY_LET(types, within("home", readJointTypes(p_spec.model)));
+    for (auto const& [joint, value] : p_home.entries())
+    {
+        std::optional<double> const position = value.asNumber();
+        if (!position)
+        {
+            return failure("home." + joint + " is not a number");
+        }
+        auto const found = types.find(joint);
+        if (found == types.end())
+        {
+            return failure("home." + joint +
+                           ": the model has no such moving joint");
+        }
+        if (found->second == JointType::Prismatic)
+        {
+            p_spec.home.lengths[joint] = Length(*position);
+        }
+        else
+        {
+            p_spec.home.angles[joint] = Radians(*position);
+        }
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
 //! Reads the fields of one entity; errors name the entity.
 static Result<void> readEntity(EntityDesc& p_spec,
                                std::string const& p_where,
@@ -625,68 +625,52 @@ static Result<void> readEntity(EntityDesc& p_spec,
 {
     EntityDesc& spec = p_spec;
     std::string const& where = p_where;
-    ROBOTIK_TRY(p_node.checkKeys({ "id",
-                                   "type",
-                                   "kind",
-                                   "model",
-                                   "shape",
-                                   "color",
-                                   "pose",
-                                   "attach",
-                                   "physics",
-                                   "mass",
-                                   "friction",
-                                   "randomize",
-                                   "home",
-                                   "joints",
-                                   "sensors",
-                                   "actuators",
-                                   "touches",
-                                   "words",
-                                   "actor" },
-                                 where));
-    ROBOTIK_TRY_ASSIGN(spec.type, entityType(where, p_node.text("type")));
-    spec.kind = lowerCase(p_node.text("kind"));
-    spec.words = p_node.strings("words");
-    spec.model_ref = p_node.text("model");
+    using Type = EntityDesc::Type;
+    using Physics = EntityDesc::Physics;
+    if (!p_node.has("type"))
+    {
+        return fail(where, "type must be robot, tool, body, prop or actor");
+    }
+    ROBOTIK_TRY(p_node.read(where,
+                            { "id",
+                              { "type",
+                                spec.type,
+                                { { "robot", Type::Robot },
+                                  { "tool", Type::Tool },
+                                  { "body", Type::Body },
+                                  { "prop", Type::Prop },
+                                  { "actor", Type::Actor } } },
+                              { "kind", spec.kind },
+                              { "model", spec.model_ref },
+                              "shape",
+                              "color",
+                              { "pose", spec.pose },
+                              { "attach", spec.attach, readAttachment },
+                              { "physics",
+                                spec.physics,
+                                { { "none", Physics::None },
+                                  { "fixed", Physics::Fixed },
+                                  { "free", Physics::Free } } },
+                              { "mass", spec.mass },
+                              { "friction", spec.friction },
+                              "randomize",
+                              "home",
+                              "joints",
+                              "sensors",
+                              "actuators",
+                              { "touches", spec.touches },
+                              { "words", spec.words },
+                              "actor" }));
+    spec.kind = lowerCase(spec.kind);
     if (!spec.model_ref.empty())
     {
-        // A file name (not a model id) stays in the package.
-        if (isModelFile(spec.model_ref))
-        {
-            ROBOTIK_TRY_ASSIGN(spec.model,
-                               packageFile(p_directory, spec.model_ref));
-        }
-        else
-        {
-            ROBOTIK_TRY_ASSIGN(spec.model,
-                               p_assets.resolveModel(spec.model_ref));
-        }
-        spec.model_folder = spec.model.parent_path();
-        // Read a URDF file once at load: a joint that the URDF reader of the
-        // kinematics would refuse is a load error that names the joint.
-        if (spec.model.extension() == ".urdf")
-        {
-            auto const types = readJointTypes(spec.model);
-            if (!types)
-            {
-                return fail(where, types.error());
-            }
-            // Its meshes become absolute paths, found once here: the
-            // physics, the kinematics and the view know no scheme.
-            auto prepared = p_assets.prepareModel(spec.model, p_directory);
-            if (!prepared)
-            {
-                return fail(where, prepared.error());
-            }
-            spec.model = prepared.take();
-        }
+        ROBOTIK_TRY(readModel(spec, p_directory, p_assets));
     }
     if (p_node.has("shape"))
     {
         ROBOTIK_TRY_ASSIGN(spec.shape, shape(where, p_node));
     }
-    if (spec.type == EntityDesc::Type::Actor)
+    if (spec.type == Type::Actor)
     {
         // A glTF model, a box, both (the box stands in when no view draws
         // it), or neither: a point that only the story moves.
@@ -701,97 +685,14 @@ static Result<void> readEntity(EntityDesc& p_spec,
     {
         return fail(where, "give either a model or a shape");
     }
-    ROBOTIK_TRY_ASSIGN(spec.pose, p_node.pose("pose"));
-    if (p_node.has("attach"))
-    {
-        ConfigNode const& node = p_node.at("attach");
-        ROBOTIK_TRY(
-            node.checkKeys({ "parent", "frame", "transform" }, "attach"));
-        Attachment attach;
-        std::tie(attach.parent, attach.parent_frame) =
-            splitFrame(node.text("parent"));
-        attach.frame = node.text("frame");
-        ROBOTIK_TRY_ASSIGN(attach.transform, node.pose("transform"));
-        if (attach.parent.empty())
-        {
-            return fail(where,
-                        "attach.parent must name an entity (entity.frame)");
-        }
-        spec.attach = std::move(attach);
-    }
-    std::string const physics = p_node.text("physics");
-    if (physics == "free")
-    {
-        spec.physics = EntityDesc::Physics::Free;
-    }
-    else if (physics == "fixed")
-    {
-        spec.physics = EntityDesc::Physics::Fixed;
-    }
-    else if (!physics.empty() && physics != "none")
-    {
-        return fail(where, "physics must be none, fixed or free");
-    }
-    ROBOTIK_TRY_ASSIGN(spec.mass, p_node.quantity("mass", spec.mass));
-    ROBOTIK_TRY_ASSIGN(spec.friction, p_node.number("friction", spec.friction));
-    ConfigNode const& randomize = p_node.at("randomize");
-    ROBOTIK_TRY(randomize.checkKeys({ "x", "y", "z" }, "randomize"));
-    for (std::size_t axis = 0; axis < 3U; ++axis)
-    {
-        static constexpr std::array<char const*, 3> AXES = { "x", "y", "z" };
-        ROBOTIK_TRY_ASSIGN(spec.randomize[axis], randomize.range(AXES[axis]));
-    }
-
-    ConfigNode const& home = p_node.at("home");
-    if (!home.entries().empty())
-    {
-        // The file gives plain numbers. The robot model identifies which
-        // numbers are angles in radians and which are lengths in metres.
-        auto types = readJointTypes(spec.model);
-        if (!types)
-        {
-            return fail(where, "home: " + types.error());
-        }
-        for (auto const& [joint, value] : home.entries())
-        {
-            std::optional<double> const position = value.asNumber();
-            if (!position)
-            {
-                return fail(where, "home." + joint + " is not a number");
-            }
-            auto const found = types.value().find(joint);
-            if (found == types.value().end())
-            {
-                return fail(where,
-                            "home." + joint +
-                                ": the model has no such "
-                                "moving joint");
-            }
-            if (found->second == JointType::Prismatic)
-            {
-                spec.home.lengths[joint] = Length(*position);
-            }
-            else
-            {
-                spec.home.angles[joint] = Radians(*position);
-            }
-        }
-    }
+    ROBOTIK_TRY(p_node.at("randomize")
+                    .read("randomize",
+                          { { "x", spec.randomize[0] },
+                            { "y", spec.randomize[1] },
+                            { "z", spec.randomize[2] } }));
+    ROBOTIK_TRY(readHome(spec, p_node.at("home")));
     ROBOTIK_TRY(readJointRates(spec, where, p_node.at("joints")));
-    for (auto const& [name, node] : p_node.at("sensors").entries())
-    {
-        SensorDesc sensor_spec;
-        ROBOTIK_TRY_ASSIGN(sensor_spec, sensor(where, name, node));
-        spec.sensors.push_back(std::move(sensor_spec));
-    }
-    for (auto const& [name, node] : p_node.at("actuators").entries())
-    {
-        ActuatorDesc actuator_spec;
-        ROBOTIK_TRY_ASSIGN(actuator_spec, actuator(where, name, node));
-        spec.actuators.push_back(std::move(actuator_spec));
-    }
-    spec.touches = p_node.strings("touches");
-    return success();
+    return readDevices(where, p_node, spec.sensors, spec.actuators);
 }
 
 // -----------------------------------------------------------------------------
@@ -864,8 +765,7 @@ static Result<ConfigNode> expandRobot(std::filesystem::path const& p_file,
                                       std::vector<std::string>& p_chain)
 {
     std::string const file_name = p_file.filename().string();
-    ConfigNode loaded;
-    ROBOTIK_TRY_ASSIGN(loaded, within(file_name, ConfigNode::load(p_file)));
+    ROBOTIK_TRY_LET(loaded, within(file_name, ConfigNode::load(p_file)));
     ConfigNode const& robots = loaded.at("robots");
     if (!robots.isMap())
     {
@@ -892,10 +792,15 @@ static Result<ConfigNode> expandRobot(std::filesystem::path const& p_file,
     {
         return fail(where, "its 'use:' comes back to itself");
     }
-    ROBOTIK_TRY(robot.checkKeys(
-        { "use", "model", "home", "joints", "sensors", "actuators" }, where));
-    std::string const use = robot.text("use");
-    std::string const model = robot.text("model");
+    std::string use;
+    std::string model;
+    ROBOTIK_TRY(robot.read(where,
+                           { { "use", use },
+                             { "model", model },
+                             "home",
+                             "joints",
+                             "sensors",
+                             "actuators" }));
     if (use.empty() == model.empty())
     {
         return fail(where, "give either a model or a robot to 'use:'");
@@ -921,8 +826,7 @@ static Result<ConfigNode> expandRobot(std::filesystem::path const& p_file,
     }
     else
     {
-        std::filesystem::path file;
-        ROBOTIK_TRY_ASSIGN(file, within(where, p_assets.resolveRobot(use)));
+        ROBOTIK_TRY_LET(file, within(where, p_assets.resolveRobot(use)));
         ROBOTIK_TRY_ASSIGN(base,
                            expandRobot(file,
                                        use.substr(use.rfind('.') + 1U),
@@ -960,22 +864,14 @@ withRobotFile(std::string const& p_where,
     }
     bool const path = reference.find('/') != std::string::npos ||
                       fileRole(reference) == FileRole::Robot;
-    std::filesystem::path file;
-    std::string name;
-    if (path)
-    {
-        ROBOTIK_TRY_ASSIGN(
-            file, within(p_where, packageFile(p_directory, reference)));
-    }
-    else
-    {
-        ROBOTIK_TRY_ASSIGN(file,
-                           within(p_where, p_assets.resolveRobot(reference)));
-        name = reference.substr(reference.rfind('.') + 1U);
-    }
+    ROBOTIK_TRY_LET(file,
+                    within(p_where,
+                           path ? packageFile(p_directory, reference)
+                                : p_assets.resolveRobot(reference)));
+    std::string const name =
+        path ? std::string() : reference.substr(reference.rfind('.') + 1U);
     std::vector<std::string> chain;
-    ConfigNode robot;
-    ROBOTIK_TRY_ASSIGN(
+    ROBOTIK_TRY_LET(
         robot,
         within(p_where, expandRobot(file, name, !path, p_assets, chain)));
     ConfigNode merged = overlay(robot, without(p_node, "use"));
@@ -1000,9 +896,7 @@ static Result<EntityDesc> entity(std::string const& p_world,
         return fail(p_world, "every entity needs an id without '.'");
     }
     std::string const where = p_world + ", entity '" + spec.id + "'";
-    ConfigNode node;
-    ROBOTIK_TRY_ASSIGN(node,
-                       withRobotFile(where, p_node, p_directory, p_assets));
+    ROBOTIK_TRY_LET(node, withRobotFile(where, p_node, p_directory, p_assets));
     ROBOTIK_TRY(
         within(where, readEntity(spec, where, node, p_directory, p_assets)));
 
@@ -1027,50 +921,35 @@ Result<CellDesc> readWorld(ConfigNode const& p_world,
     {
         return fail("world", "an id is required");
     }
-    ROBOTIK_TRY(
-        p_world.checkKeys({ "id", "floor", "cell", "entities" }, where));
+    ROBOTIK_TRY(p_world.read(where, { "id", "floor", "cell", "entities" }));
     ConfigNode const& floor = p_world.at("floor");
     if (floor.isMap())
     {
-        ROBOTIK_TRY(floor.checkKeys({ "friction" }, where + ", floor"));
         world.floor = true;
-        ROBOTIK_TRY_ASSIGN(world.floor_friction, floor.number("friction", 1.0));
+        ROBOTIK_TRY(floor.read(where + ", floor",
+                               { { "friction", world.floor_friction } }));
     }
-    else if (!floor.isNull())
+    else
     {
         ROBOTIK_TRY_ASSIGN(world.floor,
-                           within(where, p_world.flag("floor", false)));
+                           within(where, p_world.flag("floor", world.floor)));
     }
     // The devices fixed to the cell: a camera above the table.
-    if (ConfigNode const& cell = p_world.at("cell"); !cell.isNull())
-    {
-        std::string const at = where + ", cell";
-        ROBOTIK_TRY(cell.checkKeys({ "sensors", "actuators" }, at));
-        for (auto const& [name, node] : cell.at("sensors").entries())
-        {
-            SensorDesc spec;
-            ROBOTIK_TRY_ASSIGN(spec, sensor(at, name, node));
-            world.sensors.push_back(std::move(spec));
-        }
-        for (auto const& [name, node] : cell.at("actuators").entries())
-        {
-            ActuatorDesc spec;
-            ROBOTIK_TRY_ASSIGN(spec, actuator(at, name, node));
-            world.actuators.push_back(std::move(spec));
-        }
-    }
+    ConfigNode const& cell = p_world.at("cell");
+    ROBOTIK_TRY(cell.read(where + ", cell", { "sensors", "actuators" }));
+    ROBOTIK_TRY(
+        readDevices(where + ", cell", cell, world.sensors, world.actuators));
     // No entities: a cell of devices only (validate asks for one of them).
     ConfigNode const& entities = p_world.at("entities");
     if (!entities.isNull() && !entities.isSequence())
     {
         return fail(where, "entities must be a list");
     }
-    for (ConfigNode const& node : entities.items())
-    {
-        EntityDesc spec;
-        ROBOTIK_TRY_ASSIGN(spec, entity(where, node, p_directory, p_assets));
-        world.entities.push_back(std::move(spec));
-    }
+    ROBOTIK_TRY_ASSIGN(
+        world.entities,
+        readEach(entities,
+                 [&](ConfigNode const& p_node)
+                 { return entity(where, p_node, p_directory, p_assets); }));
     // The rules shared with a description written in C++.
     ROBOTIK_TRY(validate(world));
     return world;
@@ -1080,15 +959,9 @@ Result<CellDesc> readWorld(ConfigNode const& p_world,
 Result<CellDesc> loadWorld(std::filesystem::path const& p_path,
                            AssetResolver const& p_assets)
 {
-    ConfigNode file;
-    ROBOTIK_TRY_ASSIGN(file, ConfigNode::load(p_path));
-    if (!file.has("world"))
-    {
-        return failure(p_path.string() + ": no 'world:' section");
-    }
-    std::filesystem::path root;
-    ROBOTIK_TRY_ASSIGN(root, packageRoot(p_path));
-    return readWorld(file.at("world"), root, p_assets);
+    ROBOTIK_TRY_LET(world, ConfigNode::loadSection(p_path, "world"));
+    ROBOTIK_TRY_LET(root, packageRoot(p_path));
+    return readWorld(world, root, p_assets);
 }
 
 } // namespace robotik

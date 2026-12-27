@@ -1065,7 +1065,7 @@ world:
     source.package = ".";
     auto read = robotik::readScenario(source, testAssets());
     ASSERT_FALSE(read);
-    EXPECT_NE(read.error().find("hearing.fidelity must be text or meaning"),
+    EXPECT_NE(read.error().find("hearing: fidelity must be text or meaning"),
               std::string::npos)
         << read.error();
     source.scenario = robotik::ConfigNode::parse(R"(
@@ -1080,7 +1080,7 @@ scenario:
                           .take();
     read = robotik::readScenario(source, testAssets());
     ASSERT_FALSE(read);
-    EXPECT_NE(read.error().find("tells: the value of 'name' must be a text"),
+    EXPECT_NE(read.error().find("tells.name must be a text"),
               std::string::npos)
         << read.error();
 }
@@ -1125,7 +1125,7 @@ TEST(Story, AFollowerWalksBesideItsTarget)
     events: [ { id: a, actor: child, actions: [ { follow: { target: visitor, beside: up } } ] } ]
 )");
     ASSERT_FALSE(bad);
-    EXPECT_NE(bad.error().find("beside is left or right"), std::string::npos)
+    EXPECT_NE(bad.error().find("beside must be left or right"), std::string::npos)
         << bad.error();
 }
 
@@ -1657,7 +1657,7 @@ TEST(Story, PlaysOnAWorldWithoutMission)
         story.step(world, dt);
     }
     // Before its start condition, the visitor waits at the door.
-    EXPECT_EQ(story.requireStarts("arrive"), 0U);
+    EXPECT_EQ(story.requireEvent("arrive").starts, 0U);
     EXPECT_DOUBLE_EQ(world.requirePose("visitor").position.x, 6.0);
 
     while (world.time < robotik::Seconds(10.0))
@@ -1668,7 +1668,7 @@ TEST(Story, PlaysOnAWorldWithoutMission)
     robotik::Vector3 const at = world.requirePose("visitor").position;
     EXPECT_NEAR(at.x, 1.6, 0.11);
     EXPECT_NEAR(at.y, 0.0, 0.11);
-    EXPECT_EQ(story.requireCompletions("arrive"), 1U);
+    EXPECT_EQ(story.requireEvent("arrive").completions, 1U);
     EXPECT_TRUE(story.said("visitor", "hello"));
     EXPECT_EQ(world.speeches,
               std::vector<std::string>{ "visitor: Hello, I have a meeting." });
@@ -1720,7 +1720,7 @@ TEST(Story, APlaceFollowsItsEntity)
         world.time += dt;
         story.step(world, dt);
     }
-    EXPECT_EQ(story.requireCompletions("come"), 1U);
+    EXPECT_EQ(story.requireEvent("come").completions, 1U);
     robotik::Vector3 const at = world.requirePose("visitor").position;
     EXPECT_NEAR(at.x, 2.0, 0.11);
     EXPECT_NEAR(at.y, 3.0, 0.11);

@@ -181,10 +181,7 @@ Result<Image> Mosaic::takePicture(Seconds p_now,
                                   std::uint32_t p_width,
                                   std::uint32_t p_height)
 {
-    if (auto sized = m_picture.resize(p_width, p_height); !sized)
-    {
-        return failure(sized.error());
-    }
+    ROBOTIK_TRY(m_picture.resize(p_width, p_height));
     compages::world::ViewFrame frame;
     frame.width = p_width;
     frame.height = p_height;
@@ -198,12 +195,8 @@ Result<Image> Mosaic::takePicture(Seconds p_now,
     {
         return failure(compages::gpu::takeFrameError());
     }
-    auto pixels = m_picture.readColor();
-    if (!pixels)
-    {
-        return failure(pixels.error());
-    }
-    return pictureOf(pixels.value(), p_width, p_height);
+    ROBOTIK_TRY_LET(pixels, m_picture.readColor());
+    return pictureOf(pixels, p_width, p_height);
 }
 
 } // namespace robotik

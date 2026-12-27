@@ -7,12 +7,13 @@
 
 #include "RobotIK/Simulation/Story/StoryQueries.hpp"
 
+#include "RobotIK/Common/Text.hpp"
 #include "RobotIK/Simulation/Cell/CellDesc.hpp"
 #include "RobotIK/Simulation/Story/Story.hpp"
 
 #include <algorithm>
-#include <charconv>
 #include <cmath>
+#include <numbers>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -29,172 +30,137 @@ storyQueries(StorySpec const& p_spec,
              std::function<Pose(std::string_view)> p_pose)
 {
     std::vector<ConditionQuery> queries;
-    using Arguments = std::vector<std::string>;
-    auto boolean = [](bool p_value) { return p_value ? 1.0 : 0.0; };
     StorySpec const* story = &p_spec;
     CellDesc const* desc = &p_desc;
     // The arguments are checked on the description: the conditions of the
     // story itself are compiled before the story exists, and read 0 then.
-    auto event = [story](std::string const& p_id)
+    auto const add = [&queries, p_story](char const* p_name,
+                                         std::size_t p_count,
+                                         auto p_check,
+                                         auto p_answer)
     {
-        if (std::ranges::none_of(story->events,
-                                 [&](StoryEvent const& p_event) noexcept
-                                 { return p_event.id == p_id; }))
-        {
-            throw std::invalid_argument("the story has no event '" + p_id +
-                                        "'");
-        }
+        queries.push_back(makeQuery(
+            p_name,
+            p_count,
+            [p_story, p_check, p_answer](QueryArgs const& p_args)
+            {
+                p_check(p_args[0]);
+                Story const* const played = p_story();
+                return played != nullptr
+                           ? static_cast<double>(p_answer(*played, p_args))
+                           : 0.0;
+            }));
     };
-    auto actor = [desc](std::string const& p_id)
+
+    // --- Events -------------------------------------------------------------
+    auto const event = [&add, story](char const* p_name, auto p_answer)
     {
-        EntityDesc const* spec = findEntity(*desc, p_id);
-        if (spec == nullptr || spec->type != EntityDesc::Type::Actor)
-        {
-            throw std::invalid_argument("'" + p_id +
-                                        "' is no actor of the world");
-        }
-    };
-    auto eventQuery = [p_story, event](char const* p_name, auto p_answer)
-    {
-        return ConditionQuery{
+        add(
             p_name,
             1U,
-            1U,
-            [p_story, event, p_answer](
-                Arguments const& p_args) -> std::optional<double>
+            [story](std::string const& p_id)
             {
-                event(p_args[0]);
-                Story const* const played = p_story();
-                return played != nullptr ? p_answer(*played, p_args[0]) : 0.0;
-            }
-        };
+                if (std::ranges::find(story->events, p_id, &StoryEvent::id) ==
+                    story->events.end())
+                {
+                    throw std::invalid_argument("the story has no event '" +
+                                                p_id + "'");
+                }
+            },
+            [p_answer](Story const& p_played, QueryArgs const& p_args)
+            { return p_answer(p_played.requireEvent(p_args[0])); });
     };
-    queries.push_back(
-        eventQuery("event_started",
-                   [boolean](Story const& p_played, std::string const& p_id)
-                   { return boolean(p_played.requireStarts(p_id) > 0U); }));
-    queries.push_back(
-        eventQuery("event_running",
-                   [boolean](Story const& p_played, std::string const& p_id)
-                   {
-                       EventPhase const phase = p_played.requirePhase(p_id);
-                       return boolean(phase == EventPhase::Running ||
-                                      phase == EventPhase::Delaying);
-                   }));
-    queries.push_back(eventQuery(
-        "event_done",
-        [boolean](Story const& p_played, std::string const& p_id)
-        { return boolean(p_played.requireCompletions(p_id) > 0U); }));
-    queries.push_back(
-        eventQuery("event_failed",
-                   [boolean](Story const& p_played, std::string const& p_id)
-                   { return boolean(p_played.requireFailures(p_id) > 0U); }));
-    queries.push_back(eventQuery(
-        "event_cancelled",
-        [boolean](Story const& p_played, std::string const& p_id)
-        { return boolean(p_played.requireCancellations(p_id) > 0U); }));
-    queries.push_back(eventQuery(
-        "event_count",
-        [](Story const& p_played, std::string const& p_id)
-        { return static_cast<double>(p_played.requireCompletions(p_id)); }));
-    queries.push_back(
-        { "story_var",
-          1U,
-          1U,
-          [p_story, story](Arguments const& p_args) -> std::optional<double>
+    using Event = Story::EventView;
+    event("event_started", [](Event const& e) { return e.starts > 0U; });
+    event("event_running",
+          [](Event const& e)
           {
-              auto const found = story->variables.find(p_args[0]);
-              if (found == story->variables.end())
-              {
-                  throw std::invalid_argument("the story has no variable '" +
-                                              p_args[0] + "'");
-              }
-              Story const* const played = p_story();
-              return played != nullptr ? played->requireVariable(p_args[0])
-                                       : found->second;
-          } });
-    queries.push_back({ "said",
-                        2U,
-                        2U,
-                        [p_story, p_pose, boolean](
-                            Arguments const& p_args) -> std::optional<double>
-                        {
-                            // The person of dialog.user has no body.
-                            if (p_args[0] != USER_SPEAKER)
-                            {
-                                static_cast<void>(p_pose(p_args[0]));
-                            }
-                            Story const* const played = p_story();
-                            return boolean(played != nullptr &&
-                                           played->said(p_args[0], p_args[1]));
-                        } });
+              return e.phase == EventPhase::Running ||
+                     e.phase == EventPhase::Delaying;
+          });
+    event("event_done", [](Event const& e) { return e.completions > 0U; });
+    event("event_failed", [](Event const& e) { return e.failures > 0U; });
+    event("event_cancelled",
+          [](Event const& e) { return e.cancellations > 0U; });
+    event("event_count", [](Event const& e) { return e.completions; });
+
+    // --- Variables and sentences --------------------------------------------
+    queries.push_back(makeQuery(
+        "story_var",
+        1U,
+        [p_story, story](QueryArgs const& p_args)
+        {
+            auto const found = story->variables.find(p_args[0]);
+            if (found == story->variables.end())
+            {
+                throw std::invalid_argument("the story has no variable '" +
+                                            p_args[0] + "'");
+            }
+            Story const* const played = p_story();
+            return played != nullptr ? played->requireVariable(p_args[0])
+                                     : found->second;
+        }));
+    auto const body = [p_pose](std::string const& p_id)
+    { static_cast<void>(p_pose(p_id)); };
+    add(
+        "said",
+        2U,
+        [body](std::string const& p_id)
+        {
+            // The person of dialog.user has no body.
+            if (p_id != USER_SPEAKER)
+            {
+                body(p_id);
+            }
+        },
+        [](Story const& p_played, QueryArgs const& p_args)
+        { return p_played.said(p_args[0], p_args[1]); });
     // What a sentence tells or asks: (told woman name), (asked robot host).
-    auto slotQuery =
-        [p_story, p_pose, boolean](char const* p_name, auto p_answer)
+    add("told",
+        2U,
+        body,
+        [](Story const& p_played, QueryArgs const& p_args)
+        { return p_played.told(p_args[0], p_args[1]); });
+    add("asked",
+        2U,
+        body,
+        [](Story const& p_played, QueryArgs const& p_args)
+        { return p_played.asked(p_args[0], p_args[1]); });
+
+    // --- Actors -------------------------------------------------------------
+    auto const actor =
+        [&add, desc](char const* p_name, std::size_t p_count, auto p_answer)
     {
-        return ConditionQuery{
+        add(
             p_name,
-            2U,
-            2U,
-            [p_story, p_pose, boolean, p_answer](
-                Arguments const& p_args) -> std::optional<double>
+            p_count,
+            [desc](std::string const& p_id)
             {
-                static_cast<void>(p_pose(p_args[0]));
-                Story const* const played = p_story();
-                return boolean(played != nullptr &&
-                               p_answer(*played, p_args[0], p_args[1]));
-            }
-        };
+                EntityDesc const* spec = findEntity(*desc, p_id);
+                if (spec == nullptr || spec->type != EntityDesc::Type::Actor)
+                {
+                    throw std::invalid_argument("'" + p_id +
+                                                "' is no actor of the world");
+                }
+            },
+            [p_answer](Story const& p_played, QueryArgs const& p_args)
+            { return p_answer(p_played.requireActor(p_args[0]), p_args); });
     };
-    queries.push_back(slotQuery("told",
-                                [](Story const& p_played,
-                                   std::string const& p_who,
-                                   std::string const& p_slot)
-                                { return p_played.told(p_who, p_slot); }));
-    queries.push_back(slotQuery("asked",
-                                [](Story const& p_played,
-                                   std::string const& p_who,
-                                   std::string const& p_slot)
-                                { return p_played.asked(p_who, p_slot); }));
-    auto actorQuery = [p_story, actor](char const* p_name, auto p_answer)
-    {
-        return ConditionQuery{
-            p_name,
-            1U,
-            1U,
-            [p_story, actor, p_answer](
-                Arguments const& p_args) -> std::optional<double>
-            {
-                actor(p_args[0]);
-                Story const* const played = p_story();
-                return played != nullptr ? p_answer(*played, p_args[0]) : 0.0;
-            }
-        };
-    };
-    queries.push_back(
-        actorQuery("speaking",
-                   [boolean](Story const& p_played, std::string const& p_id)
-                   { return boolean(p_played.requireSpeaking(p_id)); }));
-    queries.push_back(
-        actorQuery("shown",
-                   [boolean](Story const& p_played, std::string const& p_id)
-                   { return boolean(p_played.requireShown(p_id)); }));
-    queries.push_back(
-        actorQuery("actor_speed",
-                   [](Story const& p_played, std::string const& p_id)
-                   { return p_played.requireSpeed(p_id).value(); }));
-    queries.push_back(
-        { "expression",
+    using Actor = Story::ActorView;
+    actor("speaking",
+          1U,
+          [](Actor const& a, QueryArgs const&) { return a.speaking; });
+    actor(
+        "shown", 1U, [](Actor const& a, QueryArgs const&) { return a.shown; });
+    actor("actor_speed",
+          1U,
+          [](Actor const& a, QueryArgs const&) { return a.speed.value(); });
+    actor("expression",
           2U,
-          2U,
-          [p_story, actor](Arguments const& p_args) -> std::optional<double>
-          {
-              actor(p_args[0]);
-              Story const* const played = p_story();
-              return played != nullptr
-                         ? played->expression(p_args[0], p_args[1])
-                         : 0.0;
-          } });
+          [](Actor const& a, QueryArgs const& p_args)
+          { return a.expression == p_args[1] ? a.expression_weight : 0.0; });
+
+    // --- Places -------------------------------------------------------------
     // Where a target of the story is: a place, an entity, entity.frame.
     auto point = [p_pose, story](std::string const& p_target)
     {
@@ -207,44 +173,39 @@ storyQueries(StorySpec const& p_spec,
         }
         return p_pose(p_target).position;
     };
-    queries.push_back(
-        { "at",
-          2U,
-          3U,
-          [p_pose, point, boolean](
-              Arguments const& p_args) -> std::optional<double>
-          {
-              Vector3 const a = p_pose(p_args[0]).position;
-              Vector3 const b = point(p_args[1]);
-              double tolerance = 0.5;
-              if (p_args.size() == 3U)
-              {
-                  // The whole word must be a number: "0.5m" is refused.
-                  std::string const& word = p_args[2];
-                  char const* const end = word.data() + word.size();
-                  auto const [last, error] =
-                      std::from_chars(word.data(), end, tolerance);
-                  if (error != std::errc{} || last != end)
-                  {
-                      throw std::invalid_argument("(at a b tolerance): '" +
-                                                  word + "' is no number");
-                  }
-              }
-              return boolean(std::hypot(b.x - a.x, b.y - a.y) <= tolerance);
-          } });
-    queries.push_back(
-        { "heading_error",
-          2U,
-          2U,
-          [p_pose, point](Arguments const& p_args) -> std::optional<double>
-          {
-              Pose const a = p_pose(p_args[0]);
-              Vector3 const b = point(p_args[1]);
-              double const toward =
-                  std::atan2(b.y - a.position.y, b.x - a.position.x);
-              return std::abs(std::remainder(toward - yaw(a.rotation).value(),
-                                             2.0 * 3.14159265358979323846));
-          } });
+    queries.push_back(makeQuery(
+        "at",
+        2U,
+        [p_pose, point](QueryArgs const& p_args)
+        {
+            Vector3 const a = p_pose(p_args[0]).position;
+            Vector3 const b = point(p_args[1]);
+            double tolerance = 0.5;
+            if (p_args.size() == 3U)
+            {
+                std::optional<double> const number = toNumber(p_args[2]);
+                if (!number)
+                {
+                    throw std::invalid_argument("(at a b tolerance): '" +
+                                                p_args[2] + "' is no number");
+                }
+                tolerance = *number;
+            }
+            return std::hypot(b.x - a.x, b.y - a.y) <= tolerance;
+        }));
+    queries.back().max_args = 3U;
+    queries.push_back(makeQuery(
+        "heading_error",
+        2U,
+        [p_pose, point](QueryArgs const& p_args)
+        {
+            Pose const a = p_pose(p_args[0]);
+            Vector3 const b = point(p_args[1]);
+            double const toward =
+                std::atan2(b.y - a.position.y, b.x - a.position.x);
+            return std::abs(std::remainder(toward - yaw(a.rotation).value(),
+                                           2.0 * std::numbers::pi));
+        }));
     return queries;
 }
 

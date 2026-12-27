@@ -157,7 +157,8 @@ private:
     // -------------------------------------------------------------------------
     //! Checks the trajectory, finds the joints and the link once.
     // -------------------------------------------------------------------------
-    bool prepare(Robot const& p_robot, Trajectory p_trajectory);
+    [[nodiscard]] Result<void> prepare(Robot const& p_robot,
+                                       Trajectory p_trajectory);
 
     // -------------------------------------------------------------------------
     //! Plans the move to waypoint @p p_index from the joints @p p_from (every
@@ -169,9 +170,10 @@ private:
 
     // -------------------------------------------------------------------------
     //! Plans the moves to the waypoints of @p p_order, then starts the first;
-    //! false, with the error, when one cannot be planned.
+    //! an error when one cannot be planned.
     // -------------------------------------------------------------------------
-    bool planMoves(Robot const& p_robot, std::vector<std::size_t> p_order);
+    [[nodiscard]] Result<void> planMoves(Robot const& p_robot,
+                                         std::vector<std::size_t> p_order);
 
     // -------------------------------------------------------------------------
     //! Joint targets now (where the commanded joints are going).
@@ -187,9 +189,10 @@ private:
                std::vector<double>& p_result) const;
 
     // -------------------------------------------------------------------------
-    //! Ends the replay with an error.
+    //! The replay runs when it is ready; it keeps the error otherwise.
+    //! @return True when it runs.
     // -------------------------------------------------------------------------
-    void fail(std::string p_error);
+    bool start(Result<void> const& p_ready);
 
 private:
 

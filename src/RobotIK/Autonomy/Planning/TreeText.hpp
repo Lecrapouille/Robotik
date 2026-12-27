@@ -24,6 +24,7 @@
 
 #include "BlackThorn/BlackThorn.hpp"
 
+#include "RobotIK/Common/Text.hpp"
 #include <functional>
 #include <memory>
 #include <string>
@@ -126,7 +127,7 @@ public:
         }
         for (auto const& [key, value] : p_parameters)
         {
-            line("      " + key + ": " + quoted(value));
+            line("      " + key + ": " + jsonText(value));
         }
     }
 
@@ -137,18 +138,6 @@ public:
     }
 
 private:
-
-    // -------------------------------------------------------------------------
-    static std::string quoted(std::string const& p_text)
-    {
-        std::string result = "\"";
-        for (char const c : p_text)
-        {
-            result += c == '"' || c == '\\' ? "\\" : "";
-            result += c;
-        }
-        return result + "\"";
-    }
 
     // -------------------------------------------------------------------------
     void line(std::string const& p_text)
@@ -162,7 +151,7 @@ private:
         line((m_item ? "- " : "  ") + p_type + ":");
         if (!p_name.empty())
         {
-            line("    name: " + quoted(p_name));
+            line("    name: " + jsonText(p_name));
         }
     }
 

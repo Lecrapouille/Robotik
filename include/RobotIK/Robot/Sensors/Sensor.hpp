@@ -23,8 +23,9 @@
 
 #pragma once
 
-#include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Common/Math.hpp"
+#include "RobotIK/Common/Random.hpp"
+#include "RobotIK/Common/Result.hpp"
 
 #include <cstdint>
 #include <string>
@@ -123,6 +124,13 @@ public:
     {
         // Nothing to do by default.
     }
+
+    // -------------------------------------------------------------------------
+    //! Restarts the noise generator (a new run): the same seed gives the
+    //! same noise. Does nothing by default: a sensor without noise.
+    //! @param p_seed Seed of the noise.
+    // -------------------------------------------------------------------------
+    virtual void setSeed(Seed /*p_seed*/) {}
 
     // -------------------------------------------------------------------------
     //! Forgets the samples taken (a new run): the next update samples at

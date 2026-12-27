@@ -323,26 +323,7 @@ std::optional<double>
 Mission::requireQuery(std::string_view p_name,
                       std::vector<std::string> const& p_args) const
 {
-    for (ConditionQuery const& query : m_queries)
-    {
-        if (query.name != p_name)
-        {
-            continue;
-        }
-        if (p_args.size() < query.min_args || p_args.size() > query.max_args)
-        {
-            throw std::invalid_argument(
-                "(" + query.name + " ...) takes " +
-                std::to_string(query.min_args) +
-                (query.min_args == query.max_args
-                     ? ""
-                     : " to " + std::to_string(query.max_args)) +
-                " argument(s)");
-        }
-        return query.answer(p_args);
-    }
-    throw std::invalid_argument("the mission has no query '" +
-                                std::string(p_name) + "'");
+    return askQuery(m_queries, p_name, p_args);
 }
 
 // -----------------------------------------------------------------------------
@@ -362,10 +343,7 @@ Result<GoalId> Mission::submit(Goal p_goal, std::string p_speaker)
     {
         return failure(std::string("submit: ") + error.what());
     }
-    if (Result<void> const fits = m_runner->getPlanner()->check(p_goal); !fits)
-    {
-        return failure("submit: " + fits.error());
-    }
+    ROBOTIK_TRY(within("submit", m_runner->getPlanner()->check(p_goal)));
     if (m_status != Status::RUNNING)
     {
         // Another job starts: how the last one ended does not count.
@@ -385,8 +363,7 @@ Result<GoalId> Mission::submit(Goal p_goal, std::string p_speaker)
 // -----------------------------------------------------------------------------
 Result<GoalId> Mission::submit(std::string_view p_goal)
 {
-    Literal goal;
-    ROBOTIK_TRY_ASSIGN(goal, parsePattern(p_goal));
+    ROBOTIK_TRY_LET(goal, parsePattern(p_goal));
     return submit(Goal{ { std::move(goal) } });
 }
 
@@ -415,17 +392,13 @@ std::optional<GoalState> Mission::getGoalState(GoalId p_goal) const
 // -----------------------------------------------------------------------------
 Result<Truth> Mission::evaluate(std::string_view p_literal) const
 {
-    Literal literal;
-    ROBOTIK_TRY_ASSIGN(literal, parseLiteral(p_literal));
+    ROBOTIK_TRY_LET(literal, parseLiteral(p_literal));
     if (!m_knowledge)
     {
         return failure("evaluate: the mission has no PDDL domain, or has not "
                        "started");
     }
-    if (Result<void> const fits = m_knowledge->check(literal); !fits)
-    {
-        return failure(toString(literal) + ": " + fits.error());
-    }
+    ROBOTIK_TRY(within(toString(literal), m_knowledge->check(literal)));
     return m_knowledge->evaluate(literal, m_cell_context);
 }
 

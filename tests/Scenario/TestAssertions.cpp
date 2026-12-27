@@ -111,7 +111,7 @@ TEST(ConfigNode, UnknownKeyIsRefusedWithTheClosestKey)
     robotik::ConfigNode const node =
         robotik::ConfigNode::parse("condition: time\nphse: always\n").take();
     robotik::Result<void> const typo =
-        node.checkKeys({ "condition", "phase" }, "assertion");
+        node.read("assertion", { "condition", "phase" });
     ASSERT_FALSE(typo) << "a typo must be refused";
     EXPECT_EQ(typo.error(),
               "assertion: unknown key 'phse' (did you mean 'phase'?)");
@@ -119,13 +119,78 @@ TEST(ConfigNode, UnknownKeyIsRefusedWithTheClosestKey)
     robotik::ConfigNode const far =
         robotik::ConfigNode::parse("colour: red\n").take();
     robotik::Result<void> const unknown =
-        far.checkKeys({ "condition", "phase" }, "assertion");
+        far.read("assertion", { "condition", "phase" });
     ASSERT_FALSE(unknown) << "an unknown key must be refused";
     EXPECT_EQ(unknown.error(),
               "assertion: unknown key 'colour' (known keys: condition phase)");
 
-    EXPECT_TRUE(node.checkKeys({ "condition", "phse" }, "assertion"));
-    EXPECT_TRUE(robotik::ConfigNode().checkKeys({}, "nothing"));
+    EXPECT_TRUE(node.read("assertion", { "condition", "phse" }));
+    EXPECT_TRUE(robotik::ConfigNode().read("nothing", {}));
+}
+
+// -----------------------------------------------------------------------------
+TEST(ConfigNode, EachKeyGoesToItsVariable)
+{
+    robotik::ConfigNode const node =
+        robotik::ConfigNode::parse("mass: 0.2\n"
+                                   "size: [1, 2, 3]\n"
+                                   "tags: [red, small]\n"
+                                   "side: right\n"
+                                   "timeout: 5\n"
+                                   "words: { hello: bonjour }\n"
+                                   "points: [[1, 2], [3, 4]]\n")
+            .take();
+    double mass = 1.0;
+    double friction = 0.7;
+    robotik::Vector3 size;
+    std::vector<std::string> tags;
+    int side = 0;
+    std::optional<robotik::Seconds> timeout;
+    std::optional<robotik::Seconds> delay;
+    std::map<std::string, std::string, std::less<>> words;
+    std::vector<std::size_t> points;
+    auto const count =
+        [](robotik::ConfigNode const& p_node) -> robotik::Result<std::size_t>
+    { return p_node.items().size(); };
+    robotik::Result<void> const read =
+        node.read("box",
+                  { { "mass", mass },
+                    { "friction", friction },
+                    { "size", size },
+                    { "tags", tags },
+                    { "side", side, { { "left", 1 }, { "right", -1 } } },
+                    { "timeout", timeout },
+                    { "delay", delay },
+                    { "words", words },
+                    { "points", points, robotik::each(count) } });
+    ASSERT_TRUE(read) << read.error();
+    EXPECT_DOUBLE_EQ(mass, 0.2);
+    EXPECT_DOUBLE_EQ(friction, 0.7) << "a missing key keeps the value";
+    EXPECT_DOUBLE_EQ(size.z, 3.0);
+    EXPECT_EQ(tags, (std::vector<std::string>{ "red", "small" }));
+    EXPECT_EQ(side, -1);
+    EXPECT_EQ(timeout, robotik::Seconds(5.0));
+    EXPECT_FALSE(delay.has_value());
+    EXPECT_EQ(words.at("hello"), "bonjour");
+    EXPECT_EQ(points, (std::vector<std::size_t>{ 2U, 2U }));
+
+    // The message says where, which key, and what is accepted.
+    auto const why = [](std::string const& p_text)
+    {
+        double height = 0.0;
+        int hand = 0;
+        std::vector<std::string> names;
+        return robotik::ConfigNode::parse(p_text)
+            .take()
+            .read("box",
+                  { { "height", height },
+                    { "hand", hand, { { "left", 1 }, { "right", 2 } } },
+                    { "names", names } })
+            .error();
+    };
+    EXPECT_EQ(why("height: tall"), "box: 'height' is not a number: 'tall'");
+    EXPECT_EQ(why("hand: up"), "box: hand must be left or right, not 'up'");
+    EXPECT_EQ(why("names: [a, [b]]"), "box: 'names' must be a list of texts");
 }
 
 // -----------------------------------------------------------------------------

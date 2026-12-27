@@ -6,18 +6,19 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Simulation/Package/Plugin/PluginCatalog.hpp"
-#include "RobotIK/Common/Os.hpp"
 
+#include "RobotIK/Common/File.hpp"
+#include "RobotIK/Common/Os.hpp"
 #include "RobotIK/Simulation/Assets/AssetResolver.hpp"
 #include "RobotIK/Simulation/Assets/Config.hpp"
-#include "RobotIK/Common/File.hpp"
 #include "RobotIK/Simulation/Package/Plugin/PluginABI.h"
 #include "RobotIK/Simulation/Scenario/FileRole.hpp"
 
-
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <optional>
+#include <span>
 #include <system_error>
 
 namespace robotik
@@ -33,80 +34,18 @@ static bool writes(ConfigNode const& p_node, std::string_view p_key)
 }
 
 // -----------------------------------------------------------------------------
-//! Refuses the keys of a plugin.yaml that the catalog does not read (a typo
-//! would silently drop a scenario, a pack or a library).
-static Result<void> checkManifestKeys(ConfigNode const& p_root)
-{
-    ROBOTIK_TRY(p_root.checkKeys({ "plugin",
-                                   "library",
-                                   "resources",
-                                   "dependencies",
-                                   "host",
-                                   "scenarios",
-                                   "experiments" },
-                                 "plugin.yaml"));
-    ROBOTIK_TRY(p_root.at("plugin").checkKeys(
-        { "id", "name", "category", "description", "version", "api_version" },
-        "plugin"));
-    ROBOTIK_TRY(p_root.at("library").checkKeys({ "entrypoint" }, "library"));
-    ConfigNode const& resources = p_root.at("resources");
-    ROBOTIK_TRY(resources.checkKeys({ "directory", "packs" }, "resources"));
-    for (ConfigNode const& pack : resources.at("packs").items())
-    {
-        ROBOTIK_TRY(pack.checkKeys({ "id", "version" }, "resources.packs"));
-    }
-    ConfigNode const& dependencies = p_root.at("dependencies");
-    ROBOTIK_TRY(dependencies.checkKeys({ "plugins", "system", "thirdparties" },
-                                       "dependencies"));
-    for (char const* list : { "system", "thirdparties" })
-    {
-        for (ConfigNode const& item : dependencies.at(list).items())
-        {
-            ROBOTIK_TRY(item.checkKeys(
-                { "name", "repo", "url", "license", "description" },
-                std::string("dependencies.") + list));
-        }
-    }
-    ConfigNode const& host = p_root.at("host");
-    ROBOTIK_TRY(host.checkKeys({ "graphics", "clock", "view" }, "host"));
-    ROBOTIK_TRY(host.at("view").checkKeys(
-        { "eye", "target", "distance", "clip", "floor", "background" },
-        "host.view"));
-    for (char const* section : { "scenarios", "experiments" })
-    {
-        ConfigNode const& node = p_root.at(section);
-        ROBOTIK_TRY(node.checkKeys({ "directory", "entries" }, section));
-        for (ConfigNode const& entry : node.at("entries").items())
-        {
-            ROBOTIK_TRY(entry.checkKeys(
-                { "id", "name", "file", "menu", "clock" },
-                std::string(section) + " entry '" + entry.text("id") + "'"));
-        }
-    }
-    return success();
-}
-
-// -----------------------------------------------------------------------------
 //! True when the text is a plausible shared-library file name.
-static bool libraryName(std::string const& p_name)
+static bool libraryName(std::string_view p_name)
 {
-    if (p_name.size() < 4U || !p_name.ends_with(".so"))
-    {
-        return false;
-    }
-    for (char const character : p_name)
-    {
-        bool const ok = (character >= 'a' && character <= 'z') ||
-                        (character >= 'A' && character <= 'Z') ||
-                        (character >= '0' && character <= '9') ||
-                        character == '.' || character == '_' ||
-                        character == '+' || character == '-';
-        if (!ok)
-        {
-            return false;
-        }
-    }
-    return true;
+    return p_name.size() >= 4U && p_name.ends_with(".so") &&
+           std::ranges::all_of(p_name,
+                               [](unsigned char p_letter)
+                               {
+                                   return std::isalnum(p_letter) != 0 ||
+                                          std::string_view("._+-").find(
+                                              static_cast<char>(p_letter)) !=
+                                              std::string_view::npos;
+                               });
 }
 
 // -----------------------------------------------------------------------------
@@ -124,38 +63,6 @@ static bool relativeName(std::string const& p_file)
         return false;
     }
     return !path.has_root_name() && !path.has_root_directory();
-}
-
-// -----------------------------------------------------------------------------
-//! Canonical path, or the absolute path when canonicalization fails.
-static std::filesystem::path canonicalOf(std::filesystem::path const& p_path)
-{
-    std::error_code error;
-    std::filesystem::path const canonical =
-        std::filesystem::weakly_canonical(p_path, error);
-    return error ? std::filesystem::absolute(p_path) : canonical;
-}
-
-// -----------------------------------------------------------------------------
-//! True when a file stays inside a directory once links are resolved.
-static bool contained(std::filesystem::path const& p_root,
-                      std::filesystem::path const& p_file)
-{
-    std::filesystem::path const root = canonicalOf(p_root);
-    std::filesystem::path const file = canonicalOf(p_file);
-    std::filesystem::path const relative = file.lexically_relative(root);
-    if (relative.empty())
-    {
-        return false;
-    }
-    for (std::filesystem::path const& part : relative)
-    {
-        if (part == "..")
-        {
-            return false;
-        }
-    }
-    return true;
 }
 
 // -----------------------------------------------------------------------------
@@ -187,137 +94,344 @@ static std::filesystem::path resolveLibrary(std::filesystem::path const& p_root,
 //! Turns a file stem into a title; underscores and dashes become spaces.
 static std::string titleFromStem(std::string p_stem)
 {
-    for (char& character : p_stem)
-    {
-        if (character == '_' || character == '-')
-        {
-            character = ' ';
-        }
-    }
+    std::ranges::replace_if(
+        p_stem,
+        [](char p_letter) noexcept
+        { return p_letter == '_' || p_letter == '-'; },
+        ' ');
     return p_stem;
 }
 
 // -----------------------------------------------------------------------------
-//! Entries of a "scenarios:" or "experiments:" section: listed, or every
-//! runnable file of the folder (*.scenario.yaml, *.rl.yaml,
-//! *.experiment.yaml, or a YAML file without a role). Files must stay in
-//! the package. False, with @p_why set, on an invalid section or file.
-static bool readEntries(ConfigNode const& p_section,
-                        std::filesystem::path const& p_root,
-                        bool p_owns_clock,
-                        std::vector<PluginScenario>& p_out,
-                        std::string& p_why)
+//! The runnable files of a folder (*.scenario.yaml, *.rl.yaml,
+//! *.experiment.yaml, or a YAML file without a role), by name. Trees, domains
+//! and trajectories live beside the scenarios but are not runnable
+//! (FileRole.hpp).
+static std::vector<PluginScenario>
+runnableFiles(std::filesystem::path const& p_folder, bool p_owns_clock)
 {
-    if (p_section.isNull())
+    std::vector<std::filesystem::path> files;
+    std::error_code error;
+    std::filesystem::directory_iterator cursor(p_folder, error);
+    for (; !error && cursor != std::filesystem::directory_iterator();
+         cursor.increment(error))
     {
-        return true;
+        if (runnableRole(cursor->path()))
+        {
+            files.push_back(cursor->path());
+        }
     }
-    std::string const folder_name = p_section.text("directory");
-    if (!folder_name.empty() && folder_name != "." &&
-        (!relativeName(folder_name) ||
-         !contained(p_root, p_root / folder_name)))
+    std::ranges::sort(files);
+    std::vector<PluginScenario> entries;
+    for (std::filesystem::path const& file : files)
     {
-        p_why = "a directory must stay inside the package";
-        return false;
+        PluginScenario entry;
+        entry.id = roleStem(file);
+        entry.name = titleFromStem(entry.id);
+        entry.file = file;
+        entry.owns_clock = p_owns_clock;
+        entries.push_back(std::move(entry));
+    }
+    return entries;
+}
+
+// -----------------------------------------------------------------------------
+//! One listed entry of a "scenarios:" or "experiments:" section.
+static Result<PluginScenario> readEntry(ConfigNode const& p_node,
+                                        std::filesystem::path const& p_folder,
+                                        std::string const& p_section,
+                                        bool p_owns_clock)
+{
+    PluginScenario entry;
+    entry.owns_clock = p_owns_clock;
+    std::string file;
+    ROBOTIK_TRY(p_node.read(p_section + " entry '" + p_node.text("id") + "'",
+                            { { "id", entry.id },
+                              { "name", entry.name },
+                              { "file", file },
+                              { "menu", entry.menu },
+                              "clock" }));
+    if (entry.id.empty() || entry.name.empty() || file.empty())
+    {
+        return failure("invalid entry (id, name and file are required)");
+    }
+    if (std::string const clock = p_node.text("clock"); !clock.empty())
+    {
+        entry.owns_clock = clock == "plugin";
+    }
+    entry.file = (p_folder / file).lexically_normal();
+    return entry;
+}
+
+// -----------------------------------------------------------------------------
+//! Entries of a "scenarios:" or "experiments:" section: listed, or every
+//! runnable file of the folder. Files must stay in the package.
+static Result<std::vector<PluginScenario>>
+readEntries(ConfigNode const& p_manifest,
+            std::string const& p_section,
+            PluginPackage const& p_package)
+{
+    std::vector<PluginScenario> entries;
+    ConfigNode const& section = p_manifest.at(p_section);
+    if (section.isNull())
+    {
+        return entries;
+    }
+    std::string directory;
+    ROBOTIK_TRY(
+        section.read(p_section, { { "directory", directory }, "entries" }));
+    std::filesystem::path const& root = p_package.root;
+    if (!directory.empty() && directory != "." &&
+        (!relativeName(directory) || !pathInsideRoot(root, root / directory)))
+    {
+        return failure("a directory must stay inside the package");
     }
     std::filesystem::path const folder =
-        folder_name.empty() ? p_root
-                            : (p_root / folder_name).lexically_normal();
-    if (writes(p_section, "entries"))
+        directory.empty() ? root : (root / directory).lexically_normal();
+    if (writes(section, "entries"))
     {
-        for (ConfigNode const& item : p_section.at("entries").items())
-        {
-            PluginScenario entry;
-            entry.id = item.text("id");
-            entry.name = item.text("name");
-            std::string const file = item.text("file");
-            if (entry.id.empty() || entry.name.empty() || file.empty())
-            {
-                p_why = "invalid entry (id, name and file are required)";
-                return false;
-            }
-            entry.file = (folder / file).lexically_normal();
-            entry.menu = item.text("menu");
-            std::string const clock = item.text("clock");
-            entry.owns_clock = clock.empty() ? p_owns_clock : clock == "plugin";
-            p_out.push_back(std::move(entry));
-        }
+        ROBOTIK_TRY_ASSIGN(entries,
+                           readEach(section.at("entries"),
+                                    [&](ConfigNode const& p_item)
+                                    {
+                                        return readEntry(p_item,
+                                                         folder,
+                                                         p_section,
+                                                         p_package.owns_clock);
+                                    }));
     }
     else
     {
-        std::vector<std::filesystem::path> files;
-        std::error_code error;
-        std::filesystem::directory_iterator cursor(folder, error);
-        for (; !error && cursor != std::filesystem::directory_iterator();
-             cursor.increment(error))
-        {
-            std::filesystem::path const file = cursor->path();
-            // Trees, domains and trajectories live beside the scenarios but
-            // are not runnable (FileRole.hpp).
-            if (runnableRole(file))
-            {
-                files.push_back(file);
-            }
-        }
-        std::ranges::sort(files);
-        for (std::filesystem::path const& file : files)
-        {
-            PluginScenario entry;
-            entry.id = roleStem(file);
-            entry.name = titleFromStem(entry.id);
-            entry.file = file;
-            entry.owns_clock = p_owns_clock;
-            p_out.push_back(std::move(entry));
-        }
+        entries = runnableFiles(folder, p_package.owns_clock);
     }
-    for (PluginScenario& entry : p_out)
+    for (PluginScenario& entry : entries)
     {
         std::error_code error;
         if (!std::filesystem::is_regular_file(entry.file, error) ||
-            !contained(p_root, entry.file))
+            !pathInsideRoot(root, entry.file))
         {
-            p_why = entry.file.string() +
-                    " is outside the plugin package or missing";
-            return false;
+            return failure(entry.file.string() +
+                           " is outside the plugin package or missing");
         }
-        entry.canonical = canonicalOf(entry.file);
+        entry.canonical = canonicalPath(entry.file);
     }
-    return true;
+    return entries;
 }
 
 // -----------------------------------------------------------------------------
 //! One dependencies.system or dependencies.thirdparties entry. It can contain
 //! named settings or one value: the repository or package name.
-static ThirdParty libraryOf(ConfigNode const& p_item)
+static Result<ThirdParty> readLibrary(ConfigNode const& p_item)
 {
     ThirdParty entry;
-    std::string repo = p_item.isMap() ? p_item.text("repo") : std::string{};
-    entry.name = p_item.isMap() ? p_item.text("name") : p_item.scalar();
+    if (!p_item.isMap())
+    {
+        entry.name = p_item.scalar();
+        return entry;
+    }
+    std::string repo;
+    std::string url;
+    ROBOTIK_TRY(p_item.read("dependencies",
+                            { { "name", entry.name },
+                              { "repo", repo },
+                              { "url", url },
+                              { "license", entry.license },
+                              { "description", entry.description } }));
     if (!repo.empty())
     {
+        // owner/name:option@reference
         if (std::size_t const at = repo.find('@'); at != std::string::npos)
         {
             entry.reference = repo.substr(at + 1U);
             repo.resize(at);
         }
-        if (std::size_t const option = repo.find(':');
-            option != std::string::npos)
-        {
-            repo.resize(option);
-        }
+        repo.resize(std::min(repo.size(), repo.find(':')));
         entry.name = repo;
         entry.url = "https://github.com/" + repo;
     }
+    entry.url = url.empty() ? entry.url : url;
+    return entry;
+}
+
+// -----------------------------------------------------------------------------
+//! Reads @c plugin: the identity of the package.
+static Result<void> readIdentity(ConfigNode const& p_node,
+                                 PluginPackage& p_package)
+{
+    std::string written;
+    ROBOTIK_TRY(p_node.read("plugin",
+                            { { "id", p_package.id },
+                              { "name", p_package.name },
+                              { "category", p_package.category },
+                              { "description", p_package.description },
+                              { "version", written },
+                              { "api_version", p_package.api_version } }));
+    if (p_package.category.empty())
+    {
+        p_package.category = "Demo";
+    }
+    std::optional<Version> const version = parseVersion(written);
+    if (p_package.id.empty() || p_package.name.empty() || !version)
+    {
+        return failure("plugin.id, plugin.name and plugin.version are "
+                       "required");
+    }
+    p_package.version = *version;
+    if (p_package.api_version != ROBOTIK_PLUGIN_ABI_VERSION)
+    {
+        return failure(
+            "built for plugin API " + std::to_string(p_package.api_version) +
+            ", this host speaks " + std::to_string(ROBOTIK_PLUGIN_ABI_VERSION));
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! One pack that the package needs: its id, or its id and its version.
+static Result<PackRequirement> readPack(ConfigNode const& p_item)
+{
+    PackRequirement requirement;
+    std::string wanted = "0";
     if (p_item.isMap())
     {
-        if (std::string const url = p_item.text("url"); !url.empty())
-        {
-            entry.url = url;
-        }
-        entry.license = p_item.text("license");
-        entry.description = p_item.text("description");
+        ROBOTIK_TRY(
+            p_item.read("resources.packs",
+                        { { "id", requirement.id }, { "version", wanted } }));
     }
-    return entry;
+    else
+    {
+        requirement.id = p_item.scalar();
+    }
+    std::optional<Version> const minimum =
+        parseVersion(wanted.empty() ? "0" : wanted);
+    if (requirement.id.empty() || !minimum)
+    {
+        return failure("resources.packs entries need an id and a version "
+                       "such as \"1.0\"");
+    }
+    requirement.version = *minimum;
+    return requirement;
+}
+
+// -----------------------------------------------------------------------------
+//! Reads @c resources: the pack of the package and those that it needs.
+static Result<void> readResources(ConfigNode const& p_node,
+                                  PluginPackage& p_package)
+{
+    std::string directory;
+    ROBOTIK_TRY(
+        p_node.read("resources", { { "directory", directory }, "packs" }));
+    ROBOTIK_TRY_ASSIGN(p_package.packs, readEach(p_node.at("packs"), readPack));
+    if (directory.empty())
+    {
+        return success();
+    }
+    std::filesystem::path const folder = p_package.root / directory;
+    if (!relativeName(directory) || !pathInsideRoot(p_package.root, folder))
+    {
+        return failure("resources.directory must stay inside the package");
+    }
+    // Canonical, like the root of the packs it holds.
+    p_package.resources = canonicalPath(folder);
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! Writes the numbers of a list, at most those of @p p_out; an item that is
+//! no number leaves its place as it is. False when it is no list.
+static bool readNumbers(ConfigNode const& p_node, std::span<float> p_out)
+{
+    std::size_t index = 0;
+    for (ConfigNode const& item : p_node.items())
+    {
+        if (index < p_out.size())
+        {
+            p_out[index] =
+                static_cast<float>(item.asNumber().value_or(p_out[index]));
+            ++index;
+        }
+    }
+    return p_node.isSequence();
+}
+
+// -----------------------------------------------------------------------------
+//! Reads @c host: what the package asks of the program that shows it.
+static Result<void> readHost(ConfigNode const& p_node, PluginPackage& p_package)
+{
+    std::string clock;
+    ROBOTIK_TRY(p_node.read(
+        "host",
+        { { "graphics", p_package.graphics }, { "clock", clock }, "view" }));
+    p_package.owns_clock = clock == "plugin";
+    p_package.has_view = p_node.has("view");
+    ConfigNode const& view = p_node.at("view");
+    ROBOTIK_TRY(view.read("host.view",
+                          { "eye",
+                            "target",
+                            "distance",
+                            "clip",
+                            { "floor", p_package.floor },
+                            "background" }));
+    readNumbers(view.at("eye"), p_package.eye);
+    readNumbers(view.at("target"), p_package.target);
+    readNumbers(view.at("distance"), p_package.distance);
+    readNumbers(view.at("clip"), p_package.clip);
+    p_package.has_background =
+        readNumbers(view.at("background"), p_package.background);
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! Reads a plugin.yaml. A key that no section knows stops the load: a typo
+//! would silently drop a scenario, a pack or a library.
+//! @param p_node The manifest.
+//! @param p_folder Its folder, as it was found.
+static Result<PluginPackage> readPackage(ConfigNode const& p_node,
+                                         std::filesystem::path const& p_folder)
+{
+    ROBOTIK_TRY(p_node.read("plugin.yaml",
+                            { "plugin",
+                              "library",
+                              "resources",
+                              "dependencies",
+                              "host",
+                              "scenarios",
+                              "experiments" }));
+    PluginPackage package;
+    package.root = canonicalPath(p_folder);
+    ROBOTIK_TRY(readIdentity(p_node.at("plugin"), package));
+
+    // No library: a package of scenarios only.
+    if (p_node.has("library"))
+    {
+        std::string library;
+        ROBOTIK_TRY(p_node.at("library").read("library",
+                                              { { "entrypoint", library } }));
+        if (!libraryName(library))
+        {
+            return failure("library.entrypoint must be a file name ending in "
+                           ".so");
+        }
+        package.library = resolveLibrary(p_folder, os::getLibraryName(library));
+    }
+    ROBOTIK_TRY(readResources(p_node.at("resources"), package));
+    ROBOTIK_TRY(p_node.at("dependencies")
+                    .read("dependencies",
+                          { { "plugins", package.plugins },
+                            { "system", package.system, each(readLibrary) },
+                            { "thirdparties",
+                              package.thirdparties,
+                              each(readLibrary) } }));
+    ROBOTIK_TRY(readHost(p_node.at("host"), package));
+    ROBOTIK_TRY_ASSIGN(package.scenarios,
+                       readEntries(p_node, "scenarios", package));
+    ROBOTIK_TRY_ASSIGN(package.experiments,
+                       readEntries(p_node, "experiments", package));
+    if (package.scenarios.empty())
+    {
+        return failure("no scenario file");
+    }
+    return package;
 }
 
 // -----------------------------------------------------------------------------
@@ -357,7 +471,7 @@ void PluginCatalog::scan(std::filesystem::path const& p_extra)
 // -----------------------------------------------------------------------------
 PluginPackage const* PluginCatalog::add(std::filesystem::path const& p_scenario)
 {
-    std::filesystem::path directory = canonicalOf(p_scenario).parent_path();
+    std::filesystem::path directory = canonicalPath(p_scenario).parent_path();
     for (int hop = 0; hop < 3 && !directory.empty(); ++hop)
     {
         std::error_code error;
@@ -386,32 +500,19 @@ void PluginCatalog::scan(std::vector<std::filesystem::path> const& p_roots)
 // -----------------------------------------------------------------------------
 PluginPackage const* PluginCatalog::findPackage(std::string_view p_id) const
 {
-    for (PluginPackage const& package : m_packages)
-    {
-        if (package.id == p_id)
-        {
-            return &package;
-        }
-    }
-    return nullptr;
+    auto const found = std::ranges::find(m_packages, p_id, &PluginPackage::id);
+    return found == m_packages.end() ? nullptr : &*found;
 }
 
 // -----------------------------------------------------------------------------
 PluginPackage const*
 PluginCatalog::findScenario(std::filesystem::path const& p_scenario) const
 {
-    std::filesystem::path const wanted = canonicalOf(p_scenario);
-    for (PluginPackage const& package : m_packages)
-    {
-        for (PluginScenario const& scenario : package.scenarios)
-        {
-            if (scenario.canonical == wanted)
-            {
-                return &package;
-            }
-        }
-    }
-    return nullptr;
+    auto const found =
+        std::ranges::find_if(m_packages,
+                             [&](PluginPackage const& p_package)
+                             { return scenarioOf(p_package, p_scenario); });
+    return found == m_packages.end() ? nullptr : &*found;
 }
 
 // -----------------------------------------------------------------------------
@@ -448,15 +549,10 @@ PluginScenario const*
 PluginCatalog::scenarioOf(PluginPackage const& p_package,
                           std::filesystem::path const& p_scenario) const
 {
-    std::filesystem::path const wanted = canonicalOf(p_scenario);
-    for (PluginScenario const& scenario : p_package.scenarios)
-    {
-        if (scenario.canonical == wanted)
-        {
-            return &scenario;
-        }
-    }
-    return nullptr;
+    auto const found = std::ranges::find(p_package.scenarios,
+                                         canonicalPath(p_scenario),
+                                         &PluginScenario::canonical);
+    return found == p_package.scenarios.end() ? nullptr : &*found;
 }
 
 // -----------------------------------------------------------------------------
@@ -496,191 +592,27 @@ void PluginCatalog::consider(std::filesystem::path const& p_directory)
 // -----------------------------------------------------------------------------
 void PluginCatalog::loadPackage(std::filesystem::path const& p_root)
 {
-    std::filesystem::path const root = canonicalOf(p_root);
-    for (std::filesystem::path const& seen : m_roots_seen)
+    std::filesystem::path const root = canonicalPath(p_root);
+    if (std::ranges::find(m_roots_seen, root) != m_roots_seen.end())
     {
-        if (seen == root)
-        {
-            return;
-        }
+        return;
     }
-
     std::filesystem::path const manifest = p_root / "plugin.yaml";
-    auto reject = [&](std::string const& p_why)
-    { m_errors.push_back(manifest.string() + ": " + p_why); };
     Result<ConfigNode> const parsed = ConfigNode::load(manifest);
     if (!parsed)
     {
         m_errors.push_back(parsed.error());
         return;
     }
-    ConfigNode const& node = parsed.value();
-    if (Result<void> const checked = checkManifestKeys(node); !checked)
+    Result<PluginPackage> package =
+        within(manifest.string(), readPackage(parsed.value(), p_root));
+    if (!package)
     {
-        reject(checked.error());
-        return;
-    }
-
-    // --- plugin: identity ---------------------------------------------------
-    ConfigNode const& plugin = node.at("plugin");
-    PluginPackage package;
-    package.root = root;
-    package.id = plugin.text("id");
-    package.name = plugin.text("name");
-    package.category = plugin.text("category");
-    package.description = plugin.text("description");
-    if (package.category.empty())
-    {
-        package.category = "Demo";
-    }
-    std::optional<Version> const version = parseVersion(plugin.text("version"));
-    if (package.id.empty() || package.name.empty() || !version)
-    {
-        reject("plugin.id, plugin.name and plugin.version are required");
-        return;
-    }
-    package.version = *version;
-    package.api_version = static_cast<std::uint32_t>(
-        plugin.at("api_version").asNumber().value_or(0.0));
-    if (package.api_version != ROBOTIK_PLUGIN_ABI_VERSION)
-    {
-        reject("built for plugin API " + std::to_string(package.api_version) +
-               ", this host speaks " +
-               std::to_string(ROBOTIK_PLUGIN_ABI_VERSION));
-        return;
-    }
-
-    // --- library: none for a package of scenarios only ----------------------
-    if (node.has("library"))
-    {
-        std::string const library = node.at("library").text("entrypoint");
-        if (!libraryName(library))
-        {
-            reject("library.entrypoint must be a file name ending in .so");
-            return;
-        }
-        package.library = resolveLibrary(p_root, os::getLibraryName(library));
-    }
-
-    // --- resources: own pack and required packs ------------------------------
-    ConfigNode const& resources = node.at("resources");
-    if (std::string const directory = resources.text("directory");
-        !directory.empty())
-    {
-        if (!relativeName(directory) || !contained(p_root, p_root / directory))
-        {
-            reject("resources.directory must stay inside the package");
-            return;
-        }
-        // Canonical, like the root of the packs it holds.
-        package.resources = canonicalOf(p_root / directory);
-    }
-    for (ConfigNode const& item : resources.at("packs").items())
-    {
-        PackRequirement requirement;
-        requirement.id = item.isMap() ? item.text("id") : item.scalar();
-        std::string const wanted = item.isMap() ? item.text("version") : "0";
-        std::optional<Version> const minimum =
-            parseVersion(wanted.empty() ? "0" : wanted);
-        if (requirement.id.empty() || !minimum)
-        {
-            reject("resources.packs entries need an id and a version such as "
-                   "\"1.0\"");
-            return;
-        }
-        requirement.version = *minimum;
-        package.packs.push_back(std::move(requirement));
-    }
-
-    // --- dependencies -------------------------------------------------------
-    ConfigNode const& dependencies = node.at("dependencies");
-    for (ConfigNode const& item : dependencies.at("plugins").items())
-    {
-        package.plugins.push_back(item.scalar());
-    }
-    for (ConfigNode const& item : dependencies.at("system").items())
-    {
-        package.system.push_back(libraryOf(item));
-    }
-    for (ConfigNode const& item : dependencies.at("thirdparties").items())
-    {
-        package.thirdparties.push_back(libraryOf(item));
-    }
-
-    // --- host hints ---------------------------------------------------------
-    ConfigNode const& host = node.at("host");
-    Result<bool> const graphics = host.flag("graphics", false);
-    if (!graphics)
-    {
-        reject("host." + graphics.error());
-        return;
-    }
-    package.graphics = graphics.value();
-    package.owns_clock = host.text("clock") == "plugin";
-    if (host.has("view"))
-    {
-        ConfigNode const& view = host.at("view");
-        auto read =
-            [](ConfigNode const& p_node, float* p_out, std::size_t p_size)
-        {
-            if (!p_node.isSequence())
-            {
-                return false;
-            }
-            std::size_t index = 0;
-            for (ConfigNode const& item : p_node.items())
-            {
-                if (index < p_size)
-                {
-                    p_out[index] = static_cast<float>(
-                        item.asNumber().value_or(p_out[index]));
-                    ++index;
-                }
-            }
-            return true;
-        };
-        read(view.at("eye"), package.eye, 3U);
-        read(view.at("target"), package.target, 3U);
-        read(view.at("distance"), package.distance, 2U);
-        read(view.at("clip"), package.clip, 2U);
-        Result<bool> const floor = view.flag("floor", true);
-        if (!floor)
-        {
-            reject("host.view." + floor.error());
-            return;
-        }
-        package.floor = floor.value();
-        package.has_background =
-            read(view.at("background"), package.background, 3U);
-        package.has_view = true;
-    }
-
-    // --- scenarios and experiments -----------------------------------------
-    std::string why;
-    if (!readEntries(node.at("scenarios"),
-                     p_root,
-                     package.owns_clock,
-                     package.scenarios,
-                     why) ||
-        !readEntries(node.at("experiments"),
-                     p_root,
-                     package.owns_clock,
-                     package.experiments,
-                     why))
-    {
-        if (!why.empty())
-        {
-            reject(why);
-        }
-        return;
-    }
-    if (package.scenarios.empty())
-    {
-        reject("no scenario file");
+        m_errors.push_back(package.error());
         return;
     }
     m_roots_seen.push_back(root);
-    m_packages.push_back(std::move(package));
+    m_packages.push_back(package.take());
 }
 
 // -----------------------------------------------------------------------------

@@ -72,13 +72,11 @@ Result<StandaloneSimulation> openScenario(std::filesystem::path const& p_file,
     // Neither inputs nor a model: the plugin reads the file as it is.
     if (!p_choices.inputs.empty() || !p_choices.llm.empty())
     {
-        setup.scenario = [file = p_file,
-                          inputs = p_choices.inputs,
-                          llm = p_choices.llm](AssetResolver const& p_assets)
-            -> Result<Scenario>
+        setup.scenario =
+            [file = p_file, inputs = p_choices.inputs, llm = p_choices.llm](
+                AssetResolver const& p_assets) -> Result<Scenario>
         {
-            ScenarioSource source;
-            ROBOTIK_TRY_ASSIGN(source, loadScenarioSource(file));
+            ROBOTIK_TRY_LET(source, loadScenarioSource(file));
             source.inputs = inputs;
             source.llm = llm;
             return readScenario(source, p_assets);

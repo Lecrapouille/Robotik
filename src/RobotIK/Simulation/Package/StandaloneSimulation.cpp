@@ -63,9 +63,7 @@ Result<StandaloneSimulation>
 StandaloneSimulation::open(std::filesystem::path const& p_file,
                            ScenarioLogic* p_logic)
 {
-    Scenario scenario;
-    ROBOTIK_TRY_ASSIGN(scenario,
-                       loadScenario(p_file, AssetResolver::standard()));
+    ROBOTIK_TRY_LET(scenario, loadScenario(p_file, AssetResolver::standard()));
     return open(std::move(scenario), p_logic);
 }
 

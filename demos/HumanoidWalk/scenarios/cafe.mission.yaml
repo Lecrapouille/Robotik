@@ -10,14 +10,14 @@ mission:
   rest: (at station)          # when nobody wants anything
 
   domain: scenarios/cafe_vision.domain.pddl
+  facts:
+    - (surface counter)
+    - (surface table1)
+    - (surface table2)
+    - (expected coffee counter)
+    - (expected espresso counter)
   planning:
     search: eager-lama
     verify: observed
     replan: { max: 6 }        # one per surface to search, and some spare
     latency: 0.2              # s: the robot keeps its balance meanwhile
-    facts:
-      - (surface counter)
-      - (surface table1)
-      - (surface table2)
-      - (expected coffee counter)
-      - (expected espresso counter)

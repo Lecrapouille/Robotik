@@ -7,6 +7,7 @@
 
 #include "RobotIK/Robot/Trajectory.hpp"
 
+#include "RobotIK/Robot/JointValues.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 
 namespace robotik
@@ -39,34 +40,6 @@ JointPosture measurePosture(Robot const& p_robot)
 }
 
 // ----------------------------------------------------------------------------
-//! Every name of @p_posture is a joint of @p_robot, of the same kind.
-// ----------------------------------------------------------------------------
-static Result<void> checkPosture(Robot const& p_robot,
-                                 JointPosture const& p_posture)
-{
-    JointSet const& joints = p_robot.getJoints();
-    for (auto const& entry : p_posture.angles)
-    {
-        JointId const id = joints.find(entry.first);
-        if (id == NO_JOINT || joints.isPrismatic(id))
-        {
-            return failure("robot '" + p_robot.getId() +
-                           "' has no turning joint " + entry.first);
-        }
-    }
-    for (auto const& entry : p_posture.lengths)
-    {
-        JointId const id = joints.find(entry.first);
-        if (id == NO_JOINT || !joints.isPrismatic(id))
-        {
-            return failure("robot '" + p_robot.getId() +
-                           "' has no sliding joint " + entry.first);
-        }
-    }
-    return success();
-}
-
-// ----------------------------------------------------------------------------
 //! Name of a waypoint in an error: its label, else its index.
 // ----------------------------------------------------------------------------
 static std::string nameOf(std::string const& p_label, std::size_t p_index)
@@ -95,11 +68,8 @@ Result<CartesianTrajectory> toCartesian(Robot const& p_robot,
     for (std::size_t i = 0; i < p_trajectory.waypoints.size(); ++i)
     {
         JointWaypoint const& waypoint = p_trajectory.waypoints[i];
-        if (Result<void> const known = checkPosture(p_robot, waypoint.posture);
-            !known)
-        {
-            return failure(nameOf(waypoint.label, i) + ": " + known.error());
-        }
+        ROBOTIK_TRY(within(nameOf(waypoint.label, i),
+                           toValues(p_robot, waypoint.posture)));
         for (auto const& [name, angle] : waypoint.posture.angles)
         {
             reached.angles[name] = angle;
@@ -142,11 +112,8 @@ Result<JointTrajectory> toJoint(Robot const& p_robot,
     {
         CartesianWaypoint const& waypoint = p_trajectory.waypoints[i];
         JointPosture const& seed = waypoint.seed ? *waypoint.seed : previous;
-        if (Result<void> const known = checkPosture(p_robot, seed); !known)
-        {
-            return failure(nameOf(waypoint.label, i) + " seed: " +
-                           known.error());
-        }
+        ROBOTIK_TRY(within(nameOf(waypoint.label, i) + " seed",
+                           toValues(p_robot, seed)));
         std::optional<std::vector<double>> const solution =
             p_robot.inverseKinematics(link, waypoint.pose, seed);
         if (!solution)

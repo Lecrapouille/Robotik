@@ -74,4 +74,16 @@ packageRoot(std::filesystem::path const& p_file);
 [[nodiscard]] Result<std::filesystem::path>
 packageFile(std::filesystem::path const& p_root, std::string const& p_name);
 
+// ----------------------------------------------------------------------------
+//! The same for a key of a YAML file (@ref ConfigNode::Key):
+//! @c { "world", spec.world, fileOf(root) }.
+//! @param p_root Package root; it must outlive the function returned.
+//! @return A function that resolves the file name of a node.
+// ----------------------------------------------------------------------------
+[[nodiscard]] inline auto fileOf(std::filesystem::path const& p_root)
+{
+    return [&p_root](auto const& p_node)
+    { return packageFile(p_root, p_node.scalar()); };
+}
+
 } // namespace robotik

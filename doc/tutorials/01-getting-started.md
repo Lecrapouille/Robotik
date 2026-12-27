@@ -118,7 +118,7 @@ A scenario without a tree and without a plan, such as **Hello world**, shows the
 ./build/linux-gcc-debug/bin/robotik-sim build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/scenarios/pick_and_place.scenario.yaml --workspace mission --screenshot-ui mission.png --at 3
 ```
 
-The **run bar** is the same in every workspace: play, step, the simulated time, the state of the run, replay, a compact speed selector, and the emergency stop when the scenario has a `Stop` skill. **Run options...** contains the seed, **Next seed and replay**, and continuous speed control. The **status bar** says what to look at: how many assertions pass, how many resources are in fault, and the item selected. Each is a link that opens the relevant editor in the current layout.
+The **run bar** is the same in every workspace: play, step, the simulated time, the state of the run, replay, a compact speed selector, and the emergency stop, which holds every robot with its `Stop` skill. **Run options...** contains the seed, **Next seed and replay**, and continuous speed control. The **status bar** says what to look at: how many assertions pass, how many resources are in fault, and the item selected. Each is a link that opens the relevant editor in the current layout.
 
 The interface uses charcoal surfaces and one amber accent, with a 14 px font and tight spacing so that tables show many rows. Status colours distinguish running, success and failure.
 

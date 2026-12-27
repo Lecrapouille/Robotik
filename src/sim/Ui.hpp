@@ -129,11 +129,11 @@ void sceneInset(App& p_app);
 //! on, green when it succeeded, red when it failed. False without a run, or
 //! before it starts.
 bool runColor(App const& p_app, ImVec4& p_color);
-//! True when the scenario has a Stop skill (emergency stop).
+//! True when a robot has a Stop skill (emergency stop).
 bool emergencyAvailable(App const& p_app);
-//! True while the Stop skill holds the robot.
+//! True while a Stop skill holds its robot.
 bool emergencyEngaged(App const& p_app);
-//! Engages the Stop skill, or releases it.
+//! Engages the Stop skill of every robot, or releases them all.
 void toggleEmergency(App& p_app);
 //! Every robot camera, with the detections drawn on (CameraPanel.cpp).
 void camerasPanel(App& p_app, char const* p_key);

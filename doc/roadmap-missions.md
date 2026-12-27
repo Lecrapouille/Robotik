@@ -45,15 +45,23 @@ Size: S is one session, M is two or three, L is more.
 | A person may ask for a goal that a rule computes | `offer("sorted")` |
 | The search of a question, and the checks of a role, in their own classes | `Inquiry`, `RoleCheck` |
 | One function per action of a story, per phase of an assertion, per stage of the physics model, per kind of headless run | `StoryReader.cpp`, `Story.cpp`, `Assertions.cpp`, `MujocoBackend.cpp`, `Headless.cpp` |
+| The red button stops every robot (`tidy_room`: the arm and the base together) | `stopSkills`, `ScenePanel.cpp` |
+| The timeline of the simulator in small functions, one per band | `Rows`, `TimelinePanel.cpp` |
+| Each key of a file is named once, with the variable that gets it | `ConfigNode::read` |
+| The checks of a world and of a story, the generated cases, `plugin.yaml`, the straight move and the tick of a plan in small functions; the most complex function of the core has 25 branches, it had 72 | `CellDesc.cpp`, `SimulatedMissionSpec.cpp`, `Experiment.cpp`, `PluginCatalog.cpp`, `LinearMove.cpp`, `PlanExecutor.cpp` |
+| Facts left in the older place are a load error; the tests read every scenario of the demos | `MissionFile.cpp`, `Demos.EveryScenarioIsReadable` |
+| One run per skill in one struct; the views of a story; the rollers of the wheels apart | `SkillScheduler`, `Story::requireEvent`, `MujocoRollers.cpp` |
 | Which piece for which job, how a mission decides, a robot that reasons in 20 lines of C++ | [concept 14](concepts/14-which-piece-for-which-job.md), [architecture 16](architecture/16-how-a-mission-decides.md), [tutorial 13](tutorials/13-a-robot-that-reasons.md) |
 
 ## 🔜 Next, in this order
 
 ### 1. Try it with a real model and in the simulator (S)
 
-Nothing of this pull request was tried with a real language model. The simulator was looked at in pictures only (`--screenshot-ui`), not used with the mouse. The scripted model of the tests always gives the right tool.
+Nothing of this work was tried with a real language model. The scripted model of the tests always gives the right tool. The simulator was used with a mouse in `tidy_room` only: the emergency button, the timeline.
 
-Done when: `cafe`, `tidy_room` and `two_visitors` run with a local model, ten sentences each, and the wrong answers are written in a table. This table is also the test set of step 6.
+The CI does not play the humanoid: `cafe` takes two minutes and a half in a debug build. It was broken on master for a day, and no check saw it. Play the slow demos once a day, in a job of their own (`make check-demos DEMOS="HumanoidWalk MicroDuck Reception"`).
+
+Done when: a daily job plays the slow demos, `cafe`, `tidy_room` and `two_visitors` run with a local model, ten sentences each, and the wrong answers are written in a table. This table is also the test set of step 6.
 
 ### 2. Reactions beside the goals: a receptionist with a role (M)
 
@@ -69,12 +77,7 @@ Done when: a scenario `receptionist` plays the visits of `welcome`, `check_in_ll
 
 `--trace` tells which goal was tried, by which method and why it failed. The simulator does not show it, nor why a fact is true.
 
-Two faults of the same window, found on the way:
-
-- The red button `EMERGENCY STOP` is absent with several robots (`tidy_room`): `emergencyAvailable` looks for the skill `Stop`, and these robots have `arm.Stop` and `base.Stop`.
-- `timelineView` (`TimelinePanel.cpp`) is the longest function of the repository, 490 lines. Cut it before the next panel is added.
-
-Done when: the button stops every robot, a panel lists the goals that wait, the goal in progress and the last tries (`Mission::getDiagnostics`), and a click on a fact says where it comes from: seen, told by Alice, computed by a rule.
+Done when: a panel lists the goals that wait, the goal in progress and the last tries (`Mission::getDiagnostics`), and a click on a fact says where it comes from: seen, told by Alice, computed by a rule.
 
 ### 4. Look for what the robot does not know (M)
 

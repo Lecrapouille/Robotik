@@ -72,9 +72,8 @@ static Result<void> startMove(MotionPlayer& p_player,
     MotionState const from =
         same ? p_player.getState() : commandedState(p_joints, p_ids);
     MotionLimits const limits = limitsOf(p_joints, SKILL_SPEED_SCALE);
-    Motion motion;
-    ROBOTIK_TRY_ASSIGN(motion,
-                       planJointMove(p_joints, p_ids, from, p_goals, limits));
+    ROBOTIK_TRY_LET(motion,
+                    planJointMove(p_joints, p_ids, from, p_goals, limits));
     p_player.start(std::move(motion));
     return {};
 }

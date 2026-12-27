@@ -93,6 +93,23 @@ inline void require(Result<void> const& p_result)
     }
 }
 
+// ----------------------------------------------------------------------------
+//! Names the place of an error: "worlds/lab.world.yaml: no 'world:' section".
+//! @param p_where The place.
+//! @param p_result A value, or an error.
+//! @return @p p_result; its error starts with @p p_where, once: a reader
+//!   inside may have named the place already.
+// ----------------------------------------------------------------------------
+template <typename T>
+[[nodiscard]] Result<T> within(std::string_view p_where, Result<T> p_result)
+{
+    if (!p_result && !p_result.error().starts_with(p_where))
+    {
+        return failure(std::string(p_where) + ": " + p_result.error());
+    }
+    return p_result;
+}
+
 } // namespace robotik
 
 //! Runs an expression returning a Result and returns its error at once if it

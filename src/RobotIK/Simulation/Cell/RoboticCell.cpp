@@ -7,7 +7,7 @@
 
 #include "RobotIK/Simulation/Cell/RoboticCell.hpp"
 
-#include "RobotIK/Common/SExpression.hpp"
+#include "RobotIK/Common/Text.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Robot/Mobility/MobileBase.hpp"
@@ -37,10 +37,10 @@
 
 #include <unistd.h>
 
-#define ON_TOLERANCE_M 0.005
-#define JOINT_LIMIT_TOLERANCE 1e-3
+static constexpr double ON_TOLERANCE_M = 0.005;
+static constexpr double JOINT_LIMIT_TOLERANCE = 1e-3;
 //! Name of the Z-up frame entity the world entities hang from.
-#define WORLD_FRAME_ENTITY "robotik.world"
+static constexpr char const* WORLD_FRAME_ENTITY = "robotik.world";
 
 namespace robotik
 {
@@ -855,6 +855,10 @@ void RoboticCell::reset(Seed p_seed)
 {
     m_max_contacts = 0;
     m_prop_penetration.clear();
+    for (Record& record : m_records)
+    {
+        record.peak_contacts = 0;
+    }
 
     for (std::unique_ptr<RobotRuntime> const& robot : runtimes())
     {
@@ -869,89 +873,59 @@ void RoboticCell::reset(Seed p_seed)
         }
     }
 
-    std::vector<RobotRuntime*> seeded;
+    auto const seed = [p_seed](SensorSet& p_sensors)
+    {
+        for (std::size_t i = 0; i < p_sensors.countDevices(); ++i)
+        {
+            p_sensors[i].setSeed(p_seed.derive(p_sensors[i].getName()));
+        }
+    };
     for (std::unique_ptr<RobotRuntime> const& robot : runtimes())
     {
-        seeded.push_back(robot.get());
+        seed(robot->getSensors());
     }
-    seeded.push_back(&getDevices());
-    for (RobotRuntime* robot : seeded)
-    {
-        SensorSet& sensors = robot->getSensors();
-        for (std::size_t i = 0; i < sensors.countDevices(); ++i)
-        {
-            if (auto* camera = dynamic_cast<Camera*>(&sensors[i]))
-            {
-                camera->setSeed(p_seed.derive(camera->getName()));
-            }
-            else if (auto* imu = dynamic_cast<Imu*>(&sensors[i]))
-            {
-                imu->setSeed(p_seed.derive(imu->getName()));
-            }
-            else if (auto* scanner = dynamic_cast<RangeScanner*>(&sensors[i]))
-            {
-                scanner->setSeed(p_seed.derive(scanner->getName()));
-            }
-            else if (auto* force =
-                         dynamic_cast<ForceTorqueSensor*>(&sensors[i]))
-            {
-                force->setSeed(p_seed.derive(force->getName()));
-            }
-        }
-    }
+    seed(getDevices().getSensors());
 
     // Robots, devices and clock: the start of a run of the team.
     RobotTeam::reset();
 
-    // Props and actors: where another simulator puts them, else where the
+    // Props, then actors: where another simulator puts them, else where the
     // world file does, shifted per seed.
     Random random(p_seed.derive("world"));
-    auto const placedOutside = [this](Record& p_record)
+    PhysicsWorld* const physics = getPhysics();
+    for (auto const type : { EntityDesc::Type::Prop, EntityDesc::Type::Actor })
     {
-        std::optional<Pose> const sent =
-            m_external ? m_external->findPose(p_record.spec->id) : std::nullopt;
-        if (sent)
+        for (Record& record : m_records)
         {
-            p_record.entity.position(toFloat(sent->position))
-                .rotation(toFloat(sent->rotation));
+            EntityDesc const& spec = *record.spec;
+            if (spec.type != type)
+            {
+                continue;
+            }
+            std::optional<Pose> at =
+                m_external ? m_external->findPose(spec.id) : std::nullopt;
+            if (!at)
+            {
+                auto const shift = [&](std::size_t p_axis)
+                {
+                    return random.uniform(spec.randomize[p_axis][0],
+                                          spec.randomize[p_axis][1]);
+                };
+                at = record.nominal;
+                at->position.x += shift(0U);
+                at->position.y += shift(1U);
+                at->position.z += shift(2U);
+                // A rigid box is a free body: the backend moves it, syncBodies
+                // copies.
+                if (!record.body.empty() && physics != nullptr &&
+                    physics->placeBody(record.body, *at))
+                {
+                    continue;
+                }
+            }
+            record.entity.position(toFloat(at->position))
+                .rotation(toFloat(at->rotation));
         }
-        return sent.has_value();
-    };
-    for (Record& record : m_records)
-    {
-        record.peak_contacts = 0;
-        EntityDesc const& spec = *record.spec;
-        if (spec.type != EntityDesc::Type::Prop || placedOutside(record))
-        {
-            continue;
-        }
-        Vector3 at = record.nominal.position;
-        at.x += random.uniform(spec.randomize[0][0], spec.randomize[0][1]);
-        at.y += random.uniform(spec.randomize[1][0], spec.randomize[1][1]);
-        at.z += random.uniform(spec.randomize[2][0], spec.randomize[2][1]);
-        // A rigid box is a free body: the backend moves it, syncBodies copies.
-        PhysicsWorld* physics = getPhysics();
-        if (record.body.empty() || physics == nullptr ||
-            !physics->placeBody(record.body,
-                                Pose{ at, record.nominal.rotation }))
-        {
-            record.entity.position(toFloat(at))
-                .rotation(toFloat(record.nominal.rotation));
-        }
-    }
-    for (Record& record : m_records)
-    {
-        EntityDesc const& spec = *record.spec;
-        if (spec.type != EntityDesc::Type::Actor || placedOutside(record))
-        {
-            continue;
-        }
-        Vector3 at = record.nominal.position;
-        at.x += random.uniform(spec.randomize[0][0], spec.randomize[0][1]);
-        at.y += random.uniform(spec.randomize[1][0], spec.randomize[1][1]);
-        at.z += random.uniform(spec.randomize[2][0], spec.randomize[2][1]);
-        record.entity.position(toFloat(at))
-            .rotation(toFloat(record.nominal.rotation));
     }
     syncBodies();
     syncScenes();
@@ -1031,27 +1005,14 @@ Pose RoboticCell::framePose(Record const& p_record,
         {
             // Where it is now: a carried or pushed prop turns too, the story
             // moves an actor.
-            auto const at = p_record.entity.position();
             auto const turn = p_record.entity.rotation();
-            Pose const base{ Vector3(static_cast<double>(at.x),
-                                     static_cast<double>(at.y),
-                                     static_cast<double>(at.z)),
-                             Quaternion(static_cast<double>(turn.w),
-                                        static_cast<double>(turn.x),
-                                        static_cast<double>(turn.y),
-                                        static_cast<double>(turn.z)) };
-            if (frame.empty())
-            {
-                return base;
-            }
-            auto const point = spec.actor.frames.find(frame);
-            if (spec.type == EntityDesc::Type::Prop ||
-                point == spec.actor.frames.end())
-            {
-                throw std::invalid_argument("'" + spec.id + "' has no frame '" +
-                                            frame + "'");
-            }
-            return base * Pose{ point->second, Quaternion{} };
+            return framePose(p_record,
+                             frame,
+                             { positionOf(p_record.entity),
+                               Quaternion(static_cast<double>(turn.w),
+                                          static_cast<double>(turn.x),
+                                          static_cast<double>(turn.y),
+                                          static_cast<double>(turn.z)) });
         }
         case EntityDesc::Type::Body:
             break;
@@ -1059,17 +1020,28 @@ Pose RoboticCell::framePose(Record const& p_record,
     PhysicsWorld const* physics = getPhysics();
     std::optional<Pose> const root =
         physics != nullptr ? physics->bodyPose(p_record.body) : std::nullopt;
-    Pose const base = root ? *root : p_record.nominal;
-    if (frame.empty())
+    return framePose(p_record, frame, root ? *root : p_record.nominal);
+}
+// -----------------------------------------------------------------------------
+Pose RoboticCell::framePose(Record const& p_record,
+                            std::string const& p_frame,
+                            Pose const& p_base)
+{
+    if (p_frame.empty())
     {
-        return base;
+        return p_base;
     }
-    if (p_record.frames == nullptr || !p_record.frames->hasFrame(frame))
+    auto const& points = p_record.spec->actor.frames;
+    if (auto const point = points.find(p_frame); point != points.end())
     {
-        throw std::invalid_argument("'" + spec.id + "' has no frame '" + frame +
-                                    "'");
+        return p_base * Pose{ point->second, Quaternion{} };
     }
-    return base * p_record.frames->requireFramePose(frame);
+    if (p_record.frames == nullptr || !p_record.frames->hasFrame(p_frame))
+    {
+        throw std::invalid_argument("'" + p_record.spec->id +
+                                    "' has no frame '" + p_frame + "'");
+    }
+    return p_base * p_record.frames->requireFramePose(p_frame);
 }
 // -----------------------------------------------------------------------------
 Pose RoboticCell::requirePose(std::string_view p_reference) const
@@ -1082,49 +1054,11 @@ Pose RoboticCell::requireDescribedPose(std::string_view p_reference) const
 {
     auto const [id, frame] = splitReference(p_reference);
     Record const& record = require(id);
-    switch (record.spec->type)
-    {
-        case EntityDesc::Type::Robot:
-        case EntityDesc::Type::Tool:
-            // The robot knows its own body.
-            return framePose(record, frame);
-        case EntityDesc::Type::Prop:
-            if (!frame.empty())
-            {
-                throw std::invalid_argument("prop '" + record.spec->id +
-                                            "' has no frame '" +
-                                            std::string(frame) + "'");
-            }
-            return record.nominal;
-        case EntityDesc::Type::Actor:
-        {
-            if (frame.empty())
-            {
-                return record.nominal;
-            }
-            auto const point = record.spec->actor.frames.find(frame);
-            if (point == record.spec->actor.frames.end())
-            {
-                throw std::invalid_argument("'" + record.spec->id +
-                                            "' has no frame '" +
-                                            std::string(frame) + "'");
-            }
-            return record.nominal * Pose{ point->second, Quaternion{} };
-        }
-        case EntityDesc::Type::Body:
-            break;
-    }
-    if (frame.empty())
-    {
-        return record.nominal;
-    }
-    std::string const link(frame);
-    if (record.frames == nullptr || !record.frames->hasFrame(link))
-    {
-        throw std::invalid_argument("'" + record.spec->id + "' has no frame '" +
-                                    link + "'");
-    }
-    return record.nominal * record.frames->requireFramePose(link);
+    bool const robot = record.spec->type == EntityDesc::Type::Robot ||
+                       record.spec->type == EntityDesc::Type::Tool;
+    // The robot knows its own body.
+    return robot ? framePose(record, frame)
+                 : framePose(record, std::string(frame), record.nominal);
 }
 // -----------------------------------------------------------------------------
 //! Robot an entity belongs to: its own id for a robot, the robot it
@@ -1216,298 +1150,237 @@ std::optional<double>
 RoboticCell::requireQuery(std::string_view p_name,
                           std::vector<std::string> const& p_args) const
 {
-    for (ConditionQuery const& query : m_queries)
-    {
-        if (query.name != p_name)
-        {
-            continue;
-        }
-        if (p_args.size() < query.min_args || p_args.size() > query.max_args)
-        {
-            throw std::invalid_argument(
-                "(" + query.name + " ...) takes " +
-                std::to_string(query.min_args) +
-                (query.min_args == query.max_args
-                     ? ""
-                     : " to " + std::to_string(query.max_args)) +
-                " argument(s)");
-        }
-        return query.answer(p_args);
-    }
-    throw std::invalid_argument("unknown query '" + std::string(p_name) + "'");
+    return askQuery(m_queries, p_name, p_args);
 }
 // -----------------------------------------------------------------------------
 void RoboticCell::addQuery(ConditionQuery p_query)
 {
-    for (ConditionQuery const& query : m_queries)
+    if (findQuery(m_queries, p_query.name) != nullptr)
     {
-        if (query.name == p_query.name)
-        {
-            throw std::invalid_argument("query '" + p_query.name +
-                                        "' is declared twice");
-        }
+        throw std::invalid_argument("query '" + p_query.name +
+                                    "' is declared twice");
     }
     m_queries.push_back(std::move(p_query));
 }
 // -----------------------------------------------------------------------------
+bool RoboticCell::isInside(Record const& p_object,
+                           Record const& p_container) const
+{
+    if (!p_object.spec->shape || !p_container.spec->shape)
+    {
+        throw std::invalid_argument(
+            "(inside a b) compares two primitive shapes");
+    }
+    Vector3 const at = framePose(p_object, {}).position;
+    Vector3 const center = framePose(p_container, {}).position;
+    if (p_container.spec->shape->type == ShapeDesc::Type::Container)
+    {
+        return scene::restsInside(
+            shapeOf(*p_container.spec), center, at, halfSize(*p_object.spec));
+    }
+    Vector3 const half = halfSize(*p_container.spec);
+    return std::abs(at.x - center.x) < half.x &&
+           std::abs(at.y - center.y) < half.y &&
+           std::abs(at.z - center.z) < half.z;
+}
+
+// -----------------------------------------------------------------------------
+bool RoboticCell::isTouching(Record const& p_upper,
+                             Record const& p_lower,
+                             bool p_on) const
+{
+    PhysicsWorld const* physics = getPhysics();
+    if (!p_upper.links.empty() && !p_lower.links.empty() && physics != nullptr)
+    {
+        // Bodies of the physics backend: a contact between them, below the
+        // upper one for "on".
+        double const height = framePose(p_upper, {}).position.z;
+        return std::ranges::any_of(
+            physics->contactList(),
+            [&](Contact const& p_c)
+            {
+                bool const between = (p_upper.links.contains(p_c.first) &&
+                                      p_lower.links.contains(p_c.second)) ||
+                                     (p_upper.links.contains(p_c.second) &&
+                                      p_lower.links.contains(p_c.first));
+                return between && (!p_on || p_c.position.z < height);
+            });
+    }
+    if (!p_upper.spec->shape || !p_lower.spec->shape)
+    {
+        throw std::invalid_argument(std::string("(") +
+                                    (p_on ? "on" : "touching") +
+                                    " a b) needs two bodies or two shapes");
+    }
+    // Props: the bottom face of the upper one on the top face of the
+    // lower one, above its footprint.
+    Vector3 const a = framePose(p_upper, {}).position;
+    Vector3 const b = framePose(p_lower, {}).position;
+    Vector3 const ha = halfSize(*p_upper.spec);
+    Vector3 const hb = halfSize(*p_lower.spec);
+    if (p_on)
+    {
+        return std::abs((a.z - ha.z) - (b.z + hb.z)) < ON_TOLERANCE_M &&
+               std::abs(a.x - b.x) < hb.x && std::abs(a.y - b.y) < hb.y;
+    }
+    return std::abs(a.x - b.x) <= ha.x + hb.x + ON_TOLERANCE_M &&
+           std::abs(a.y - b.y) <= ha.y + hb.y + ON_TOLERANCE_M &&
+           std::abs(a.z - b.z) <= ha.z + hb.z + ON_TOLERANCE_M;
+}
+
+// -----------------------------------------------------------------------------
+//! True when every joint is between its limits, or very near.
+static bool isInJointLimits(JointSet const& p_joints)
+{
+    for (JointId id = 0; id < p_joints.countJoints(); ++id)
+    {
+        double const at = p_joints.getPosition(id);
+        auto const inside = [at](auto const& p_limits)
+        {
+            return at >= p_limits.lower.value() - JOINT_LIMIT_TOLERANCE &&
+                   at <= p_limits.upper.value() + JOINT_LIMIT_TOLERANCE;
+        };
+        if (!(p_joints.isPrismatic(id)
+                  ? inside(p_joints.getLimits(p_joints.requirePrismatic(id)))
+                  : inside(p_joints.getLimits(p_joints.requireRevolute(id)))))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+VacuumGripper const&
+RoboticCell::requireGripper(std::string const& p_name) const
+{
+    ResourceId const resource = getResources().find(p_name);
+    for (RobotRuntime const* robot : runtimes())
+    {
+        ActuatorSet const& actuators = robot->robot().getActuators();
+        for (std::size_t i = 0; i < actuators.countDevices(); ++i)
+        {
+            auto const* gripper =
+                dynamic_cast<VacuumGripper const*>(&actuators[i]);
+            if (gripper != nullptr && actuators.getResource(i) == resource)
+            {
+                return *gripper;
+            }
+        }
+    }
+    throw std::invalid_argument("'" + p_name +
+                                "' is not a vacuum gripper (left.gripper, or "
+                                "gripper when one robot has it)");
+}
+
+// -----------------------------------------------------------------------------
 std::vector<ConditionQuery> RoboticCell::builtinQueries() const
 {
-    using Arguments = std::vector<std::string>;
-    auto boolean = [](bool p_value) { return p_value ? 1.0 : 0.0; };
     std::vector<ConditionQuery> queries;
+    auto add =
+        [&queries](char const* p_name, std::size_t p_count, auto p_answer)
+    { queries.push_back(makeQuery(p_name, p_count, std::move(p_answer))); };
 
-    auto error = [this](Arguments const& p_args,
-                        bool p_angle) -> std::optional<double>
-    {
-        Record const& record = require(p_args[0]);
-        Pose const now = framePose(record, {});
-        if (!p_angle)
+    add("pose_error",
+        1U,
+        [this](QueryArgs const& p_args)
         {
-            return norm(now.position - record.initial.position);
-        }
-        return angleBetween(now.rotation, record.initial.rotation);
-    };
-    queries.push_back({ "pose_error",
-                        1U,
-                        1U,
-                        [error](Arguments const& p_args)
-                        { return error(p_args, false); } });
-    queries.push_back({ "orientation_error",
-                        1U,
-                        1U,
-                        [error](Arguments const& p_args)
-                        { return error(p_args, true); } });
-
-    queries.push_back({ "distance",
-                        2U,
-                        2U,
-                        [this](Arguments const& p_args) -> std::optional<double>
-                        {
-                            return norm(requirePose(p_args[0]).position -
-                                        requirePose(p_args[1]).position);
-                        } });
-
-    queries.push_back(
-        { "inside",
-          2U,
-          2U,
-          [this, boolean](Arguments const& p_args) -> std::optional<double>
-          {
-              Record const& object = require(p_args[0]);
-              Record const& container = require(p_args[1]);
-              if (!object.spec->shape || !container.spec->shape)
-              {
-                  throw std::invalid_argument(
-                      "(inside a b) compares two primitive shapes");
-              }
-              Vector3 const at = framePose(object, {}).position;
-              Vector3 const center = framePose(container, {}).position;
-              if (container.spec->shape->type == ShapeDesc::Type::Container)
-              {
-                  return boolean(scene::restsInside(shapeOf(*container.spec),
-                                                    center,
-                                                    at,
-                                                    halfSize(*object.spec)));
-              }
-              Vector3 const half = halfSize(*container.spec);
-              return boolean(std::abs(at.x - center.x) < half.x &&
-                             std::abs(at.y - center.y) < half.y &&
-                             std::abs(at.z - center.z) < half.z);
-          } });
-
-    auto contact = [this, boolean](Arguments const& p_args,
-                                   bool p_on) -> std::optional<double>
-    {
-        std::string const name = p_on ? "on" : "touching";
-        Record const& upper = require(p_args[0]);
-        Record const& lower = require(p_args[1]);
-        PhysicsWorld const* physics = getPhysics();
-        if (!upper.links.empty() && !lower.links.empty() && physics != nullptr)
+            Record const& record = require(p_args[0]);
+            return norm(framePose(record, {}).position -
+                        record.initial.position);
+        });
+    add("orientation_error",
+        1U,
+        [this](QueryArgs const& p_args)
         {
-            // Bodies of the physics backend: a contact between them, below the
-            // upper one for "on".
-            double const height = framePose(upper, {}).position.z;
-            for (Contact const& c : physics->contactList())
+            Record const& record = require(p_args[0]);
+            return angleBetween(framePose(record, {}).rotation,
+                                record.initial.rotation);
+        });
+    add("distance",
+        2U,
+        [this](QueryArgs const& p_args)
+        {
+            return norm(requirePose(p_args[0]).position -
+                        requirePose(p_args[1]).position);
+        });
+    add("inside",
+        2U,
+        [this](QueryArgs const& p_args)
+        { return isInside(require(p_args[0]), require(p_args[1])); });
+    add("touching",
+        2U,
+        [this](QueryArgs const& p_args)
+        { return isTouching(require(p_args[0]), require(p_args[1]), false); });
+    add("on",
+        2U,
+        [this](QueryArgs const& p_args)
+        { return isTouching(require(p_args[0]), require(p_args[1]), true); });
+    add("collision_count",
+        1U,
+        [this](QueryArgs const& p_args)
+        {
+            Record const& record = require(p_args[0]);
+            bool const through = record.spec->type == EntityDesc::Type::Robot &&
+                                 m_prop_penetration.contains(record.spec->id);
+            return record.peak_contacts + (through ? 1 : 0);
+        });
+    add("tool_is_attached",
+        2U,
+        [this](QueryArgs const& p_args)
+        {
+            EntityDesc const* tool = findEntity(m_desc, p_args[0]);
+            if (tool == nullptr || tool->type != EntityDesc::Type::Tool)
             {
-                bool const between = (upper.links.contains(c.first) &&
-                                      lower.links.contains(c.second)) ||
-                                     (upper.links.contains(c.second) &&
-                                      lower.links.contains(c.first));
-                if (between && (!p_on || c.position.z < height))
-                {
-                    return 1.0;
-                }
+                throw std::invalid_argument("'" + p_args[0] +
+                                            "' is not a tool");
             }
-            return 0.0;
-        }
-        if (!upper.spec->shape || !lower.spec->shape)
+            return tool->attach &&
+                   mountedTool(m_desc, tool->attach->parent) == tool &&
+                   p_args[1] ==
+                       tool->attach->parent + "." + tool->attach->parent_frame;
+        });
+    add("joint_limits_respected",
+        1U,
+        [this](QueryArgs const& p_args)
         {
-            throw std::invalid_argument("(" + name +
-                                        " a b) needs two bodies or two shapes");
-        }
-        // Props: the bottom face of the upper one on the top face of the
-        // lower one, above its footprint.
-        Vector3 const a = framePose(upper, {}).position;
-        Vector3 const b = framePose(lower, {}).position;
-        Vector3 const ha = halfSize(*upper.spec);
-        Vector3 const hb = halfSize(*lower.spec);
-        bool const stacked =
-            std::abs((a.z - ha.z) - (b.z + hb.z)) < ON_TOLERANCE_M &&
-            std::abs(a.x - b.x) < hb.x && std::abs(a.y - b.y) < hb.y;
-        if (p_on)
+            EntityDesc const& spec = *require(p_args[0]).spec;
+            if (spec.type != EntityDesc::Type::Robot)
+            {
+                throw std::invalid_argument("'" + p_args[0] +
+                                            "' is not a robot");
+            }
+            return isInJointLimits(ownerOf(*this, spec).robot().getJoints());
+        });
+    // (holding left.gripper), or gripper when one robot has it; with the name
+    // of an object, that one.
+    queries.push_back(makeQuery(
+        "holding",
+        1U,
+        [this](QueryArgs const& p_args)
         {
-            return boolean(stacked);
-        }
-        return boolean(std::abs(a.x - b.x) <= ha.x + hb.x + ON_TOLERANCE_M &&
-                       std::abs(a.y - b.y) <= ha.y + hb.y + ON_TOLERANCE_M &&
-                       std::abs(a.z - b.z) <= ha.z + hb.z + ON_TOLERANCE_M);
-    };
-    queries.push_back({ "touching",
-                        2U,
-                        2U,
-                        [contact](Arguments const& p_args)
-                        { return contact(p_args, false); } });
-    queries.push_back({ "on",
-                        2U,
-                        2U,
-                        [contact](Arguments const& p_args)
-                        { return contact(p_args, true); } });
-
-    queries.push_back({ "collision_count",
-                        1U,
-                        1U,
-                        [this](Arguments const& p_args) -> std::optional<double>
-                        {
-                            Record const& record = require(p_args[0]);
-                            int count = record.peak_contacts;
-                            if (record.spec->type == EntityDesc::Type::Robot &&
-                                m_prop_penetration.contains(record.spec->id))
-                            {
-                                ++count;
-                            }
-                            return static_cast<double>(count);
-                        } });
-
-    queries.push_back(
-        { "tool_is_attached",
-          2U,
-          2U,
-          [this, boolean](Arguments const& p_args) -> std::optional<double>
-          {
-              EntityDesc const* tool = findEntity(m_desc, p_args[0]);
-              if (tool == nullptr || tool->type != EntityDesc::Type::Tool)
-              {
-                  throw std::invalid_argument("'" + p_args[0] +
-                                              "' is not a tool");
-              }
-              EntityDesc const* mounted =
-                  tool->attach ? mountedTool(m_desc, tool->attach->parent)
-                               : nullptr;
-              bool const attached =
-                  mounted == tool &&
-                  p_args[1] == mounted->attach->parent + "." +
-                                   mounted->attach->parent_frame;
-              return boolean(attached);
-          } });
-
-    queries.push_back(
-        { "joint_limits_respected",
-          1U,
-          1U,
-          [this](Arguments const& p_args) -> std::optional<double>
-          {
-              EntityDesc const& spec = *require(p_args[0]).spec;
-              if (spec.type != EntityDesc::Type::Robot)
-              {
-                  throw std::invalid_argument("'" + p_args[0] +
-                                              "' is not a robot");
-              }
-              JointSet const& joints = ownerOf(*this, spec).robot().getJoints();
-              for (JointId id = 0; id < joints.countJoints(); ++id)
-              {
-                  double lower = 0.0;
-                  double upper = 0.0;
-                  if (joints.isPrismatic(id))
-                  {
-                      auto const limits =
-                          joints.getLimits(joints.requirePrismatic(id));
-                      lower = limits.lower.value();
-                      upper = limits.upper.value();
-                  }
-                  else
-                  {
-                      auto const limits =
-                          joints.getLimits(joints.requireRevolute(id));
-                      lower = limits.lower.value();
-                      upper = limits.upper.value();
-                  }
-                  double const at = joints.getPosition(id);
-                  if (at < lower - JOINT_LIMIT_TOLERANCE ||
-                      at > upper + JOINT_LIMIT_TOLERANCE)
-                  {
-                      return 0.0;
-                  }
-              }
-              return 1.0;
-          } });
-
-    queries.push_back(
-        { "holding",
-          1U,
-          2U,
-          [this, boolean](Arguments const& p_args) -> std::optional<double>
-          {
-              // left.gripper, or gripper when one robot has it.
-              ResourceId const resource = getResources().find(p_args[0]);
-              VacuumGripper const* gripper = nullptr;
-              for (RobotRuntime const* robot : runtimes())
-              {
-                  ActuatorSet const& actuators = robot->robot().getActuators();
-                  for (std::size_t i = 0; i < actuators.countDevices(); ++i)
-                  {
-                      if (actuators.getResource(i) == resource)
-                      {
-                          gripper =
-                              dynamic_cast<VacuumGripper const*>(&actuators[i]);
-                      }
-                  }
-              }
-              if (gripper == nullptr)
-              {
-                  throw std::invalid_argument(
-                      "'" + p_args[0] +
-                      "' is not a vacuum gripper (left.gripper, or gripper "
-                      "when one robot has it)");
-              }
-              if (!gripper->isHolding())
-              {
-                  return 0.0;
-              }
-              if (p_args.size() == 1U)
-              {
-                  return 1.0;
-              }
-              compages::world::Entity const held =
-                  m_world.entity(m_held->of(*gripper));
-              return boolean(held.name() == p_args[1]);
-          } });
-
+            VacuumGripper const& gripper = requireGripper(p_args[0]);
+            return gripper.isHolding() &&
+                   (p_args.size() == 1U ||
+                    m_world.entity(m_held->of(gripper)).name() == p_args[1]);
+        }));
+    queries.back().max_args = 2U;
     // Distance between the estimated and the true base of a robot (see
     // LocalizationFidelity).
-    queries.push_back({ "base_error",
-                        1U,
-                        1U,
-                        [this](Arguments const& p_args) -> std::optional<double>
-                        {
-                            RobotRuntime const* found = findRuntime(p_args[0]);
-                            if (found == nullptr)
-                            {
-                                throw std::invalid_argument("'" + p_args[0] +
-                                                            "' is not a robot");
-                            }
-                            return norm(found->robot().getBase().pose.position -
-                                        found->getTrueBase().pose.position);
-                        } });
+    add("base_error",
+        1U,
+        [this](QueryArgs const& p_args)
+        {
+            RobotRuntime const* found = findRuntime(p_args[0]);
+            if (found == nullptr)
+            {
+                throw std::invalid_argument("'" + p_args[0] +
+                                            "' is not a robot");
+            }
+            return norm(found->robot().getBase().pose.position -
+                        found->getTrueBase().pose.position);
+        });
     return queries;
 }
+
 } // namespace robotik

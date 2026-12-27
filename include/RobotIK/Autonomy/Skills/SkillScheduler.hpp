@@ -13,8 +13,8 @@
 //! A planner or a behavior tree answers "what should be done"; the scheduler
 //! answers "what can be done now": it checks resources, priorities and
 //! preconditions, waits, preempts, cancels and stops skills whose resources
-//! fail. State is stored per skill in parallel arrays indexed by @ref
-//! robotik::SkillId.
+//! fail. Each skill has one entry, indexed by @ref robotik::SkillId, with its
+//! current run.
 //!
 //! @par Contract
 //! - Promises: a resource is held by one running skill at most; a skill whose
@@ -40,6 +40,7 @@
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 
 #include <concepts>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <span>
@@ -197,8 +198,8 @@ struct RunEnd
 //! requests by priority, then ticks the running skills. A state change
 //! emits @ref changed; @ref trace keeps the phases for timelines and
 //! reports. The scheduler does not choose what to do next (the tree or the
-//! plan does), and it does not retry a failed skill. Its state is stored in
-//! arrays indexed by @ref SkillId, found once by name with @ref find.
+//! plan does), and it does not retry a failed skill. A skill is
+//! known by its @ref SkillId, found once by name with @ref find.
 //!
 //! @code
 //! robotik::SkillScheduler skills(robot.getResources());
@@ -310,7 +311,7 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] std::size_t size() const
     {
-        return m_skills.size();
+        return m_entries.size();
     }
 
     // -------------------------------------------------------------------------
@@ -402,7 +403,7 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] SkillState state(SkillId p_id) const
     {
-        return m_states[p_id];
+        return m_entries[p_id].run.state;
     }
 
     // -------------------------------------------------------------------------
@@ -420,7 +421,7 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] SkillReason reason(SkillId p_id) const
     {
-        return m_reasons[p_id];
+        return m_entries[p_id].run.reason;
     }
 
     // -------------------------------------------------------------------------
@@ -445,7 +446,7 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] ResourceId blocker(SkillId p_id) const
     {
-        return m_blockers[p_id];
+        return m_entries[p_id].run.blocker;
     }
 
     // -------------------------------------------------------------------------
@@ -461,7 +462,7 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] SkillSpec const& description(SkillId p_id) const
     {
-        return m_descriptions[p_id];
+        return m_entries[p_id].spec;
     }
 
     // -------------------------------------------------------------------------
@@ -470,7 +471,7 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] std::string const& name(SkillId p_id) const
     {
-        return m_descriptions[p_id].name;
+        return m_entries[p_id].spec.name;
     }
 
     // -------------------------------------------------------------------------
@@ -479,7 +480,7 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] Skill& skill(SkillId p_id) const
     {
-        return *m_skills[p_id];
+        return *m_entries[p_id].skill;
     }
 
     // -------------------------------------------------------------------------
@@ -500,6 +501,74 @@ public:
 
 private:
 
+    //! What is asked of a run by @ref cancel.
+    enum class Cancel : std::uint8_t
+    {
+        None,   //!< It goes on.
+        Safely, //!< Stop it, with a Stopping phase.
+        AtOnce, //!< End it now.
+    };
+
+    //! The current run of a skill, or its last one. A new request starts it
+    //! again from these values.
+    struct Run
+    {
+        //! Its ticket; 0: the skill never ran since the last reset.
+        std::uint32_t generation = 0U;
+        SkillState state = SkillState::Idle;
+        //! Why it is in this state.
+        SkillReason reason = SkillReason::None;
+        //! Resource behind the reason.
+        ResourceId blocker = NO_RESOURCE;
+        //! Index of the false precondition of a waiting run.
+        std::size_t precondition = 0U;
+        Cancel cancel = Cancel::None;
+        //! End state of a stopping run.
+        SkillState stop_state = SkillState::Cancelled;
+        //! End reason of a stopping run.
+        SkillReason stop_reason = SkillReason::Cancelled;
+        //! Time the run started to stop.
+        Seconds stop_since{};
+        //! Request order, to admit equal priorities fairly.
+        std::uint64_t order = 0U;
+        //! Its current phase in @ref m_trace.
+        std::optional<std::size_t> phase{};
+    };
+
+    //! A skill, its settings and its runs.
+    struct Entry
+    {
+        std::unique_ptr<Skill> skill;
+        //! The same skill when it is a skill of the cell, else null.
+        CellSkill* cell_skill = nullptr;
+        SkillSpec spec;
+        Run run{};
+        //! Resources held while it runs.
+        ResourceLease lease{};
+        //! Generation of the last request (not reset).
+        std::uint32_t requested = 0U;
+        //! Requests that wait for the end of the current run, oldest first.
+        std::vector<std::uint32_t> queued{};
+        //! Ended runs since the last reset, the last @ref KEPT_ENDS ones,
+        //! oldest first.
+        std::vector<RunEnd> ended{};
+    };
+
+    //! Where a run is, for the questions of its ticket.
+    struct RunView
+    {
+        SkillState state = SkillState::Idle;
+        SkillReason reason = SkillReason::None;
+        SkillFailure const* failure = nullptr; //!< Null: it did not fail.
+    };
+
+    //! @return Where run @p p_run is; idle when it is not known.
+    [[nodiscard]] RunView view(RunId p_run) const;
+    //! Makes a request the current run of its skill (state Waiting).
+    void enqueue(SkillId p_id, std::uint32_t p_generation);
+    //! Lists in @ref m_queue the skills in state @p p_state, by priority then
+    //! by request order.
+    void collect(SkillState p_state);
     //! @return The place in @ref m_templates of the skill that serves this
     //!   name, or their number.
     [[nodiscard]] std::size_t findTemplate(std::string_view p_name) const;
@@ -538,10 +607,6 @@ private:
     void stopping(SkillId p_id);
     //! Adds or updates the phase of @p_id in @ref m_trace.
     void record(SkillId p_id, Seconds p_now);
-    //! Makes the first queued run of @p_id its current run (state Waiting).
-    void dequeue(SkillId p_id);
-    //! @return The end of run @p_run, or null when it did not end.
-    [[nodiscard]] RunEnd const* ended(RunId p_run) const;
     //! Keeps the end of a run of @p_id, and forgets the oldest one beyond
     //! @ref KEPT_ENDS: a mission of hours does not grow its memory.
     void keepEnd(SkillId p_id, RunEnd p_end);
@@ -555,44 +620,9 @@ private:
     //! How to make the skills of each template.
     std::vector<SkillMaker> m_makers;
 
-    //! Skills, indexed by @ref SkillId.
-    std::vector<std::unique_ptr<Skill>> m_skills;
-    //! The same skill when it is a skill of the cell, else null.
-    std::vector<CellSkill*> m_cell_skills;
-    //! Description of each skill.
-    std::vector<SkillSpec> m_descriptions;
-    //! State of each skill.
-    std::vector<SkillState> m_states;
-    //! Reason of each state.
-    std::vector<SkillReason> m_reasons;
-    //! Resource behind each reason.
-    std::vector<ResourceId> m_blockers;
-    //! Index of the false precondition of each waiting skill.
-    std::vector<std::uint8_t> m_preconditions;
-    //! Cancel asked for each skill: 0 none, 1 with a Stopping phase, 2 at
-    //! once.
-    std::vector<std::uint8_t> m_cancels;
-    //! End state of each stopping run.
-    std::vector<SkillState> m_stop_states;
-    //! End reason of each stopping run.
-    std::vector<SkillReason> m_stop_reasons;
-    //! Time each stopping run started to stop.
-    std::vector<Seconds> m_stop_since;
-    //! Request order of each skill, to admit equal priorities fairly.
-    std::vector<std::uint64_t> m_orders;
-    //! Index of the current phase of each skill in @ref m_trace, or -1.
-    std::vector<std::int32_t> m_runs;
-    //! Resources held by each running skill.
-    std::vector<ResourceLease> m_leases;
-    //! Generation of the current or last run of each skill.
-    std::vector<std::uint32_t> m_generations;
-    //! Generation of the last request of each skill (not reset).
-    std::vector<std::uint32_t> m_requested;
-    //! Queued runs of each skill, oldest first.
-    std::vector<std::vector<std::uint32_t>> m_queued;
-    //! Ended runs of each skill since the last reset, the last
-    //! @ref KEPT_ENDS ones, oldest first.
-    std::vector<std::vector<RunEnd>> m_ended;
+    //! The skills, indexed by @ref SkillId. A deque: a skill that is made
+    //! during the update (@ref obtain) does not move the others.
+    std::deque<Entry> m_entries;
 
     //! Contexts of the @ref update in progress.
     std::span<RobotContext> m_contexts;
@@ -600,7 +630,7 @@ private:
     CellContext* m_cell = nullptr;
     //! Phases since the last reset.
     std::vector<SkillRun> m_trace;
-    //! Skills to admit, sorted by priority then order.
+    //! See @ref collect.
     std::vector<SkillId> m_queue;
     //! A skill to preempt, and the resource it is preempted for.
     struct Victim

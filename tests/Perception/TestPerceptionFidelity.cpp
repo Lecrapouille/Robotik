@@ -213,7 +213,9 @@ TEST(PerceptionFidelity, AnUnknownBeliefFrameIsALoadError)
         source, "scenario.perception.frame", robotik::ConfigNode("map")));
     auto const read = robotik::readScenario(source, testAssets());
     ASSERT_FALSE(read);
-    EXPECT_NE(read.error().find("perception.frame"), std::string::npos)
+    EXPECT_NE(
+        read.error().find("perception: frame must be robot or world, not 'map'"),
+        std::string::npos)
         << read.error();
 }
 

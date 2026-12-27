@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Simulation/Assets/Config.hpp"
-#include "RobotIK/Common/SExpression.hpp"
+#include "RobotIK/Common/Text.hpp"
 
 #include "BlackThorn/Builder/Yaml.hpp"
 
@@ -15,6 +15,7 @@
 #include <cmath>
 #include <limits>
 #include <map>
+#include <span>
 
 namespace robotik
 {
@@ -61,20 +62,6 @@ static ConfigNode const& nullNode()
 }
 
 // -----------------------------------------------------------------------------
-//! Parses a sequence index, or nothing when the text is not one.
-static std::optional<std::size_t> index(std::string_view p_text)
-{
-    std::size_t value = 0;
-    auto const [end, error] =
-        std::from_chars(p_text.data(), p_text.data() + p_text.size(), value);
-    if (error != std::errc{} || end != p_text.data() + p_text.size())
-    {
-        return std::nullopt;
-    }
-    return value;
-}
-
-// -----------------------------------------------------------------------------
 Result<ConfigNode> ConfigNode::load(std::filesystem::path const& p_path)
 {
     auto parsed = bt::YamlDocument::parseFile(p_path.string());
@@ -97,6 +84,19 @@ Result<ConfigNode> ConfigNode::parse(std::string const& p_text)
 }
 
 // -----------------------------------------------------------------------------
+Result<ConfigNode> ConfigNode::loadSection(std::filesystem::path const& p_path,
+                                           std::string const& p_section)
+{
+    ROBOTIK_TRY_LET(file, load(p_path));
+    ROBOTIK_TRY(file.read(p_path.string(), { p_section.c_str() }));
+    if (!file.at(p_section).isMap())
+    {
+        return failure(p_path.string() + ": no '" + p_section + ":' section");
+    }
+    return file.at(p_section);
+}
+
+// -----------------------------------------------------------------------------
 bool ConfigNode::has(std::string_view p_key) const
 {
     return !at(p_key).isNull();
@@ -116,34 +116,68 @@ ConfigNode const& ConfigNode::at(std::string_view p_key) const
 }
 
 // -----------------------------------------------------------------------------
-Result<void>
-ConfigNode::checkKeys(std::initializer_list<std::string_view> p_keys,
-                      std::string_view p_where) const
+Result<void> ConfigNode::read(std::string_view p_where,
+                              std::initializer_list<Key> p_keys) const
 {
     for (auto const& [key, value] : m_entries)
     {
-        if (std::find(p_keys.begin(), p_keys.end(), key) != p_keys.end())
+        if (std::ranges::find(p_keys, key, &Key::m_name) != p_keys.end())
         {
             continue;
         }
-        std::string message =
-            std::string(p_where) + ": unknown key '" + key + "'";
-        std::string const closest =
-            closestWord(key, std::vector<std::string_view>(p_keys));
-        if (!closest.empty())
+        std::vector<std::string_view> names;
+        for (Key const& known : p_keys)
         {
-            message += " (did you mean '" + closest + "'?)";
+            names.push_back(known.m_name);
         }
-        else
+        std::string const closest = closestWord(key, names);
+        return within(
+            p_where,
+            Result<void>(failure(
+                "unknown key '" + key + "'" +
+                (closest.empty() ? " (known keys: " + joined(names, " ") + ")"
+                                 : " (did you mean '" + closest + "'?)"))));
+    }
+    for (Key const& key : p_keys)
+    {
+        ROBOTIK_TRY(within(p_where, get(key)));
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+Result<void> ConfigNode::get(Key const& p_key) const
+{
+    return p_key.m_read && has(p_key.m_name) ? p_key.m_read(*this, p_key.m_name)
+                                             : success();
+}
+
+// -----------------------------------------------------------------------------
+Failure ConfigNode::Key::notOneOf(std::vector<std::string_view> const& p_words,
+                                  std::string_view p_key,
+                                  std::string const& p_text)
+{
+    return failure(std::string(p_key) + " must be " + choiceOf(p_words) +
+                   ", not '" + p_text + "'");
+}
+
+// -----------------------------------------------------------------------------
+Result<void> ConfigNode::store(
+    std::string_view p_key,
+    std::map<std::string, std::string, std::less<>>& p_values) const
+{
+    if (!at(p_key).isMap())
+    {
+        return failure("'" + std::string(p_key) + "' must be a map of texts");
+    }
+    for (auto const& [name, value] : at(p_key).entries())
+    {
+        if (!value.isScalar())
         {
-            message += " (known keys:";
-            for (std::string_view known : p_keys)
-            {
-                message += " " + std::string(known);
-            }
-            message += ")";
+            return failure(std::string(p_key) + "." + name +
+                           " must be a text or a number");
         }
-        return failure(message);
+        p_values[name] = value.scalar();
     }
     return success();
 }
@@ -158,7 +192,7 @@ ConfigNode const& ConfigNode::item(std::string_view p_id) const
             return item;
         }
     }
-    if (std::optional<std::size_t> const position = index(p_id);
+    if (std::optional<std::size_t> const position = toNumber<std::size_t>(p_id);
         position && *position < m_items.size())
     {
         return m_items[*position];
@@ -177,21 +211,7 @@ std::string ConfigNode::text(std::string_view p_key,
 // -----------------------------------------------------------------------------
 std::optional<double> ConfigNode::asNumber() const
 {
-    if (!isScalar())
-    {
-        return std::nullopt;
-    }
-    double value = 0.0;
-    char const* const begin = m_scalar.data();
-    char const* const end = begin + m_scalar.size();
-    char const* const start =
-        (begin != end && *begin == '+') ? begin + 1 : begin;
-    auto const [last, error] = std::from_chars(start, end, value);
-    if (error != std::errc{} || last != end)
-    {
-        return std::nullopt;
-    }
-    return value;
+    return isScalar() ? toNumber(m_scalar) : std::nullopt;
 }
 
 // -----------------------------------------------------------------------------
@@ -328,7 +348,7 @@ Result<Pose> ConfigNode::pose(std::string_view p_key) const
         return failure("'" + std::string(p_key) +
                        "' must be { position, rpy | quaternion }");
     }
-    ROBOTIK_TRY(value.checkKeys({ "position", "rpy", "quaternion" }, p_key));
+    ROBOTIK_TRY(value.read(p_key, { "position", "rpy", "quaternion" }));
     return value.asPose();
 }
 
@@ -390,7 +410,8 @@ ConfigNode* ConfigNode::child(std::string_view p_segment)
                 return &item;
             }
         }
-        if (std::optional<std::size_t> const position = index(p_segment);
+        if (std::optional<std::size_t> const position =
+                toNumber<std::size_t>(p_segment);
             position && *position < m_items.size())
         {
             return &m_items[*position];
@@ -456,15 +477,13 @@ Result<ConfigNode> substitute(
         for (auto const& [key, value] : p_node.entries())
         {
             // A key may name a value too: tells: { "${slot}": ... }.
-            ConfigNode name;
-            ROBOTIK_TRY_ASSIGN(name, substitute(ConfigNode(key), p_lookup));
+            ROBOTIK_TRY_LET(name, substitute(ConfigNode(key), p_lookup));
             if (!name.isScalar())
             {
                 return failure("the key '" + key +
                                "' must stay a text or a number");
             }
-            ConfigNode inner;
-            ROBOTIK_TRY_ASSIGN(inner, substitute(value, p_lookup));
+            ROBOTIK_TRY_LET(inner, substitute(value, p_lookup));
             copy.put(name.scalar(), std::move(inner));
         }
         return copy;
@@ -474,8 +493,7 @@ Result<ConfigNode> substitute(
         ConfigNode copy;
         for (ConfigNode const& item : p_node.items())
         {
-            ConfigNode inner;
-            ROBOTIK_TRY_ASSIGN(inner, substitute(item, p_lookup));
+            ROBOTIK_TRY_LET(inner, substitute(item, p_lookup));
             copy.push(std::move(inner));
         }
         return copy;
@@ -503,8 +521,7 @@ Result<ConfigNode> substitute(
         // The innermost name first: ${knows.${slot}}.
         std::size_t const open = text.rfind("${", close);
         std::string const name = text.substr(open + 2U, close - open - 2U);
-        std::optional<ConfigNode> value;
-        ROBOTIK_TRY_ASSIGN(value, p_lookup(name));
+        ROBOTIK_TRY_LET(value, p_lookup(name));
         if (!value)
         {
             // Not ours: kept for another reader.

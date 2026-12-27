@@ -24,16 +24,15 @@ static Result<FactoryDesc::Cell> readCell(std::filesystem::path const& p_root,
                                           ConfigNode const& p_node)
 {
     FactoryDesc::Cell cell;
-    cell.id = p_node.text("id");
-    std::string const where = "cell '" + cell.id + "'";
-    ROBOTIK_TRY(p_node.checkKeys({ "id", "scenario", "cycle" }, where));
-    if (p_node.text("scenario").empty())
+    std::string const where = "cell '" + p_node.text("id") + "'";
+    ROBOTIK_TRY(p_node.read(where,
+                            { { "id", cell.id },
+                              { "scenario", cell.scenario, fileOf(p_root) },
+                              { "cycle", cell.cycle } }));
+    if (cell.scenario.empty())
     {
         return failure(where + ": scenario is required");
     }
-    ROBOTIK_TRY_ASSIGN(cell.scenario,
-                       packageFile(p_root, p_node.text("scenario")));
-    ROBOTIK_TRY_ASSIGN(cell.cycle, p_node.quantity("cycle", Seconds{}));
     return cell;
 }
 
@@ -42,16 +41,12 @@ static Result<FactoryDesc::Cell> readCell(std::filesystem::path const& p_root,
 static Result<FactoryDesc::Buffer> readBuffer(ConfigNode const& p_node)
 {
     FactoryDesc::Buffer buffer;
-    buffer.id = p_node.text("id");
-    std::string const where = "buffer '" + buffer.id + "'";
-    ROBOTIK_TRY(p_node.checkKeys(
-        { "id", "from", "to", "capacity", "transit" }, where));
-    buffer.from = p_node.text("from");
-    buffer.to = p_node.text("to");
-    std::uint32_t capacity = 1U;
-    ROBOTIK_TRY_ASSIGN(capacity, p_node.count("capacity", 1U));
-    buffer.capacity = capacity;
-    ROBOTIK_TRY_ASSIGN(buffer.transit, p_node.quantity("transit", Seconds{}));
+    ROBOTIK_TRY(p_node.read("buffer '" + p_node.text("id") + "'",
+                            { { "id", buffer.id },
+                              { "from", buffer.from },
+                              { "to", buffer.to },
+                              { "capacity", buffer.capacity },
+                              { "transit", buffer.transit } }));
     return buffer;
 }
 
@@ -65,48 +60,29 @@ static Result<void> readFactory(FactoryDesc& p_factory,
     {
         return failure("no 'factory:' section");
     }
-    std::filesystem::path root;
-    ROBOTIK_TRY_ASSIGN(root, packageRoot(p_factory.file));
-    ROBOTIK_TRY(p_document.checkKeys({ "factory" }, "file"));
-    ROBOTIK_TRY(node.checkKeys({ "id",
-                                 "description",
-                                 "parts",
-                                 "pallets",
-                                 "timeout",
-                                 "cells",
-                                 "buffers",
-                                 "assertions" },
-                               "factory"));
-    p_factory.id = node.text("id");
+    ROBOTIK_TRY_LET(root, packageRoot(p_factory.file));
+    ROBOTIK_TRY(p_document.read("file", { "factory" }));
+    ROBOTIK_TRY(
+        node.read("factory",
+                  { { "id", p_factory.id },
+                    { "description", p_factory.description },
+                    { "parts", p_factory.parts },
+                    { "pallets", p_factory.pallets },
+                    { "timeout", p_factory.timeout },
+                    { "cells",
+                      p_factory.cells,
+                      each([&](ConfigNode const& p_cell)
+                           { return readCell(root, p_cell); }) },
+                    { "buffers", p_factory.buffers, each(readBuffer) },
+                    { "assertions", p_factory.assertions, readAssertions } }));
     if (p_factory.id.empty())
     {
         return failure("factory.id is required");
     }
-    p_factory.description = node.text("description");
-    std::uint32_t count = 0U;
-    ROBOTIK_TRY_ASSIGN(count, node.count("parts", 0U));
-    p_factory.parts = count;
-    ROBOTIK_TRY_ASSIGN(count, node.count("pallets", 0U));
-    p_factory.pallets = count;
-    ROBOTIK_TRY_ASSIGN(p_factory.timeout, node.quantity("timeout", Seconds{}));
     if (!node.at("cells").isSequence())
     {
         return failure("factory.cells must be a list");
     }
-    for (ConfigNode const& item : node.at("cells").items())
-    {
-        FactoryDesc::Cell cell;
-        ROBOTIK_TRY_ASSIGN(cell, readCell(root, item));
-        p_factory.cells.push_back(std::move(cell));
-    }
-    for (ConfigNode const& item : node.at("buffers").items())
-    {
-        FactoryDesc::Buffer buffer;
-        ROBOTIK_TRY_ASSIGN(buffer, readBuffer(item));
-        p_factory.buffers.push_back(std::move(buffer));
-    }
-    ROBOTIK_TRY_ASSIGN(p_factory.assertions,
-                       readAssertions(node.at("assertions")));
     return validate(p_factory);
 }
 
@@ -115,12 +91,8 @@ Result<FactoryDesc> loadFactory(std::filesystem::path const& p_path)
 {
     FactoryDesc factory;
     factory.file = std::filesystem::absolute(p_path).lexically_normal();
-    ConfigNode document;
-    ROBOTIK_TRY_ASSIGN(document, ConfigNode::load(factory.file));
-    if (Result<void> const read = readFactory(factory, document); !read)
-    {
-        return failure(factory.file.string() + ": " + read.error());
-    }
+    ROBOTIK_TRY_LET(document, ConfigNode::load(factory.file));
+    ROBOTIK_TRY(within(factory.file.string(), readFactory(factory, document)));
     return factory;
 }
 
@@ -358,8 +330,7 @@ Result<FlowshopTable> flowshopOf(FactoryDesc const& p_factory)
 // -----------------------------------------------------------------------------
 Result<void> writeFlowshop(FactoryDesc const& p_factory, std::ostream& p_output)
 {
-    FlowshopTable table;
-    ROBOTIK_TRY_ASSIGN(table, flowshopOf(p_factory));
+    ROBOTIK_TRY_LET(table, flowshopOf(p_factory));
     p_output << "# Flowshop of the factory '" << p_factory.id
              << "' (RobotIK " << p_factory.file.filename().string() << ").\n"
              << "# Rows: the machines (cells and buffers, Name*n: n units).\n"

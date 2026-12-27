@@ -826,7 +826,7 @@ d = Uml("Simulation/Assets", "Simulation/Assets: find the models, read the files
 d.row(C("AssetResolver", ["+ standard()", "+ addRoot(path)", "+ resolveModel(name): Result", "+ resolveRobot(name): Result", "+ getPacks()"]),
       C("AssetPack", ["id, version, license", "models, robots"], stereo="struct"),
       C("pack.yaml", [], kind="file", stereo="file"))
-d.row(C("ConfigNode", ["+ load(path): Result", "+ child(key)", "+ checkKeys(keys): Result", "+ set(path, value)"]),
+d.row(C("ConfigNode", ["+ load(path): Result", "+ child(key)", "+ read(where, keys): Result", "+ set(path, value)"]),
       C("x.world.yaml, x.scenario.yaml", [], kind="file", stereo="file", id="yaml"))
 d.entry("AssetResolver", "AssetResolver::standard()", "AssetResolver.hpp")
 d.link("AssetResolver", "AssetPack", "compose", "*")

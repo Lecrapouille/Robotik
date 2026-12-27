@@ -67,141 +67,28 @@ char const* toString(Check::Verdict p_verdict)
 }
 
 // -----------------------------------------------------------------------------
-//! Reads a key that says what an unanswered assertion becomes: @c fail (the
-//! default) or @c skip.
-//! @param p_label Name of the key in the message.
-//! @return True for @c skip.
-static Result<bool> readSkip(ConfigNode const& p_node,
-                             std::string const& p_key,
-                             std::string const& p_label)
-{
-    std::string const text = p_node.text(p_key);
-    if (!text.empty() && text != "fail" && text != "skip")
-    {
-        return failure(p_label + " must be fail (default) or skip");
-    }
-    return text == "skip";
-}
-
-// -----------------------------------------------------------------------------
-//! Reads a time in seconds.
-static Result<void> readTime(ConfigNode const& p_node,
-                             std::string const& p_key,
-                             AssertionPhase p_phase,
-                             AssertionSpec& p_spec)
-{
-    double time = 0.0;
-    ROBOTIK_TRY_ASSIGN(time, p_node.number(p_key, 0.0));
-    p_spec.phase = p_phase;
-    p_spec.time = Seconds(time);
-    return success();
-}
-
-// -----------------------------------------------------------------------------
 //! Reads @c response: a trigger, and what must follow it.
 static Result<void> readResponse(ConfigNode const& p_node,
                                  AssertionSpec& p_spec)
 {
-    ConfigNode const& response = p_node.at("response");
-    ROBOTIK_TRY(response.checkKeys(
-        { "trigger", "then", "within", "open_at_end" }, "response"));
-    double within = 0.0;
-    ROBOTIK_TRY_ASSIGN(within, response.number("within", -1.0));
-    p_spec.phase = AssertionPhase::Response;
-    p_spec.time = Seconds(within);
-    p_spec.then = response.text("then");
     bool const alone = p_spec.condition.empty();
-    p_spec.condition = response.text("trigger");
-    if (p_spec.condition.empty() || p_spec.then.empty() || !(within >= 0.0) ||
-        !alone)
+    p_spec.phase = AssertionPhase::Response;
+    p_spec.time = Seconds(-1.0);
+    ROBOTIK_TRY(p_node.read("response",
+                            { { "trigger", p_spec.condition },
+                              { "then", p_spec.then },
+                              { "within", p_spec.time },
+                              // A trigger near the end, still without
+                              // its answer.
+                              { "open_at_end",
+                                p_spec.skip_open_at_end,
+                                { { "fail", false }, { "skip", true } } } }));
+    if (p_spec.condition.empty() || p_spec.then.empty() ||
+        !(p_spec.time.value() >= 0.0) || !alone)
     {
         return failure("a response takes a trigger, a then and a within "
                        "(seconds, 0 or more), and no condition");
     }
-    ROBOTIK_TRY_ASSIGN(
-        p_spec.skip_open_at_end,
-        readSkip(response, "open_at_end", "response.open_at_end"));
-    return success();
-}
-
-// -----------------------------------------------------------------------------
-//! Reads @c sequence: conditions that become true in this order.
-static Result<void> readSequence(ConfigNode const& p_node,
-                                 AssertionSpec& p_spec)
-{
-    p_spec.phase = AssertionPhase::Sequence;
-    p_spec.sequence = p_node.strings("sequence");
-    if (p_spec.sequence.size() < 2U || !p_spec.condition.empty())
-    {
-        return failure(
-            "a sequence lists two conditions or more, and no condition");
-    }
-    return success();
-}
-
-// -----------------------------------------------------------------------------
-//! Reads when the condition is judged.
-static Result<void> readPhase(ConfigNode const& p_node, AssertionSpec& p_spec)
-{
-    bool eventually = false;
-    ROBOTIK_TRY_ASSIGN(eventually, p_node.flag("eventually", false));
-    if (p_node.has("response"))
-    {
-        return readResponse(p_node, p_spec);
-    }
-    if (p_node.has("sequence"))
-    {
-        return readSequence(p_node, p_spec);
-    }
-    if (p_node.has("at"))
-    {
-        return readTime(p_node, "at", AssertionPhase::At, p_spec);
-    }
-    if (p_node.has("within"))
-    {
-        return readTime(p_node, "within", AssertionPhase::Within, p_spec);
-    }
-    std::string const phase = eventually ? "eventually" : p_node.text("phase");
-    if (phase.empty() || phase == "end")
-    {
-        p_spec.phase = AssertionPhase::End;
-    }
-    else if (phase == "eventually")
-    {
-        p_spec.phase = AssertionPhase::Eventually;
-    }
-    else if (phase == "always")
-    {
-        p_spec.phase = AssertionPhase::Always;
-    }
-    else
-    {
-        return failure("phase must be always, end or eventually (or use at:, "
-                       "within:, sequence:)");
-    }
-    return success();
-}
-
-// -----------------------------------------------------------------------------
-//! Reads @c for: how long an @c always may be false.
-static Result<void> readTolerance(ConfigNode const& p_node,
-                                  AssertionSpec& p_spec)
-{
-    if (!p_node.has("for"))
-    {
-        return success();
-    }
-    if (p_spec.phase != AssertionPhase::Always)
-    {
-        return failure("for: is a tolerance of phase: always only");
-    }
-    double tolerance = 0.0;
-    ROBOTIK_TRY_ASSIGN(tolerance, p_node.number("for", 0.0));
-    if (!(tolerance >= 0.0))
-    {
-        return failure("for: is a duration in seconds, 0 or more");
-    }
-    p_spec.tolerance = Seconds(tolerance);
     return success();
 }
 
@@ -223,6 +110,7 @@ static std::string defaultName(AssertionSpec const& p_spec)
 // -----------------------------------------------------------------------------
 Result<AssertionSpec> readAssertion(ConfigNode const& p_node)
 {
+    using Phase = AssertionPhase;
     AssertionSpec spec;
     if (p_node.isScalar())
     {
@@ -234,36 +122,74 @@ Result<AssertionSpec> readAssertion(ConfigNode const& p_node)
     {
         return failure("an assertion is a condition or a map");
     }
-    ROBOTIK_TRY(p_node.checkKeys({ "name",
-                                   "condition",
-                                   "phase",
-                                   "at",
-                                   "within",
-                                   "eventually",
-                                   "sequence",
-                                   "response",
-                                   "when",
-                                   "for",
-                                   "unknown",
-                                   "stop" },
-                                 "assertion"));
-    spec.condition = p_node.text("condition");
-    ROBOTIK_TRY_ASSIGN(spec.stop, p_node.flag("stop", false));
-    ROBOTIK_TRY(readPhase(p_node, spec));
-    ROBOTIK_TRY(readTolerance(p_node, spec));
-    ROBOTIK_TRY_ASSIGN(spec.skip_unknown,
-                       readSkip(p_node, "unknown", "unknown:"));
-    if (spec.phase != AssertionPhase::Sequence && spec.condition.empty())
+    // When the condition is judged: a phase, a time (at, within), or
+    // eventually: true.
+    bool eventually = false;
+    std::optional<Seconds> at;
+    std::optional<Seconds> within;
+    std::optional<Seconds> tolerance;
+    ROBOTIK_TRY(p_node.read("assertion",
+                            { { "name", spec.name },
+                              { "condition", spec.condition },
+                              { "phase",
+                                spec.phase,
+                                { { "always", Phase::Always },
+                                  { "end", Phase::End },
+                                  { "eventually", Phase::Eventually } } },
+                              { "at", at },
+                              { "within", within },
+                              { "eventually", eventually },
+                              // Conditions that become true in this order.
+                              { "sequence", spec.sequence },
+                              "response",
+                              { "when", spec.when },
+                              // How long an "always" may be false.
+                              { "for", tolerance },
+                              // What an unanswered assertion becomes.
+                              { "unknown",
+                                spec.skip_unknown,
+                                { { "fail", false }, { "skip", true } } },
+                              { "stop", spec.stop } }));
+    if (p_node.has("response"))
+    {
+        ROBOTIK_TRY(readResponse(p_node.at("response"), spec));
+    }
+    else if (p_node.has("sequence"))
+    {
+        spec.phase = Phase::Sequence;
+        if (spec.sequence.size() < 2U || !spec.condition.empty())
+        {
+            return failure(
+                "a sequence lists two conditions or more, and no condition");
+        }
+    }
+    else if (at || within)
+    {
+        spec.phase = at ? Phase::At : Phase::Within;
+        spec.time = at ? *at : *within;
+    }
+    else if (eventually)
+    {
+        spec.phase = Phase::Eventually;
+    }
+    if (spec.phase != Phase::Sequence && spec.condition.empty())
     {
         return failure("an assertion needs a condition");
     }
-    spec.when = p_node.text("when");
+    if (tolerance && spec.phase != Phase::Always)
+    {
+        return failure("for: is a tolerance of phase: always only");
+    }
+    spec.tolerance = tolerance.value_or(spec.tolerance);
+    if (!(spec.tolerance.value() >= 0.0))
+    {
+        return failure("for: is a duration in seconds, 0 or more");
+    }
     if (!spec.when.empty() && spec.stop)
     {
         return failure("when: is judged at the end of the run: it does not go "
                        "with stop: true");
     }
-    spec.name = p_node.text("name");
     if (spec.name.empty())
     {
         spec.name = defaultName(spec);

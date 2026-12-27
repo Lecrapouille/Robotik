@@ -7,10 +7,11 @@
 
 #include "RobotIK/Simulation/Package/ExternalSession.hpp"
 
-#include "RobotIK/Simulation/Backends/External/ExternalWorld.hpp"
-#include "RobotIK/Simulation/Story/Story.hpp"
+#include "RobotIK/Common/Text.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Backends/External/ExternalWorld.hpp"
+#include "RobotIK/Simulation/Story/Story.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -24,59 +25,6 @@
 
 namespace robotik
 {
-
-// ----------------------------------------------------------------------------
-//! A string as a JSON string, quotes included.
-static std::string quoted(std::string const& p_text)
-{
-    std::string out = "\"";
-    for (char const c : p_text)
-    {
-        switch (c)
-        {
-            case '"':
-                out += "\\\"";
-                break;
-            case '\\':
-                out += "\\\\";
-                break;
-            case '\n':
-                out += "\\n";
-                break;
-            case '\r':
-                out += "\\r";
-                break;
-            case '\t':
-                out += "\\t";
-                break;
-            default:
-                if (static_cast<unsigned char>(c) < 0x20U)
-                {
-                    char escaped[8];
-                    std::snprintf(escaped,
-                                  sizeof(escaped),
-                                  "\\u%04x",
-                                  static_cast<unsigned>(c));
-                    out += escaped;
-                }
-                else
-                {
-                    out += c;
-                }
-        }
-    }
-    return out + "\"";
-}
-
-// ----------------------------------------------------------------------------
-//! A finite number as JSON, with ten significant digits.
-static std::string number(double p_value)
-{
-    std::ostringstream out;
-    out.precision(10);
-    out << p_value;
-    return out.str();
-}
 
 // ----------------------------------------------------------------------------
 //! @return True for the term of a query that @p p_queries names:
@@ -123,7 +71,7 @@ std::string jsonRpcId(ConfigNode const& p_request)
     char* end = nullptr;
     (void)std::strtod(text.c_str(), &end);
     bool const numeric = !text.empty() && end == text.c_str() + text.size();
-    return numeric ? text : quoted(text);
+    return numeric ? text : jsonText(text);
 }
 
 // ----------------------------------------------------------------------------
@@ -140,7 +88,7 @@ std::string jsonRpcError(std::string const& p_id,
 {
     return "{\"jsonrpc\": \"2.0\", \"id\": " + p_id +
            ", \"error\": {\"code\": " + std::to_string(p_code) +
-           ", \"message\": " + quoted(p_message) + "}}";
+           ", \"message\": " + jsonText(p_message) + "}}";
 }
 
 // -----------------------------------------------------------------------------
@@ -235,12 +183,8 @@ Result<void> ExternalSession::reset(ConfigNode const& p_message)
     Seed seed = m_simulation.seed();
     if (p_message.has("seed"))
     {
-        Result<std::uint32_t> const given = p_message.count("seed", 0U);
-        if (!given)
-        {
-            return failure(given.error());
-        }
-        seed = Seed{ given.value() };
+        ROBOTIK_TRY_LET(given, p_message.count("seed", 0U));
+        seed = Seed{ given };
     }
     ExternalWorld& world = *m_simulation.cell().external();
     ExternalWorld const before = world;
@@ -260,31 +204,23 @@ Result<void> ExternalSession::reset(ConfigNode const& p_message)
 Result<void> ExternalSession::step(ConfigNode const& p_message)
 {
     ExternalWorld& world = *m_simulation.cell().external();
-    Result<double> const time = p_message.number("time", world.getTime().value());
-    if (!time)
-    {
-        return failure(time.error());
-    }
-    Seconds const dt = Seconds(time.value()) - world.getTime();
+    ROBOTIK_TRY_LET(time, p_message.number("time", world.getTime().value()));
+    Seconds const dt = Seconds(time) - world.getTime();
     if (!(dt.value() > 0.0))
     {
-        return failure("the time must move forward: " +
-                       number(time.value()) + " s after " +
-                       number(world.getTime().value()) + " s");
+        return failure("the time must move forward: " + jsonNumber(time) +
+                       " s after " + jsonNumber(world.getTime().value()) +
+                       " s");
     }
-    Result<std::vector<Sentence>> said = hear(p_message.at("said"));
-    if (!said)
-    {
-        return failure(said.error());
-    }
+    ROBOTIK_TRY_LET(said, hear(p_message.at("said")));
     ExternalWorld const before = world;
     if (Result<void> read = this->read(p_message, false); !read)
     {
         world = before;
         return read;
     }
-    world.setTime(Seconds(time.value()));
-    for (Sentence& sentence : said.value())
+    world.setTime(Seconds(time));
+    for (Sentence& sentence : said)
     {
         sentence.speaker->say(std::move(sentence.id),
                               std::move(sentence.text),
@@ -303,11 +239,7 @@ Result<void> ExternalSession::read(ConfigNode const& p_message, bool p_reset)
     ExternalWorld& world = *m_simulation.cell().external();
     for (auto const& [id, node] : p_message.at("poses").entries())
     {
-        Result<Pose> const pose = node.asPose();
-        if (!pose)
-        {
-            return failure("pose of '" + id + "': " + pose.error());
-        }
+        ROBOTIK_TRY_LET(pose, within("pose of '" + id + "'", node.asPose()));
         EntityDesc const* entity = findEntity(desc, id);
         if (entity == nullptr)
         {
@@ -316,7 +248,7 @@ Result<void> ExternalSession::read(ConfigNode const& p_message, bool p_reset)
         switch (entity->type)
         {
             case EntityDesc::Type::Robot:
-                world.setBase(id, pose.value());
+                world.setBase(id, pose);
                 break;
             case EntityDesc::Type::Actor:
             case EntityDesc::Type::Prop:
@@ -327,11 +259,11 @@ Result<void> ExternalSession::read(ConfigNode const& p_message, bool p_reset)
                                         ? "an actor: the story moves it"
                                         : "a prop: it moves only at a reset"));
                 }
-                world.setPose(id, pose.value());
+                world.setPose(id, pose);
                 break;
             case EntityDesc::Type::Tool:
             case EntityDesc::Type::Body:
-                world.setPose(id, pose.value());
+                world.setPose(id, pose);
                 break;
         }
     }
@@ -410,7 +342,7 @@ ExternalSession::hear(ConfigNode const& p_said)
 std::string ExternalSession::answer()
 {
     std::ostringstream out;
-    out << "{\"time\": " << number(m_simulation.time().value())
+    out << "{\"time\": " << jsonNumber(m_simulation.time().value())
         << ", \"actors\": [";
     Story const* story = m_simulation.mission().story();
     char const* comma = "";
@@ -421,23 +353,22 @@ std::string ExternalSession::answer()
             continue;
         }
         Vector3 const at = m_simulation.cell().requirePose(entity.id).position;
+        Story::ActorView const actor = story->requireActor(entity.id);
         std::string speech;
-        if (story->requireSpeaking(entity.id))
+        if (actor.speaking)
         {
             for (Utterance const& said : story->utterances())
             {
                 speech = said.speaker == entity.id ? said.text : speech;
             }
         }
-        out << comma << "{\"id\": " << quoted(entity.id) << ", \"position\": ["
-            << number(at.x) << ", " << number(at.y) << ", " << number(at.z)
-            << "], \"heading\": "
-            << number(story->requireHeading(entity.id).value())
-            << ", \"shown\": "
-            << (story->requireShown(entity.id) ? "true" : "false")
-            << ", \"speed\": "
-            << number(story->requireSpeed(entity.id).value())
-            << ", \"speech\": " << quoted(speech) << "}";
+        out << comma << "{\"id\": " << jsonText(entity.id)
+            << ", \"position\": [" << jsonNumber(at.x) << ", "
+            << jsonNumber(at.y) << ", " << jsonNumber(at.z)
+            << "], \"heading\": " << jsonNumber(actor.heading.value())
+            << ", \"shown\": " << (actor.shown ? "true" : "false")
+            << ", \"speed\": " << jsonNumber(actor.speed.value())
+            << ", \"speech\": " << jsonText(speech) << "}";
         comma = ", ";
     }
     out << "], \"said\": [";
@@ -452,10 +383,10 @@ std::string ExternalSession::answer()
             {
                 continue; // the robot said it: the other simulator knows
             }
-            out << comma << "{\"speaker\": " << quoted(sentence.speaker)
-                << ", \"id\": " << quoted(sentence.id)
-                << ", \"text\": " << quoted(sentence.text)
-                << ", \"to\": " << quoted(sentence.to) << "}";
+            out << comma << "{\"speaker\": " << jsonText(sentence.speaker)
+                << ", \"id\": " << jsonText(sentence.id)
+                << ", \"text\": " << jsonText(sentence.text)
+                << ", \"to\": " << jsonText(sentence.to) << "}";
             comma = ", ";
         }
     }
@@ -466,7 +397,7 @@ std::string ExternalSession::answer()
         std::vector<std::string> const& log = story->log();
         for (; m_logged < log.size(); ++m_logged)
         {
-            out << comma << quoted(log[m_logged]);
+            out << comma << jsonText(log[m_logged]);
             comma = ", ";
         }
     }
@@ -474,16 +405,16 @@ std::string ExternalSession::answer()
     comma = "";
     for (Check const& check : m_simulation.checks())
     {
-        out << comma << "{\"name\": " << quoted(check.text)
-            << ", \"phase\": " << quoted(toString(check.phase))
-            << ", \"verdict\": " << quoted(toString(check.verdict))
+        out << comma << "{\"name\": " << jsonText(check.text)
+            << ", \"phase\": " << jsonText(toString(check.phase))
+            << ", \"verdict\": " << jsonText(toString(check.verdict))
             << ", \"ok\": " << (ok(check) ? "true" : "false")
-            << ", \"detail\": " << quoted(check.detail)
-            << ", \"time\": " << number(check.time.value()) << "}";
+            << ", \"detail\": " << jsonText(check.detail)
+            << ", \"time\": " << jsonNumber(check.time.value()) << "}";
         comma = ", ";
     }
     bool const finished = m_simulation.finished();
-    out << "], \"outcome\": " << quoted(toString(m_simulation.outcome()))
+    out << "], \"outcome\": " << jsonText(toString(m_simulation.outcome()))
         << ", \"passed\": "
         << (finished ? (m_simulation.passed() ? "true" : "false") : "null")
         << "}";

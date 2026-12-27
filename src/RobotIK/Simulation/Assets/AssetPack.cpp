@@ -60,8 +60,7 @@ static Result<void> robotFiles(AssetPack& p_pack, ConfigNode const& p_list)
             return failure(where + ": robot file '" + item.scalar() +
                            "' is not a file of the pack");
         }
-        ConfigNode content;
-        ROBOTIK_TRY_ASSIGN(content, ConfigNode::load(file));
+        ROBOTIK_TRY_LET(content, ConfigNode::load(file));
         if (!content.at("robots").isMap())
         {
             return failure(file.string() + ": no 'robots:' section");
@@ -85,26 +84,19 @@ static Result<void> robotFiles(AssetPack& p_pack, ConfigNode const& p_list)
 // -----------------------------------------------------------------------------
 Result<AssetPack> loadAssetPack(std::filesystem::path const& p_manifest)
 {
-    ConfigNode node;
-    ROBOTIK_TRY_ASSIGN(node, ConfigNode::load(p_manifest));
+    ROBOTIK_TRY_LET(node, ConfigNode::load(p_manifest));
     std::string const where = p_manifest.string();
-    ROBOTIK_TRY(node.checkKeys({ "id",
-                                 "version",
-                                 "license",
-                                 "source",
-                                 "description",
-                                 "models",
-                                 "robots",
-                                 "ros_package" },
-                               where));
-
     AssetPack pack;
     pack.root = canonicalPath(p_manifest.parent_path());
-    pack.id = node.text("id");
-    pack.license = node.text("license");
-    pack.source = node.text("source");
-    pack.description = node.text("description");
-    pack.ros_package = node.text("ros_package");
+    ROBOTIK_TRY(node.read(where,
+                          { { "id", pack.id },
+                            "version",
+                            { "license", pack.license },
+                            { "source", pack.source },
+                            { "description", pack.description },
+                            "models",
+                            "robots",
+                            { "ros_package", pack.ros_package } }));
     std::optional<Version> const version = parseVersion(node.text("version"));
     if (pack.id.empty() || !version || pack.license.empty())
     {

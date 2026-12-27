@@ -162,8 +162,7 @@ Result<std::unordered_map<std::string, JointType>>
 readJointTypes(std::filesystem::path const& p_urdf)
 {
     using Types = std::unordered_map<std::string, JointType>;
-    UrdfRobot urdf;
-    ROBOTIK_TRY_ASSIGN(urdf, parseUrdf(p_urdf));
+    ROBOTIK_TRY_LET(urdf, parseUrdf(p_urdf));
     Types types;
     for (UrdfJoint const& joint : urdf.joints)
     {

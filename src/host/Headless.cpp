@@ -37,16 +37,21 @@
 #include "Headless.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -109,105 +114,112 @@ static void usage()
 }
 
 // -----------------------------------------------------------------------------
-//! Reads the scenario path and the optional flags.
-static std::optional<Options> parse(int argc, char** argv)
+//! Reads a whole word as a number; false when it is none.
+template <typename Number>
+static bool toNumber(std::string_view p_word, Number& p_number)
+{
+    char const* const end = p_word.data() + p_word.size();
+    Number number{};
+    auto const [last, error] = std::from_chars(p_word.data(), end, number);
+    bool const whole = error == std::errc{} && last == end;
+    p_number = whole ? number : p_number;
+    return whole;
+}
+
+// -----------------------------------------------------------------------------
+//! Reads the scenario path and the optional flags; nothing for a flag that is
+//! not known, or a value that does not fit it.
+static std::optional<Options> parse(std::span<char* const> p_words)
 {
     Options options;
-    for (int i = 1; i < argc; ++i)
+    // The flags alone, then those that take the next word.
+    std::map<std::string_view, bool*> const flags{
+        { "--check", &options.check },
+        { "--tools", &options.tools },
+        { "--trace", &options.trace },
+        { "--keep-failures", &options.keep_failures }
+    };
+    using Take = std::function<bool(std::string const&)>;
+    auto const pathOf = [](std::filesystem::path& p_path)
     {
-        std::string const argument = argv[i];
-        if (argument == "--seed" && i + 1 < argc)
+        return Take(
+            [&p_path](std::string const& p_word)
+            {
+                p_path = p_word;
+                return true;
+            });
+    };
+    std::map<std::string_view, Take> const values{
+        { "--seed",
+          [&](std::string const& p_word)
+          { return toNumber(p_word, options.seed.emplace()); } },
+        { "--external",
+          [&](std::string const& p_word)
+          { return toNumber(p_word, options.external.emplace()); } },
+        { "--jobs",
+          [&](std::string const& p_word)
+          { return toNumber(p_word, options.jobs); } },
+        { "--report", pathOf(options.report) },
+        { "--flowshop", pathOf(options.flowshop) },
+        { "--only-failed", pathOf(options.only_failed) },
+        { "--llm",
+          [&](std::string const& p_word)
+          {
+              options.llm = p_word;
+              return true;
+          } },
+        { "--input",
+          [&](std::string const& p_word)
+          {
+              std::size_t const equal = p_word.find('=');
+              if (equal == std::string::npos || equal == 0U)
+              {
+                  return false;
+              }
+              options.inputs[p_word.substr(0U, equal)] =
+                  p_word.substr(equal + 1U);
+              return true;
+          } }
+    };
+    for (std::size_t i = 0U; i < p_words.size(); ++i)
+    {
+        std::string const word = p_words[i];
+        bool const more = i + 1U < p_words.size();
+        if (auto const flag = flags.find(word); flag != flags.end())
         {
-            options.seed = std::stoull(argv[++i]);
+            *flag->second = true;
         }
-        else if (argument == "--report" && i + 1 < argc)
+        else if (auto const value = values.find(word);
+                 value != values.end() && more)
         {
-            options.report = argv[++i];
-        }
-        else if (argument == "--check")
-        {
-            options.check = true;
-        }
-        else if (argument == "--tools")
-        {
-            options.tools = true;
-        }
-        else if (argument == "--flowshop" && i + 1 < argc)
-        {
-            options.flowshop = argv[++i];
-        }
-        else if (argument == "--external" && i + 1 < argc)
-        {
-            unsigned long const port = std::stoul(argv[++i]);
-            if (port > 65535UL)
+            if (!value->second(p_words[++i]))
             {
                 return std::nullopt;
             }
-            options.external = static_cast<unsigned short>(port);
         }
-        else if (argument == "--llm" && i + 1 < argc)
-        {
-            options.llm = argv[++i];
-        }
-        else if (argument == "--input" && i + 1 < argc)
-        {
-            std::string const pair = argv[++i];
-            std::size_t const equal = pair.find('=');
-            if (equal == std::string::npos || equal == 0U)
-            {
-                return std::nullopt;
-            }
-            options.inputs[pair.substr(0U, equal)] = pair.substr(equal + 1U);
-        }
-        else if (argument == "--only-failed" && i + 1 < argc)
-        {
-            options.only_failed = argv[++i];
-        }
-        else if (argument == "--keep-failures")
-        {
-            options.keep_failures = true;
-        }
-        else if (argument == "--jobs" && i + 1 < argc)
-        {
-            options.jobs = std::stoul(argv[++i]);
-        }
-        else if (argument == "--trace")
-        {
-            options.trace = true;
-        }
-        else if (argument == "--real-time")
+        else if (word == "--real-time")
         {
             // An optional factor: 2 runs twice as fast as the wall clock.
             options.pace = { robotik::Pacer::Mode::RealTime, 1.0 };
-            if (i + 1 < argc)
+            if (more && toNumber(p_words[i + 1U], options.pace.factor))
             {
-                char* end = nullptr;
-                double const factor = std::strtod(argv[i + 1], &end);
-                if (end != argv[i + 1] && *end == '\0')
-                {
-                    if (!(factor > 0.0))
-                    {
-                        return std::nullopt;
-                    }
-                    options.pace.factor = factor;
-                    ++i;
-                }
+                ++i;
+            }
+            if (!(options.pace.factor > 0.0))
+            {
+                return std::nullopt;
             }
         }
         else if (options.file.empty())
         {
-            options.file = argument;
+            options.file = word;
         }
         else
         {
             return std::nullopt;
         }
     }
-    if (options.file.empty())
-    {
-        return std::nullopt;
-    }
-    return options;
+    return options.file.empty() ? std::nullopt : std::optional(options);
 }
 
 // ----------------------------------------------------------------------------
@@ -857,7 +869,9 @@ int robotik::host::runHeadless(int argc,
 {
     s_program = p_program;
     s_watch = std::move(p_watch);
-    std::optional<Options> const options = parse(argc, argv);
+    std::optional<Options> const options =
+        parse(std::span<char* const>(argv, static_cast<std::size_t>(argc))
+                  .subspan(1U));
     if (!options)
     {
         usage();

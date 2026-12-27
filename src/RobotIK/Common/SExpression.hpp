@@ -81,17 +81,11 @@ struct SExpression
 // ----------------------------------------------------------------------------
 //! Reads one S-expression.
 //! @param p_text Source text, e.g. @c "(< time 30)" or @c "controller.success".
-//! @return The tree; fails with "column N: why" on a syntax error.
+//! @param p_empty_lists @c () is a list, as in a PDDL file; else an error.
+//! @return The tree; fails with "column N: why" on a syntax error, or "line N:
+//!   why" in a text of several lines.
 // ----------------------------------------------------------------------------
-[[nodiscard]] Result<SExpression> parseSExpression(std::string_view p_text);
-
-// ----------------------------------------------------------------------------
-//! @param p_word A word the reader does not know.
-//! @param p_known Words the reader knows.
-//! @return The known word closest to @p_word (a few letters changed), or
-//!   empty when none is close: the "did you mean" of the error messages.
-// ----------------------------------------------------------------------------
-[[nodiscard]] std::string closestWord(std::string_view p_word,
-                                      std::vector<std::string_view> const& p_known);
+[[nodiscard]] Result<SExpression> parseSExpression(std::string_view p_text,
+                                                   bool p_empty_lists = false);
 
 } // namespace robotik
