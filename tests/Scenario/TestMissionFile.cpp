@@ -224,6 +224,12 @@ TEST(MissionFile, MistakesAreLoadErrors)
     EXPECT_NE(
         error("  mission: { steps: [ go ], " + planning + " }\n").find("steps"),
         std::string::npos);
+    EXPECT_NE(error("  mission: { rest: (at station), domain: "
+                    "scenarios/cafe.domain.pddl, planning: { facts: [ (at bar) "
+                    "] } }\n")
+                  .find("not in planning"),
+              std::string::npos)
+        << "facts left in the older place are never ignored";
     EXPECT_NE(error("  mission: { rest: at(station), " + planning + " }\n")
                   .find("mission: rest"),
               std::string::npos);
@@ -246,4 +252,28 @@ TEST(MissionFile, MistakesAreLoadErrors)
               "goal: [ (at station) ], latency: -1 } }\n")
             .find("latency"),
         std::string::npos);
+}
+
+// -----------------------------------------------------------------------------
+TEST(Demos, EveryScenarioIsReadable)
+{
+    // The CI does not play the slow demos: at least, their files have no key
+    // that the readers do not know and no list in the wrong place.
+    int count = 0;
+    for (auto const& entry :
+         std::filesystem::recursive_directory_iterator(repoFile("demos")))
+    {
+        if (!entry.path().string().ends_with(".scenario.yaml"))
+        {
+            continue;
+        }
+        auto const scenario = robotik::loadScenario(entry.path(), testAssets());
+        // The models of two demos are downloaded when they are built.
+        std::string const error = scenario ? "" : scenario.error();
+        EXPECT_TRUE(scenario ||
+                    error.find("No asset pack") != std::string::npos)
+            << error;
+        ++count;
+    }
+    EXPECT_GT(count, 40);
 }

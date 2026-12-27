@@ -313,14 +313,21 @@ Result<void> readMission(MissionSpec& p_spec,
         return failure("mission.patience must be a positive time (s)");
     }
     // The words of the robot are beside its role. The older place is
-    // planning:, now for the settings of the planner.
+    // planning:, now for the settings of the planner. One place for all of
+    // them: a list left in the other one would be forgotten without a word.
     ConfigNode const& planning = node.at("planning");
-    if (node.has("domain") && planning.has("domain"))
+    auto const speaks = [](ConfigNode const& p_place)
     {
-        return failure("mission: write the domain once, in mission.domain");
+        return p_place.has("domain") || p_place.has("facts") ||
+               p_place.has("rules");
+    };
+    if (speaks(node) && speaks(planning))
+    {
+        return failure("mission: write domain, facts and rules beside the "
+                       "role, not in planning");
     }
     ROBOTIK_TRY_ASSIGN(p_spec.knowledge,
-                       planning.has("domain")
+                       speaks(planning)
                            ? readKnowledge(p_root, planning, "mission.planning")
                            : readKnowledge(p_root, node, "mission"));
     ROBOTIK_TRY_ASSIGN(p_spec.planner, readSearch(planning));
