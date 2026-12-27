@@ -19,15 +19,33 @@ Size: S is one session, M is two or three, L is more.
 | One tree for every object: `Detect(${object})` | `TreeFile`, `controller.arguments` |
 | What must stay true, one object at a time, the least work first | `keep:`, `PlanningDomain::estimate` |
 | A room to keep tidy: `tidy` is a rule, a toy in the wrong box is not tidy | `demos/TidyRoom` |
-| One place says whether a fact is true, for the planner, the role, the assertions, a GRAFCET and the language model; rules in PDDL, in C++ and in Prolog; unknown is not false | `Knowledge`, `PlanningDomain::derive`, `planner.rules`, `src/prolog/` |
+| One place says whether a fact is true, for the planner, the role, the assertions, a GRAFCET and the language model; rules in PDDL, in C++ and in Prolog; unknown is not false | `Knowledge`, `PlanningDomain::derive`, `rules: x.pl`, `src/prolog/` |
 | A program gives goals, follows them and cancels them | `Mission::submit`, `cancel`, `getGoalState`, `evaluate` |
-| Stop works with a behavior tree and a GRAFCET too; a pause keeps the goal of a role | `Mission::pauseController`, `MethodRunner` |
+| Stop works with a behavior tree and a GRAFCET too; a pause keeps the goal of a role | `Mission::pause`, `MethodRunner` |
 | A fact about something else changes neither the plan nor the question; a cancelled goal takes back its question | `Supervisor::learnt`, `MissionDialog` |
 | `Mission` split: methods, cameras, queries and basic skills apart | `src/RobotIK/Mission/` |
 | The CI plays the scenarios of ten plugins | `make check-demos` |
 | The tree, the planner or the role decides at its period; the skills move the robot at each step | `controller.decision_period`, `Mission::step` |
 | One request is one person: another one waits, and the answer goes to who asked | `Conversation`, `two_visitors` of Reception |
 | What is kept, what is not, what is unknown; somebody moves an object | `mission.keep.*`, `move_object` |
+
+## ✅ Done (one way to give a goal, a robot in a few lines)
+
+| What | Where |
+|------|-------|
+| One way to give a goal, for a person, a scenario and a program; the first one starts the mission, a failed start is a message | `Mission::submit`, `cancel`; `achieve` is removed |
+| One `Knowledge` and one planner per mission: the domain is read once, not at each goal | `Mission`, `MethodRunner` |
+| A robot with a behavior tree or a GRAFCET has facts and rules too | `controller.knowledge` |
+| The domain, the facts and the rules stand beside the goals | `mission.domain`, `facts`, `rules` |
+| What an interface shows, in one struct, read only | `Mission::getDiagnostics` |
+| One skill for every object, made when somebody asks | `skills.add({ .name = "Grasp(?object)" }, maker)` |
+| An action runs the skill of its name, without a binding | `PlanExecutor` |
+| Observers and skills that three demos wrote again | `robotik::observers`, `ObjectSkills.hpp`, `addGripperSkills` |
+| A new scenario of a plugin needs no C++ | `LogicPlugin`, a default logic in `ScenarioPlugin` |
+| A person may ask for a goal that a rule computes | `offer("sorted")` |
+| The search of a question, and the checks of a role, in their own classes | `Inquiry`, `RoleCheck` |
+| One function per action of a story, per phase of an assertion, per stage of the physics model, per kind of headless run | `StoryReader.cpp`, `Story.cpp`, `Assertions.cpp`, `MujocoBackend.cpp`, `Headless.cpp` |
+| Which piece for which job, how a mission decides, a robot that reasons in 20 lines of C++ | [concept 14](concepts/14-which-piece-for-which-job.md), [architecture 16](architecture/16-how-a-mission-decides.md), [tutorial 13](tutorials/13-a-robot-that-reasons.md) |
 
 ## 🔜 Next, in this order
 
@@ -51,7 +69,12 @@ Done when: a scenario `receptionist` plays the visits of `welcome`, `check_in_ll
 
 `--trace` tells which goal was tried, by which method and why it failed. The simulator does not show it, nor why a fact is true.
 
-Done when: a panel lists the goals that wait, the goal in progress and the last tries (`Mission::getAttempts`), and a click on a fact says where it comes from: seen, told by Alice, computed by a rule.
+Two faults of the same window, found on the way:
+
+- The red button `EMERGENCY STOP` is absent with several robots (`tidy_room`): `emergencyAvailable` looks for the skill `Stop`, and these robots have `arm.Stop` and `base.Stop`.
+- `timelineView` (`TimelinePanel.cpp`) is the longest function of the repository, 490 lines. Cut it before the next panel is added.
+
+Done when: the button stops every robot, a panel lists the goals that wait, the goal in progress and the last tries (`Mission::getDiagnostics`), and a click on a fact says where it comes from: seen, told by Alice, computed by a rule.
 
 ### 4. Look for what the robot does not know (M)
 
@@ -137,13 +160,24 @@ Two robots with one role share the goals. The nearest free robot takes the next 
 The reader of `x.mission.yaml` is in `librobotik-simulation`. A real robot fills `RoleSpec` in C++.
 
 - The planner becomes optional: a mission made of recipes only needs the names and the types of the predicates, not the actions.
-- `submit`, `cancel` and `getGoalState` in the C interface, so that PyRobotIK gives goals too.
+- `submit`, `cancel` and `getGoalState` in the C interface, so that PyRobotIK follows several goals. Today `rk_simulation_achieve` replaces the goals in progress by one.
 
 Done when: a program linked with `librobotik-core` only reads the same file, and a Python script sends a goal to it.
 
 ### 12. A learned policy as a skill (L)
 
 A vision-language-action model (VLA) or a policy learned in simulation is a skill with a name, a goal and a time limit. The supervisor already treats it as any other method: it may fail, and its goal is checked after it.
+
+### 13. Let the language model propose an answer (S)
+
+The robot asks a person when a fact is missing. Many of these answers are common sense: an apple goes with the fruit. The question is already a closed list: the predicate, the known arguments, and the objects of the right type.
+
+- Before the robot asks, the language model gets this list and chooses one value, or "I do not know".
+- The planner checks that the value gives a plan, as it does for the answer of a person.
+- The fact is written with its source (`speaker: model`). What a person says replaces it.
+- The scenario allows it, predicate by predicate. The robot tells what it supposed.
+
+Done when: `tidy_room` ends without a question, and the trace says which facts are supposed.
 
 ## 🧪 Demos to write
 
@@ -164,8 +198,8 @@ Each one proves one step above. They reuse the worlds that exist.
 | A key given as the parameter of a subtree is copied when the tree is built | a value chosen during the run does not reach the subtree under another name; use the same name |
 | Prolog runs in the step of the mission, which waits for it | 2 million steps at most, about 0.2 s: a real robot needs the same thread and late answer as the planner |
 | The planner gets the value of now of a rule in C++ or in Prolog | it cannot plan to make it true: write a `:derived` rule or a recipe |
-| Each goal reads the PDDL file and the tree files again | a few milliseconds per goal; read them once, make a new instance each time |
-| A new scenario of a plugin needs a line in C++ (`ScenarioPlugin`) | the same logic could be the default of the plugin |
+| A recipe reads its tree file again at each goal | about a millisecond per goal; read it once, make a new instance each time |
+| `AboveSkill` moves without a look at the obstacles | an arm that comes from the side may push an object: hover first, or plan the path |
 | `exclusive: true` is the only choice of a recipe | `fallback: planner`, `recipes_only` or `none` would say more |
 | `move_cup` of the cafe does the work of `move_object` | the cafe has its own places for the cups (`surface`) |
 | The base of `tidy_room` slides around the objects, without a path | a closed corner stops it (`no_way`) |

@@ -150,27 +150,43 @@ The [queries of the assertions](../reference/04-scenario-file.md#-conditions) ar
 
 ## 🔭 4. Read the observers and the bindings
 
-`demos/PickAndPlace/src/PickPlacePlanning.cpp` gives an observer to each predicate and a binding to each action. Here is the observer of `seen`, and the three bindings:
+`demos/PickAndPlace/src/PickPlacePlanning.cpp` gives an observer to each predicate, and a binding to the actions that need several skills:
 
 ```cpp
-p_domain.observe("seen",
-                 [](CellContext const& p_context, Args p_args)
-                 {
-                     robotik::WorldObject const* object =
-                         p_context.beliefs.find(p_args[0]);
-                     return robotik::truth(object != nullptr &&
-                                           observed(*object));
-                 });
+// --- State, from the beliefs only --------------------------------------
+p_domain.observe("seen", robotik::observers::isSeen);
+p_domain.observe("holding", robotik::observers::isHolding);
+p_domain.observe("hand_empty", robotik::observers::isHandEmpty);
+p_domain.observe("in", isIn);
 
 // --- Actions, as skills of PickPlaceLogic -----------------------------
-p_domain.bind("detect", { "Detect({0})" });
+// detect needs no line: it runs the skill of the same name.
 p_domain.bind(
     "pick",
     { "Approach({0})", "Reach({0})", "Grasp({0})", "Approach({0})" });
 p_domain.bind("place", { "Transit({1})", "Approach({1})", "Release" });
 ```
 
-The observer receives a `CellContext`: the beliefs, the time and the robots of the cell, read only. It has no robot to command, as the planner decides for the whole cell; `onlyRobot(p_context)` gives the robot of a cell that has one. It looks for the object in `beliefs`, the beliefs of the robot. If the robot has no belief about the object, the fact is false.
+The first three observers come with RobotIK, in `robotik::observers`. `isSeen` answers yes when the robot saw the object. `isHolding` and `isHandEmpty` read the gripper. The fourth one belongs to the demo:
+
+```cpp
+static robotik::Truth isIn(robotik::CellContext const& p_context,
+                           robotik::Args p_args)
+{
+    robotik::WorldObject const* object = p_context.beliefs.find(p_args[0]);
+    bool const lost =
+        object != nullptr &&
+        robotik::heldObject(robotik::onlyRobot(p_context)) != p_args[0] &&
+        (!observed(*object) ||
+         (p_context.time - object->seen).value() > FRESH_BELIEF);
+    return lost ? robotik::Truth::Unknown
+                : robotik::observers::isInside(p_context, p_args);
+}
+```
+
+An observer receives a `CellContext`: the beliefs, the time and the robots of the cell, read only. It has no robot to command, as the planner decides for the whole cell; `onlyRobot(p_context)` gives the robot of a cell that has one. `isIn` first asks if the robot saw the object in the last 0.5 s (`FRESH_BELIEF`). When it did not, the answer is `Unknown`, and unknown is not false: the object may still be in the bin. When it did, the ready-made observer `isInside` compares the two positions.
+
+An action without a binding runs the skill that has its name and its parameters: `(detect red_cube)` runs `Detect(red_cube)`. The other two actions give a list of skills, played in order.
 
 In a binding, `{0}` is the first parameter of the action and `{1}` the second one. For `(place red_cube box)`, `Transit({1})` is the skill `Transit(box)`.
 

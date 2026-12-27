@@ -54,14 +54,6 @@ void addInferenceEngine(std::string p_extension, InferenceEngineMaker p_maker)
 }
 
 // -----------------------------------------------------------------------------
-bool hasInferenceEngine(std::string const& p_extension)
-{
-    Engines& all = engines();
-    std::lock_guard<std::mutex> const lock(all.mutex);
-    return all.makers.contains(p_extension);
-}
-
-// -----------------------------------------------------------------------------
 Result<std::unique_ptr<InferenceEngine>>
 openRules(std::vector<std::filesystem::path> const& p_files,
           std::vector<PredicateName> const& p_given)

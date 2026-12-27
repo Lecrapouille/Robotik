@@ -193,7 +193,7 @@ struct BackchainAction
 //! other by index.
 //!
 //! @code
-//! robotik::BackchainTree tree = robotik::backchainTree(spec.goal);
+//! robotik::BackchainTree tree = robotik::backchainTree(goal.literals);
 //! for (robotik::GroundAction const& a : robotik::achievers(schema, objects, goal))
 //!     robotik::attach(tree, 0U, a, robotik::groundPreconditions(schema, a));
 //! @endcode

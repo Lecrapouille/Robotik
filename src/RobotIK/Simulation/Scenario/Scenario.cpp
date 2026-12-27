@@ -403,6 +403,7 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
                                        "arguments",
                                        "planner",
                                        "grafcet",
+                                       "knowledge",
                                        "decision_period" },
                                      "controller"));
     ROBOTIK_TRY_ASSIGN(scenario.mission.controller.decision_period,
@@ -428,51 +429,55 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
         }
         scenario.mission.controller.arguments[key] = value.scalar();
     }
-    if (controller.has("planner"))
-    {
-        if (!scenario.mission.controller.behavior_tree.empty())
-        {
-            return failure(
-                "controller: give a behavior_tree or a planner, not both");
-        }
-        ROBOTIK_TRY_ASSIGN(scenario.mission.controller.planner,
-                           readPlanner(p_root, controller.at("planner")));
-        PlannerSpec const& planner = *scenario.mission.controller.planner;
-        if (planner.goal.empty() && planner.goal_pddl.empty() &&
-            !node.has("dialog"))
-        {
-            return failure("planner: give a goal (list of literals) or a "
-                           "goal_pddl, or a dialog: that asks for goals");
-        }
-    }
     if (node.has("dialog"))
     {
         ROBOTIK_TRY_ASSIGN(scenario.mission.dialog,
                            readDialog(p_root, node.at("dialog")));
     }
+    int drivers = 0; // One thing at a time drives the robots.
+    for (char const* key : { "behavior_tree", "planner", "grafcet" })
+    {
+        drivers += controller.has(key) ? 1 : 0;
+    }
+    if (drivers > 1)
+    {
+        return failure("controller: give one of behavior_tree, planner or "
+                       "grafcet, not both");
+    }
+    if (controller.has("planner"))
+    {
+        ROBOTIK_TRY(
+            readPlanner(scenario.mission, p_root, controller.at("planner")));
+    }
+    if (controller.has("knowledge"))
+    {
+        // A tree or a GRAFCET reasons with the words of a domain too.
+        if (drivers == 0 || controller.has("planner"))
+        {
+            return failure("controller.knowledge goes with a behavior_tree or "
+                           "a grafcet; a planner has its own domain");
+        }
+        ConfigNode const& knowledge = controller.at("knowledge");
+        ROBOTIK_TRY(knowledge.checkKeys({ "domain", "facts", "rules" },
+                                        "controller.knowledge"));
+        ROBOTIK_TRY_ASSIGN(
+            scenario.mission.knowledge,
+            readKnowledge(p_root, knowledge, "controller.knowledge"));
+    }
     if (node.has("mission"))
     {
-        for (char const* key : { "behavior_tree", "planner", "grafcet" })
+        if (drivers > 0)
         {
-            if (controller.has(key))
-            {
-                return failure(
-                    "mission: decides by itself: remove controller." +
-                    std::string(key) +
-                    " (planning: of the mission sets the planner)");
-            }
+            return failure("mission: decides by itself: remove "
+                           "controller.behavior_tree, controller.planner or "
+                           "controller.grafcet (planning: of the mission sets "
+                           "the planner)");
         }
         ROBOTIK_TRY(readMission(
             scenario.mission, p_root, node.at("mission"), node.at("dialog")));
     }
     if (controller.has("grafcet"))
     {
-        if (!scenario.mission.controller.behavior_tree.empty() ||
-            scenario.mission.controller.planner)
-        {
-            return failure("controller: give one of behavior_tree, planner "
-                           "or grafcet");
-        }
         ROBOTIK_TRY_ASSIGN(scenario.mission.controller.grafcet,
                            readGrafcet(p_root, controller.at("grafcet")));
     }

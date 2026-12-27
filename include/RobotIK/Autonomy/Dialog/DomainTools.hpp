@@ -20,14 +20,14 @@
 //! @par Contract
 //! - Promises: a generated tool has the arguments of its predicate, nothing
 //!   else; an argument the person does not know stays open (exists).
-//! - Errors: a predicate unknown to the domain, or a derived one, is a
-//!   failed @c Result.
+//! - Errors: a predicate unknown to the domain is a failed @c Result, and a
+//!   derived one for a fact: nobody tells what a rule computes.
 // ****************************************************************************
 
 #pragma once
 
 #include "RobotIK/Autonomy/Dialog/Tools.hpp"
-#include "RobotIK/Autonomy/Planning/Pddl.hpp"
+#include "RobotIK/Autonomy/Planning/Knowledge.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
 
 #include <map>
@@ -46,17 +46,16 @@ namespace robotik
 //!
 //! @code
 //! robotik::ObjectsByType const objects = robotik::objectsByType(
-//!     domain, { { "red_cube", "cube" }, { "box", "bin" } });
+//!     domain, entities); // { "red_cube", "cube" }, { "box", "bin" }
 //! // objects["graspable"] == { "red_cube" }
 //! @endcode
 //! @param p_domain The domain: its types and their parents.
-//! @param p_entities Each entity id and its kind, as in the world file;
-//!   an entity without a kind is left out.
+//! @param p_entities The world; an entity without a kind is left out.
 //! @return The ids by type, in the order given.
 // ----------------------------------------------------------------------------
 [[nodiscard]] ObjectsByType
 objectsByType(DomainSchema const& p_domain,
-              std::span<std::pair<std::string, std::string> const> p_entities);
+              std::span<PlanningEntity const> p_entities);
 
 // ----------------------------------------------------------------------------
 //! Binds a goal tool for each predicate: @c achieve_in for @c in. Its
@@ -72,7 +71,7 @@ objectsByType(DomainSchema const& p_domain,
 //! @param p_domain The parsed domain; the comment of each predicate
 //!   (@ref PredicateSchema::comment) describes its goal.
 //! @param p_predicates Predicates offered to a person.
-//! @return A failure naming a predicate that is unknown or derived.
+//! @return A failure naming a predicate that is unknown.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Result<void>
 bindGoals(DialogTools& p_tools,

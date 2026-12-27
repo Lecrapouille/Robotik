@@ -62,7 +62,8 @@ void beliefsPanel(App& p_app)
         ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
         ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY;
     // With a planner, the symbolic beliefs share the panel with the objects.
-    bool const symbolic = simulation.mission().planner() != nullptr;
+    bool const symbolic =
+        simulation.mission().getDiagnostics().planner != nullptr;
     float const objects_height = symbolic
                                      ? ImGui::GetContentRegionAvail().y * 0.5F
                                      : -ImGui::GetFrameHeightWithSpacing();
@@ -206,7 +207,8 @@ void perceptionPanel(App& p_app)
         return;
     }
     robotik::Simulation& simulation = *p_app.simulation;
-    robotik::Camera const* camera = simulation.mission().getDetectionCamera();
+    robotik::Camera const* camera =
+        simulation.mission().getDiagnostics().detection_camera;
     if (camera == nullptr)
     {
         emptyState(robotCameras(p_app).empty()

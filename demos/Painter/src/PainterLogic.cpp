@@ -71,10 +71,7 @@ void PainterLogic::setup(robotik::SimulatedMission& p_mission)
     }
     skills.add<painter::RinseSkill>(describe("rinse"), m_stroke);
     painter::registerNodes(p_mission.factory(), skills);
-    if (m_planner)
-    {
-        registerPlanning(p_mission);
-    }
+    registerPlanning(p_mission.planning());
 
     // A sheet on the canvas: the ink is data in the world, drawn by a view
     // if one watches.
@@ -107,26 +104,23 @@ void PainterLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
 // -----------------------------------------------------------------------------
 // The robot cannot see the paint. The planner uses the results saved by
 // the painting actions in Stroke::brush and Stroke::painted.
-void PainterLogic::registerPlanning(robotik::SimulatedMission& p_mission)
+void PainterLogic::registerPlanning(robotik::PlanningDomain& p_domain)
 {
     using robotik::Args;
     using robotik::CellContext;
-    robotik::PlanningDomain& domain = p_mission.planning();
-    painter::Stroke const& stroke = m_stroke;
-    domain.observe("clean",
-                   [&stroke](CellContext const&, Args) noexcept
-                   { return robotik::truth(stroke.brush.empty()); });
-    domain.observe("loaded",
-                   [&stroke](CellContext const&, Args p_args) noexcept
-                   { return robotik::truth(stroke.brush == p_args[0]); });
-    domain.observe(
-        "painted",
-        [&stroke](CellContext const&, Args p_args)
-        { return robotik::truth(stroke.painted.contains(p_args[0])); });
+    p_domain.observe("clean",
+                     [this](CellContext const&, Args) noexcept
+                     { return m_stroke.brush.empty(); });
+    p_domain.observe("loaded",
+                     [this](CellContext const&, Args p_args) noexcept
+                     { return m_stroke.brush == p_args[0]; });
+    p_domain.observe("painted",
+                     [this](CellContext const&, Args p_args)
+                     { return m_stroke.painted.contains(p_args[0]); });
     // The tree actions read the stroke colour from the step shared memory.
-    domain.bind("dip", { "Dip", "Home" }, { { "color", "{0}" } });
-    domain.bind("mark", { "Mark", "Home" }, { { "color", "{0}" } });
-    domain.bind("rinse", { "Rinse", "Home" }, { { "color", "{0}" } });
+    p_domain.bind("dip", { "Dip", "Home" }, { { "color", "{0}" } });
+    p_domain.bind("mark", { "Mark", "Home" }, { { "color", "{0}" } });
+    p_domain.bind("rinse", { "Rinse", "Home" }, { { "color", "{0}" } });
 }
 
 // -----------------------------------------------------------------------------

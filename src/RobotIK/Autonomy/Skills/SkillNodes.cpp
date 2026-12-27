@@ -140,7 +140,7 @@ private:
                 }
                 return value;
             });
-        m_id = skill ? m_scheduler.find(*skill) : NO_SKILL;
+        m_id = skill ? m_scheduler.obtain(*skill) : NO_SKILL;
         if (m_id != NO_SKILL)
         {
             return true;
@@ -289,17 +289,24 @@ Result<void> registerConditions(bt::NodeFactory& p_factory,
 }
 
 // -----------------------------------------------------------------------------
+//! One ticket per tree node: the same skill may appear twice.
+static void registerSkill(bt::NodeFactory& p_factory,
+                          std::string const& p_name,
+                          SkillScheduler& p_scheduler,
+                          SkillId p_id)
+{
+    p_factory.registerNode(
+        p_name,
+        [&p_scheduler, p_id]()
+        { return std::make_unique<SkillLeaf>(p_scheduler, p_id); });
+}
+
+// -----------------------------------------------------------------------------
 void registerSkills(bt::NodeFactory& p_factory, SkillScheduler& p_scheduler)
 {
     for (SkillId id = 0; id < p_scheduler.size(); ++id)
     {
-        // One ticket per tree node: the same skill may appear twice.
-        p_factory.registerNode(p_scheduler.name(id),
-                               [&p_scheduler, id]()
-                               {
-                                   return std::make_unique<SkillLeaf>(
-                                       p_scheduler, id);
-                               });
+        registerSkill(p_factory, p_scheduler.name(id), p_scheduler, id);
     }
 }
 
@@ -330,13 +337,21 @@ static bool fits(std::string_view p_pattern, std::string_view p_name)
 }
 
 // -----------------------------------------------------------------------------
-Result<void> registerSkillPatterns(bt::NodeFactory& p_factory,
-                                   SkillScheduler& p_scheduler,
-                                   std::span<std::string const> p_texts)
+Result<void> registerSkills(bt::NodeFactory& p_factory,
+                            SkillScheduler& p_scheduler,
+                            std::span<std::string const> p_texts)
 {
     for (std::string const& text : p_texts)
     {
-        bool found = false;
+        if (text.find("${") == std::string::npos)
+        {
+            if (SkillId const id = p_scheduler.obtain(text); id != NO_SKILL)
+            {
+                registerSkill(p_factory, text, p_scheduler, id);
+            }
+            continue;
+        }
+        bool found = p_scheduler.serves(text);
         for (SkillId id = 0; id < p_scheduler.size() && !found; ++id)
         {
             found = fits(text, p_scheduler.name(id));

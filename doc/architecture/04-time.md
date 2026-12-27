@@ -28,7 +28,7 @@ The clock is different from the pace. The host only chooses how fast the steps f
 
 ## ⏩ What the decisions receive
 
-`Mission::step` gives the decision side (tree, plan, scheduler, skills) the time measured since its last turn, in `RobotContext::dt`. In a simulation it is the asked `dt`. On hardware, a late step shows as a longer `dt`. When the clock did not move, the decision side does not run, and `Mission::stalledSteps` counts it.
+`Mission::step` gives the decision side (tree, plan, scheduler, skills) the time measured since its last turn, in `RobotContext::dt`. In a simulation it is the asked `dt`. On hardware, a late step shows as a longer `dt`. When the clock did not move, the decision side does not run, and `getDiagnostics().stalled_steps` counts it.
 
 The trees read the same clock: `Timeout`, `Delay`, `Wait` and `Cooldown` use the clock that `Mission` gives them. A `PlanExecutor` without a clock reads the time of the last context it received, never the wall clock.
 

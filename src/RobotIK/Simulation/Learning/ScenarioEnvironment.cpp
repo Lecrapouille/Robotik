@@ -26,8 +26,8 @@ namespace robotik
 //! controller runs, holds nothing.
 static Result<void> refuseHeldJoints(Mission const& p_mission, Robot const& p_robot)
 {
-    if (p_mission.planner() == nullptr && p_mission.grafcet() == nullptr &&
-        p_mission.tree() == nullptr)
+    Diagnostics const now = p_mission.getDiagnostics();
+    if (now.planner == nullptr && now.grafcet == nullptr && now.tree == nullptr)
     {
         return {};
     }
@@ -37,9 +37,15 @@ static Result<void> refuseHeldJoints(Mission const& p_mission, Robot const& p_ro
     {
         return {};
     }
+    std::vector<SkillSpec> specs(skills.getTemplates().begin(),
+                                 skills.getTemplates().end());
     for (SkillId id = 0; id < skills.size(); ++id)
     {
-        for (ResourceRequirement const& need : skills.description(id).resources)
+        specs.push_back(skills.description(id));
+    }
+    for (SkillSpec const& spec : specs)
+    {
+        for (ResourceRequirement const& need : spec.resources)
         {
             if (need.access != Access::Exclusive)
             {
@@ -49,12 +55,16 @@ static Result<void> refuseHeldJoints(Mission const& p_mission, Robot const& p_ro
             {
                 if (joints.getGuard(joint) == need.id)
                 {
-                    return failure(
-                        "the controller of the scenario runs skills, and the skill '" +
-                        skills.name(id) + "' reserves '" + skills.getResources().getName(need.id) +
-                        "', which drives the joint '" + std::string(joints.getName(joint)) +
-                        "' that the actions of the pool command: give a scenario whose "
-                        "controller does not move this robot (as a .rl.yaml file)");
+                    return failure("the controller of the scenario runs "
+                                   "skills, and the skill '" +
+                                   spec.name + "' reserves '" +
+                                   skills.getResources().getName(need.id) +
+                                   "', which drives the joint '" +
+                                   std::string(joints.getName(joint)) +
+                                   "' that the actions of the pool command: "
+                                   "give a scenario whose "
+                                   "controller does not move this robot (as a "
+                                   ".rl.yaml file)");
                 }
             }
         }

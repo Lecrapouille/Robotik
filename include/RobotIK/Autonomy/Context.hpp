@@ -35,6 +35,7 @@
 #include "RobotIK/Common/Math.hpp"
 
 #include <span>
+#include <string>
 #include <string_view>
 
 namespace robotik
@@ -61,6 +62,10 @@ enum class BeliefFrame
     World
 };
 
+//! Entity ids given to an observer, a rule or a skill: the arguments of
+//! @c (inside ball box), in the order of the PDDL parameters.
+using Args = std::span<std::string const>;
+
 // ****************************************************************************
 //! Per-tick view of a cell, without a robot: what the planner, the observers
 //! of the planner, the conditions of a tree and the skills of the cell read.
@@ -76,16 +81,14 @@ enum class BeliefFrame
 //! resources are @c cell.<device>.
 //!
 //! @code
-//! // demos/DualArm/src/TrayLogic.cpp: (holding ?arm ?tray)
+//! // (at_home ?robot): is this robot near the origin?
 //! domain.observe(
-//!     "holding",
+//!     "at_home",
 //!     [](robotik::CellContext const& p_context, robotik::Args p_args)
 //!     {
-//!         robotik::Robot const* arm =
-//!             robotik::findTeammate(p_context, p_args[0]);
-//!         return arm == nullptr
-//!                    ? robotik::Truth::Unknown
-//!                    : robotik::truth(heldObject(*arm) == p_args[1]);
+//!         robotik::Robot const& robot =
+//!             robotik::requireTeammate(p_context, p_args[0]);
+//!         return robot.getBase().pose.position.length() < 0.1;
 //!     });
 //! @endcode
 // ****************************************************************************

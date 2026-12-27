@@ -9,6 +9,7 @@
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
+#include "RobotIK/Autonomy/Skills/ObjectSkills.hpp"
 #include "RobotIK/Robot/Mobility/MobileBase.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 
@@ -42,24 +43,9 @@ using robotik::Vector3;
 #define PLACES 24
 //! A trip that lasts longer is lost (s).
 #define TRIP_TIMEOUT 25.0
-//! Time given to the vacuum (s).
-#define VACUUM_TIMEOUT 0.5
 
 namespace tidy_room
 {
-
-// -----------------------------------------------------------------------------
-robotik::VacuumGripper const* cupOf(robotik::Robot const& p_robot)
-{
-    return p_robot.getActuators().findFirst<robotik::VacuumGripper>();
-}
-
-// -----------------------------------------------------------------------------
-std::string heldBy(robotik::Robot const& p_robot)
-{
-    robotik::VacuumGripper const* cup = cupOf(p_robot);
-    return cup != nullptr && cup->isHolding() ? cup->getLabel() : std::string();
-}
 
 // -----------------------------------------------------------------------------
 //! Distance on the floor.
@@ -76,10 +62,10 @@ static std::vector<Vector3> obstacles(robotik::RobotContext const& p_context,
     std::vector<Vector3> result;
     for (robotik::WorldObject const& other : p_context.beliefs.objects())
     {
-        bool const held =
-            std::ranges::any_of(p_context.team,
-                                [&other](robotik::Robot const* p_robot)
-                                { return heldBy(*p_robot) == other.name; });
+        bool const held = std::ranges::any_of(
+            p_context.team,
+            [&other](robotik::Robot const* p_robot)
+            { return robotik::heldObject(*p_robot) == other.name; });
         if (other.name != p_object && !held)
         {
             result.push_back(other.position);
@@ -188,117 +174,6 @@ Status GoToSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 void GoToSkill::cancel(robotik::RobotContext& p_context)
 {
     p_context.robot.requireActuator<robotik::MobileBase>("drive").stop();
-}
-
-// -----------------------------------------------------------------------------
-AboveSkill::AboveSkill(std::string p_object, robotik::Length p_clearance)
-    : m_object(std::move(p_object)), m_clearance(p_clearance)
-{
-}
-
-// -----------------------------------------------------------------------------
-void AboveSkill::reset()
-{
-    m_planned = false;
-    m_move.reset();
-}
-
-// -----------------------------------------------------------------------------
-Status AboveSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
-{
-    if (!m_planned)
-    {
-        robotik::WorldObject const* object = p_context.beliefs.find(m_object);
-        robotik::VacuumGripper const* cup = cupOf(p_context.robot);
-        if (object == nullptr || cup == nullptr)
-        {
-            return fail("unknown_object", m_object + " is not in the beliefs");
-        }
-        Vector3 const at = robotik::toBase(
-            p_context,
-            { object->position.x,
-              object->position.y,
-              (robotik::top(*object) + m_clearance + cup->getLength())
-                  .value() });
-        // Half a turn from the yaw that faces the point: the wrist stays far
-        // from its limit.
-        double const yaw = std::atan2(at.y, at.x) + std::numbers::pi;
-        m_move = robotik::MoveTCPSkill(
-            cup->getLink(),
-            { at, { 0.0, std::cos(yaw * 0.5), std::sin(yaw * 0.5), 0.0 } });
-        m_planned = true;
-    }
-    Status const status = m_move.tick(p_context, p_dt);
-    return status == Status::FAILURE ? fail(m_move.failure()) : status;
-}
-
-// -----------------------------------------------------------------------------
-void AboveSkill::cancel(robotik::RobotContext& p_context)
-{
-    m_move.cancel(p_context);
-}
-
-// -----------------------------------------------------------------------------
-GraspSkill::GraspSkill(std::string p_object) : m_object(std::move(p_object)) {}
-
-// -----------------------------------------------------------------------------
-void GraspSkill::reset()
-{
-    m_waited = robotik::Seconds{};
-}
-
-// -----------------------------------------------------------------------------
-Status GraspSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
-{
-    auto& cup =
-        p_context.robot.requireActuator<robotik::VacuumGripper>("gripper");
-    cup.setSuction(true);
-    if (cup.isHolding())
-    {
-        cup.setLabel(m_object);
-        return Status::SUCCESS;
-    }
-    m_waited += p_dt;
-    if (m_waited.value() > VACUUM_TIMEOUT)
-    {
-        cup.setSuction(false);
-        return fail("grasp_not_confirmed", "the vacuum holds nothing");
-    }
-    return Status::RUNNING;
-}
-
-// -----------------------------------------------------------------------------
-void GraspSkill::cancel(robotik::RobotContext& p_context)
-{
-    auto& cup =
-        p_context.robot.requireActuator<robotik::VacuumGripper>("gripper");
-    if (!cup.isHolding())
-    {
-        cup.setSuction(false);
-    }
-}
-
-// -----------------------------------------------------------------------------
-void ReleaseSkill::reset()
-{
-    m_waited = robotik::Seconds{};
-}
-
-// -----------------------------------------------------------------------------
-Status ReleaseSkill::tick(robotik::RobotContext& p_context,
-                          robotik::Seconds p_dt)
-{
-    auto& cup =
-        p_context.robot.requireActuator<robotik::VacuumGripper>("gripper");
-    cup.setSuction(false);
-    if (!cup.isHolding())
-    {
-        return Status::SUCCESS;
-    }
-    m_waited += p_dt;
-    return m_waited.value() > VACUUM_TIMEOUT
-               ? fail("release_not_confirmed", "the toy is still held")
-               : Status::RUNNING;
 }
 
 } // namespace tidy_room

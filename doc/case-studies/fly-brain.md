@@ -27,7 +27,7 @@ In the simulator (**Demos → Fly brain**), the **Fly brain** panel shows the st
 
 Every 10 ms, the eyes, the altitude and the direction of the food become an observation of 9 numbers. The brain turns them into firing rates on its input neurons, integrates the network for 10 ms, and reads the spikes of its output neurons as an action. Two brains share this interface: a reflex rule, and the neurons of Shiu et al. Without the FlyWire files, the network is a small circuit of 13 neurons with the same equations; with them (`--edges`, `--binding`), it is the connectome.
 
-This is the pattern of an agent in RobotIK: the brain sees only an observation and returns an action (`Agent`, `AgentObservation`, `AgentAction`), so the same brain could drive another body. Flight is plain kinematics: the wings, the legs and the neck are a posture, not a wind tunnel. The flight model is the robot backend (`FlyBackend`), the brain is the agent that the scenario logic runs. The beams of the eyes and the trail are decorations: grasping, range sensors and the truth ignore them.
+This is the pattern of an agent in RobotIK: the brain sees only an observation and returns an action (`Agent`, `AgentObservation`), so the same brain could drive another body. Flight is plain kinematics: the wings, the legs and the neck are a posture, not a wind tunnel. The flight model is the robot backend (`FlyBackend`), the brain is the agent that the scenario logic runs. The beams of the eyes and the trail are decorations: grasping, range sensors and the truth ignore them.
 
 The neuron, its constants and its equations are in [demos/FlyBrain/README.md](../../demos/FlyBrain/README.md).
 

@@ -83,14 +83,14 @@ When the model answers with words and calls no dialog tool, the robot says these
 | `Launch` | The mission does |
 |----------|------------------|
 | `Launch::skill("Home")` | asks the skill scheduler to run the skill; with a behavior tree, it writes `(memory tool_Home)` and the tree decides |
-| `Launch::achieve({...})` | gives the goal to the planner, which plans and runs the steps |
+| `Launch::achieve({...})` | gives the goal to the mission, as `Mission::submit`: the planner finds the steps and runs them |
 | `Launch::achievePddl("(exists ...)")` | the same, for a goal that literals cannot write |
 | `Launch::say("...")` | says the words; nothing runs |
 | `Launch::refuse("...")` | says why the robot does not do it |
 
-An offered goal (`PlanningDomain::offer`) starts like `Launch::achieve`. An argument that the person does not know stays open: the goal becomes `(exists (?b - bin) (in red_cube ?b))` and the planner chooses.
+An offered goal (`PlanningDomain::offer`) starts like `Launch::achieve`. It may be a predicate that a rule computes: `(sorted ?t)` says what the person wants, and the rule says what it means. An argument that the person does not know stays open: the goal becomes `(exists (?b - bin) (in red_cube ?b))` and the planner chooses.
 
-The robot says `acknowledge` ("OK.") when a skill or a goal starts. With `narrate: true` it says each step of the plan as it starts, and how the goal ends. A request that comes while a goal runs is refused (`on_busy: refuse`), or replaces the goal (`on_busy: replace`). In a scenario with a dialog, the end of a goal does not end the run: the robot waits for the next request.
+The robot says `acknowledge` ("OK.") when a skill or a goal starts. With `narrate: true` it says each step of the plan as it starts, and how the goal ends. A request that comes while a goal runs is refused (`on_busy: refuse`), replaces the goal (`on_busy: replace`), or waits for its turn (`on_busy: queue`, the default with a [role](13-roles.md)). In a scenario with a dialog, the end of a goal does not end the run: the robot waits for the next request.
 
 ## 🧠 What the model knows: the beliefs, in words
 
@@ -137,10 +137,11 @@ The scripted model answers at once: it is a mock of a model without delay, and t
 | `demos/PickAndPlace/scenarios/pick_and_place_chat.scenario.yaml` | a goal for the planner, asked in French |
 | `demos/Reception/scenarios/check_in_llm.scenario.yaml` | a visitor checks in; "I do not know the time" |
 | `demos/Reception/scenarios/two_visitors.scenario.yaml` | a second visitor speaks before the first one answered; each one gets their own answer |
-| `doc/tutorials/Chatbot/` | the tutorial plugin |
+| `doc/tutorials/Chatbot/`, `doc/tutorials/Sorter/` | the tutorial plugins |
 
 ## 🔗 See also
 
 - [A robot that talks](../tutorials/11-a-robot-that-talks.md): the tutorial.
+- [A robot that reasons](../tutorials/13-a-robot-that-reasons.md): words, rules and a planner together.
 - [Dialog](../reference/04-scenario-file.md#-dialog): the keys of `dialog:`, of `x.llm.yaml` and of `x.dialog_script.yaml`.
 - [Perceiving people](10-perceiving-people.md#-hear-a-perfect-transcript-first): the microphone and the story.

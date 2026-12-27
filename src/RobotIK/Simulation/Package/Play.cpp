@@ -343,13 +343,14 @@ void writeTrace(Simulation const& p_simulation, std::ostream& p_out)
         }
         p_out << "  (" << run.end - run.start << ")\n";
     }
-    // The goals of a role: which recipe or plan, and how it ended.
-    for (Attempt const& attempt : p_simulation.mission().getAttempts())
+    // The goals: which recipe or plan, and how it ended.
+    Diagnostics const now = p_simulation.mission().getDiagnostics();
+    for (Attempt const& attempt : now.attempts)
     {
         p_out << "  goal " << toString(attempt) << '\n';
     }
     // The plans of the PDDL planner: when, why, what.
-    if (PlanExecutor const* planner = p_simulation.mission().planner())
+    if (PlanExecutor const* planner = now.planner)
     {
         std::size_t index = 0U;
         for (PlanningRecord const& record : planner->history())

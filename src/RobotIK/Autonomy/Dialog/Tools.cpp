@@ -51,7 +51,7 @@ Launch Launch::achieve(std::vector<Literal> p_goal)
 {
     Launch launch;
     launch.kind = Kind::Achieve;
-    launch.goal = std::move(p_goal);
+    launch.goal.literals = std::move(p_goal);
     return launch;
 }
 
@@ -60,7 +60,7 @@ Launch Launch::achievePddl(std::string p_pddl)
 {
     Launch launch;
     launch.kind = Kind::Achieve;
-    launch.goal_pddl = std::move(p_pddl);
+    launch.goal.pddl = std::move(p_pddl);
     return launch;
 }
 
@@ -69,7 +69,7 @@ Launch Launch::learn(Literal p_fact)
 {
     Launch launch;
     launch.kind = Kind::Learn;
-    launch.goal = { std::move(p_fact) };
+    launch.goal.literals = { std::move(p_fact) };
     return launch;
 }
 

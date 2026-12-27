@@ -661,12 +661,12 @@ s.save(f"{F}/plugin-lifecycle.svg")
 
 # Tutorial 07: the names that must match
 s = Svg(900, 430, "The names that must match",
-        "The target robotik_my_robot of MyRobot.mk builds librobotik_my_robot.so, which is the library.entrypoint of plugin.yaml. The plugin.id of plugin.yaml is the id returned by describe in Plugin.cpp. The scenario id nod is the same in plugin.yaml, in nod.scenario.yaml and in the table of Plugin.cpp.",
-        "The same name in two or three files")
+        "The target robotik_my_robot of MyRobot.mk builds librobotik_my_robot.so, which is the library.entrypoint of plugin.yaml. The plugin.id of plugin.yaml is the text given to LogicPlugin in Plugin.cpp. The scenario id nod is the same in plugin.yaml and in nod.scenario.yaml.",
+        "The same name in two files")
 groups = [
     ("librobotik_my_robot.so", [("MyRobot.mk", "TARGETS += robotik_my_robot"), ("plugin.yaml", "library.entrypoint: librobotik_my_robot.so")]),
-    ("robotik.my_robot", [("plugin.yaml", "plugin.id: robotik.my_robot"), ("Plugin.cpp", 'describe() { .id = "robotik.my_robot" }')]),
-    ("nod", [("plugin.yaml", "scenarios.entries: { id: nod, … }"), ("nod.scenario.yaml", "id: nod"), ("Plugin.cpp", '{ "nod", robotik::logic<NodLogic>() }')]),
+    ("robotik.my_robot", [("plugin.yaml", "plugin.id: robotik.my_robot"), ("Plugin.cpp", 'LogicPlugin<NodLogic, "robotik.my_robot">')]),
+    ("nod", [("plugin.yaml", "scenarios.entries: { id: nod, … }"), ("nod.scenario.yaml", "id: nod")]),
 ]
 y = 64
 for name, rows in groups:

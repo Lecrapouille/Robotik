@@ -90,7 +90,7 @@ void Agenda::reset()
     m_failed = 0U;
     m_questions = 0U;
     m_must_rest = !m_role.rest.empty();
-    if (!m_role.goals.empty())
+    if (!isEmpty(m_role.goals))
     {
         m_waiting.push_back({ .origin = AgendaGoal::Origin::Duty,
                               .goal = m_role.goals,
@@ -101,7 +101,7 @@ void Agenda::reset()
 // -----------------------------------------------------------------------------
 std::optional<GoalId> Agenda::add(AgendaGoal p_goal)
 {
-    if (m_waiting.size() >= MAX_WAITING)
+    if (isFull())
     {
         return std::nullopt;
     }
@@ -190,7 +190,8 @@ AgendaGoal const& Agenda::start()
     }
     if (m_waiting.empty() && !m_kept)
     {
-        m_current = { .origin = AgendaGoal::Origin::Rest, .goal = m_role.rest };
+        m_current = { .origin = AgendaGoal::Origin::Rest,
+                      .goal = { m_role.rest } };
     }
     else
     {

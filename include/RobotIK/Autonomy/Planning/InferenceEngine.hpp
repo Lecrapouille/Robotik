@@ -43,9 +43,6 @@
 namespace robotik
 {
 
-//! An atom and its value in the beliefs.
-using ObservedAtom = std::pair<Atom, Truth>;
-
 // ****************************************************************************
 //! A predicate and its number of arguments: @c belongs/2.
 //!
@@ -126,9 +123,6 @@ using InferenceEngineMaker = std::function<std::unique_ptr<InferenceEngine>()>;
 //! @throw std::logic_error for an extension added twice, or an empty maker.
 // ----------------------------------------------------------------------------
 void addInferenceEngine(std::string p_extension, InferenceEngineMaker p_maker);
-
-//! @return True when the program reads the rules of this extension.
-[[nodiscard]] bool hasInferenceEngine(std::string const& p_extension);
 
 // ----------------------------------------------------------------------------
 //! Reads files of rules with the engine of their extension.

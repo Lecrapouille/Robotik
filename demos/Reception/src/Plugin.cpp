@@ -278,30 +278,8 @@ private:
     robotik::PersonTracker* m_tracker = nullptr;
 };
 
-// ****************************************************************************
-//! The plugin: one scenario logic per scenario of plugin.yaml.
-// ****************************************************************************
-class ReceptionPlugin final: public robotik::ScenarioPlugin
-{
-public:
-
-    // -----------------------------------------------------------------------------
-    //! The id must match plugin.id in plugin.yaml.
-    static robotik::PluginInfo describe()
-    {
-        return { .id = "robotik.reception" };
-    }
-
-    // -----------------------------------------------------------------------------
-    ReceptionPlugin()
-        : ScenarioPlugin({ { "welcome", robotik::logic<ReceptionLogic>() },
-                           { "camera", robotik::logic<ReceptionLogic>() },
-                           { "check_in", robotik::logic<ReceptionLogic>() },
-                           { "check_in_llm", robotik::logic<ReceptionLogic>() },
-                           { "two_visitors", robotik::logic<ReceptionLogic>() },
-                           { "escort", robotik::logic<ReceptionLogic>() } })
-    {
-    }
-};
+//! The plugin: its scenarios differ by their files only.
+using ReceptionPlugin =
+    robotik::LogicPlugin<ReceptionLogic, "robotik.reception">;
 
 ROBOTIK_EXPORT_PLUGIN(ReceptionPlugin)

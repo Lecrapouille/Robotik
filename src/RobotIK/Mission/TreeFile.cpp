@@ -33,7 +33,7 @@ struct TreeTexts
 {
     //! Conditions written as text: @c "(approaching ${person})".
     std::vector<std::string> conditions;
-    //! Actions with a key: @c "Detect(${object})".
+    //! Actions: @c "Home", @c "Detect(${object})".
     std::vector<std::string> actions;
     //! Keys that a node writes during the run.
     std::vector<std::string> written;
@@ -101,8 +101,7 @@ static TreeTexts collect(bt::YamlNode const& p_root)
              {
                  addOnce(texts.conditions, std::move(name));
              }
-             else if (p_type == "Action" &&
-                      name.find("${") != std::string::npos)
+             else if (p_type == "Action")
              {
                  addOnce(texts.actions, std::move(name));
              }
@@ -120,7 +119,7 @@ public:
 
     // -----------------------------------------------------------------------------
     ActionChecker(bt::YamlNode p_root,
-                  SkillScheduler const& p_skills,
+                  SkillScheduler& p_skills,
                   std::vector<std::string> const& p_written)
         : m_root(std::move(p_root)), m_skills(p_skills), m_written(p_written)
     {
@@ -215,7 +214,7 @@ private:
             return;
         }
         std::optional<std::string> const skill = replace(p_name, p_values);
-        if (skill && m_skills.find(*skill) == NO_SKILL)
+        if (skill && m_skills.obtain(*skill) == NO_SKILL)
         {
             m_error =
                 "Action '" + p_name + "': there is no skill '" + *skill + "'";
@@ -223,7 +222,7 @@ private:
     }
 
     bt::YamlNode m_root;
-    SkillScheduler const& m_skills;
+    SkillScheduler& m_skills;
     std::vector<std::string> const& m_written;
     std::string m_error;
 };
@@ -296,8 +295,8 @@ loadTreeFile(std::filesystem::path const& p_file,
     {
         return failure(where + known.error());
     }
-    if (Result<void> const known = registerSkillPatterns(
-            p_names.factory, p_names.skills, texts.actions);
+    if (Result<void> const known =
+            registerSkills(p_names.factory, p_names.skills, texts.actions);
         !known)
     {
         return failure(where + known.error());

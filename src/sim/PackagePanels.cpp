@@ -162,10 +162,9 @@ static void scenarioDetails(App& p_app, robotik::PluginPackage const* p_package)
     }
     field("robots", "%s", models.c_str());
     std::string const controller =
-        scenario.mission.controller.planner
+        robotik::hasGoals(scenario.mission)
             ? "PDDL planner, " +
-                  scenario.mission.controller.planner->domain.filename()
-                      .string()
+                  scenario.mission.knowledge.domain.filename().string()
         : scenario.mission.controller.behavior_tree.empty()
             ? std::string("scenario logic (C++)")
             : scenario.mission.controller.behavior_tree.filename().string();

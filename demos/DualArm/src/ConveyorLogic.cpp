@@ -7,16 +7,17 @@
 
 #include "ConveyorLogic.hpp"
 
-#include "ArmSkills.hpp"
-
 #include "RobotIK/Autonomy/Beliefs.hpp"
-#include "RobotIK/Autonomy/Context.hpp"
+#include "RobotIK/Autonomy/Planning/Observers.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
+#include "RobotIK/Autonomy/Skills/ObjectSkills.hpp"
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 #include <algorithm>
-#include <cmath>
+#include <array>
+#include <memory>
+#include <utility>
 
 namespace dual_arm
 {
@@ -34,44 +35,8 @@ static constexpr double PART_HEIGHT = 0.04;
 static constexpr int PRIORITY = 100;
 
 // -----------------------------------------------------------------------------
-//! A skill named @p_name on robot @p_robot holding @p_resources.
-static robotik::SkillSpec
-describe(std::string p_name,
-         std::string p_robot,
-         std::vector<robotik::ResourceRequirement> p_resources)
-{
-    robotik::SkillSpec description;
-    description.name = std::move(p_name);
-    description.robot = std::move(p_robot);
-    description.resources = std::move(p_resources);
-    description.priority = PRIORITY;
-    return description;
-}
-
-// -----------------------------------------------------------------------------
 void ConveyorLogic::setup(robotik::SimulatedMission& p_mission)
 {
-    for (robotik::EntityDesc const& entity :
-         p_mission.cell().getDesc().entities)
-    {
-        if (entity.kind == "part")
-        {
-            m_parts.push_back(entity.id);
-        }
-        else if (entity.kind == "feeder")
-        {
-            m_feeders.push_back(entity.id);
-        }
-        else if (entity.kind == "zone")
-        {
-            m_zones.push_back(entity.id);
-        }
-        else if (entity.kind == "bin")
-        {
-            m_bins.push_back(entity.id);
-        }
-    }
-
     // The story may jam the belt: (jam: 3) stops it for 3 s, then frees it.
     p_mission.addStoryAction(
         { .keyword = "jam",
@@ -92,186 +57,85 @@ void ConveyorLogic::setup(robotik::SimulatedMission& p_mission)
           } });
 
     // The belt is a resource of the cell, next to the arms and the cups.
-    robotik::ResourceManager& resources = p_mission.cell().getResources();
-    std::vector<robotik::ResourceRequirement> const belt = {
-        { resources.add(Conveyor::RESOURCE), robotik::Access::Exclusive }
-    };
-    for (std::string const& part : m_parts)
-    {
-        for (std::string const& feeder : m_feeders)
+    robotik::RoboticCell& cell = p_mission.cell();
+    p_mission.skills().add(
+        { .name = "Convey(?part, ?feeder, ?zone)",
+          .resources = { { cell.getResources().add(Conveyor::RESOURCE) } },
+          .priority = PRIORITY },
+        [this](robotik::Args p_args)
         {
-            for (std::string const& zone : m_zones)
-            {
-                p_mission.skills().add<ConveySkill>(
-                    describe("Convey(" + part + ", " + feeder + ", " + zone +
-                                 ")",
-                             {},
-                             belt),
-                    m_conveyor,
-                    part,
-                    feeder,
-                    zone);
-            }
-        }
-    }
-    for (std::unique_ptr<robotik::RobotRuntime> const& runtime :
-         p_mission.cell().runtimes())
+            return std::make_unique<ConveySkill>(
+                m_conveyor, p_args[0], p_args[1], p_args[2]);
+        });
+    for (robotik::Robot const* robot : cell.robots())
     {
-        addArmSkills(p_mission, runtime->robot());
+        addArmSkills(p_mission.skills(), *robot);
     }
-    addPlanning(p_mission);
+    addPlanning(p_mission.planning());
 }
 
 // -----------------------------------------------------------------------------
-void ConveyorLogic::addArmSkills(robotik::SimulatedMission& p_mission,
+void ConveyorLogic::addArmSkills(robotik::SkillScheduler& p_skills,
                                  robotik::Robot const& p_robot)
 {
-    robotik::ActuatorSet const& actuators = p_robot.getActuators();
-    std::vector<robotik::ResourceRequirement> arm;
-    if (auto const* group = actuators.findFirst<robotik::JointGroup>())
-    {
-        arm.push_back({ actuators.getResource(*group) });
-    }
-    std::vector<robotik::ResourceRequirement> cup;
-    if (auto const* vacuum = actuators.findFirst<robotik::VacuumGripper>())
-    {
-        cup.push_back({ actuators.getResource(*vacuum) });
-    }
-
     // "left.Hover(p1)": one family per robot, named after its id.
-    std::string const& id = p_robot.getId();
-    std::string const scope = id + ".";
-    robotik::SkillScheduler& skills = p_mission.skills();
-    skills.add<ReleaseSkill>(describe(scope + "Release", id, cup));
-    for (std::string const& part : m_parts)
+    std::string const scope = p_robot.getId() + ".";
+    robotik::addGripperSkills(p_skills,
+                              p_robot,
+                              { .prefix = scope,
+                                .hover = robotik::Length(HOVER),
+                                .contact = robotik::Length(CONTACT),
+                                .priority = PRIORITY });
+    robotik::ActuatorSet const& actuators = p_robot.getActuators();
+    robotik::ResourceId const arm =
+        actuators.getResource(*actuators.findFirst<robotik::JointGroup>());
+    // Over a bin to drop a part; back over a pick zone, where the next arrives.
+    for (auto const& [name, height] :
+         { std::pair{ "Over(?bin)", OVER_BIN },
+           std::pair{ "Ready(?zone)", PART_HEIGHT + HOVER } })
     {
-        skills.add<HoverSkill>(describe(scope + "Hover(" + part + ")", id, arm),
-                               part,
-                               robotik::Length(HOVER));
-        skills.add<HoverSkill>(describe(scope + "Reach(" + part + ")", id, arm),
-                               part,
-                               robotik::Length(CONTACT));
-        robotik::SkillSpec grasp =
-            describe(scope + "Grasp(" + part + ")", id, cup);
-        grasp.wait = false;
-        skills.add<GraspSkill>(std::move(grasp), part);
-    }
-    for (std::string const& bin : m_bins)
-    {
-        skills.add<HoverSkill>(describe(scope + "Over(" + bin + ")", id, arm),
-                               bin,
-                               robotik::Length(OVER_BIN));
-    }
-    // Back over a pick zone, where the next part arrives.
-    for (std::string const& zone : m_zones)
-    {
-        skills.add<HoverSkill>(describe(scope + "Ready(" + zone + ")", id, arm),
-                               zone,
-                               robotik::Length(PART_HEIGHT + HOVER));
+        p_skills.add({ .name = scope + name,
+                       .resources = { { arm } },
+                       .priority = PRIORITY,
+                       .robot = p_robot.getId() },
+                     [height](robotik::Args p_args)
+                     {
+                         return std::make_unique<robotik::AboveSkill>(
+                             p_args[0], robotik::Length(height));
+                     });
     }
 }
 
 // -----------------------------------------------------------------------------
-//! True when the believed centre of @p_object lies in the footprint
-//! of @p_place (shared beliefs: same frame for both).
-static bool onFootprint(robotik::WorldObject const& p_object,
-                        robotik::WorldObject const& p_place)
+void ConveyorLogic::addPlanning(robotik::PlanningDomain& p_domain)
 {
-    return std::abs(p_object.position.x - p_place.position.x) <
-               0.5 * p_place.size.x &&
-           std::abs(p_object.position.y - p_place.position.y) <
-               0.5 * p_place.size.y;
-}
-
-// -----------------------------------------------------------------------------
-//! An arm of the cell holds @p_part.
-static bool heldByAnyone(robotik::CellContext const& p_context,
-                         std::string const& p_part)
-{
-    return std::ranges::any_of(p_context.team,
-                               [&p_part](robotik::Robot const* p_robot)
-                               { return heldObject(*p_robot) == p_part; });
-}
-
-// -----------------------------------------------------------------------------
-//! (at part place) on the beliefs: on its footprint, not held. A
-//! part not seen yet is where the world file says (the prior).
-static robotik::Truth resting(robotik::CellContext const& p_context,
-                              std::string const& p_part,
-                              std::string const& p_place)
-{
-    robotik::WorldObject const* part = p_context.beliefs.find(p_part);
-    robotik::WorldObject const* place = p_context.beliefs.find(p_place);
-    if (part == nullptr || place == nullptr)
-    {
-        return robotik::Truth::Unknown;
-    }
-    if (heldByAnyone(p_context, p_part))
-    {
-        return robotik::Truth::False;
-    }
-    return robotik::truth(onFootprint(*part, *place));
-}
-
-// -----------------------------------------------------------------------------
-void ConveyorLogic::addPlanning(robotik::SimulatedMission& p_mission)
-{
-    using robotik::Args;
-    using robotik::CellContext;
-    using robotik::Truth;
-
-    robotik::PlanningDomain& domain = p_mission.planning();
-
     // --- State, on the shared beliefs and what each arm measures -----------
-    domain.observe("free",
-                   [](CellContext const& p_context, Args p_args)
-                   {
-                       robotik::Robot const* arm =
-                           robotik::findTeammate(p_context, p_args[0]);
-                       if (arm == nullptr)
-                       {
-                           return Truth::Unknown;
-                       }
-                       // The vacuum, not the label: an arm without a cup
-                       // holds nothing.
-                       robotik::VacuumGripper const* cup = cupOf(*arm);
-                       return robotik::truth(cup == nullptr ||
-                                             !cup->isHolding());
-                   });
-    domain.observe(
-        "holding",
-        [](CellContext const& p_context, Args p_args)
+    p_domain.observe("free", robotik::observers::isHandEmpty);
+    p_domain.observe("holding", robotik::observers::isHolding);
+    p_domain.observe("at", robotik::observers::isInside);
+    p_domain.observe(
+        "zone_free",
+        [](robotik::CellContext const& p_context, robotik::Args p_args)
         {
-            robotik::Robot const* arm = robotik::findTeammate(p_context, p_args[0]);
-            return arm == nullptr
-                       ? Truth::Unknown
-                       : robotik::truth(heldObject(*arm) == p_args[1]);
+            return std::ranges::none_of(
+                p_context.beliefs.objects(),
+                [&](robotik::WorldObject const& p_object)
+                {
+                    std::array const at{ p_object.name, p_args[0] };
+                    return p_object.kind == "part" &&
+                           robotik::observers::isInside(p_context, at) ==
+                               robotik::Truth::True;
+                });
         });
-    domain.observe("at",
-                   [](CellContext const& p_context, Args p_args)
-                   { return resting(p_context, p_args[0], p_args[1]); });
-    domain.observe("zone_free",
-                   [this](CellContext const& p_context, Args p_args)
-                   {
-                       for (std::string const& part : m_parts)
-                       {
-                           if (resting(p_context, part, p_args[0]) ==
-                               Truth::True)
-                           {
-                               return Truth::False;
-                           }
-                       }
-                       return Truth::True;
-                   });
 
     // --- Actions, as skills of each robot ----------------------------------
-    domain.bind("convey", { "Convey({0}, {1}, {2})" });
-    domain.bind("pick",
-                { "{0}.Hover({1})",
-                  "{0}.Reach({1})",
-                  "{0}.Grasp({1})",
-                  "{0}.Hover({1})" });
-    domain.bind("place", { "{0}.Over({2})", "{0}.Release", "{0}.Ready({3})" });
+    p_domain.bind("pick",
+                  { "{0}.Hover({1})",
+                    "{0}.Reach({1})",
+                    "{0}.Grasp({1})",
+                    "{0}.Hover({1})" });
+    p_domain.bind("place",
+                  { "{0}.Over({2})", "{0}.Release", "{0}.Ready({3})" });
 }
 
 // -----------------------------------------------------------------------------

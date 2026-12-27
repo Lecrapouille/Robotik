@@ -80,14 +80,37 @@ static robotik::PlanningDomain complete()
 }
 
 // -----------------------------------------------------------------------------
-//! A planner spec whose goal is at(red_cube, bin).
-static robotik::PlannerSpec spec(std::filesystem::path const& p_domain)
+//! The goal (at red_cube bin).
+static robotik::Goal inTheBin()
 {
-    robotik::PlannerSpec spec;
-    spec.domain = p_domain;
-    spec.goal = { robotik::parseLiteral("(at red_cube bin)").take() };
-    return spec;
+    return { { robotik::parseLiteral("(at red_cube bin)").take() } };
 }
+
+// ****************************************************************************
+//! An executor and what it needs, as a mission builds them.
+// ****************************************************************************
+struct Blocks
+{
+    // -----------------------------------------------------------------------------
+    explicit Blocks(robotik::PlanningDomain p_domain,
+                    std::vector<robotik::Literal> p_facts = {},
+                    robotik::PlannerSpec p_spec = {})
+        : domain(std::move(p_domain)),
+          knowledge({ .domain = writeDomain("robotik_blocks.pddl", BLOCKS),
+                      .facts = std::move(p_facts) },
+                    world(),
+                    domain),
+          executor(std::move(p_spec), knowledge, domain, factory, skills)
+    {
+    }
+
+    robotik::ResourceManager resources;
+    robotik::SkillScheduler skills{ resources };
+    bt::NodeFactory factory;
+    robotik::PlanningDomain domain;
+    robotik::Knowledge knowledge;
+    robotik::PlanExecutor executor;
+};
 
 // -----------------------------------------------------------------------------
 //! A blocks problem whose initial state is the given text.
@@ -231,64 +254,48 @@ TEST(Planning, KairosSolvesAndReportsErrors)
 // -----------------------------------------------------------------------------
 TEST(Planning, ExecutorAcceptsAConsistentSetup)
 {
-    robotik::ResourceManager resources;
-    robotik::SkillScheduler skills(resources);
-    bt::NodeFactory factory;
-    robotik::PlanningDomain const domain = complete();
-    robotik::PlanExecutor const executor(
-        spec(writeDomain("robotik_blocks.pddl", BLOCKS)),
-        world(),
-        domain,
-        "My scenario",
-        factory,
-        skills);
-    ASSERT_EQ(executor.objects().size(), 2U);
-    EXPECT_EQ(executor.objects()[0].id, "Red_Cube");
-    EXPECT_EQ(executor.objects()[0].name, "red_cube");
-    EXPECT_EQ(executor.objects()[0].type, "cube");
+    Blocks blocks(complete());
+    std::vector<robotik::PlanningObject> const& objects =
+        blocks.knowledge.getObjects();
+    ASSERT_EQ(objects.size(), 2U);
+    EXPECT_EQ(objects[0].id, "Red_Cube");
+    EXPECT_EQ(objects[0].name, "red_cube");
+    EXPECT_EQ(objects[0].type, "cube");
+    robotik::PlanExecutor& executor = blocks.executor;
     EXPECT_EQ(executor.nodes({ "place", { "Red_Cube", "bin" } }),
               (std::vector<std::string>{ "Place(bin)" }));
+    EXPECT_EQ(executor.state(), robotik::PlanState::Idle);
+    EXPECT_TRUE(executor.start(inTheBin(), robotik::Seed(1U)));
     EXPECT_EQ(executor.state(), robotik::PlanState::Planning);
 
     // A goal made by a tool names the entity by its id.
-    robotik::PlannerSpec by_id = spec(writeDomain("robotik_blocks.pddl", BLOCKS));
-    by_id.goal = { robotik::Literal{ { "at", { "Red_Cube", "bin" } } } };
-    EXPECT_NO_THROW(robotik::PlanExecutor(
-        by_id, world(), domain, "My scenario", factory, skills));
+    EXPECT_TRUE(executor.start(
+        { { robotik::Literal{ { "at", { "Red_Cube", "bin" } } } } },
+        robotik::Seed(1U)));
+    executor.stop();
+    EXPECT_EQ(executor.state(), robotik::PlanState::Idle);
 }
 
 // -----------------------------------------------------------------------------
 TEST(Planning, ExecutorListsEveryProblemOfTheSetup)
 {
-    robotik::ResourceManager resources;
-    robotik::SkillScheduler skills(resources);
-    bt::NodeFactory factory;
-    robotik::PlanningDomain domain = complete();
-    domain.observe("hold",
-                   [](robotik::CellContext const&, robotik::Args) noexcept
-                   { return robotik::Truth::True; });
-    domain.bind("place", { "Place({2})" });
-    robotik::PlanningDomain partial = domain;
+    robotik::PlanningDomain wrong = complete();
+    wrong.bind("place", { "Place({2})" });
+    robotik::PlanningDomain partial = complete();
     partial.clear();
+    for (char const* const name : { "at", "holding", "hand_empty" })
+    {
+        partial.observe(name,
+                        [](robotik::CellContext const&, robotik::Args)
+                        { return false; });
+    }
     partial.bind("pick", { "Pick({0})" });
 
-    std::vector<robotik::PlanningEntity> bad_world = world();
-    bad_world[1].kind = "shelf";
-
-    robotik::PlannerSpec bad_spec =
-        spec(writeDomain("robotik_blocks.pddl", BLOCKS));
-    bad_spec.facts = { robotik::parseLiteral("(at bin red_cube)").take() };
-    bad_spec.goal = { robotik::parseLiteral("(in red_cube bin)").take(),
-                      robotik::parseLiteral("(at red_cube)").take() };
-
-    auto message = [&](robotik::PlannerSpec const& p_spec,
-                       std::vector<robotik::PlanningEntity> const& p_world,
-                       robotik::PlanningDomain const& p_domain)
+    auto message = [](robotik::PlanningDomain const& p_domain)
     {
         try
         {
-            robotik::PlanExecutor const executor(
-                p_spec, p_world, p_domain, "s", factory, skills);
+            Blocks const blocks(p_domain);
         }
         catch (std::runtime_error const& error)
         {
@@ -296,32 +303,72 @@ TEST(Planning, ExecutorListsEveryProblemOfTheSetup)
         }
         return std::string();
     };
-    std::string const text = message(bad_spec, bad_world, domain);
-    EXPECT_NE(text.find("kind 'shelf'"), std::string::npos) << text;
-    EXPECT_NE(text.find("observer 'hold'"), std::string::npos) << text;
+    std::string const text = message(wrong);
     EXPECT_NE(text.find("uses {2}"), std::string::npos) << text;
-    EXPECT_NE(text.find("(in red_cube bin): unknown predicate"),
-              std::string::npos)
-        << text;
-    EXPECT_NE(text.find("expects 2 argument(s)"), std::string::npos) << text;
-    EXPECT_NE(text.find("'bin' is a shelf, not a block"), std::string::npos)
-        << text;
-
-    std::string const missing = message(
-        spec(writeDomain("robotik_blocks.pddl", BLOCKS)), world(), partial);
-    EXPECT_NE(missing.find("predicate 'holding' has no observer"),
+    std::string const missing = message(partial);
+    EXPECT_NE(missing.find("action 'place' has no skill of its name"),
               std::string::npos)
         << missing;
-    EXPECT_NE(missing.find("action 'place' has no binding"), std::string::npos)
-        << missing;
-    EXPECT_EQ(missing.find("predicate 'busy'"), std::string::npos)
-        << "derived: no observer needed";
 
-    std::string const invalid =
-        message(spec(writeDomain("robotik_bad.pddl", "(define (domain d)")),
-                world(),
-                domain);
-    EXPECT_NE(invalid.find("robotik_bad.pddl"), std::string::npos) << invalid;
+    // A goal is checked when it is given: every literal, in one message.
+    Blocks blocks(complete());
+    std::string const goal =
+        blocks.executor
+            .check({ { robotik::parseLiteral("(in red_cube bin)").take(),
+                       robotik::parseLiteral("(at red_cube)").take() } })
+            .error();
+    EXPECT_NE(goal.find("(in red_cube bin): unknown predicate"),
+              std::string::npos)
+        << goal;
+    EXPECT_NE(goal.find("expects 2 argument(s)"), std::string::npos) << goal;
+    EXPECT_FALSE(blocks.executor.start({}, robotik::Seed(1U))) << "no goal";
+}
+
+// -----------------------------------------------------------------------------
+//! A skill that ends at once.
+class Now final: public robotik::Skill
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    robotik::Status tick(robotik::RobotContext&, robotik::Seconds) override
+    {
+        return robotik::Status::SUCCESS;
+    }
+};
+
+// -----------------------------------------------------------------------------
+TEST(Planning, AnActionRunsTheSkillOfItsName)
+{
+    robotik::ResourceManager resources;
+    robotik::SkillScheduler skills(resources);
+    robotik::SkillMaker const make = [](robotik::Args)
+    { return std::make_unique<Now>(); };
+    // One skill for every object; another writing of the name is the same.
+    skills.add({ .name = "Pick(?block, ?place)" }, make);
+    skills.add({ .name = "PLACE(?block, ?place)" }, make);
+    skills.add<Now>({ .name = "DropAll" });
+    robotik::PlanningDomain domain = complete();
+    domain.clear();
+    for (char const* const name : { "at", "holding", "hand_empty" })
+    {
+        domain.observe(name,
+                       [](robotik::CellContext const&, robotik::Args)
+                       { return false; });
+    }
+    robotik::Knowledge const knowledge(
+        { .domain = writeDomain("robotik_blocks.pddl", BLOCKS) },
+        world(),
+        domain);
+    bt::NodeFactory factory;
+    robotik::PlanExecutor const executor(
+        {}, knowledge, domain, factory, skills);
+    EXPECT_EQ(executor.nodes({ "pick", { "Red_Cube", "table" } }),
+              (std::vector<std::string>{ "Pick(Red_Cube, table)" }));
+    EXPECT_EQ(executor.nodes({ "place", { "Red_Cube", "bin" } }),
+              (std::vector<std::string>{ "PLACE(Red_Cube, bin)" }));
+    EXPECT_EQ(executor.nodes({ "drop_all", {} }),
+              (std::vector<std::string>{ "DropAll" }));
 }
 
 // -----------------------------------------------------------------------------
@@ -351,23 +398,18 @@ TEST(Planning, AnObservedGoalTheBeliefsCannotTellIsNotReached)
 {
     // The goal is a fact of the scenario, and no observer can tell it: the
     // plan is empty and done at once.
-    robotik::ResourceManager resources;
-    robotik::SkillScheduler skills(resources);
-    bt::NodeFactory factory;
-    robotik::PlanningDomain const domain = complete();
-    robotik::PlannerSpec given =
-        spec(writeDomain("robotik_blocks.pddl", BLOCKS));
-    given.facts = { robotik::parseLiteral("(at red_cube bin)").take() };
+    std::vector<robotik::Literal> const given = inTheBin().literals;
 
     // Without verify: observed, a goal nobody can tell counts as reached.
-    robotik::PlanExecutor trusting(
-        given, world(), domain, "s", factory, skills);
-    EXPECT_EQ(runToEnd(trusting), robotik::PlanState::Succeeded);
+    Blocks trusting(complete(), given);
+    ASSERT_TRUE(trusting.executor.start(inTheBin(), robotik::Seed(1U)));
+    EXPECT_EQ(runToEnd(trusting.executor), robotik::PlanState::Succeeded);
 
     // With it, the beliefs must confirm the goal: the plan fails, and says
     // why.
-    given.observed = true;
-    robotik::PlanExecutor strict(given, world(), domain, "s", factory, skills);
+    Blocks checked(complete(), given, { .observed = true });
+    robotik::PlanExecutor& strict = checked.executor;
+    ASSERT_TRUE(strict.start(inTheBin(), robotik::Seed(1U)));
     EXPECT_EQ(runToEnd(strict), robotik::PlanState::Failed);
     bool told = false;
     for (robotik::PlanningRecord const& record : strict.history())
@@ -426,24 +468,25 @@ public:
         looking = look.get();
         skills.add({ .name = "Go(b)" }, std::move(go));
         look_id = skills.add({ .name = "Look" }, std::move(look));
-        robotik::registerSkills(factory, skills);
-        domain.observe("at", [this](robotik::CellContext const&, robotik::Args p_args)
-                       { return robotik::truth(p_args[0] == place); });
-        domain.observe("lit", [this](robotik::CellContext const&, robotik::Args)
-                       { return robotik::truth(lit); });
+        domain.observe("at",
+                       [this](robotik::CellContext const&, robotik::Args p_args)
+                       { return p_args[0] == place; });
+        domain.observe("lit",
+                       [this](robotik::CellContext const&, robotik::Args)
+                       { return lit; });
         domain.bind("go", { "Go({1})" });
-        p_spec.domain = writeDomain("robotik_walk.pddl", WALK);
-        p_spec.goal = { robotik::parseLiteral("(at b)").take() };
+        std::vector<robotik::PlanningEntity> const places{ { "a", "place" },
+                                                           { "b", "place" },
+                                                           { "c", "place" } };
+        knowledge = std::make_unique<robotik::Knowledge>(
+            robotik::KnowledgeSpec{
+                .domain = writeDomain("robotik_walk.pddl", WALK) },
+            places,
+            domain);
         executor = std::make_unique<robotik::PlanExecutor>(
-            p_spec,
-            std::vector<robotik::PlanningEntity>{
-                { "a", "place" }, { "b", "place" }, { "c", "place" } },
-            domain,
-            "walk",
-            factory,
-            skills,
-            std::move(p_engine));
-        executor->reset(robotik::Seed(1U));
+            p_spec, *knowledge, domain, factory, skills, std::move(p_engine));
+        robotik::require(executor->start(
+            { { robotik::parseLiteral("(at b)").take() } }, robotik::Seed(1U)));
     }
 
     // -----------------------------------------------------------------------------
@@ -467,6 +510,7 @@ public:
     Held* walking = nullptr;
     Held* looking = nullptr;
     robotik::SkillId look_id{};
+    std::unique_ptr<robotik::Knowledge> knowledge;
     std::unique_ptr<robotik::PlanExecutor> executor;
 };
 

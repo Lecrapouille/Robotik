@@ -8,8 +8,8 @@
 // ****************************************************************************
 //! @file Agent.hpp
 //! Describes how a controller receives measurements and returns commands. These
-//! values are called an observation (AgentObservation.hpp) and an
-//! action (AgentAction.hpp).
+//! values are called an observation (AgentObservation.hpp) and an action (a
+//! list of numbers, one per value of the action space).
 //!
 //! A fly brain, a reinforcement-learning policy, a classical controller or a
 //! scripted player all share this surface. None of them sees MuJoCo, Compages
@@ -29,7 +29,6 @@
 
 #pragma once
 
-#include "RobotIK/Autonomy/Agents/AgentAction.hpp"
 #include "RobotIK/Autonomy/Agents/AgentObservation.hpp"
 #include "RobotIK/Common/Math.hpp"
 
@@ -46,8 +45,8 @@ namespace robotik
 //! agent fills this memory, and the caller applies it.
 //!
 //! Why the output is an argument: a returned list of numbers would be
-//! allocated at each step. The caller sizes its @ref robotik::AgentAction
-//! once, before the loop, and lends its values at each step.
+//! allocated at each step. The caller sizes its list once, before the loop,
+//! and lends it at each step.
 //!
 //! @code
 //! class Proportional : public robotik::Agent
@@ -61,9 +60,8 @@ namespace robotik
 //!     }
 //! };
 //!
-//! robotik::AgentAction action;
-//! action.values.resize(1); // once, the size of the action space
-//! agent.update(observation, Seconds(0.01), action.values); // each step
+//! std::vector<float> action(1U); // once, the size of the action space
+//! agent.update(observation, Seconds(0.01), action); // each step
 //! @endcode
 // ****************************************************************************
 class Agent

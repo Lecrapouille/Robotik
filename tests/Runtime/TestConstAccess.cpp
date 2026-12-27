@@ -33,9 +33,7 @@ static_assert(CONST_RESULT<decltype(std::declval<Actuators const&>()
 static_assert(
     !CONST_RESULT<decltype(std::declval<Actuators&>()
                                .findFirst<robotik::VacuumGripper>())>);
-static_assert(
-    CONST_RESULT<
-        decltype(std::declval<robotik::SimulatedMission const&>().planner())>);
+static_assert(CONST_RESULT<decltype(robotik::Diagnostics{}.planner)>);
 static_assert(CONST_RESULT<
               decltype(std::declval<robotik::Robot const&>().getKinematics())>);
 static_assert(CONST_RESULT<decltype(std::declval<robotik::RobotRuntime const&>()

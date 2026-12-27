@@ -20,9 +20,8 @@ scenario:
         when: (hand_empty)
         behavior_tree: scenarios/quick_pick.bt.yaml
         timeout: 40
-    planning:
-      domain: scenarios/pick_and_place.domain.pddl
-      replan: { max: 10, delay: 0.5 }
+    domain: scenarios/pick_and_place.domain.pddl
+    planning: { replan: { max: 10, delay: 0.5 } }
 
   dialog:
     user:                             # each one when the robot is done

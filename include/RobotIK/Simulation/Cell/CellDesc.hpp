@@ -43,7 +43,6 @@
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
 #include "RobotIK/Robot/Sensors/RangeScanner.hpp"
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -376,20 +375,6 @@ locomotionOf(PhysicsSpec const& p_physics)
     return found == p_physics.overrides.end() ? p_physics.fidelity
                                               : found->second;
 }
-
-// -------------------------------------------------------------------------
-//! @param p_a Id of one side.
-//! @param p_b Id of the other side.
-//! @return Level of an interaction: the most detailed of its two sides.
-// -------------------------------------------------------------------------
-[[nodiscard]] inline PhysicsFidelity
-fidelityBetween(PhysicsSpec const& p_physics,
-                std::string_view p_a,
-                std::string_view p_b)
-{
-    return std::max(fidelityOf(p_physics, p_a), fidelityOf(p_physics, p_b));
-}
-
 
 // ****************************************************************************
 //! Everything a @ref RoboticCell is built from.

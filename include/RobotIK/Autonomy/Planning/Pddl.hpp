@@ -29,6 +29,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace robotik
@@ -62,6 +63,12 @@ enum class Truth : std::uint8_t
 [[nodiscard]] constexpr Truth truth(bool p_value)
 {
     return p_value ? Truth::True : Truth::False;
+}
+
+//! @return The same value: an observer may answer a @c bool or a @ref Truth.
+[[nodiscard]] constexpr Truth truth(Truth p_value)
+{
+    return p_value;
 }
 
 // ----------------------------------------------------------------------------
@@ -118,6 +125,40 @@ struct Literal
     //! Compares the atom, then the polarity.
     auto operator<=>(Literal const&) const = default;
 };
+
+//! An atom and its value in the beliefs.
+using ObservedAtom = std::pair<Atom, Truth>;
+
+// ****************************************************************************
+//! What to reach: literals that must be true together, or a formula when a
+//! list of literals cannot say it (@c exists, @c forall). The goal of a role,
+//! of a person, of a program and of a plan is this one type.
+//!
+//! @code
+//! robotik::Goal const box{ { robotik::parseLiteral("(in red_cube box)").take() } };
+//! robotik::Goal const any{ .pddl = "(exists (?c - cube) (in ?c box))" };
+//! @endcode
+// ****************************************************************************
+struct Goal
+{
+    //! Conjunction to reach.
+    std::vector<Literal> literals{};
+    //! Goal in PDDL; it replaces @ref literals and is not checked against the
+    //! beliefs.
+    std::string pddl{};
+
+    //! Compares the literals, then the formula.
+    bool operator==(Goal const&) const = default;
+};
+
+//! @return True when there is nothing to reach.
+[[nodiscard]] inline bool isEmpty(Goal const& p_goal)
+{
+    return p_goal.literals.empty() && p_goal.pddl.empty();
+}
+
+//! @return @c "(in red_cube box) and (at station)", or the formula.
+[[nodiscard]] std::string toString(Goal const& p_goal);
 
 // ----------------------------------------------------------------------------
 //! Reads a literal of a scenario, in the PDDL notation. Names are

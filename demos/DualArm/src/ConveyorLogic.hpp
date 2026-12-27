@@ -18,8 +18,11 @@
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 
-#include <string>
-#include <vector>
+namespace robotik
+{
+class PlanningDomain;
+class SkillScheduler;
+} // namespace robotik
 
 namespace dual_arm
 {
@@ -43,18 +46,14 @@ public:
 
 private:
 
-    void addArmSkills(robotik::SimulatedMission& p_mission,
-                      robotik::Robot const& p_robot);
-    void addPlanning(robotik::SimulatedMission& p_mission);
+    static void addArmSkills(robotik::SkillScheduler& p_skills,
+                             robotik::Robot const& p_robot);
+    static void addPlanning(robotik::PlanningDomain& p_domain);
 
 private:
 
     Conveyor m_conveyor;
-    //! World entities of each kind (ids).
-    std::vector<std::string> m_parts;
-    std::vector<std::string> m_feeders;
-    std::vector<std::string> m_zones;
-    std::vector<std::string> m_bins;
+    //! Time with both arms at work (s).
     double m_overlap = 0.0;
 };
 

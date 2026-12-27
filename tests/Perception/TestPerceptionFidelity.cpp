@@ -99,7 +99,7 @@ TEST(PerceptionFidelity, ObservedEffectsNeedAFreshObservation)
 {
     // With the true poses, every effect is seen again: the plan succeeds.
     {
-        PickPlaceLogic logic(true, true);
+        PickPlaceLogic logic;
         compages::world::World world;
         robotik::Simulation simulation(
             world,
@@ -108,14 +108,15 @@ TEST(PerceptionFidelity, ObservedEffectsNeedAFreshObservation)
                 "pick_and_place_pddl.scenario.yaml",
                 { { "scenario.controller.planner.verify", "observed" } }),
             &logic);
-        ASSERT_TRUE(simulation.mission().planner()->spec().observed);
+        ASSERT_TRUE(
+            simulation.mission().getDiagnostics().planner->spec().observed);
         runFor(simulation, 60.0);
         EXPECT_EQ(simulation.outcome(), robotik::Simulation::Outcome::ControllerSucceeded);
     }
     // A camera without pictures, no true poses: nothing is observed, no step
     // may claim its effects, so the plan cannot succeed.
     {
-        PickPlaceLogic logic(true, true);
+        PickPlaceLogic logic;
         compages::world::World world;
         DarkView dark;
         robotik::Simulation simulation(

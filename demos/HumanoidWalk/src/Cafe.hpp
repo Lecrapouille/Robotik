@@ -125,6 +125,10 @@ private:
     //! Adds the story action move_cup: a person moves a cup to a surface,
     //! or takes it away.
     void addMoves(robotik::SimulatedMission& p_mission);
+    //! @return The stop, or null: it is not a place where the robot stops.
+    [[nodiscard]] Stop* findStop(std::string_view p_name);
+    //! @return A stop that may hold a cup: any but the station; or null.
+    [[nodiscard]] Stop const* findSurface(std::string_view p_name);
     [[nodiscard]] Stop const& requireStop(std::string_view p_name) const;
 
     WalkDrive* m_drive = nullptr;

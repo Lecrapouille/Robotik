@@ -489,28 +489,49 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
               angle,
               centre + Vector3(0, 0, height + CUP_HALF_HEIGHT_M) });
     }
-    // Finish the vector before the skills take references to its elements.
-    for (auto& stop : m_stops)
+    // One skill for every cup and every place. The vector of the stops is
+    // complete: the skills keep references to its elements.
+    auto& skills = p_mission.skills();
+    auto const add = [&](char const* p_name, SkillMaker p_maker)
     {
-        p_spec.name = "WalkTo(" + stop.name + ")";
-        p_mission.skills().add<WalkTo>(p_spec, *this, stop);
-        if (stop.name != "station")
+        p_spec.name = p_name;
+        skills.add(p_spec, std::move(p_maker));
+    };
+    add("WalkTo(?place)",
+        [this](Args p_args) -> std::unique_ptr<Skill>
         {
-            for (auto const& cup : m_cups)
+            Stop* const stop = findStop(p_args[0]);
+            return stop == nullptr ? nullptr
+                                   : std::make_unique<WalkTo>(*this, *stop);
+        });
+    for (auto const& [name, take] :
+         { std::pair{ "PickUp(?cup, ?place)", true },
+           std::pair{ "Place(?cup, ?place)", false } })
+    {
+        add(name,
+            [this, take](Args p_args) -> std::unique_ptr<Skill>
             {
-                auto const args = "(" + cup + ", " + stop.name + ")";
-                p_spec.name = "PickUp" + args;
-                p_mission.skills().add<Transfer>(
-                    p_spec, *this, stop, cup, true);
-                p_spec.name = "Place" + args;
-                p_mission.skills().add<Transfer>(
-                    p_spec, *this, stop, cup, false);
-                p_spec.name = "Inspect" + args;
-                p_mission.skills().add<Inspect>(p_spec, *this, stop, cup);
-                p_spec.name = "Search" + args;
-                p_mission.skills().add<Inspect>(p_spec, *this, stop, cup);
-            }
-        }
+                Stop const* const stop = findSurface(p_args[1]);
+                auto const cup = std::ranges::find(m_cups, p_args[0]);
+                return stop == nullptr || cup == m_cups.end()
+                           ? nullptr
+                           : std::make_unique<Transfer>(
+                                 *this, *stop, *cup, take);
+            });
+    }
+    // The same look, once where the scenario said, once everywhere else.
+    for (char const* const name :
+         { "Inspect(?cup, ?place)", "Search(?cup, ?place)" })
+    {
+        add(name,
+            [this](Args p_args) -> std::unique_ptr<Skill>
+            {
+                Stop const* const stop = findSurface(p_args[1]);
+                auto const cup = std::ranges::find(m_cups, p_args[0]);
+                return stop == nullptr || cup == m_cups.end()
+                           ? nullptr
+                           : std::make_unique<Inspect>(*this, *stop, *cup);
+            });
     }
 
     // The look of a cup: a mesh of a pack hung on its prop, as data of the
@@ -543,16 +564,16 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
     auto& domain = p_mission.planning();
     domain.observe("ready",
                    [this](CellContext const&, Args) noexcept
-                   { return truth(ready && !hasFault()); });
+                   { return ready && !hasFault(); });
     domain.observe("at",
                    [this](CellContext const& p_context, Args p_args)
                    {
-                       return truth(at(onlyRobot(p_context).getBase().pose,
-                                       requireStop(p_args[0])));
+                       return at(onlyRobot(p_context).getBase().pose,
+                                 requireStop(p_args[0]));
                    });
     domain.observe("visited",
                    [this](CellContext const&, Args p_args)
-                   { return truth(requireStop(p_args[0]).visited); });
+                   { return requireStop(p_args[0]).visited; });
     domain.observe("empty",
                    [this](CellContext const& p_context, Args)
                    {
@@ -579,10 +600,8 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
                    });
     // "A coffee at the first table, please."
     domain.offer("on");
-    domain.bind("stand", { "Stand" });
+    // The other actions run the skill of the same name.
     domain.bind("walk", { "WalkTo({1})" });
-    domain.bind("pickup", { "PickUp({0}, {1})" });
-    domain.bind("place", { "Place({0}, {1})" });
     // A cup found by the camera needs cafe_vision.domain.pddl: inspect,
     // and search once the place told by the scenario failed.
     if (!m_sensed.empty())
@@ -590,17 +609,16 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
         domain.observe("looked",
                        [](CellContext const& p_context, Args p_args)
                        {
-                           return truth(p_context.beliefs
-                                            .recall("looked_" + p_args[0] +
-                                                    "_" + p_args[1])
-                                            .value_or(0.0) > 0.0);
+                           return p_context.beliefs
+                                      .recall("looked_" + p_args[0] + "_" +
+                                              p_args[1])
+                                      .value_or(0.0) > 0.0;
                        });
         domain.observe("doubt",
                        [](CellContext const& p_context, Args p_args)
                        {
-                           return truth(
-                               p_context.beliefs.recall("doubt_" + p_args[0])
-                                   .value_or(0.0) > 0.0);
+                           return p_context.beliefs.recall("doubt_" + p_args[0])
+                                      .value_or(0.0) > 0.0;
                        });
         // A person may tell where a cup is. The robot then trusts this place
         // again, even when it looked there before.
@@ -611,8 +629,6 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
                        p_beliefs.remember(
                            "looked_" + p_args[0] + "_" + p_args[1], 0.0);
                    });
-        domain.bind("inspect", { "Inspect({0}, {1})" });
-        domain.bind("search", { "Search({0}, {1})" });
     }
 }
 
@@ -727,17 +743,27 @@ robotik::Truth Cafe::holds(robotik::CellContext const& p_context,
 }
 
 // -----------------------------------------------------------------------------
+Cafe::Stop* Cafe::findStop(std::string_view p_name)
+{
+    auto const found = std::ranges::find(m_stops, p_name, &Stop::name);
+    return found == m_stops.end() ? nullptr : &*found;
+}
+
+// -----------------------------------------------------------------------------
+Cafe::Stop const* Cafe::findSurface(std::string_view p_name)
+{
+    return p_name == "station" ? nullptr : findStop(p_name);
+}
+
+// -----------------------------------------------------------------------------
 Cafe::Stop const& Cafe::requireStop(std::string_view p_name) const
 {
-    auto const it = std::find_if(m_stops.begin(),
-                                 m_stops.end(),
-                                 [p_name](Stop const& p_stop)
-                                 { return p_stop.name == p_name; });
-    if (it == m_stops.end())
+    auto const found = std::ranges::find(m_stops, p_name, &Stop::name);
+    if (found == m_stops.end())
     {
         throw std::logic_error("Unknown cafe stop " + std::string(p_name));
     }
-    return *it;
+    return *found;
 }
 
 // -----------------------------------------------------------------------------

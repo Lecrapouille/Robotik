@@ -147,24 +147,11 @@ private:
 };
 ```
 
-The second class is the plugin class. It connects the scenario `nod` to `NodLogic`:
+The last two lines make the plugin. Every scenario of `plugin.yaml` runs a `NodLogic`:
 
 ```cpp
-//! The plugin: the scenario "nod" of plugin.yaml runs a NodLogic.
-class MyRobotPlugin final: public robotik::ScenarioPlugin
-{
-public:
-
-    static robotik::PluginInfo describe()
-    {
-        return { .id = "robotik.my_robot" };
-    }
-
-    MyRobotPlugin()
-        : ScenarioPlugin({ { "nod", robotik::logic<NodLogic>() } })
-    {
-    }
-};
+//! The plugin. The id must match plugin.id in plugin.yaml.
+using MyRobotPlugin = robotik::LogicPlugin<NodLogic, "robotik.my_robot">;
 
 ROBOTIK_EXPORT_PLUGIN(MyRobotPlugin)
 ```

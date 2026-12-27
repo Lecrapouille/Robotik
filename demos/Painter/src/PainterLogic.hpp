@@ -15,14 +15,18 @@
 #include <string>
 #include <vector>
 
-// The dip, mark and rinse gestures, and the ink left on the rendered canvas.
-// The easel and the canvas belong to the world, not to the scenario logic.
+namespace robotik
+{
+class PlanningDomain;
+} // namespace robotik
+
+// ****************************************************************************
+//! The dip, mark and rinse gestures, and the ink left on the rendered canvas.
+//! The easel and the canvas belong to the world, not to the scenario logic.
+// ****************************************************************************
 class PainterLogic final: public robotik::ScenarioLogic
 {
 public:
-
-    //! @p_planner links the PDDL domain (painter.domain.pddl) to the gestures.
-    explicit PainterLogic(bool p_planner = false) : m_planner(p_planner) {}
 
     void setup(robotik::SimulatedMission& p_mission) override;
     void reset(robotik::SimulatedMission& p_mission,
@@ -38,11 +42,11 @@ public:
 
 private:
 
-    void registerPlanning(robotik::SimulatedMission& p_mission);
+    //! Links the PDDL domain (painter.domain.pddl) to the gestures.
+    void registerPlanning(robotik::PlanningDomain& p_domain);
 
 private:
 
-    bool m_planner = false;
     painter::Stroke m_stroke;
     //! Waypoints of each stroke, in the world frame.
     std::map<std::string, std::vector<robotik::Pose>, std::less<>> m_paths;

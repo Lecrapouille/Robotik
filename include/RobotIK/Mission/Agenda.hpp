@@ -77,8 +77,7 @@ struct AgendaGoal
     };
 
     Origin origin = Origin::Request; //!< Why.
-    std::vector<Literal> goal{};     //!< Conjunction to reach.
-    std::string goal_pddl{};         //!< Goal literals cannot say (exists).
+    Goal goal{};                     //!< What to reach.
     std::string speaker{};           //!< Who asked; empty for the others.
     //! Questions already asked to reach it: each one is asked once.
     std::vector<std::string> asked{};
@@ -92,7 +91,7 @@ struct AgendaGoal
 //! robot planned although there was a recipe.
 //!
 //! @code
-//! for (robotik::Attempt const& attempt : mission.getAttempts())
+//! for (robotik::Attempt const& attempt : mission.getDiagnostics().attempts)
 //! {
 //!     std::cout << attempt.goal << ": " << attempt.method << ' '
 //!               << robotik::toString(attempt.result) << '\n';
@@ -144,7 +143,7 @@ struct Attempt
 //!
 //! @code
 //! robotik::Agenda agenda(role);
-//! agenda.add({ .goal = { espresso_on_table1 }, .speaker = "alice" });
+//! agenda.add({ .goal = { { espresso_on_table1 } }, .speaker = "alice" });
 //! while (agenda.hasNext())
 //! {
 //!     robotik::AgendaGoal const& goal = agenda.start();
@@ -273,6 +272,12 @@ public:
     [[nodiscard]] bool isDone() const
     {
         return m_state == State::Idle && !hasNext();
+    }
+
+    //! @return True when no request may be added.
+    [[nodiscard]] bool isFull() const
+    {
+        return m_waiting.size() >= MAX_WAITING;
     }
 
     //! @return Goals that wait for the end of the one in progress.

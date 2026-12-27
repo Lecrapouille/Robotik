@@ -498,7 +498,8 @@ static void plannerTab(App& p_app)
     ShownFile& chosen =
         p_app.ui.shown_files[static_cast<std::size_t>(FileTab::Planner)];
     bool const plans =
-        p_app.simulation && p_app.simulation->mission().planner() != nullptr;
+        p_app.simulation &&
+        p_app.simulation->mission().getDiagnostics().planner != nullptr;
     ImGuiTabItemFlags flags = 0;
     if (p_app.ui.select_tab == FileTab::Planner)
     {
@@ -703,13 +704,18 @@ scenarioOfDomain(robotik::PluginPackage const& p_package,
                 continue;
             }
             robotik::ConfigNode const node = loaded.take();
-            std::string const domain = node.at("scenario")
-                                           .at("controller")
-                                           .at("planner")
-                                           .text("domain");
-            if (!domain.empty() && same(p_package.root / domain, p_domain))
+            robotik::ConfigNode const& run = node.at("scenario");
+            for (robotik::ConfigNode const& place :
+                 { run.at("controller").at("planner"),
+                   run.at("controller").at("knowledge"),
+                   run.at("mission"),
+                   run.at("mission").at("planning") })
             {
-                return &scenario.file;
+                std::string const domain = place.text("domain");
+                if (!domain.empty() && same(p_package.root / domain, p_domain))
+                {
+                    return &scenario.file;
+                }
             }
         }
         catch (std::exception const&)
@@ -745,8 +751,8 @@ void showFile(App& p_app, std::filesystem::path const& p_path)
     }
     // The domain of the running planner: the Planner tab shows it with the
     // problems and plans made from it.
-    if (p_app.simulation && p_app.simulation->mission().planner() != nullptr &&
-        same(p_app.simulation->mission().planner()->spec().domain, p_path))
+    if (p_app.simulation &&
+        same(p_app.simulation->mission().getSpec().knowledge.domain, p_path))
     {
         p_app.ui.shown_files[static_cast<std::size_t>(FileTab::Planner)] = {};
         showView(p_app, FileTab::Planner, true);

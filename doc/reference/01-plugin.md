@@ -8,31 +8,38 @@ A plugin is the package of one robot project: a folder with a C++ library (`src/
 
 ## 🔌 The plugin class
 
-`src/Plugin.cpp` is the entry point. Most plugins only say which scenario logic runs each scenario. This is all the Painter needs:
+`src/Plugin.cpp` is the entry point. Most plugins only say which scenario logic runs their scenarios. This is all the Painter needs:
 
 ```cpp
-class PainterPlugin final: public robotik::ScenarioPlugin
+using PainterPlugin = robotik::LogicPlugin<PainterLogic, "robotik.painter">;
+
+ROBOTIK_EXPORT_PLUGIN(PainterPlugin)     // exports the C functions the host looks for
+```
+
+The text is the `plugin.id` of `plugin.yaml`. Every scenario of the plugin gets a `PainterLogic`: its two scenarios differ by their files, a behavior tree in one and a goal in the other. To add a third one, write a YAML file and its line in `plugin.yaml`.
+
+When some scenarios need another logic, derive from `ScenarioPlugin`. It takes the logic of every scenario, then the exceptions:
+
+```cpp
+class MachineTendingPlugin final: public robotik::ScenarioPlugin
 {
 public:
 
     // The id must match plugin.id in plugin.yaml.
     static robotik::PluginInfo describe()
     {
-        return { .id = "robotik.painter" };
+        return { .id = "robotik.machine_tending" };
     }
 
-    // Scenario id (as in plugin.yaml) -> the scenario logic it runs.
-    PainterPlugin()
-        : ScenarioPlugin({ { "painter", robotik::logic<PainterLogic>(false) },
-                          { "painter_pddl", robotik::logic<PainterLogic>(true) } })
+    MachineTendingPlugin()
+        : ScenarioPlugin(robotik::logic<TendingLogic>(),
+                         { { "johnson", robotik::logic<JobsLogic>() } })
     {
     }
 };
-
-ROBOTIK_EXPORT_PLUGIN(PainterPlugin)     // exports the C functions the host looks for
 ```
 
-`robotik::logic<T>(args...)` builds a `T` with these arguments when the scenario starts. `ScenarioPlugin` creates the scenario logic, gives it to the simulation, and frees it at the end. An id that is not in the table stops the setup with `unknown scenario 'x' (this plugin runs: painter, painter_pddl)`. One plugin, one library, many scenarios.
+`robotik::logic<T>(args...)` builds a `T` with these arguments when the scenario starts. The plugin creates the scenario logic, gives it to the simulation, and frees it at the end. A plugin may also give the table alone, one line per scenario, as HelloWorld does. An id that is not in the table then stops the setup with `unknown scenario 'x' (this plugin runs: hello, reach, skills, wave)`.
 
 HelloWorld adds a key binding, a menu item and a panel. It calls `ScenarioPlugin::setup` first, then uses the host:
 

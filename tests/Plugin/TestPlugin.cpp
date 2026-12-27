@@ -498,7 +498,7 @@ TEST(PluginSession, TheRoomIsTidiedOneToyAtATime)
         opened.value().step(robotik::Seconds(0.01));
     }
     EXPECT_TRUE(simulation.passed());
-    auto const attempts = simulation.mission().getAttempts();
+    auto const attempts = simulation.mission().getDiagnostics().attempts;
     ASSERT_GE(attempts.size(), 7U);
     EXPECT_EQ(attempts[0].goal, "(tidy red_brick)") << "the nearest one";
     // The child took it out: the robot did it twice.

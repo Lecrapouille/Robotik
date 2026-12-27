@@ -30,6 +30,7 @@
 #include "RobotIK/Common/Estimation/Existence.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <map>
 #include <optional>
@@ -133,6 +134,19 @@ struct WorldObject
 [[nodiscard]] inline Length top(WorldObject const& p_object)
 {
     return Length(p_object.position.z + 0.5 * p_object.size.z);
+}
+
+// ----------------------------------------------------------------------------
+//! @return True when the centre of an object is above the footprint of a place
+//!   (a box, a pad, a zone), whatever its height.
+// ----------------------------------------------------------------------------
+[[nodiscard]] inline bool isOver(WorldObject const& p_object,
+                                 WorldObject const& p_place)
+{
+    return std::abs(p_object.position.x - p_place.position.x) <
+               0.5 * p_place.size.x &&
+           std::abs(p_object.position.y - p_place.position.y) <
+               0.5 * p_place.size.y;
 }
 
 // ****************************************************************************
@@ -384,14 +398,6 @@ public:
     void setGate(Length p_distance)
     {
         m_gate = p_distance;
-    }
-
-    // -------------------------------------------------------------------------
-    //! @return The largest accepted jump (m).
-    // -------------------------------------------------------------------------
-    [[nodiscard]] Length getGate() const
-    {
-        return m_gate;
     }
 
     // -------------------------------------------------------------------------

@@ -8,7 +8,7 @@
 // ****************************************************************************
 //! @file PrologRules.hpp
 //! Files of rules in Prolog (@c x.pl) for the planner and the role of a
-//! robot: @c planner.rules of a scenario. An option of the program, the
+//! robot: @c rules: of a scenario. An option of the program, the
 //! library robotik-prolog, built when SWI-Prolog is installed. The hosts
 //! link it; a plugin never does.
 //!

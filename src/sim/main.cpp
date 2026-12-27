@@ -327,7 +327,7 @@ int main(int argc, char** argv)
     robotik::addHttpLanguageModels();
 #endif
 #ifdef ROBOTIK_HAS_PROLOG
-    robotik::addPrologRules(); // planner.rules: x.pl
+    robotik::addPrologRules(); // rules: x.pl
 #endif
 
 #ifdef ROBOTIK_HAS_HOST

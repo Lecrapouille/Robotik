@@ -12,7 +12,7 @@
 //!
 //! This is the only RobotIK header that includes BlackThorn. Include it to
 //! write your own tree nodes (@ref robotik::Mission::factory) or to walk a tree
-//! (@ref robotik::Mission::tree); the rest of the API names the tree types only
+//! (@ref robotik::Mission::getDiagnostics); the rest of the API names the tree types only
 //! (TreeTypes.hpp) and answers with @ref robotik::Status.
 //!
 //! The tree decides what to do; the node only asks the scheduler, so resources
@@ -60,7 +60,8 @@ class SkillScheduler;
 //! skill returns @c FAILURE. Resetting the node cancels any unfinished run.
 //!
 //! Call it after every skill is added to the scheduler: a skill added later
-//! has no node.
+//! has no node, nor a skill that serves every object and that nobody asked for
+//! yet. The overload below makes them.
 //!
 //! @code
 //! scheduler.add<PickSkill>({ .name = "Pick" });
@@ -86,34 +87,35 @@ replaceKeys(std::string const& p_text,
                 p_value);
 
 // ----------------------------------------------------------------------------
-//! Registers one action per text whose name holds keys, such as
-//! @c Detect(${object}). When the node starts, it reads the keys on the
-//! blackboard and requests the skill of that name; the run then keeps this
-//! skill, also when a key changes.
+//! Registers the actions that a tree names, as they are written in it. The
+//! skill of @c Detect(red_cube) is made now when a skill serves every object
+//! (@ref SkillScheduler::obtain). For @c Detect(${object}), the node reads the
+//! keys on the blackboard when it starts and requests the skill of that name;
+//! the run then keeps this skill, also when a key changes.
 //!
-//! Why: a tree that names @c red_cube serves one cube. With keys, the same
-//! tree serves every object that has these skills, and the arguments come
-//! from the scenario, from a goal (@ref Recipe) or from a node that chooses
-//! the object.
+//! Why keys: a tree that names @c red_cube serves one cube. With keys, the
+//! same tree serves every object that has these skills, and the arguments
+//! come from the scenario, from a goal (@ref Recipe) or from a node that
+//! chooses the object.
 //!
 //! The node returns @c FAILURE when a key has no value or when no skill has
 //! this name, and writes why under @c "<text>.failure" on the blackboard.
 //!
 //! @code
-//! std::vector<std::string> const texts{ "Detect(${object})" };
-//! ROBOTIK_TRY(registerSkillPatterns(factory, scheduler, texts));
+//! std::vector<std::string> const texts{ "Detect(${object})", "Home" };
+//! ROBOTIK_TRY(registerSkills(factory, scheduler, texts));
 //! // A .bt.yaml can now use  Action: { name: "Detect(${object})" }
 //! @endcode
 //!
 //! @param p_factory BlackThorn factory that receives the actions.
 //! @param p_scheduler Scheduler running the skills; it outlives the trees.
-//! @param p_texts The names, as written in the tree.
-//! @return An error naming a text that fits no skill, whatever its keys.
+//! @param p_texts The names, as written in the tree. One that is no skill is
+//!   left out: it may be a node of the plugin.
+//! @return An error naming a text with keys that fits no skill.
 // ----------------------------------------------------------------------------
-[[nodiscard]] Result<void>
-registerSkillPatterns(bt::NodeFactory& p_factory,
-                      SkillScheduler& p_scheduler,
-                      std::span<std::string const> p_texts);
+[[nodiscard]] Result<void> registerSkills(bt::NodeFactory& p_factory,
+                                          SkillScheduler& p_scheduler,
+                                          std::span<std::string const> p_texts);
 
 // ----------------------------------------------------------------------------
 //! Register one condition node for each text, using the text as its name. Each

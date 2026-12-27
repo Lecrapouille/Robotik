@@ -1,0 +1,34 @@
+# The same robot with somebody in front of it. The language model turns words
+# into a goal or a fact; the rule of sorter.pl finds where a thing goes; the
+# planner finds the steps, and what is missing to have any: only then the robot
+# asks. Needs SWI-Prolog when RobotIK is built.
+scenario:
+  id: sort_and_talk
+  description: Ask the robot to put things away. It asks where the apple goes, then knows for the pear.
+  world: worlds/table.world.yaml
+  seed: 1
+
+  mission:
+    role: You help a visitor to sort a table. Answer in one short sentence.
+    domain: scenarios/sorter.domain.pddl
+    rules: scenarios/sorter.pl
+    facts: [ (belongs red_brick brick_box) ]
+    serve: (sorted ?thing)
+
+  dialog:
+    user:                             # each one when the robot asks or is done
+      - "Put the blue brick away, please."
+      - "And the apple."
+      - "With the fruit."
+      - "The pear too."
+    script: scenarios/sorter.dialog_script.yaml
+
+  perception: { fidelity: truth }     # the simulator gives the poses: no camera
+  hearing: { fidelity: text }         # the words only: the model finds the meaning
+
+  assertions:
+    - (inside blue_brick brick_box)   # as the red one, by the rule
+    - (inside apple fruit_box)        # the robot asked
+    - (inside pear fruit_box)         # as the apple: it did not ask again
+    - (== mission.questions 1)
+    - (< time 120)

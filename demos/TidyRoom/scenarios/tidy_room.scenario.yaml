@@ -12,14 +12,13 @@ scenario:
   mission:
     role: You help a family at home. Answer in French, in one short sentence.
     keep: (tidy ?toy)
-    planning:
-      domain: scenarios/tidy_room.domain.pddl
-      facts:
-        - (belongs red_brick brick_box)
-        - (belongs blue_brick brick_box)
-        - (belongs yellow_brick brick_box)
-        - (belongs lion animal_box)
-        - (belongs elephant animal_box)
+    domain: scenarios/tidy_room.domain.pddl
+    facts:
+      - (belongs red_brick brick_box)
+      - (belongs blue_brick brick_box)
+      - (belongs yellow_brick brick_box)
+      - (belongs lion animal_box)
+      - (belongs elephant animal_box)
 
   dialog:
     robot: base

@@ -2,7 +2,7 @@
 
 [⏫ API reference](README.md)
 
-Headers: `RobotIK/Autonomy/Skills/Skill.hpp`, `RobotIK/Autonomy/Skills/MotionSkills.hpp`, `RobotIK/Autonomy/Context.hpp`.
+Headers: `RobotIK/Autonomy/Skills/Skill.hpp`, `RobotIK/Autonomy/Skills/MotionSkills.hpp`, `RobotIK/Autonomy/Skills/ObjectSkills.hpp`, `RobotIK/Autonomy/Context.hpp`.
 
 ```cpp
 class Skill
@@ -31,6 +31,20 @@ Robot const* findTeammate(RobotContext const&, std::string_view id); // a robot 
 
 Built-in: `HomeSkill(group)`, `MoveJointSkill(joint, target)`, `MoveJointsSkill(posture)` (a [`JointPosture`](joints.md#-jointposture)), `MoveTCPSkill(frame, target)` + `setGoal(pose)`, `StopSkill`. See [Skills, the scheduler and behavior trees](../../concepts/07-skills-and-behavior-trees.md).
 
+## 🤏 Skills for objects
+
+Header: `RobotIK/Autonomy/Skills/ObjectSkills.hpp`. Positions come from the beliefs.
+
+| Skill or function | Does | Failure codes |
+|-------------------|------|---------------|
+| `DetectSkill(object, timeout = 2 s)` | Waits for an observation newer than its start | `unknown_object`, `not_seen` |
+| `AboveSkill(object, clearance, gripper = {})` | Puts the cup above the top of the object, pointing down; a joint move, no obstacle is avoided | `unknown_object`, `no_gripper`, and those of `MoveTCPSkill` |
+| `GraspSkill(object, gripper = {}, timeout = 0.5 s)` | Vacuum on, until something is held; writes the label | `no_gripper`, `grasp_not_confirmed` |
+| `ReleaseSkill(gripper = {}, timeout = 0.5 s)` | Vacuum off, until nothing is held | `no_gripper`, `release_not_confirmed` |
+| `addGripperSkills(skills, robot, spec = {})` | Registers `Hover(?object)`, `Reach(?object)`, `Grasp(?object)` and `Release` for one arm. `GripperSkillsSpec`: `prefix`, `hover`, `contact`, `priority` | — |
+| `findGripper(robot, name = {})` | The vacuum gripper with this name, or the first one; null when there is none | — |
+| `heldObject(robot, gripper = {})` | Id of the object held, or an empty text | — |
+
 ## 📅 `SkillScheduler`
 
 Header: `RobotIK/Autonomy/Skills/SkillScheduler.hpp`.
@@ -38,8 +52,11 @@ Header: `RobotIK/Autonomy/Skills/SkillScheduler.hpp`.
 | Method | Does |
 |--------|------|
 | `add<T>(description, args...)` | Registers a skill; returns its `SkillId`. Throws on a duplicate name |
-| `find(name)` | `SkillId`, or `NO_SKILL` |
-| `request(id)`, `request(name)` | Ask for a run and return its `RunId`; by name, `NO_RUN` when no skill has this name |
+| `add({ .name = "Pour(?cup)", ... }, maker)` | Registers one skill for every object ([why](../../concepts/07-skills-and-behavior-trees.md#-one-skill-for-every-object)). `maker` gets the objects (`Args`) and returns the skill, or null when it cannot serve them. Throws on a duplicate name, or a name without `?` |
+| `find(name)` | `SkillId`, or `NO_SKILL`; looks among the skills that exist |
+| `obtain(name)` | The same, and makes the skill when one with `?` serves this name |
+| `serves(name)`, `getTemplates()` | Whether such a skill exists or may be made; the skills with `?` |
+| `request(id)`, `request(name)` | Ask for a run and return its `RunId`; by name, the skill is made when needed, and `NO_RUN` says that no skill has this name |
 | `cancel(id)`, `cancelAll()` | Cancel at the next update |
 | `update(context)` | Admit, preempt, tick (the simulation calls it) |
 | `state(id)`, `reason(id)`, `blocker(id)` | `SkillState`, `SkillReason`, the resource behind it |

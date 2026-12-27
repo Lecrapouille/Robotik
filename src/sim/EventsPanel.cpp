@@ -182,7 +182,8 @@ static void otherEvents(App const& p_app, std::vector<RunEvent>& p_events)
                              failure.label + " of the tree failed",
                              SelectionKind::None, {} });
     }
-    if (robotik::PlanExecutor const* executor = simulation.mission().planner())
+    if (robotik::PlanExecutor const* executor =
+            simulation.mission().getDiagnostics().planner)
     {
         std::vector<robotik::PlanningRecord> const& history =
             executor->history();

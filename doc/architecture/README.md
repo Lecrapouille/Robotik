@@ -4,7 +4,7 @@
 
 These pages explain how RobotIK is built inside, and why it is built this way. You do not need them to write a plugin or a scenario: the [tutorials](../tutorials/README.md) and the [concepts](../concepts/README.md) are enough for that. Read them when you want to change RobotIK itself, to run it on a real robot, or to know what happens behind a call.
 
-The pages go from the general to the specific. The first three need no knowledge of C++ or of robotics, and follow one example: an arm whose camera fails twice. The last pages name classes and files. Each page answers one question.
+The pages go from the general to the specific. The first three need no knowledge of C++ or of robotics, and follow one example: an arm whose camera fails twice. The last pages name classes and files. Each page answers one question. To choose the pieces of your own project, read [Which piece for which job](../concepts/14-which-piece-for-which-job.md) instead.
 
 ## 🗺 The layers at a glance
 
@@ -37,6 +37,7 @@ The build checks both diagrams: `make check-layers` refuses an include upwards, 
 | [13. Fast data](13-fast-data.md) | How is the data stored so that a step stays fast? |
 | [14. The real-time core](14-the-real-time-core.md) | What must the code do to drive motors on time, and what is checked today? |
 | [15. Source layout](15-source-layout.md) | In which folder is each class? |
+| [16. How a mission decides](16-how-a-mission-decides.md) | Which class turns a sentence into a goal, a goal into a plan, and a plan into motions? |
 
 ## 🔗 See also
 

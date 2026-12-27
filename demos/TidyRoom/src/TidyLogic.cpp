@@ -9,6 +9,8 @@
 
 #include "TidySkills.hpp"
 
+#include "RobotIK/Autonomy/Planning/Observers.hpp"
+#include "RobotIK/Autonomy/Skills/ObjectSkills.hpp"
 #include "RobotIK/Robot/Mobility/MobileBase.hpp"
 #include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
@@ -78,65 +80,34 @@ void TidyLogic::setup(robotik::SimulatedMission& p_mission)
 // -----------------------------------------------------------------------------
 void TidyLogic::addSkills(robotik::SimulatedMission& p_mission)
 {
-    robotik::RoboticCell& cell = p_mission.cell();
+    // One line per skill, whatever the number of toys: ?object is any of them.
     robotik::SkillScheduler& skills = p_mission.skills();
-    robotik::ActuatorSet const& arm = cell.requireRobot("arm").getActuators();
-    robotik::ActuatorSet const& base = cell.requireRobot("base").getActuators();
-    robotik::ResourceId const drive =
-        base.getResource(*base.findFirst<robotik::MobileBase>());
-    robotik::ResourceId const joints =
-        arm.getResource(*arm.findFirst<robotik::JointGroup>());
-    robotik::ResourceId const cup =
-        arm.getResource(*arm.findFirst<robotik::VacuumGripper>());
-    auto describe = [](std::string p_name,
-                       std::string p_robot,
-                       robotik::ResourceId p_resource)
-    {
-        robotik::SkillSpec spec;
-        spec.name = std::move(p_name);
-        spec.robot = std::move(p_robot);
-        spec.resources = { { p_resource } };
-        spec.priority = PRIORITY;
-        return spec;
-    };
-    skills.add<ReleaseSkill>(describe("Release", "arm", cup));
-    for (robotik::EntityDesc const& entity : cell.getDesc().entities)
-    {
-        if (entity.type != robotik::EntityDesc::Type::Prop)
-        {
-            continue;
-        }
-        std::string const& id = entity.id;
-        skills.add<GoToSkill>(describe("GoTo(" + id + ")", "base", drive), id);
-        if (entity.kind == "box")
-        {
-            skills.add<AboveSkill>(describe("Over(" + id + ")", "arm", joints),
-                                   id,
-                                   robotik::Length(OVER_BOX));
-            continue;
-        }
-        skills.add<AboveSkill>(describe("Hover(" + id + ")", "arm", joints),
-                               id,
-                               robotik::Length(HOVER));
-        skills.add<AboveSkill>(describe("Reach(" + id + ")", "arm", joints),
-                               id,
-                               robotik::Length(0.0));
-        skills.add<GraspSkill>(describe("Grasp(" + id + ")", "arm", cup), id);
-    }
-}
-
-// -----------------------------------------------------------------------------
-//! What the robot holds: only one of its parts has a cup.
-static std::string held(robotik::CellContext const& p_context)
-{
-    for (robotik::Robot const* robot : p_context.team)
-    {
-        if (std::string id = heldBy(*robot); !id.empty())
-        {
-            return id;
-        }
-    }
-    return {};
+    robotik::Robot const& arm = p_mission.cell().requireRobot("arm");
+    robotik::ActuatorSet const& base =
+        p_mission.cell().requireRobot("base").getActuators();
+    robotik::addGripperSkills(skills,
+                              arm,
+                              { .hover = robotik::Length(HOVER),
+                                .contact = robotik::Length(0.0),
+                                .priority = PRIORITY });
+    robotik::ActuatorSet const& joints = arm.getActuators();
+    skills.add({ .name = "Over(?box)",
+                 .resources = { { joints.getResource(
+                     *joints.findFirst<robotik::JointGroup>()) } },
+                 .priority = PRIORITY,
+                 .robot = "arm" },
+               [](robotik::Args p_args)
+               {
+                   return std::make_unique<robotik::AboveSkill>(
+                       p_args[0], robotik::Length(OVER_BOX));
+               });
+    skills.add({ .name = "GoTo(?object)",
+                 .resources = { { base.getResource(
+                     *base.findFirst<robotik::MobileBase>()) } },
+                 .priority = PRIORITY,
+                 .robot = "base" },
+               [](robotik::Args p_args)
+               { return std::make_unique<GoToSkill>(p_args[0]); });
 }
 
 // -----------------------------------------------------------------------------
@@ -144,29 +115,9 @@ void TidyLogic::addPlanning(robotik::PlanningDomain& p_domain)
 {
     using robotik::Args;
     using robotik::CellContext;
-    using robotik::Truth;
-    p_domain.observe("holding",
-                     [](CellContext const& p_context, Args p_args)
-                     { return robotik::truth(held(p_context) == p_args[0]); });
-    p_domain.observe("hand_empty",
-                     [](CellContext const& p_context, Args)
-                     { return robotik::truth(held(p_context).empty()); });
-    p_domain.observe(
-        "inside",
-        [](CellContext const& p_context, Args p_args)
-        {
-            robotik::WorldObject const* toy = p_context.beliefs.find(p_args[0]);
-            robotik::WorldObject const* box = p_context.beliefs.find(p_args[1]);
-            if (toy == nullptr || box == nullptr)
-            {
-                return Truth::Unknown;
-            }
-            return robotik::truth(held(p_context) != p_args[0] &&
-                                  std::abs(toy->position.x - box->position.x) <
-                                      0.5 * box->size.x &&
-                                  std::abs(toy->position.y - box->position.y) <
-                                      0.5 * box->size.y);
-        });
+    p_domain.observe("holding", robotik::observers::isHolding);
+    p_domain.observe("hand_empty", robotik::observers::isHandEmpty);
+    p_domain.observe("inside", robotik::observers::isInside);
     p_domain.ask("belongs", "Where does the {0} go?");
     // The nearest toy first.
     p_domain.estimate(

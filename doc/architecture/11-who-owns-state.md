@@ -18,7 +18,9 @@ This page lists the writer of each kind of data, explains how the code makes the
 | Description | `CellDesc` (what exists) and `SimulatedMissionSpec` (what to do) | the YAML files or the C++ program, before the run; read only after | the scenario logic (`requireDescribedPose`, `requireTrajectory`), the planner (the entities with a `kind` are its objects) |
 | Beliefs | `Beliefs` | the perception (detectors); `SimulatedMission` at the `truth` and `noisy_truth` fidelity; the priors of the description at each reset; the skills (the label of a held object) | the skills, the PDDL observers, the scenario logic when it decides |
 | Holders of the resources | the `ResourceManager` | the scheduler (the leases of the skills), a scenario logic that takes a lease, the runtime (failed resources) | the actuators, before each command; the interface |
-| Symbolic facts (`(in red_cube box)`) | nowhere: the observers compute them from the beliefs when the planner asks | — | the planner and the plan executor |
+| Symbolic facts (`(in red_cube box)`) | nowhere: `Knowledge` computes them from the beliefs when somebody asks | — | the planner, the recipes, `keep`, the assertions `(believed ...)`, a GRAFCET, the language model |
+| Goals and their order | the `Agenda` of the mission | `Mission::submit` and `cancel`, the dialog through them, the `Supervisor` | `getDiagnostics().agenda` (read only) |
+| What a person said | `Beliefs::getTold` | `Mission::learn` | `Knowledge` |
 
 ## 🔒 How the code keeps one writer
 
@@ -56,7 +58,7 @@ The cube has three values at the same instant: its true pose in MuJoCo and its c
 
 ## 🧮 Why the facts are kept nowhere
 
-The last row of the table is a choice. A list of symbolic facts kept next to the beliefs would move away from them: a plan would then go on with a fact that the camera no longer sees. Computed again at each question, a fact is never older than the belief it comes from. The cost is one call of the observer per question; observers are small functions that read a few beliefs.
+The last row of the table is a choice. A list of symbolic facts kept next to the beliefs would move away from them: a plan would then go on with a fact that the camera no longer sees. Computed again at each question, a fact is never older than the belief it comes from. The cost is one call of the observer per question; observers are small functions that read a few beliefs. The answers of one decision are shared: a rule that reads the same fact for ten objects calls its observer once.
 
 ## 🪞 The 3D world is a copy
 

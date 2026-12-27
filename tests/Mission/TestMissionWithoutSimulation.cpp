@@ -257,7 +257,7 @@ TEST(MissionWithoutSimulation, TheDetectorsRunAfterTheStepOfTheRobots)
     // detectors, once, after the move.
     mission.step(0.01_s);
     EXPECT_EQ(runs, 1);
-    EXPECT_EQ(mission.getDetectionCamera(), &camera);
+    EXPECT_EQ(mission.getDiagnostics().detection_camera, &camera);
 }
 
 // -----------------------------------------------------------------------------

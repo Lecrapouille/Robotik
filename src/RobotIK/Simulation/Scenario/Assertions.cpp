@@ -67,6 +67,160 @@ char const* toString(Check::Verdict p_verdict)
 }
 
 // -----------------------------------------------------------------------------
+//! Reads a key that says what an unanswered assertion becomes: @c fail (the
+//! default) or @c skip.
+//! @param p_label Name of the key in the message.
+//! @return True for @c skip.
+static Result<bool> readSkip(ConfigNode const& p_node,
+                             std::string const& p_key,
+                             std::string const& p_label)
+{
+    std::string const text = p_node.text(p_key);
+    if (!text.empty() && text != "fail" && text != "skip")
+    {
+        return failure(p_label + " must be fail (default) or skip");
+    }
+    return text == "skip";
+}
+
+// -----------------------------------------------------------------------------
+//! Reads a time in seconds.
+static Result<void> readTime(ConfigNode const& p_node,
+                             std::string const& p_key,
+                             AssertionPhase p_phase,
+                             AssertionSpec& p_spec)
+{
+    double time = 0.0;
+    ROBOTIK_TRY_ASSIGN(time, p_node.number(p_key, 0.0));
+    p_spec.phase = p_phase;
+    p_spec.time = Seconds(time);
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! Reads @c response: a trigger, and what must follow it.
+static Result<void> readResponse(ConfigNode const& p_node,
+                                 AssertionSpec& p_spec)
+{
+    ConfigNode const& response = p_node.at("response");
+    ROBOTIK_TRY(response.checkKeys(
+        { "trigger", "then", "within", "open_at_end" }, "response"));
+    double within = 0.0;
+    ROBOTIK_TRY_ASSIGN(within, response.number("within", -1.0));
+    p_spec.phase = AssertionPhase::Response;
+    p_spec.time = Seconds(within);
+    p_spec.then = response.text("then");
+    bool const alone = p_spec.condition.empty();
+    p_spec.condition = response.text("trigger");
+    if (p_spec.condition.empty() || p_spec.then.empty() || !(within >= 0.0) ||
+        !alone)
+    {
+        return failure("a response takes a trigger, a then and a within "
+                       "(seconds, 0 or more), and no condition");
+    }
+    ROBOTIK_TRY_ASSIGN(
+        p_spec.skip_open_at_end,
+        readSkip(response, "open_at_end", "response.open_at_end"));
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! Reads @c sequence: conditions that become true in this order.
+static Result<void> readSequence(ConfigNode const& p_node,
+                                 AssertionSpec& p_spec)
+{
+    p_spec.phase = AssertionPhase::Sequence;
+    p_spec.sequence = p_node.strings("sequence");
+    if (p_spec.sequence.size() < 2U || !p_spec.condition.empty())
+    {
+        return failure(
+            "a sequence lists two conditions or more, and no condition");
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! Reads when the condition is judged.
+static Result<void> readPhase(ConfigNode const& p_node, AssertionSpec& p_spec)
+{
+    bool eventually = false;
+    ROBOTIK_TRY_ASSIGN(eventually, p_node.flag("eventually", false));
+    if (p_node.has("response"))
+    {
+        return readResponse(p_node, p_spec);
+    }
+    if (p_node.has("sequence"))
+    {
+        return readSequence(p_node, p_spec);
+    }
+    if (p_node.has("at"))
+    {
+        return readTime(p_node, "at", AssertionPhase::At, p_spec);
+    }
+    if (p_node.has("within"))
+    {
+        return readTime(p_node, "within", AssertionPhase::Within, p_spec);
+    }
+    std::string const phase = eventually ? "eventually" : p_node.text("phase");
+    if (phase.empty() || phase == "end")
+    {
+        p_spec.phase = AssertionPhase::End;
+    }
+    else if (phase == "eventually")
+    {
+        p_spec.phase = AssertionPhase::Eventually;
+    }
+    else if (phase == "always")
+    {
+        p_spec.phase = AssertionPhase::Always;
+    }
+    else
+    {
+        return failure("phase must be always, end or eventually (or use at:, "
+                       "within:, sequence:)");
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! Reads @c for: how long an @c always may be false.
+static Result<void> readTolerance(ConfigNode const& p_node,
+                                  AssertionSpec& p_spec)
+{
+    if (!p_node.has("for"))
+    {
+        return success();
+    }
+    if (p_spec.phase != AssertionPhase::Always)
+    {
+        return failure("for: is a tolerance of phase: always only");
+    }
+    double tolerance = 0.0;
+    ROBOTIK_TRY_ASSIGN(tolerance, p_node.number("for", 0.0));
+    if (!(tolerance >= 0.0))
+    {
+        return failure("for: is a duration in seconds, 0 or more");
+    }
+    p_spec.tolerance = Seconds(tolerance);
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! @return The name of an assertion that has none in the file.
+static std::string defaultName(AssertionSpec const& p_spec)
+{
+    switch (p_spec.phase)
+    {
+        case AssertionPhase::Sequence:
+            return "sequence";
+        case AssertionPhase::Response:
+            return p_spec.condition + " -> " + p_spec.then;
+        default:
+            return p_spec.condition;
+    }
+}
+
+// -----------------------------------------------------------------------------
 Result<AssertionSpec> readAssertion(ConfigNode const& p_node)
 {
     AssertionSpec spec;
@@ -95,98 +249,10 @@ Result<AssertionSpec> readAssertion(ConfigNode const& p_node)
                                  "assertion"));
     spec.condition = p_node.text("condition");
     ROBOTIK_TRY_ASSIGN(spec.stop, p_node.flag("stop", false));
-    std::string const phase = p_node.text("phase");
-    bool eventually = false;
-    ROBOTIK_TRY_ASSIGN(eventually, p_node.flag("eventually", false));
-    double time = 0.0;
-    if (p_node.has("response"))
-    {
-        ConfigNode const& response = p_node.at("response");
-        ROBOTIK_TRY(response.checkKeys(
-            { "trigger", "then", "within", "open_at_end" }, "response"));
-        spec.phase = AssertionPhase::Response;
-        spec.condition = response.text("trigger");
-        spec.then = response.text("then");
-        ROBOTIK_TRY_ASSIGN(time, response.number("within", -1.0));
-        if (spec.condition.empty() || spec.then.empty() || !(time >= 0.0) ||
-            !p_node.text("condition").empty())
-        {
-            return failure("a response takes a trigger, a then and a within "
-                           "(seconds, 0 or more), and no condition");
-        }
-        spec.time = Seconds(time);
-        if (std::string const open = response.text("open_at_end");
-            open == "skip")
-        {
-            spec.skip_open_at_end = true;
-        }
-        else if (!open.empty() && open != "fail")
-        {
-            return failure("response.open_at_end must be fail (default) or "
-                           "skip");
-        }
-    }
-    else if (p_node.has("sequence"))
-    {
-        spec.phase = AssertionPhase::Sequence;
-        spec.sequence = p_node.strings("sequence");
-        if (spec.sequence.size() < 2U || !spec.condition.empty())
-        {
-            return failure(
-                "a sequence lists two conditions or more, and no condition");
-        }
-    }
-    else if (p_node.has("at"))
-    {
-        spec.phase = AssertionPhase::At;
-        ROBOTIK_TRY_ASSIGN(time, p_node.number("at", 0.0));
-        spec.time = Seconds(time);
-    }
-    else if (p_node.has("within"))
-    {
-        spec.phase = AssertionPhase::Within;
-        ROBOTIK_TRY_ASSIGN(time, p_node.number("within", 0.0));
-        spec.time = Seconds(time);
-    }
-    else if (eventually || phase == "eventually")
-    {
-        spec.phase = AssertionPhase::Eventually;
-    }
-    else if (phase == "always")
-    {
-        spec.phase = AssertionPhase::Always;
-    }
-    else if (phase.empty() || phase == "end")
-    {
-        spec.phase = AssertionPhase::End;
-    }
-    else
-    {
-        return failure("phase must be always, end or eventually (or use at:, "
-                       "within:, sequence:)");
-    }
-    if (p_node.has("for"))
-    {
-        if (spec.phase != AssertionPhase::Always)
-        {
-            return failure("for: is a tolerance of phase: always only");
-        }
-        double tolerance = 0.0;
-        ROBOTIK_TRY_ASSIGN(tolerance, p_node.number("for", 0.0));
-        if (!(tolerance >= 0.0))
-        {
-            return failure("for: is a duration in seconds, 0 or more");
-        }
-        spec.tolerance = Seconds(tolerance);
-    }
-    if (std::string const unknown = p_node.text("unknown"); unknown == "skip")
-    {
-        spec.skip_unknown = true;
-    }
-    else if (!unknown.empty() && unknown != "fail")
-    {
-        return failure("unknown: must be fail (default) or skip");
-    }
+    ROBOTIK_TRY(readPhase(p_node, spec));
+    ROBOTIK_TRY(readTolerance(p_node, spec));
+    ROBOTIK_TRY_ASSIGN(spec.skip_unknown,
+                       readSkip(p_node, "unknown", "unknown:"));
     if (spec.phase != AssertionPhase::Sequence && spec.condition.empty())
     {
         return failure("an assertion needs a condition");
@@ -200,18 +266,7 @@ Result<AssertionSpec> readAssertion(ConfigNode const& p_node)
     spec.name = p_node.text("name");
     if (spec.name.empty())
     {
-        if (spec.phase == AssertionPhase::Sequence)
-        {
-            spec.name = "sequence";
-        }
-        else if (spec.phase == AssertionPhase::Response)
-        {
-            spec.name = spec.condition + " -> " + spec.then;
-        }
-        else
-        {
-            spec.name = spec.condition;
-        }
+        spec.name = defaultName(spec);
     }
     return spec;
 }
@@ -376,66 +431,20 @@ void AssertionEngine::judge(std::size_t p_index,
 {
     AssertionSpec const& spec = m_specs[p_index];
     Check& check = m_checks[p_index];
-    if (check.verdict != Check::Verdict::Pending)
+    bool const early =
+        spec.phase == AssertionPhase::At && p_now < spec.time && !p_final;
+    if (check.verdict != Check::Verdict::Pending || early)
     {
         return;
     }
-
     if (spec.phase == AssertionPhase::Sequence)
     {
-        std::size_t& next = m_progress[p_index];
-        // The next expected condition may become true; a later one must not
-        // become true first.
-        while (next < spec.sequence.size())
-        {
-            Evaluation const step = p_probe(m_first[p_index] + next);
-            if (!step.known)
-            {
-                fail(check, p_now, step.detail);
-                return;
-            }
-            if (!step.holds)
-            {
-                break;
-            }
-            ++next;
-        }
-        for (std::size_t later = next + 1U; later < spec.sequence.size();
-             ++later)
-        {
-            if (p_probe(m_first[p_index] + later).holds)
-            {
-                fail(check,
-                     p_now,
-                     "'" + spec.sequence[later] + "' before '" +
-                         spec.sequence[next] + "'");
-                return;
-            }
-        }
-        check.time = p_now;
-        check.value = static_cast<double>(next);
-        check.holds = next == spec.sequence.size();
-        check.detail = std::to_string(next) + "/" +
-                       std::to_string(spec.sequence.size()) + " reached";
-        if (check.holds)
-        {
-            check.verdict = Check::Verdict::Passed;
-        }
-        else if (p_final)
-        {
-            fail(check, p_now, "'" + spec.sequence[next] + "' never came");
-        }
+        judgeSequence(p_index, p_now, p_probe, p_final);
         return;
     }
-
     if (spec.phase == AssertionPhase::Response)
     {
         judgeResponse(p_index, p_now, p_probe, p_final);
-        return;
-    }
-
-    if (spec.phase == AssertionPhase::At && p_now < spec.time && !p_final)
-    {
         return;
     }
     Evaluation measured = p_probe(m_first[p_index]);
@@ -460,61 +469,115 @@ void AssertionEngine::judge(std::size_t p_index,
     if (!measured.known)
     {
         fail(check, p_now, {});
-        return;
     }
-
-    switch (spec.phase)
+    else if (spec.phase == AssertionPhase::Always)
     {
-        case AssertionPhase::Always:
-            judgeAlways(p_index, p_now, measured.holds, p_final);
+        judgeAlways(p_index, p_now, measured.holds, p_final);
+    }
+    else
+    {
+        judgeOnce(spec, check, p_final);
+    }
+}
+
+// -----------------------------------------------------------------------------
+void AssertionEngine::judgeSequence(std::size_t p_index,
+                                    Seconds p_now,
+                                    ConditionProbe const& p_probe,
+                                    bool p_final)
+{
+    std::vector<std::string> const& steps = m_specs[p_index].sequence;
+    Check& check = m_checks[p_index];
+    std::size_t& next = m_progress[p_index];
+    // The next expected condition may become true; a later one must not
+    // become true first.
+    for (; next < steps.size(); ++next)
+    {
+        Evaluation const step = p_probe(m_first[p_index] + next);
+        if (!step.known)
+        {
+            fail(check, p_now, step.detail);
+            return;
+        }
+        if (!step.holds)
+        {
             break;
-        case AssertionPhase::End:
-            if (p_final)
-            {
-                check.verdict = measured.holds ? Check::Verdict::Passed
-                                               : Check::Verdict::Failed;
-            }
-            break;
+        }
+    }
+    for (std::size_t later = next + 1U; later < steps.size(); ++later)
+    {
+        if (p_probe(m_first[p_index] + later).holds)
+        {
+            fail(check,
+                 p_now,
+                 "'" + steps[later] + "' before '" + steps[next] + "'");
+            return;
+        }
+    }
+    check.time = p_now;
+    check.value = static_cast<double>(next);
+    check.holds = next == steps.size();
+    check.detail =
+        std::to_string(next) + "/" + std::to_string(steps.size()) + " reached";
+    if (check.holds)
+    {
+        check.verdict = Check::Verdict::Passed;
+    }
+    else if (p_final)
+    {
+        fail(check, p_now, "'" + steps[next] + "' never came");
+    }
+}
+
+// -----------------------------------------------------------------------------
+//! @return Why a condition that had to be true once was not, in words.
+static std::string whyNot(AssertionSpec const& p_spec, Check const& p_check)
+{
+    std::string const limit = std::to_string(p_spec.time.value()) + " s";
+    switch (p_spec.phase)
+    {
         case AssertionPhase::At:
-            if (p_now < spec.time)
-            {
-                fail(check,
-                     p_now,
-                     "the run ended before " +
-                         std::to_string(spec.time.value()) + " s");
-            }
-            else
-            {
-                check.verdict = measured.holds ? Check::Verdict::Passed
-                                               : Check::Verdict::Failed;
-            }
+            return p_check.time < p_spec.time ? "the run ended before " + limit
+                                              : std::string();
+        case AssertionPhase::Within:
+            return p_check.detail + ", not true within " + limit;
+        case AssertionPhase::Eventually:
+            return p_check.detail + ", never true";
+        default:
+            return {};
+    }
+}
+
+// -----------------------------------------------------------------------------
+void AssertionEngine::judgeOnce(AssertionSpec const& p_spec,
+                                Check& p_check,
+                                bool p_final)
+{
+    bool in_time = true; // a true condition counts now
+    bool over = p_final; // no later step can make it true
+    switch (p_spec.phase)
+    {
+        case AssertionPhase::At:
+            in_time = p_check.time >= p_spec.time;
+            over = true;
             break;
         case AssertionPhase::Within:
-            if (measured.holds && p_now <= spec.time)
-            {
-                check.verdict = Check::Verdict::Passed;
-            }
-            else if (p_now > spec.time || p_final)
-            {
-                fail(check,
-                     p_now,
-                     check.detail + ", not true within " +
-                         std::to_string(spec.time.value()) + " s");
-            }
+            in_time = p_check.time <= p_spec.time;
+            over = p_final || !in_time;
             break;
         case AssertionPhase::Eventually:
-            if (measured.holds)
-            {
-                check.verdict = Check::Verdict::Passed;
-            }
-            else if (p_final)
-            {
-                fail(check, p_now, check.detail + ", never true");
-            }
             break;
-        case AssertionPhase::Sequence:
-        case AssertionPhase::Response:
+        default: // the end of the run
+            in_time = p_final;
             break;
+    }
+    if (p_check.holds && in_time)
+    {
+        p_check.verdict = Check::Verdict::Passed;
+    }
+    else if (over)
+    {
+        fail(p_check, p_check.time, whyNot(p_spec, p_check));
     }
 }
 

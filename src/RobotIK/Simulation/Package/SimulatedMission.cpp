@@ -735,10 +735,22 @@ bool SimulatedMission::isDialogDone() const
     {
         return false;
     }
-    // A robot with a role also goes back to its place.
-    if (Agenda const* agenda = getAgenda();
+    // The robot also goes back to its place.
+    if (Agenda const* agenda = getDiagnostics().agenda;
         agenda != nullptr && !agenda->isDone() &&
         !findDialog()->isWaitingForAnswer())
+    {
+        return false;
+    }
+    // The last words are heard, and written in the story, at the next step.
+    if (std::ranges::any_of(
+            m_cell.robots(),
+            [](Robot const* p_robot)
+            {
+                auto const* voice =
+                    p_robot->getActuators().findFirst<Speaker>();
+                return voice != nullptr && voice->hasSaid();
+            }))
     {
         return false;
     }

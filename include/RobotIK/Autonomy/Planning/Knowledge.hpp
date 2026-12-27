@@ -14,27 +14,36 @@
 //! A predicate gets its value from the first of these that knows it:
 //! -# an observer of the logic (@ref robotik::PlanningDomain::observe);
 //! -# a C++ rule of the logic (@ref robotik::PlanningDomain::derive);
-//! -# a file of rules (@c planner.rules, @ref robotik::InferenceEngine);
+//! -# a file of rules (@c rules:, @ref robotik::InferenceEngine);
 //! -# a @c :derived rule of the PDDL domain;
 //! -# what persons told, and the facts of the scenario.
 //!
+//! One per mission: the domain, the objects and the rules are read once, when
+//! the mission starts. It needs no planner: a robot driven by a behavior tree
+//! or by a GRAFCET reasons with the same words.
+//!
 //! @par Contract
 //! - Promises: reads the beliefs, changes nothing. Three values: unknown is
-//!   never taken for false, also through a rule.
-//! - Expects: atoms with the PDDL names of the objects (lower case).
-//! - Errors: a literal that does not fit the domain is a @c Result of
+//!   never taken for false, also through a rule. The case of the names does
+//!   not matter, as in PDDL.
+//! - Errors: files that do not agree with the world and the logic throw
+//!   @c std::runtime_error when it is built, with every problem; a literal
+//!   that does not fit the domain is a @c Result of
 //!   @ref robotik::Knowledge::check.
 //! - Not real time: called at the decisions of the mission; it allocates.
 // ****************************************************************************
 
 #pragma once
 
-#include "RobotIK/Autonomy/Planning/InferenceEngine.hpp"
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
+#include "RobotIK/Autonomy/Planning/PlannerSpec.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
 
+#include "Compages/Core/NotCopiable.hpp"
+
+#include <filesystem>
 #include <functional>
 #include <limits>
 #include <map>
@@ -52,10 +61,30 @@ class Beliefs;
 struct CellContext;
 
 // ****************************************************************************
+//! An entity of the world, as the mission names it: its id and its kind. The
+//! mission makes them from the world; it does not see the world itself.
+//!
+//! @code
+//! std::vector<robotik::PlanningEntity> const entities = {
+//!     { "red_cube", "cube" }, { "box", "container" }, { "arm", "" } };
+//! @endcode
+// ****************************************************************************
+struct PlanningEntity
+{
+    //! Entity id, as in the world file.
+    std::string id;
+    //! Its kind: a PDDL type of the domain; empty for an entity the planner
+    //! does not name.
+    std::string kind;
+    //! Words people use for it ("the bin"), for the dialog; may be empty.
+    std::vector<std::string> words{};
+};
+
+// ****************************************************************************
 //! An object of the problem: a @ref PlanningEntity with a @c kind.
 //!
 //! @code
-//! for (robotik::PlanningObject const& o : executor.objects())
+//! for (robotik::PlanningObject const& o : knowledge.getObjects())
 //!     std::cout << o.name << " - " << o.type << "   ; entity " << o.id <<
 //!     '\n';
 //! @endcode
@@ -71,66 +100,9 @@ struct PlanningObject
 };
 
 // ****************************************************************************
-//! An engine with its rules, and the last answers: the rules are computed
-//! again only when a fact changed. Shared by the goals of a mission.
-//!
-//! @code
-//! auto book = std::make_shared<robotik::RuleBook>(engine.take());
-//! book->give(facts);
-//! robotik::Truth const goes =
-//!     book->ask({ "belongs", { "giraffe", "animal_box" } });
-//! @endcode
-// ****************************************************************************
-class RuleBook
-{
-public:
-
-    //! @param p_engine The engine, its rules read (@ref openRules).
-    explicit RuleBook(std::unique_ptr<InferenceEngine> p_engine);
-
-    // -------------------------------------------------------------------------
-    //! Gives what the robot believes now; the same facts again cost one
-    //! comparison.
-    //! @param p_facts The facts, in a stable order.
-    // -------------------------------------------------------------------------
-    void give(std::vector<ObservedAtom> p_facts);
-
-    // -------------------------------------------------------------------------
-    //! @param p_atom The atom to compute, of a predicate the rules define.
-    //! @return Its value for the facts of @ref give; unknown when the engine
-    //!   fails (@ref getError).
-    // -------------------------------------------------------------------------
-    [[nodiscard]] Truth ask(Atom const& p_atom);
-
-    //! @return True when the rules define this predicate.
-    [[nodiscard]] bool defines(std::string_view p_predicate) const;
-
-    //! @return The predicates the rules define.
-    [[nodiscard]] std::vector<PredicateName> const& getDefined() const
-    {
-        return m_defined;
-    }
-
-    //! @return The last failure of the engine, or empty.
-    [[nodiscard]] std::string const& getError() const
-    {
-        return m_error;
-    }
-
-private:
-
-    std::unique_ptr<InferenceEngine> m_engine;        //!< Computes.
-    std::vector<PredicateName> m_defined;             //!< Of the rules.
-    std::optional<std::vector<ObservedAtom>> m_facts; //!< Given last.
-    //! Answers for @ref m_facts, by predicate.
-    std::map<std::string, std::map<Atom, Truth>, std::less<>> m_answers;
-    std::string m_error; //!< See @ref getError.
-};
-
-// ****************************************************************************
 //! What the robot believes, as facts of the PDDL domain (see the file
-//! comment). Owned by a @ref PlanExecutor; a mission gives the one in use
-//! (@c Mission::getKnowledge).
+//! comment). Owned by the mission (@c Mission::getKnowledge); the planner, the
+//! role, the dialog and the assertions share it.
 //!
 //! @code
 //! robotik::Knowledge const& knowledge = *mission.getKnowledge();
@@ -142,25 +114,26 @@ private:
 //!     std::cout << robotik::toString(found.first) << '\n';
 //! @endcode
 // ****************************************************************************
-class Knowledge
+class Knowledge: private compages::NotCopiable
 {
 public:
 
     // -------------------------------------------------------------------------
+    //! Reads the domain and the rules, and checks that they agree with the
+    //! world and with the C++ code: each predicate has an observer, a rule, a
+    //! fact or a question; each fact names objects of the world.
+    //! @param p_spec Domain, facts and files of rules.
+    //! @param p_entities The world: those with a @c kind are the objects.
     //! @param p_domain Observers and C++ rules; it outlives this object.
-    //! @param p_schema Predicates and types.
-    //! @param p_objects Objects of the world.
-    //! @param p_facts Facts of the scenario.
-    //! @param p_rules Rules of a file, or null.
+    //! @throws std::runtime_error that lists every problem.
     // -------------------------------------------------------------------------
-    Knowledge(PlanningDomain const& p_domain,
-              DomainSchema p_schema,
-              std::vector<PlanningObject> p_objects,
-              std::vector<Literal> p_facts,
-              std::shared_ptr<RuleBook> p_rules = {});
+    Knowledge(KnowledgeSpec const& p_spec,
+              std::span<PlanningEntity const> p_entities,
+              PlanningDomain const& p_domain);
+    ~Knowledge();
 
     // -------------------------------------------------------------------------
-    //! @param p_atom Its arguments in lower case (PDDL names).
+    //! @param p_atom Its arguments: entity ids or PDDL names.
     //! @param p_context Beliefs and time.
     //! @return What the robot believes of it now; unknown for a belief too
     //!   old, or a predicate the domain does not have.
@@ -176,7 +149,7 @@ public:
     //! Several literals at once, from the same beliefs: what they share (an
     //! atom, the facts, the search of a file of rules) is computed once. Use
     //! it for a list of goals read at each decision.
-    //! @param p_literals Their arguments in lower case.
+    //! @param p_literals Their arguments: entity ids or PDDL names.
     //! @param p_context Beliefs and time.
     //! @return Their values, in the same order.
     // -------------------------------------------------------------------------
@@ -248,6 +221,18 @@ public:
         m_max_age = p_age;
     }
 
+    //! @return Text of the domain file.
+    [[nodiscard]] std::string const& getText() const
+    {
+        return m_text;
+    }
+
+    //! @return Path of the domain file.
+    [[nodiscard]] std::filesystem::path const& getFile() const
+    {
+        return m_file;
+    }
+
     //! @return Predicates, types and actions of the domain.
     [[nodiscard]] DomainSchema const& getSchema() const
     {
@@ -261,18 +246,25 @@ public:
     }
 
     //! @return The last failure of the rules, or empty.
-    [[nodiscard]] std::string getRuleError() const
-    {
-        return m_rules ? m_rules->getError() : std::string{};
-    }
+    [[nodiscard]] std::string getRuleError() const;
 
 private:
 
     //! Questions asked together, with what was computed for them.
     struct Evaluation;
+    //! The files of rules, with their last answers.
+    class RuleBook;
     //! Object of each variable of a formula, with its @c ?.
     using Bindings = std::map<std::string, std::string, std::less<>>;
 
+    //! Lists the objects of the world, and what is wrong with them.
+    void readWorld(std::span<PlanningEntity const> p_entities,
+                   std::vector<std::string>& p_errors);
+    //! Reads the files of rules and checks them against the domain.
+    [[nodiscard]] Result<void>
+    readRules(std::vector<std::filesystem::path> const& p_files);
+    //! Lists the predicates that nothing gives, or that two things give.
+    void checkSources(std::vector<std::string>& p_errors) const;
     [[nodiscard]] Truth evaluate(Atom const& p_atom,
                                  Evaluation& p_evaluation) const;
     [[nodiscard]] Truth evaluate(Formula const& p_formula,
@@ -306,7 +298,9 @@ private:
     DomainSchema m_schema;                 //!< Of the PDDL file.
     std::vector<PlanningObject> m_objects; //!< Of the world.
     std::vector<Literal> m_facts;          //!< Of the scenario.
-    std::shared_ptr<RuleBook> m_rules;     //!< Of a file, or null.
+    std::unique_ptr<RuleBook> m_rules;     //!< Of a file, or null.
+    std::filesystem::path m_file;          //!< See @ref getFile.
+    std::string m_text;                    //!< See @ref getText.
     //! Id of each object, by name.
     std::map<std::string, std::string, std::less<>> m_ids;
     //! See @ref getNames.

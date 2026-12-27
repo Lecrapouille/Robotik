@@ -565,7 +565,7 @@ private:
 Result<LivenessReport> checkLiveness(SimulatedMission const& p_mission,
                                      std::size_t p_limit)
 {
-    GrafcetController const* grafcet = p_mission.grafcet();
+    GrafcetController const* grafcet = p_mission.getDiagnostics().grafcet;
     if (grafcet == nullptr)
     {
         return failure("the scenario has no GRAFCET: nothing to check");

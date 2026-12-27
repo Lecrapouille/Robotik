@@ -1548,28 +1548,27 @@ void drawPanels(App& p_app)
     if (p_app.ui.maximized_window.empty() &&
         (p_app.ui.reset_layout || node == nullptr))
     {
-        bool const graph = p_app.simulation &&
-                           (p_app.simulation->mission().planner() != nullptr ||
-                            p_app.simulation->mission().grafcet() != nullptr ||
-                            (p_app.simulation->mission().tree() != nullptr &&
-                             p_app.simulation->mission().tree()->hasRoot()));
+        robotik::Diagnostics const now =
+            p_app.simulation ? p_app.simulation->mission().getDiagnostics()
+                             : robotik::Diagnostics{};
+        bool const graph = now.planner != nullptr || now.grafcet != nullptr ||
+                           (now.tree != nullptr && now.tree->hasRoot());
         // SimulatedMission follows the scenario: the Planner when it plans, the
         // Flowshop when a GRAFCET repeats the work of a cell (the Windows
         // menu opens the others).
         if (workspace == Workspace::SimulatedMission && p_app.simulation)
         {
-            if (p_app.simulation->mission().planner() != nullptr)
+            if (now.planner != nullptr)
                 p_app.ui.panels[static_cast<std::size_t>(PanelKind::Planner)] =
                     true;
-            if (p_app.simulation->mission().grafcet() != nullptr)
+            if (now.grafcet != nullptr)
                 p_app.ui.panels[static_cast<std::size_t>(PanelKind::Flowshop)] =
                     true;
         }
         p_app.ui.front_tabs.clear();
         p_app.ui.front_frames = 0;
         layout(workspace, dock, graph, p_app.ui.front_tabs);
-        if (workspace == Workspace::SimulatedMission && p_app.simulation &&
-            p_app.simulation->mission().planner() != nullptr)
+        if (workspace == Workspace::SimulatedMission && now.planner != nullptr)
             front(p_app.ui.front_tabs, "Planner");
         // People talk to the robot: what they say comes first.
         if (p_app.simulation && p_app.simulation->mission().findDialog() &&

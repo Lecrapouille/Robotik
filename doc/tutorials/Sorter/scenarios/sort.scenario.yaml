@@ -1,0 +1,19 @@
+# The least a robot needs: a domain, what it knows, what you want. The planner
+# finds the steps.
+scenario:
+  id: sort
+  description: An arm sorts a table; nobody wrote the steps.
+  world: worlds/table.world.yaml
+  seed: 1
+
+  mission:
+    domain: scenarios/sorter.domain.pddl
+    facts: [ (belongs red_brick brick_box), (belongs apple fruit_box) ]
+    goals: [ (sorted red_brick), (sorted apple) ]
+
+  perception: { fidelity: truth }     # the simulator gives the poses: no camera
+
+  assertions:
+    - (inside red_brick brick_box)
+    - (inside apple fruit_box)
+    - (< time 60)

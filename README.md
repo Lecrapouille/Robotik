@@ -57,7 +57,7 @@ The rows below are the libraries. The **simulated world** knows the truth (where
 
 On a real robot, the control loop must finish on time at every period, often one millisecond (**hard real time**). The robot code therefore allocates no memory, takes no lock and throws no exception once the robot runs, and the build checks it (`make rt-witness`, `make check-no-exceptions`, `make check-layers`: [The real-time core](doc/architecture/14-the-real-time-core.md)). A mission already runs without the simulator, with a test driver ([Run a mission without the simulator](doc/guides/run-a-mission-without-the-simulator.md)).
 
-- Done: behavior trees, PDDL planning with replanning, skills with resources and priorities, fault injection, assertions, experiments, reinforcement learning environments, dialog with a language model, GRAFCET controllers with the cycle time of a cell (`--check`, `--flowshop`).
+- Done: behavior trees, PDDL planning with replanning, skills with resources and priorities, fault injection, assertions, experiments, reinforcement learning environments, dialog with a language model, rules in Prolog, roles that plan and ask questions, GRAFCET controllers with the cycle time of a cell (`--check`, `--flowshop`).
 - In progress: a hardware driver, a real-time thread for the motors apart from the decisions ([real-time core](doc/architecture/14-the-real-time-core.md)), Prolog to query the world.
 
 ## 🧱 Which layer do you need?
@@ -85,7 +85,33 @@ Start with the lowest layer that does your job. Each class in the next table ope
 
 ![A person or a scenario gives a goal. A planner chooses actions, a behavior tree handles failures and skills send commands to the robot.](doc/images/decision-layers.svg)
 
-Each of these layers is optional and uses the one below it ([The decision layers](doc/concepts/README.md#-decide-what-to-do)). Other examples: [a reception robot that greets visitors](demos/Reception), [two arms](demos/DualArm) where one holds a tray while the other drills it.
+Each of these layers is optional and uses the one below it ([The decision layers](doc/concepts/README.md#-decide-what-to-do)).
+
+Words, rules and gestures are three kinds of knowledge, and one tool is good at each. A **language model** reads what a person says and fills a form. **Logic** (PDDL and Prolog) finds what follows and which steps lead to the goal, and says "unknown" instead of inventing. A **skill** moves the arm. Here is all the C++ of an arm that sorts a table this way ([Sorter](doc/tutorials/Sorter/src/Plugin.cpp)):
+
+```cpp
+void setup(robotik::SimulatedMission& p_mission) override
+{
+    // What it can do: Hover, Reach, Grasp and Release, for every object.
+    robotik::addGripperSkills(p_mission.skills(), p_mission.cell().robot());
+
+    // What it sees, what a person may tell it, and ask for.
+    robotik::PlanningDomain& domain = p_mission.planning();
+    domain.observe("holding", robotik::observers::isHolding);
+    domain.observe("hand_empty", robotik::observers::isHandEmpty);
+    domain.observe("in", robotik::observers::isInside);
+    domain.ask("belongs", "Where does the {0} go?");
+    domain.offer("sorted");
+
+    // How an action of the plan becomes skills.
+    domain.bind("pick", { "Hover({0})", "Reach({0})", "Grasp({0})", "Hover({0})" });
+    domain.bind("place", { "Hover({1})", "Release" });
+}
+```
+
+One rule in Prolog says that a thing goes where the things of its kind go. When somebody asks for the apple, the robot has no example of a fruit: it asks where the apple goes, then knows for the pear. No line says when to ask ([A robot that reasons](doc/tutorials/13-a-robot-that-reasons.md)). Which piece to use for which job, and how to organise a project: [Which piece for which job](doc/concepts/14-which-piece-for-which-job.md).
+
+Other examples: [a reception robot that greets visitors](demos/Reception), [two arms](demos/DualArm) where one holds a tray while the other drills it.
 
 What about a vision-language-action model (VLA), such as π0 or GR00T, which reads the camera images and a sentence and gives the joint commands? In RobotIK, a VLA takes the place of a skill: the `tick` of the skill asks the network for the next commands. The demos already run learned networks this way: the walks of [HumanoidWalk](demos/HumanoidWalk) and [MicroDuck](demos/MicroDuck) are ONNX policies inside a skill. The layers above keep their jobs. The scheduler gives the arm to one skill at a time and stops it when its camera fails. The tree or the planner chains several short tasks. The scenario judges the VLA with the same assertions as a skill written by hand. A world model, which predicts what the next images or states will be, can be used in the same way inside a skill.
 
@@ -278,7 +304,7 @@ The language model picks one of the requests the program accepts and fills in it
 
 ### 🔧 5. The skills (C++): what the controller calls
 
-A skill performs one action (simple or complex) the robot can do. Each time it runs, it reports whether it is still working, has succeeded or has failed. The [grasp skill](demos/PickAndPlace/src/PickPlaceSkills.cpp) turns on the vacuum and waits for the cup to hold something.
+A skill performs one action (simple or complex) the robot can do. Each time it runs, it reports whether it is still working, has succeeded or has failed. The [grasp skill](src/RobotIK/Autonomy/Skills/ObjectSkills.cpp) turns on the vacuum and waits for the cup to hold something.
 
 ```cpp
 Status GraspSkill::tick(RobotContext& p_context, robotik::Seconds p_dt)
@@ -307,9 +333,12 @@ A skill sees only the robot and what the robot **believes** (`RobotContext`), ne
 When the run starts, the [plugin](demos/PickAndPlace/src/PickPlaceLogic.cpp) registers each skill with a name, the **resources** it needs (the arm, the gripper, the camera) and its conditions:
 
 ```cpp
-robotik::SkillSpec grasp = describe("Grasp(" + name + ")", gripper);  // name, resources, priority
-grasp.preconditions.push_back({ "gripper is empty", ... });
-skills.add<robotik::GraspSkill>(std::move(grasp), name);              // the skill "Grasp(red_cube)"
+skills.add({ .name = "Grasp(?object)",                       // one skill for every object
+             .resources = { { gripper } },
+             .priority = SKILL_PRIORITY,
+             .preconditions = { { "gripper is empty", isGripperEmpty } } },
+           [](Args p_args)                                   // makes "Grasp(red_cube)"
+           { return std::make_unique<robotik::GraspSkill>(p_args[0]); });
 ```
 
 The **skill scheduler** then makes sure that two skills never use the same arm at the same time, and stops a skill whose camera breaks. The steps to write your own: [Write a skill](doc/guides/write-a-skill.md); what to do when it fails: [Recover from a fault](doc/guides/recover-from-a-fault.md).
@@ -475,10 +504,10 @@ Start with the [tutorials](doc/tutorials/README.md). If robotics is new to you, 
 
 | Folder | Kind | Pages |
 |--------|------|-------|
-| 🎓 [Tutorials](doc/tutorials/README.md) | learn by doing, in order | getting started, four programs, a cube in a box, your first plugin, move the arm, a skill and a behavior tree, your own plugin, a planned pick and place, see and grasp, find the bottleneck of a cell, a robot that talks, a real camera |
+| 🎓 [Tutorials](doc/tutorials/README.md) | learn by doing, in order | getting started, four programs, a cube in a box, your first plugin, move the arm, a skill and a behavior tree, your own plugin, a planned pick and place, see and grasp, find the bottleneck of a cell, a robot that talks, a real camera, a robot that reasons |
 | 🧭 [Guides](doc/guides/README.md) | the steps of one task | design a scenario, mount a tool, measure and check the moves of an arm, size the motors of an arm, share 3D models, show a simulation in a window, run a mission without the simulator, write a skill, write tree nodes, recover from a fault, install the Pollen MicroDuck simulator, reinforcement learning, write a good demo |
-| 💡 [Concepts](doc/concepts/README.md) | why it works this way | robotics in ten minutes, worlds and scenarios, tools and frames, the teach pendant, waypoints and trajectories, joint and linear moves, skills and behavior trees, the PDDL planner, talking to the robot, perceiving people, cells and factories, simulated and real sensors |
-| 🏗 [Architecture](doc/architecture/README.md) | how RobotIK is built inside | the big picture, layers, one step, time, the robot, what a skill sees, backends, resources, skill runs, truth and belief, who owns which state, hosts and plugins, fast data, the real-time core, source layout |
+| 💡 [Concepts](doc/concepts/README.md) | why it works this way | robotics in ten minutes, worlds and scenarios, tools and frames, the teach pendant, waypoints and trajectories, joint and linear moves, skills and behavior trees, the PDDL planner, talking to the robot, perceiving people, cells and factories, simulated and real sensors, roles, which piece for which job |
+| 🏗 [Architecture](doc/architecture/README.md) | how RobotIK is built inside | the big picture, layers, one step, time, the robot, what a skill sees, backends, resources, skill runs, truth and belief, who owns which state, hosts and plugins, fast data, the real-time core, source layout, how a mission decides |
 | 📖 [Reference](doc/reference/README.md) | one fact at a time | the files of a plugin in order: plugin, world, asset packs, scenario, behavior tree, planner, story, experiment, factory, another simulator; the API, the glossary |
 | 🎬 [Case studies](doc/case-studies/README.md) | one demo from end to end | HelloWorld, pick and place, painter, line follower, RL, fly brain, humanoid walk, dual arm, micro duck, tidy room, reception |
 

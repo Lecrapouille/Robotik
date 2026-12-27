@@ -11,21 +11,18 @@
 
 class ColorDetector;
 
-// Pick-and-place task skills (Detect / Approach / Reach / Grasp / Release)
-// and, when a camera is rendered, the color detector of the application.
+// ****************************************************************************
+//! The skills of a pick and place (Detect, Approach, Reach, Transit, Grasp,
+//! Release), the colour detector that names the objects in the pictures, and
+//! what the robot sees for a planner, a GRAFCET or a question.
+// ****************************************************************************
 class PickPlaceLogic final: public robotik::ScenarioLogic
 {
 public:
 
-    // @p_skills false keeps only the detector (RL overlay). @p_planner links
-    // the PDDL domain to the skills (scenarios with a planner controller).
-    explicit PickPlaceLogic(bool p_skills = true, bool p_planner = false)
-        : m_skills(p_skills), m_planner(p_planner)
-    {
-    }
-
     void setup(robotik::SimulatedMission& p_mission) override;
 
+    //! @return The detector, or null in a world without objects.
     [[nodiscard]] ColorDetector* detector() const
     {
         return m_detector;
@@ -33,7 +30,5 @@ public:
 
 private:
 
-    bool m_skills = true;
-    bool m_planner = false;
     ColorDetector* m_detector = nullptr;
 };

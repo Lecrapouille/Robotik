@@ -69,7 +69,10 @@ There is **no simulator in there**. A skill cannot tell MuJoCo from a real robot
 | — | `MoveTCPSkill(frame)` + `setGoal(pose)` | A frame to a pose (IK once per goal): a joint move. Useful **inside** your own skills |
 | — | `MoveLinearSkill(frame, pose)` + `setGoal(pose)` | A frame to a pose on a straight line, planned before the arm moves ([Joint and linear moves](06-joint-and-linear-moves.md)) |
 
-Pick-and-place skills (`DetectSkill`, `ApproachSkill`, `GraspSkill`, `ReleaseSkill`) are in `demos/PickAndPlace/src`.
+| — | `DetectSkill(object)` | Waits until a sensor sees an object |
+| — | `AboveSkill(object, clearance)`, `GraspSkill(object)`, `ReleaseSkill()` | A vacuum cup above an object or on it, then the vacuum on, then off (`ObjectSkills.hpp`). `addGripperSkills(skills, robot)` adds them for every object: `Hover(?object)`, `Reach(?object)`, `Grasp(?object)`, `Release` |
+
+`ApproachSkill`, which also reaches into an open box, is in `demos/PickAndPlace/src`.
 
 ## 📝 Register a skill: `SkillSpec`
 
@@ -91,7 +94,7 @@ grasp.preconditions = {
     { "gripper is empty",
       [](robotik::RobotContext const& c) { return !gripperHolds(c); } } };
 
-p_mission.skills().add<GraspSkill>(std::move(grasp), /* constructor args */ "red_cube");
+p_mission.skills().add<robotik::GraspSkill>(std::move(grasp), /* constructor args */ "red_cube");
 ```
 
 Do this in `ScenarioLogic::setup`. The simulation then makes every skill a behavior tree action with the same name.
@@ -110,13 +113,27 @@ Do this in `ScenarioLogic::setup`. The simulation then makes every skill a behav
 | `description` | What the skill does, for a person: "Go back to the rest pose." A skill with a description can be asked for by a person ([below](#-what-a-language-model-sees)) |
 | `keywords` | Words that start the skill at once, without the language model ("stop"); needs a `description` |
 
+### 🧩 One skill for every object
+
+A cell with four cubes and two boxes would need a loop over the objects, and one skill for each. Write one instead, with a variable in its name, and a function that makes the skill for the objects it gets:
+
+```cpp
+skills.add({ .name = "Grasp(?object)", .resources = { { cup } } },
+           [](robotik::Args p_args)
+           { return std::make_unique<robotik::GraspSkill>(p_args[0]); });
+```
+
+Nothing is made at that moment. When a tree, a plan or a program asks for `Grasp(red_cube)` the first time, the scheduler makes the skill and keeps it: from then on it is a skill as any other, with its state and its trace. The function may return null for an object that the skill cannot serve; the name is then unknown.
+
+A person or a tree writes the name with the objects. A program does the same with `skills.obtain("Grasp(red_cube)")`, which returns its id. `skills.find` looks among the skills that exist already, and makes nothing.
+
 ### 👥 Several robots
 
 In a world of several robots ([Several robots](../reference/02-world-file.md#-several-robots)), each skill drives the robot of its `robot` field: `p_context.robot` is that robot. Name the skills after the robot (`left.Hover(p3)`), so that a behavior tree or a planner binding (`"{0}.Hover({1})"`) picks the right one. From `demos/DualArm/src/ConveyorLogic.cpp`:
 
 ```cpp
-std::string const& id = p_robot.getId();
-skills.add<HoverSkill>(describe(id + ".Hover(" + part + ")", id, arm), part, Length(kHover));
+// left.Hover(?object), left.Reach(?object), left.Grasp(?object), left.Release
+robotik::addGripperSkills(skills, robot, { .prefix = robot.getId() + "." });
 ```
 
 - The resources are shared by the robots: a skill may hold an arm of each (a move of both arms at once).

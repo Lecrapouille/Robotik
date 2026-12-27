@@ -59,17 +59,15 @@ TEST(MissionFile, ReadsTheRoleFromItsFile)
                          "  dialog: { user: [ Hello ] }\n");
     ASSERT_TRUE(scenario) << scenario.error();
     robotik::MissionSpec const& spec = scenario.value().mission;
-    ASSERT_TRUE(spec.role);
-    ASSERT_EQ(spec.role->serve.size(), 1U)
-        << "a literal alone is a list of one";
-    EXPECT_EQ(robotik::toString(spec.role->serve[0]), "(on ?cup ?place)");
-    EXPECT_EQ(robotik::toString(spec.role->rest.at(0)), "(at station)");
-    EXPECT_DOUBLE_EQ(spec.role->patience.value(), 12.0);
-    ASSERT_TRUE(spec.controller.planner);
-    EXPECT_EQ(spec.controller.planner->domain.filename(), "cafe.domain.pddl");
-    EXPECT_DOUBLE_EQ(spec.controller.planner->latency.value(), 0.4);
-    EXPECT_TRUE(spec.controller.planner->background);
-    EXPECT_TRUE(spec.controller.planner->goal.empty());
+    ASSERT_EQ(spec.role.serve.size(), 1U) << "a literal alone is a list of one";
+    EXPECT_EQ(robotik::toString(spec.role.serve[0]), "(on ?cup ?place)");
+    EXPECT_EQ(robotik::toString(spec.role.rest.at(0)), "(at station)");
+    EXPECT_DOUBLE_EQ(spec.role.patience.value(), 12.0);
+    EXPECT_TRUE(robotik::hasGoals(spec));
+    EXPECT_EQ(spec.knowledge.domain.filename(), "cafe.domain.pddl");
+    EXPECT_DOUBLE_EQ(spec.planner.latency.value(), 0.4);
+    EXPECT_TRUE(spec.planner.background);
+    EXPECT_TRUE(robotik::isEmpty(spec.role.goals));
     // What a role changes in the dialog, unless the dialog says otherwise.
     ASSERT_TRUE(spec.dialog);
     EXPECT_EQ(spec.dialog->system, "You are a waiter.");
@@ -89,7 +87,7 @@ TEST(MissionFile, ReadsTheRoleFromItsFile)
                     "    planning: { domain: scenarios/cafe.domain.pddl }\n");
     ASSERT_TRUE(scenario) << scenario.error();
     EXPECT_FALSE(scenario.value().mission.dialog);
-    EXPECT_EQ(scenario.value().mission.role->goals.size(), 1U);
+    EXPECT_EQ(scenario.value().mission.role.goals.literals.size(), 1U);
 }
 
 // -----------------------------------------------------------------------------
@@ -101,7 +99,7 @@ TEST(MissionFile, ReadsWhatTheRobotKeeps)
              "    retry: 5\n"
              "    planning: { domain: scenarios/cafe.domain.pddl }\n");
     ASSERT_TRUE(scenario) << scenario.error();
-    robotik::RoleSpec const& role = *scenario.value().mission.role;
+    robotik::RoleSpec const& role = scenario.value().mission.role;
     ASSERT_EQ(role.keep.size(), 1U);
     EXPECT_EQ(robotik::toString(role.keep[0]), "(on ?cup table1)");
     EXPECT_DOUBLE_EQ(role.retry.value(), 5.0);
@@ -118,6 +116,46 @@ TEST(MissionFile, ReadsTheArgumentsOfATree)
     scenario = read("  controller: { arguments: { cup: tea } }\n");
     ASSERT_FALSE(scenario);
     EXPECT_NE(scenario.error().find("behavior_tree"), std::string::npos);
+}
+
+// -----------------------------------------------------------------------------
+TEST(MissionFile, TheKnowledgeStandsBesideTheGoals)
+{
+    // The short form: no planning: section when nothing is tuned.
+    auto scenario = read("  mission:\n"
+                         "    domain: scenarios/cafe.domain.pddl\n"
+                         "    facts: [ (told tea bar) ]\n"
+                         "    goals: (on tea table1)\n");
+    ASSERT_TRUE(scenario) << scenario.error();
+    robotik::MissionSpec const& spec = scenario.value().mission;
+    EXPECT_EQ(spec.knowledge.domain.filename(), "cafe.domain.pddl");
+    EXPECT_EQ(spec.knowledge.facts.size(), 1U);
+    EXPECT_EQ(robotik::toString(spec.role.goals), "(on tea table1)");
+
+    // Twice the domain: which one?
+    scenario = read("  mission:\n"
+                    "    domain: scenarios/cafe.domain.pddl\n"
+                    "    goals: (on tea table1)\n"
+                    "    planning: { domain: scenarios/cafe.domain.pddl }\n");
+    ASSERT_FALSE(scenario);
+    EXPECT_NE(scenario.error().find("domain"), std::string::npos);
+
+    // A behavior tree may know things too.
+    scenario = read("  controller:\n"
+                    "    behavior_tree: scenarios/cafe.domain.pddl\n"
+                    "    knowledge: { domain: scenarios/cafe.domain.pddl }\n");
+    ASSERT_TRUE(scenario) << scenario.error();
+    EXPECT_FALSE(robotik::hasGoals(scenario.value().mission));
+    EXPECT_FALSE(scenario.value().mission.knowledge.domain.empty());
+
+    // controller.planner: the short form of a mission with one goal.
+    scenario = read("  controller:\n"
+                    "    planner: { domain: scenarios/cafe.domain.pddl,\n"
+                    "               goal: [ (at station) ] }\n");
+    ASSERT_TRUE(scenario) << scenario.error();
+    EXPECT_TRUE(robotik::hasGoals(scenario.value().mission));
+    EXPECT_EQ(robotik::toString(scenario.value().mission.role.goals),
+              "(at station)");
 }
 
 // -----------------------------------------------------------------------------
@@ -139,7 +177,7 @@ TEST(MissionFile, ReadsTheRecipes)
         "        grafcet: { file: scenarios/cafe.domain.pddl, success: X2 }\n");
     ASSERT_TRUE(scenario) << scenario.error();
     std::vector<robotik::Recipe> const& recipes =
-        scenario.value().mission.role->recipes;
+        scenario.value().mission.role.recipes;
     ASSERT_EQ(recipes.size(), 2U);
     EXPECT_EQ(robotik::toString(recipes[0].achieves), "(on ?cup table1)");
     EXPECT_EQ(robotik::toString(recipes[0].when.at(1)), "(not (holding ?cup))");
@@ -177,8 +215,9 @@ TEST(MissionFile, MistakesAreLoadErrors)
     EXPECT_NE(
         error("  mission: scenarios/cafe.domain.pddl\n").find("x.mission.yaml"),
         std::string::npos);
-    EXPECT_NE(error("  mission: { rest: (at station) }\n").find("planning"),
-              std::string::npos);
+    EXPECT_NE(
+        error("  mission: { rest: (at station) }\n").find("mission.domain"),
+        std::string::npos);
     EXPECT_NE(error("  mission: { serve: (on ?c ?p), " + planning + " }\n")
                   .find("nothing to do"),
               std::string::npos);

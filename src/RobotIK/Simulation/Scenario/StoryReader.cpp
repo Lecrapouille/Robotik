@@ -320,6 +320,396 @@ static Result<void> appendActions(std::string const& p_where,
                                   Library& p_library,
                                   std::vector<StoryAction>& p_actions);
 
+// ****************************************************************************
+//! One action being read: what the file wrote, and the action it fills.
+// ****************************************************************************
+struct ActionReader
+{
+    std::string const& keyword; //!< "walk_to".
+    ConfigNode const& value;    //!< What stands under the keyword.
+    std::string const& where;   //!< For the messages.
+    std::string const& event;   //!< Id of the event.
+    std::size_t index;          //!< Place of the action in its list.
+    Library& library;           //!< To expand the branches.
+    StoryAction& action;        //!< Filled.
+};
+
+// -----------------------------------------------------------------------------
+//! Adds a target: @c desk, @c [x, y] or the key @c target: of a map.
+static Result<void> addTarget(ActionReader const& p_reader,
+                              ConfigNode const& p_node)
+{
+    StoryTarget target;
+    ROBOTIK_TRY_ASSIGN(target, targetOf(p_reader.where, p_node));
+    p_reader.action.targets.push_back(std::move(target));
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! @c walk_to, @c run_to: a target, or a map with its pace.
+static Result<void> readWalkTo(ActionReader const& p_reader)
+{
+    auto const& [keyword, value, where, event, index, library, action] =
+        p_reader;
+    action.type = StoryAction::Type::WalkTo;
+    action.gait = keyword == "run_to" ? Gait::Run : Gait::Walk;
+    if (!value.isMap())
+    {
+        return addTarget(p_reader, value);
+    }
+    ROBOTIK_TRY(value.checkKeys(
+        { "target", "speed", "gait", "distance", "timeout" }, where));
+    ROBOTIK_TRY(addTarget(p_reader, value.at("target")));
+    ROBOTIK_TRY(paceOf(where, value, action));
+    ROBOTIK_TRY_ASSIGN(action.distance,
+                       value.quantity("distance", Length(0.0)));
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! @c follow_path: a list of points, or a map with its pace.
+static Result<void> readFollowPath(ActionReader const& p_reader)
+{
+    auto const& [keyword, value, where, event, index, library, action] =
+        p_reader;
+    action.type = StoryAction::Type::FollowPath;
+    ConfigNode const* points = &value;
+    if (value.isMap())
+    {
+        ROBOTIK_TRY(value.checkKeys(
+            { "points", "loop", "speed", "gait", "timeout" }, where));
+        points = &value.at("points");
+        ROBOTIK_TRY(paceOf(where, value, action));
+        ROBOTIK_TRY_ASSIGN(action.loop, value.flag("loop", false));
+    }
+    if (!points->isSequence() || points->items().empty())
+    {
+        return fail(where, "follow_path needs a list of points");
+    }
+    for (ConfigNode const& point : points->items())
+    {
+        ROBOTIK_TRY(addTarget(p_reader, point));
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! @c beside: of a @c follow: the side of the target where the actor walks.
+static Result<void> readBeside(ActionReader const& p_reader)
+{
+    std::string const beside = p_reader.value.text("beside");
+    if (beside.empty())
+    {
+        return success();
+    }
+    if (beside != "left" && beside != "right")
+    {
+        return fail(p_reader.where,
+                    "beside is left or right, not '" + beside + "'");
+    }
+    if (p_reader.action.targets.back().point)
+    {
+        return fail(p_reader.where,
+                    "beside needs an entity as target, not a point");
+    }
+    p_reader.action.beside = beside == "left" ? 1 : -1;
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! @c follow: a target, or a map with the distance to keep.
+static Result<void> readFollow(ActionReader const& p_reader)
+{
+    auto const& [keyword, value, where, event, index, library, action] =
+        p_reader;
+    action.type = StoryAction::Type::Follow;
+    action.distance = Length(1.0);
+    if (!value.isMap())
+    {
+        return addTarget(p_reader, value);
+    }
+    ROBOTIK_TRY(value.checkKeys(
+        { "target", "distance", "beside", "until", "speed", "gait", "timeout" },
+        where));
+    ROBOTIK_TRY(addTarget(p_reader, value.at("target")));
+    ROBOTIK_TRY_ASSIGN(action.distance,
+                       value.quantity("distance", Length(1.0)));
+    ROBOTIK_TRY(readBeside(p_reader));
+    action.condition = value.text("until");
+    return paceOf(where, value, action);
+}
+
+// -----------------------------------------------------------------------------
+//! @c turn_to: a target, or a map with a target or a heading.
+static Result<void> readTurnTo(ActionReader const& p_reader)
+{
+    auto const& [keyword, value, where, event, index, library, action] =
+        p_reader;
+    action.type = StoryAction::Type::TurnTo;
+    if (!value.isMap())
+    {
+        return addTarget(p_reader, value);
+    }
+    ROBOTIK_TRY(value.checkKeys({ "target", "heading" }, where));
+    if (value.has("heading") == value.has("target"))
+    {
+        return fail(where,
+                    "turn_to takes a target or a heading (rad), not both");
+    }
+    if (value.has("target"))
+    {
+        return addTarget(p_reader, value.at("target"));
+    }
+    double heading = 0.0;
+    ROBOTIK_TRY_ASSIGN(heading, value.number("heading", 0.0));
+    action.heading = Radians(heading);
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! @c wait: a time, or two between which it is drawn.
+static Result<void> readWait(ActionReader const& p_reader)
+{
+    p_reader.action.type = StoryAction::Type::Wait;
+    return durationOf(p_reader.where, p_reader.value, p_reader.action);
+}
+
+// -----------------------------------------------------------------------------
+//! @c wait_until: a condition, or a map with a timeout.
+static Result<void> readWaitUntil(ActionReader const& p_reader)
+{
+    auto const& [keyword, value, where, event, index, library, action] =
+        p_reader;
+    action.type = StoryAction::Type::WaitUntil;
+    if (value.isMap())
+    {
+        ROBOTIK_TRY(value.checkKeys({ "condition", "timeout" }, where));
+        action.condition = value.text("condition");
+        ROBOTIK_TRY_ASSIGN(action.timeout,
+                           value.quantity("timeout", Seconds(0.0)));
+    }
+    else if (value.isScalar())
+    {
+        action.condition = value.scalar();
+    }
+    return action.condition.empty()
+               ? fail(where, "wait_until needs a condition, e.g. (> time 5)")
+               : success();
+}
+
+// -----------------------------------------------------------------------------
+//! @c say: a text, or a map with whom it is for and what it tells.
+static Result<void> readSay(ActionReader const& p_reader)
+{
+    auto const& [keyword, value, where, event, index, library, action] =
+        p_reader;
+    action.type = StoryAction::Type::Say;
+    if (value.isMap())
+    {
+        ROBOTIK_TRY(value.checkKeys(
+            { "id", "text", "to", "duration", "tells", "asks" }, where));
+        action.name = value.text("id");
+        ROBOTIK_TRY(readText(value.at("text"), where, action));
+        action.to = value.text("to");
+        ROBOTIK_TRY_ASSIGN(action.tells, readTells(value.at("tells"), where));
+        ROBOTIK_TRY_ASSIGN(action.asks, readAsks(value.at("asks"), where));
+        ROBOTIK_TRY_ASSIGN(action.duration,
+                           value.quantity("duration", Seconds(0.0)));
+    }
+    else if (value.isScalar())
+    {
+        action.text = value.scalar();
+    }
+    if (action.text.empty() && action.texts.empty())
+    {
+        return fail(where, "say needs a text");
+    }
+    if (action.name.empty())
+    {
+        action.name = event + "_" + std::to_string(index + 1U);
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! @c play: the role of a clip, or a map with its duration.
+static Result<void> readPlay(ActionReader const& p_reader)
+{
+    auto const& [keyword, value, where, event, index, library, action] =
+        p_reader;
+    action.type = StoryAction::Type::Play;
+    if (value.isMap())
+    {
+        ROBOTIK_TRY(value.checkKeys({ "clip", "duration", "loop" }, where));
+        action.name = value.text("clip");
+        ROBOTIK_TRY_ASSIGN(action.duration,
+                           value.quantity("duration", Seconds(0.0)));
+        ROBOTIK_TRY_ASSIGN(action.loop, value.flag("loop", false));
+    }
+    else if (value.isScalar())
+    {
+        action.name = value.scalar();
+    }
+    return action.name.empty()
+               ? fail(where, "play needs a clip role, e.g. 'play: wave'")
+               : success();
+}
+
+// -----------------------------------------------------------------------------
+//! @c expression: a name, or a map with its weight.
+static Result<void> readExpression(ActionReader const& p_reader)
+{
+    auto const& [keyword, value, where, event, index, library, action] =
+        p_reader;
+    action.type = StoryAction::Type::Expression;
+    action.value = 1.0;
+    if (value.isMap())
+    {
+        ROBOTIK_TRY(value.checkKeys({ "name", "weight", "duration" }, where));
+        action.name = value.text("name");
+        ROBOTIK_TRY_ASSIGN(action.value, value.number("weight", 1.0));
+        ROBOTIK_TRY_ASSIGN(action.duration,
+                           value.quantity("duration", Seconds(0.0)));
+    }
+    else if (value.isScalar())
+    {
+        action.name = value.scalar();
+    }
+    return action.name.empty() || action.value < 0.0 || action.value > 1.0
+               ? fail(where, "expression needs a name and a weight in [0, 1]")
+               : success();
+}
+
+// -----------------------------------------------------------------------------
+//! @c teleport: a pose.
+static Result<void> readTeleport(ActionReader const& p_reader)
+{
+    ConfigNode const& value = p_reader.value;
+    p_reader.action.type = StoryAction::Type::Teleport;
+    if (!value.isMap())
+    {
+        return fail(p_reader.where,
+                    "teleport takes { position: [x, y, z], rpy: [r, p, y] }");
+    }
+    ROBOTIK_TRY_ASSIGN(p_reader.action.pose, value.asPose());
+    return value.checkKeys({ "position", "rpy", "quaternion" }, p_reader.where);
+}
+
+// -----------------------------------------------------------------------------
+//! @c show, @c hide: true or false.
+static Result<void> readShow(ActionReader const& p_reader)
+{
+    p_reader.action.type = StoryAction::Type::Show;
+    bool shown = true;
+    ROBOTIK_TRY_ASSIGN(shown, booleanOf(p_reader.where, p_reader.value));
+    p_reader.action.value = shown == (p_reader.keyword == "show") ? 1.0 : 0.0;
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! @c set, @c add: one variable and its value.
+static Result<void> readVariable(ActionReader const& p_reader)
+{
+    auto const& [keyword, value, where, event, index, library, action] =
+        p_reader;
+    action.type =
+        keyword == "set" ? StoryAction::Type::Set : StoryAction::Type::Add;
+    if (!value.isMap() || value.entries().size() != 1U)
+    {
+        return fail(where, keyword + " takes one variable: { name: value }");
+    }
+    auto const& [name, amount] = value.entries().front();
+    action.name = name;
+    ROBOTIK_TRY_ASSIGN(action.value, numberOf(where, amount));
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! @c start, @c stop: the events.
+static Result<void> readEvents(ActionReader const& p_reader)
+{
+    p_reader.action.type = p_reader.keyword == "start"
+                               ? StoryAction::Type::Start
+                               : StoryAction::Type::Stop;
+    ROBOTIK_TRY_ASSIGN(p_reader.action.events,
+                       namesOf(p_reader.where, p_reader.value));
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! @c choose: branches, each with its weight.
+static Result<void> readChoose(ActionReader const& p_reader)
+{
+    auto const& [keyword, value, where, event, index, library, action] =
+        p_reader;
+    action.type = StoryAction::Type::Choose;
+    if (!value.isSequence() || value.items().empty())
+    {
+        return fail(where, "choose takes a list of { weight, actions }");
+    }
+    for (ConfigNode const& item : value.items())
+    {
+        std::string const branch_where =
+            where + ", branch " + std::to_string(action.branches.size() + 1U);
+        ROBOTIK_TRY(item.checkKeys({ "weight", "actions" }, branch_where));
+        StoryBranch branch;
+        ROBOTIK_TRY_ASSIGN(branch.weight, item.number("weight", 1.0));
+        if (!(branch.weight > 0.0))
+        {
+            return fail(branch_where, "weight must be positive");
+        }
+        ROBOTIK_TRY_ASSIGN(
+            branch.actions,
+            actionsOf(branch_where, item.at("actions"), event, library));
+        action.branches.push_back(std::move(branch));
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! @c parallel, @c race: branches played together. Each one is one action, or
+//! a list of actions played in order.
+static Result<void> readTogether(ActionReader const& p_reader)
+{
+    auto const& [keyword, value, where, event, index, library, action] =
+        p_reader;
+    action.type = keyword == "parallel" ? StoryAction::Type::Parallel
+                                        : StoryAction::Type::Race;
+    if (!value.isSequence() || value.items().size() < 2U)
+    {
+        return fail(where, keyword + " takes a list of two branches at least");
+    }
+    for (ConfigNode const& item : value.items())
+    {
+        std::string const branch_where =
+            where + ", branch " + std::to_string(action.branches.size() + 1U);
+        StoryBranch branch;
+        if (item.isSequence())
+        {
+            ROBOTIK_TRY_ASSIGN(branch.actions,
+                               actionsOf(branch_where, item, event, library));
+        }
+        else
+        {
+            ROBOTIK_TRY(appendActions(
+                branch_where, item, event, 0U, library, branch.actions));
+        }
+        action.branches.push_back(std::move(branch));
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! Another keyword: added by a scenario logic, or unknown. The mission tells
+//! when it is built, once the logic added its actions.
+static Result<void> readCustom(ActionReader const& p_reader)
+{
+    p_reader.action.type = StoryAction::Type::Custom;
+    p_reader.action.keyword = p_reader.keyword;
+    p_reader.action.options = p_reader.value;
+    return success();
+}
+
 // -----------------------------------------------------------------------------
 //! Reads one action: a map with one keyword (walk_to: desk).
 static Result<StoryAction> actionOf(std::string const& p_where,
@@ -328,6 +718,29 @@ static Result<StoryAction> actionOf(std::string const& p_where,
                                     std::size_t p_index,
                                     Library& p_library)
 {
+    using Reader = Result<void> (*)(ActionReader const&);
+    static std::map<std::string_view, Reader> const READERS{
+        { "walk_to", readWalkTo },
+        { "run_to", readWalkTo },
+        { "follow_path", readFollowPath },
+        { "follow", readFollow },
+        { "turn_to", readTurnTo },
+        { "wait", readWait },
+        { "wait_until", readWaitUntil },
+        { "say", readSay },
+        { "play", readPlay },
+        { "expression", readExpression },
+        { "teleport", readTeleport },
+        { "show", readShow },
+        { "hide", readShow },
+        { "set", readVariable },
+        { "add", readVariable },
+        { "start", readEvents },
+        { "stop", readEvents },
+        { "choose", readChoose },
+        { "parallel", readTogether },
+        { "race", readTogether },
+    };
     if (!p_item.isMap() || p_item.entries().size() != 1U)
     {
         return fail(
@@ -339,329 +752,10 @@ static Result<StoryAction> actionOf(std::string const& p_where,
     action.where =
         "action " + std::to_string(p_index + 1U) + " (" + keyword + ")";
     std::string const where = p_where + ", " + action.where;
-    using Type = StoryAction::Type;
-
-    if (keyword == "walk_to" || keyword == "run_to")
-    {
-        action.type = Type::WalkTo;
-        action.gait = keyword == "run_to" ? Gait::Run : Gait::Walk;
-        if (value.isMap())
-        {
-            ROBOTIK_TRY(value.checkKeys(
-                { "target", "speed", "gait", "distance", "timeout" }, where));
-            StoryTarget target;
-            ROBOTIK_TRY_ASSIGN(target, targetOf(where, value.at("target")));
-            action.targets.push_back(std::move(target));
-            ROBOTIK_TRY(paceOf(where, value, action));
-            ROBOTIK_TRY_ASSIGN(action.distance,
-                               value.quantity("distance", Length(0.0)));
-        }
-        else
-        {
-            StoryTarget target;
-            ROBOTIK_TRY_ASSIGN(target, targetOf(where, value));
-            action.targets.push_back(std::move(target));
-        }
-    }
-    else if (keyword == "follow_path")
-    {
-        action.type = Type::FollowPath;
-        ConfigNode const* points = &value;
-        if (value.isMap())
-        {
-            ROBOTIK_TRY(value.checkKeys(
-                { "points", "loop", "speed", "gait", "timeout" }, where));
-            points = &value.at("points");
-            ROBOTIK_TRY(paceOf(where, value, action));
-            ROBOTIK_TRY_ASSIGN(action.loop, value.flag("loop", false));
-        }
-        if (!points->isSequence() || points->items().empty())
-        {
-            return fail(where, "follow_path needs a list of points");
-        }
-        for (ConfigNode const& point : points->items())
-        {
-            StoryTarget target;
-            ROBOTIK_TRY_ASSIGN(target, targetOf(where, point));
-            action.targets.push_back(std::move(target));
-        }
-    }
-    else if (keyword == "follow")
-    {
-        action.type = Type::Follow;
-        action.distance = Length(1.0);
-        if (value.isMap())
-        {
-            ROBOTIK_TRY(value.checkKeys({ "target",
-                                          "distance",
-                                          "beside",
-                                          "until",
-                                          "speed",
-                                          "gait",
-                                          "timeout" },
-                                        where));
-            StoryTarget target;
-            ROBOTIK_TRY_ASSIGN(target, targetOf(where, value.at("target")));
-            action.targets.push_back(std::move(target));
-            ROBOTIK_TRY_ASSIGN(action.distance,
-                               value.quantity("distance", Length(1.0)));
-            std::string const beside = value.text("beside");
-            if (beside == "left" || beside == "right")
-            {
-                if (action.targets.back().point)
-                {
-                    return fail(
-                        where, "beside needs an entity as target, not a point");
-                }
-                action.beside = beside == "left" ? 1 : -1;
-            }
-            else if (!beside.empty())
-            {
-                return fail(where,
-                            "beside is left or right, not '" + beside + "'");
-            }
-            action.condition = value.text("until");
-            ROBOTIK_TRY(paceOf(where, value, action));
-        }
-        else
-        {
-            StoryTarget target;
-            ROBOTIK_TRY_ASSIGN(target, targetOf(where, value));
-            action.targets.push_back(std::move(target));
-        }
-    }
-    else if (keyword == "turn_to")
-    {
-        action.type = Type::TurnTo;
-        if (value.isMap())
-        {
-            ROBOTIK_TRY(value.checkKeys({ "target", "heading" }, where));
-            if (value.has("heading") == value.has("target"))
-            {
-                return fail(
-                    where,
-                    "turn_to takes a target or a heading (rad), not both");
-            }
-            if (value.has("heading"))
-            {
-                double heading = 0.0;
-                ROBOTIK_TRY_ASSIGN(heading, value.number("heading", 0.0));
-                action.heading = Radians(heading);
-            }
-            else
-            {
-                StoryTarget target;
-                ROBOTIK_TRY_ASSIGN(target, targetOf(where, value.at("target")));
-                action.targets.push_back(std::move(target));
-            }
-        }
-        else
-        {
-            StoryTarget target;
-            ROBOTIK_TRY_ASSIGN(target, targetOf(where, value));
-            action.targets.push_back(std::move(target));
-        }
-    }
-    else if (keyword == "wait")
-    {
-        action.type = Type::Wait;
-        ROBOTIK_TRY(durationOf(where, value, action));
-    }
-    else if (keyword == "wait_until")
-    {
-        action.type = Type::WaitUntil;
-        if (value.isMap())
-        {
-            ROBOTIK_TRY(value.checkKeys({ "condition", "timeout" }, where));
-            action.condition = value.text("condition");
-            ROBOTIK_TRY_ASSIGN(action.timeout,
-                               value.quantity("timeout", Seconds(0.0)));
-        }
-        else if (value.isScalar())
-        {
-            action.condition = value.scalar();
-        }
-        if (action.condition.empty())
-        {
-            return fail(where, "wait_until needs a condition, e.g. (> time 5)");
-        }
-    }
-    else if (keyword == "say")
-    {
-        action.type = Type::Say;
-        if (value.isMap())
-        {
-            ROBOTIK_TRY(value.checkKeys(
-                { "id", "text", "to", "duration", "tells", "asks" }, where));
-            action.name = value.text("id");
-            ROBOTIK_TRY(readText(value.at("text"), where, action));
-            action.to = value.text("to");
-            ROBOTIK_TRY_ASSIGN(action.tells,
-                               readTells(value.at("tells"), where));
-            ROBOTIK_TRY_ASSIGN(action.asks, readAsks(value.at("asks"), where));
-            ROBOTIK_TRY_ASSIGN(action.duration,
-                               value.quantity("duration", Seconds(0.0)));
-        }
-        else if (value.isScalar())
-        {
-            action.text = value.scalar();
-        }
-        if (action.text.empty() && action.texts.empty())
-        {
-            return fail(where, "say needs a text");
-        }
-        if (action.name.empty())
-        {
-            action.name = p_event + "_" + std::to_string(p_index + 1U);
-        }
-    }
-    else if (keyword == "play")
-    {
-        action.type = Type::Play;
-        if (value.isMap())
-        {
-            ROBOTIK_TRY(value.checkKeys({ "clip", "duration", "loop" }, where));
-            action.name = value.text("clip");
-            ROBOTIK_TRY_ASSIGN(action.duration,
-                               value.quantity("duration", Seconds(0.0)));
-            ROBOTIK_TRY_ASSIGN(action.loop, value.flag("loop", false));
-        }
-        else if (value.isScalar())
-        {
-            action.name = value.scalar();
-        }
-        if (action.name.empty())
-        {
-            return fail(where, "play needs a clip role, e.g. 'play: wave'");
-        }
-    }
-    else if (keyword == "expression")
-    {
-        action.type = Type::Expression;
-        action.value = 1.0;
-        if (value.isMap())
-        {
-            ROBOTIK_TRY(
-                value.checkKeys({ "name", "weight", "duration" }, where));
-            action.name = value.text("name");
-            ROBOTIK_TRY_ASSIGN(action.value, value.number("weight", 1.0));
-            ROBOTIK_TRY_ASSIGN(action.duration,
-                               value.quantity("duration", Seconds(0.0)));
-        }
-        else if (value.isScalar())
-        {
-            action.name = value.scalar();
-        }
-        if (action.name.empty() || action.value < 0.0 || action.value > 1.0)
-        {
-            return fail(where,
-                        "expression needs a name and a weight in [0, 1]");
-        }
-    }
-    else if (keyword == "teleport")
-    {
-        action.type = Type::Teleport;
-        if (!value.isMap())
-        {
-            return fail(
-                where,
-                "teleport takes { position: [x, y, z], rpy: [r, p, y] }");
-        }
-        ROBOTIK_TRY_ASSIGN(action.pose, value.asPose());
-        ROBOTIK_TRY(
-            value.checkKeys({ "position", "rpy", "quaternion" }, where));
-    }
-    else if (keyword == "show" || keyword == "hide")
-    {
-        action.type = Type::Show;
-        bool shown = true;
-        ROBOTIK_TRY_ASSIGN(shown, booleanOf(where, value));
-        action.value = (shown == (keyword == "show")) ? 1.0 : 0.0;
-    }
-    else if (keyword == "set" || keyword == "add")
-    {
-        action.type = keyword == "set" ? Type::Set : Type::Add;
-        if (!value.isMap() || value.entries().size() != 1U)
-        {
-            return fail(where,
-                        keyword + " takes one variable: { name: value }");
-        }
-        action.name = value.entries().front().first;
-        ROBOTIK_TRY_ASSIGN(action.value,
-                           numberOf(where, value.entries().front().second));
-    }
-    else if (keyword == "start" || keyword == "stop")
-    {
-        action.type = keyword == "start" ? Type::Start : Type::Stop;
-        ROBOTIK_TRY_ASSIGN(action.events, namesOf(where, value));
-    }
-    else if (keyword == "choose")
-    {
-        action.type = Type::Choose;
-        if (!value.isSequence() || value.items().empty())
-        {
-            return fail(where, "choose takes a list of { weight, actions }");
-        }
-        for (std::size_t i = 0; i < value.items().size(); ++i)
-        {
-            ConfigNode const& item = value.items()[i];
-            std::string const branch_where =
-                where + ", branch " + std::to_string(i + 1U);
-            ROBOTIK_TRY(item.checkKeys({ "weight", "actions" }, branch_where));
-            StoryBranch branch;
-            ROBOTIK_TRY_ASSIGN(branch.weight, item.number("weight", 1.0));
-            if (!(branch.weight > 0.0))
-            {
-                return fail(branch_where, "weight must be positive");
-            }
-            ROBOTIK_TRY_ASSIGN(
-                branch.actions,
-                actionsOf(
-                    branch_where, item.at("actions"), p_event, p_library));
-            action.branches.push_back(std::move(branch));
-        }
-    }
-    else if (keyword == "parallel" || keyword == "race")
-    {
-        // Each branch is one action, or a list of actions played in order.
-        action.type = keyword == "parallel" ? Type::Parallel : Type::Race;
-        if (!value.isSequence() || value.items().size() < 2U)
-        {
-            return fail(where,
-                        keyword + " takes a list of two branches at least");
-        }
-        for (std::size_t i = 0; i < value.items().size(); ++i)
-        {
-            ConfigNode const& item = value.items()[i];
-            std::string const branch_where =
-                where + ", branch " + std::to_string(i + 1U);
-            StoryBranch branch;
-            if (item.isSequence())
-            {
-                ROBOTIK_TRY_ASSIGN(
-                    branch.actions,
-                    actionsOf(branch_where, item, p_event, p_library));
-            }
-            else
-            {
-                ROBOTIK_TRY(appendActions(branch_where,
-                                          item,
-                                          p_event,
-                                          0U,
-                                          p_library,
-                                          branch.actions));
-            }
-            action.branches.push_back(std::move(branch));
-        }
-    }
-    else
-    {
-        // Added by a scenario logic, or unknown: the mission tells when it
-        // is built, once the logic added its actions.
-        action.type = Type::Custom;
-        action.keyword = keyword;
-        action.options = value;
-    }
+    auto const found = READERS.find(keyword);
+    Reader const read = found == READERS.end() ? readCustom : found->second;
+    ROBOTIK_TRY(
+        read({ keyword, value, where, p_event, p_index, p_library, action }));
     if (action.timeout < Seconds(0.0) || action.distance < Length(0.0))
     {
         return fail(where, "timeout and distance are not negative");

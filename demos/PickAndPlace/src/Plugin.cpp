@@ -32,28 +32,8 @@ public:
     // -----------------------------------------------------------------------------
     PickPlacePlugin()
         : ScenarioPlugin(
-              { { "pick_and_place", robotik::logic<PickPlaceLogic>(true) },
-                { "pick_and_place_vision",
-                  robotik::logic<PickPlaceLogic>(true) },
-                { "pick_and_place_faults",
-                  robotik::logic<PickPlaceLogic>(true) },
-                { "pick_and_place_pddl",
-                  robotik::logic<PickPlaceLogic>(true, true) },
-                { "pick_and_place_pddl_faults",
-                  robotik::logic<PickPlaceLogic>(true, true) },
-                // The observers of the planning domain feed the
-                // receptivities of the GRAFCET (holding(red_cube)).
-                { "pick_and_place_grafcet",
-                  robotik::logic<PickPlaceLogic>(true, true) },
-                { "pick_and_place_pabt",
-                  robotik::logic<PickPlaceLogic>(true, true) },
-                // A person asks in words; the planner does it.
-                { "pick_and_place_chat",
-                  robotik::logic<PickPlaceLogic>(true, true) },
-                // A GRAFCET, a tree or a plan, chosen by the mission.
-                { "pick_and_place_role",
-                  robotik::logic<PickPlaceLogic>(true, true) },
-                { "pick_and_place_rl", robotik::logic<RlLogic>() },
+              robotik::logic<PickPlaceLogic>(),
+              { { "pick_and_place_rl", robotik::logic<RlLogic>() },
                 { "pick_and_place_vision_rl", robotik::logic<RlLogic>() } })
     {
     }

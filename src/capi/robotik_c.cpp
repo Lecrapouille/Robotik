@@ -393,7 +393,7 @@ openScenario(char const* p_file,
     // The language models over HTTP, as robotik-run has them (once).
     robotik::addHttpLanguageModels();
 #ifdef ROBOTIK_HAS_PROLOG
-    robotik::addPrologRules(); // planner.rules: x.pl
+    robotik::addPrologRules(); // rules: x.pl
 #endif
     if (p_plugins != nullptr && *p_plugins != '\0')
     {
@@ -1025,25 +1025,25 @@ RK_API char const* rk_simulation_evaluate(rk_simulation* p_sim,
 // ----------------------------------------------------------------------------
 RK_API int rk_simulation_achieve(rk_simulation* p_sim, char const* p_goals)
 {
-    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
-        robotik::Simulation& sim = need(p_sim).simulation();
-        std::optional<robotik::PlannerSpec> const& planned =
-            sim.scenario().mission.controller.planner;
-        if (!planned)
+    return guarded(
+        static_cast<int>(RK_ERROR),
+        [&]() -> int
         {
-            fail("the scenario has no planner (controller: { planner: { domain: ... } }): "
-                 "achieve() needs its PDDL domain");
-        }
-        robotik::PlannerSpec spec = *planned;
-        spec.goal.clear();
-        spec.goal_pddl.clear();
-        for (std::string const& line : split(p_goals))
-        {
-            spec.goal.push_back(take(robotik::parseLiteral(line)));
-        }
-        sim.mission().achieve(std::move(spec));
-        return RK_OK;
-    });
+            robotik::Mission& mission = need(p_sim).simulation().mission();
+            robotik::Goal goal;
+            for (std::string const& line : split(p_goals))
+            {
+                goal.literals.push_back(take(robotik::parseLiteral(line)));
+            }
+            if (robotik::PlanExecutor const* const planner =
+                    mission.getDiagnostics().planner;
+                planner != nullptr && planner->check(goal))
+            {
+                mission.cancel(); // This goal replaces the others.
+            }
+            (void)take(mission.submit(std::move(goal)));
+            return RK_OK;
+        });
 }
 
 // ============================================================================

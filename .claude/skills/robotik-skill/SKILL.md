@@ -66,6 +66,19 @@ held is truth: `RoboticCell::held(cup)`, for metrics and the simulator only.
 
 ## Register (in ScenarioLogic::setup)
 
+One skill for every object, never a loop over the world:
+
+```cpp
+skills.add({ .name = "Pour(?cup)", .resources = { { arm } }, .priority = 100 },
+           [this](robotik::Args a) { return std::make_unique<PourSkill>(a[0]); }); // null: cannot serve it
+```
+
+A tree, a plan or `skills.obtain("Pour(mug)")` makes `Pour(mug)` once; `find`
+looks only among those made. A vacuum cup: `addGripperSkills(skills, robot,
+{ .prefix = "left." })` gives `Hover|Reach|Grasp(?object)` and `Release`
+(`ObjectSkills.hpp`, with `DetectSkill`, `AboveSkill`, `findGripper`,
+`heldObject`): do not write them again in a demo. One name, one run:
+
 ```cpp
 robotik::SkillSpec d;
 d.name = "Wave";                                       // = BT Action name, unique
@@ -160,21 +173,28 @@ Verified pattern: `doc/tutorials/HelloWorld/scenarios/skills_retry.bt.yaml`.
 
 ## PDDL planner instead of a tree
 
-Scenario `controller.planner` (goal) + `scenarios/<x>.domain.pddl` + world
-`kind:`. In `ScenarioLogic::setup`: `p_simulation.planning().observe("holding",
-[](CellContext const& c, Args a){ return truth(...); })` per predicate
+Scenario `mission: { domain, facts, rules, goals | serve | keep | rest }` (or the
+short form `controller.planner` for one goal) + `scenarios/<x>.domain.pddl` + world
+`kind:`. Smallest example, 20 lines of C++: `doc/tutorials/Sorter/`.
+In `ScenarioLogic::setup`: `p_mission.planning().observe("holding",
+robotik::observers::isHolding)` per predicate; ready to use in `Observers.hpp`:
+`isHolding`, `isHandEmpty`, `isInside`, `isSeen`. Your own:
+`[](CellContext const& c, Args a){ return ...; }`, a `bool` or a `Truth`
 (the cell context, `Mission::getCellContext()`: name the robot from `a` with
 `findTeammate(c, a[0])`, or `onlyRobot(c)` for a lone robot; beliefs only; `Truth::Unknown` when not observable), and
 `bind("pick", {"Approach({0})", "Grasp({0})"}, {{"color", "{0}"}})` per
-action (BT node names; parameters go to the step blackboard). Missing
-observer/binding/kind → scenario refused with the list. Examples:
+action (BT node names; parameters go to the step blackboard). No `bind` when
+the action runs the skill of the same name and number of arguments
+(`pick_up` -> `PickUp(?cup, ?place)`). Missing observer/binding/kind → scenario refused with the list. Examples:
 `demos/PickAndPlace/src/PickPlacePlanning.cpp`, Painter `registerPlanning`.
 A predicate that follows from others: a `:derived` rule in the domain when an
 action changes it (planner and robot read the same rule), else a file
-`planner.rules: x.pl` (Prolog, optional library) or `planning().derive("full",
+`rules: x.pl` (Prolog, optional library) or `planning().derive("full",
 [](Facts const& f, Args a){...})` (value of now only). Read a fact with
 `Mission::evaluate("(p a)")` / `getKnowledge()->query(...)`. Give a goal from C++:
-`Mission::submit("(on tea table)")` → `GoalId`, `getGoalState`, `cancel` (needs a role).
+`Mission::submit("(on tea table)")` → `Result<GoalId>`, `getGoalState`, `cancel(id)`,
+`cancel()`: the only way to give a goal (needs a domain, and no tree nor GRAFCET in
+charge). A tree or a GRAFCET reads facts with `controller.knowledge: { domain, facts, rules }`.
 Metrics `planner.plans|replans|steps|done`. Details: doc/concepts/08-pddl-planner.md.
 `method: pabt` (PA-BT): no search, a reactive tree grows from the goal with
 the same observers and bindings (`src/RobotIK/Autonomy/Planning/Backchaining.hpp`, private); reads

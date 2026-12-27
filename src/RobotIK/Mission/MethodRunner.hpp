@@ -19,9 +19,10 @@
 //!   before the next one starts. A pause leaves the method and its skills;
 //!   nothing is ticked until @ref robotik::MethodRunner::resume.
 //! - Expects: the parts outlive the runner; @ref
-//!   robotik::MethodRunner::prepare once the logic gave its observers.
-//! - Errors: a file or a goal that does not fit is a @c std::runtime_error
-//!   when the method is made, never during the run.
+//!   robotik::MethodRunner::prepare once the logic gave its bindings.
+//! - Errors: a file that does not fit is a @c std::runtime_error when the
+//!   method is made, a goal that does not fit a @c Result; never a surprise
+//!   during the run.
 //! - Not real time: it runs at the decisions of the mission, and allocates.
 // ****************************************************************************
 
@@ -61,9 +62,8 @@ public:
     //! What the methods use; owned by the mission.
     struct Parts
     {
-        MissionSpec const& spec; //!< Settings of the planner...
-        std::vector<PlanningEntity> const& entities; //!< Objects.
-        PlanningDomain const& planning; //!< Observers and bindings.
+        MissionSpec const& spec;        //!< Settings of the planner...
+        PlanningDomain const& planning; //!< Bindings of the actions.
         CellContext const& context;     //!< Beliefs and time.
         bt::NodeFactory& factory;       //!< Nodes of the trees.
         SkillScheduler& skills;         //!< Runs the skills.
@@ -76,16 +76,13 @@ public:
     ~MethodRunner();
 
     // -------------------------------------------------------------------------
-    //! Checks the setting of the planner, if there is one: domain, rules,
-    //! observers, bindings. From then on @ref getKnowledge answers, whether a
-    //! plan runs or not.
-    //! @throws std::runtime_error that lists what is wrong.
+    //! Makes the planner of a mission that has goals: one for all of them.
+    //! @param p_knowledge What the robot knows, or null; it outlives the
+    //!   runner.
+    //! @throws std::runtime_error that lists the actions nothing runs.
     // -------------------------------------------------------------------------
-    void prepare();
+    void prepare(Knowledge const* p_knowledge);
 
-    //! @return An executor for this goal, checked, not started.
-    [[nodiscard]] std::unique_ptr<PlanExecutor>
-    makePlan(PlannerSpec const& p_spec);
     //! @param p_strict Refuses an argument that the tree does not use.
     [[nodiscard]] std::unique_ptr<bt::Tree>
     makeTree(std::filesystem::path const& p_file,
@@ -94,11 +91,12 @@ public:
     [[nodiscard]] std::unique_ptr<GrafcetController>
     makeGrafcet(GrafcetSpec const& p_spec);
 
+    //! Leaves the method in progress and plans for this goal.
+    //! @return Why it cannot be a goal; then nothing runs.
+    Result<void> runPlan(Goal const& p_goal);
     //! Leaves the method in progress and runs this one.
-    void runPlan(std::unique_ptr<PlanExecutor> p_plan);
-    //! @copydoc runPlan()
     void runTree(std::unique_ptr<bt::Tree> p_tree);
-    //! @copydoc runPlan()
+    //! @copydoc runTree()
     void runGrafcet(std::unique_ptr<GrafcetController> p_grafcet);
 
     // -------------------------------------------------------------------------
@@ -127,23 +125,20 @@ public:
         return m_paused;
     }
 
-    //! @return True when there is nothing to tick.
+    //! @return True when neither a tree nor a GRAFCET is in progress.
     [[nodiscard]] bool isEmpty() const
     {
-        return !m_plan && !m_tree && !m_grafcet;
+        return !m_tree && !m_grafcet;
     }
 
     //! Adds @c planner.* and @c grafcet.*.
     void measure(Metrics& p_metrics) const;
 
-    //! @return What the robot believes, as facts of the domain; null without
-    //!   a planner.
-    [[nodiscard]] Knowledge const* getKnowledge() const;
-
-    //! @return The plan in progress, or null.
-    [[nodiscard]] PlanExecutor* getPlan() const
+    //! @return The planner, or null when the mission has no goals. Its state
+    //!   is @c Idle when it does not drive the robots.
+    [[nodiscard]] PlanExecutor* getPlanner() const
     {
-        return m_plan.get();
+        return m_planner.get();
     }
 
     //! @return The GRAFCET in progress, or null.
@@ -158,16 +153,10 @@ public:
 private:
 
     Parts m_parts;
-    Seed m_seed{};                            //!< Given to the plans.
-    bool m_paused = false;                    //!< See @ref pause.
-    std::shared_ptr<PlanningEngine> m_engine; //!< One for every goal.
-    std::filesystem::path m_engine_domain;    //!< Domain of @ref m_engine.
-    std::shared_ptr<RuleBook> m_rules;        //!< Rules read, or null.
-    std::vector<std::filesystem::path> m_rule_files; //!< Of @ref m_rules.
-    //! Never plans: it holds the domain, the objects and the observers, to
-    //! say whether a literal is true. Null before @ref prepare.
-    std::unique_ptr<PlanExecutor> m_judge;
-    std::unique_ptr<PlanExecutor> m_plan;
+    Knowledge const* m_knowledge = nullptr; //!< See @ref prepare.
+    Seed m_seed{};                          //!< Given to the plans.
+    bool m_paused = false;                  //!< See @ref pause.
+    std::unique_ptr<PlanExecutor> m_planner;
     std::unique_ptr<bt::Tree> m_tree;
     std::unique_ptr<GrafcetController> m_grafcet;
 };

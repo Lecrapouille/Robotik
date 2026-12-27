@@ -14,19 +14,6 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-void PlanningDomain::observe(std::string_view p_predicate, Observer p_observer)
-{
-    m_observers[lowerCase(p_predicate)] = std::move(p_observer);
-}
-
-// -----------------------------------------------------------------------------
-void PlanningDomain::derive(std::string_view p_predicate,
-                            Derivation p_derivation)
-{
-    m_derivations[lowerCase(p_predicate)] = std::move(p_derivation);
-}
-
-// -----------------------------------------------------------------------------
 Derivation const*
 PlanningDomain::findDerivation(std::string_view p_predicate) const
 {

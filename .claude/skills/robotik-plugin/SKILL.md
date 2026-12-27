@@ -60,15 +60,21 @@ public:
     [[nodiscard]] robotik::Status status(robotik::RobotContext const& p_ctx) const override; // only without BT
 };
 
-class MyPlugin final: public robotik::ScenarioPlugin   // one scenario logic per scenario
+// The common case: one logic for every scenario (they differ by their files).
+using MyPlugin = robotik::LogicPlugin<MyLogic, "robotik.my">;
+ROBOTIK_EXPORT_PLUGIN(MyPlugin)
+
+// Another logic for some scenarios, a menu or a panel: derive.
+class MyPlugin final: public robotik::ScenarioPlugin
 {
 public:
     static robotik::PluginInfo describe() { return { .id = "robotik.my" }; }
-    MyPlugin() : ScenarioPlugin({ { "main", robotik::logic<MyLogic>() } }) {}
+    MyPlugin() : ScenarioPlugin(robotik::logic<MyLogic>(),              // every scenario
+                                { { "other", robotik::logic<OtherLogic>() } }) {} // but these
     // Optional: menus, panels. Call the base first.
     void setup(robotik::Host& p_host, std::string_view p_scenario) override
     {
-        ScenarioPlugin::setup(p_host, p_scenario);   // creates + binds; unknown id throws
+        ScenarioPlugin::setup(p_host, p_scenario);   // creates + binds
         p_host.addPanel("my", "My", [this](robotik::Canvas const& c) { c.text(scenario()); });
     }
 };

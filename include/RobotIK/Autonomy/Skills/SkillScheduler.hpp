@@ -40,8 +40,10 @@
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 
 #include <concepts>
+#include <functional>
 #include <memory>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -163,6 +165,9 @@ struct SkillRun
     SkillFailure failure{};
 };
 
+//! Makes a skill for these entities; null when it cannot serve them.
+using SkillMaker = std::function<std::unique_ptr<Skill>(Args)>;
+
 // ****************************************************************************
 //! How a run ended, kept to answer @ref SkillScheduler::state(RunId) const.
 // ****************************************************************************
@@ -249,11 +254,56 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Finds a skill by name.
+    //! Registers one skill for every object, in place of one per object. The
+    //! name says what it takes: @c "PickUp(?cup, ?place)" serves
+    //! @c PickUp(espresso, table1). Nothing is made until somebody asks for
+    //! it (@ref obtain), so a world of a hundred objects costs nothing.
+    //!
+    //! @code
+    //! skills.add({ .name = "Grasp(?toy)", .resources = { gripper } },
+    //!            [](robotik::Args p_args)
+    //!            { return std::make_unique<robotik::GraspSkill>(p_args[0]); });
+    //! @endcode
+    //!
+    //! @param p_description Same settings for every object; its name ends
+    //!   with its variables, each one starting with @c ?. No description for
+    //!   a person: bind a dialog tool instead, with typed arguments.
+    //! @param p_maker Makes the skill of some entities, at a decision and
+    //!   never in the control cycle.
+    //! @throws std::invalid_argument on a duplicated name, or a name without
+    //!   variables.
+    // -------------------------------------------------------------------------
+    void add(SkillSpec p_description, SkillMaker p_maker);
+
+    // -------------------------------------------------------------------------
+    //! Finds a skill by name, among those that exist.
     //! @param p_name Skill name.
     //! @return Its id, or @ref NO_SKILL.
     // -------------------------------------------------------------------------
     [[nodiscard]] SkillId find(std::string_view p_name) const;
+
+    // -------------------------------------------------------------------------
+    //! Finds a skill by name, and makes it when it is one of a skill that
+    //! serves every object.
+    //! @param p_name @c "Home", @c "PickUp(espresso, table1)".
+    //! @return Its id, or @ref NO_SKILL.
+    // -------------------------------------------------------------------------
+    SkillId obtain(std::string_view p_name);
+
+    // -------------------------------------------------------------------------
+    //! @return The skills that serve every object, as they were added:
+    //!   @c "PickUp(?cup, ?place)".
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::span<SkillSpec const> getTemplates() const
+    {
+        return m_templates;
+    }
+
+    // -------------------------------------------------------------------------
+    //! @param p_name @c "PickUp(espresso, table1)".
+    //! @return True when such a skill exists, or may be made.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool serves(std::string_view p_name) const;
 
     // -------------------------------------------------------------------------
     //! @return The number of skills.
@@ -450,6 +500,9 @@ public:
 
 private:
 
+    //! @return The place in @ref m_templates of the skill that serves this
+    //!   name, or their number.
+    [[nodiscard]] std::size_t findTemplate(std::string_view p_name) const;
     //! Context of skill @p_id (during @ref update): its robot's, or the
     //! cell's for a skill of the cell.
     [[nodiscard]] CellContext& contextOf(SkillId p_id) const;
@@ -497,6 +550,10 @@ private:
 
     //! Resources the skills reserve.
     ResourceManager& m_resources;
+    //! See @ref getTemplates.
+    std::vector<SkillSpec> m_templates;
+    //! How to make the skills of each template.
+    std::vector<SkillMaker> m_makers;
 
     //! Skills, indexed by @ref SkillId.
     std::vector<std::unique_ptr<Skill>> m_skills;
@@ -556,5 +613,25 @@ private:
     //! Next request order.
     std::uint64_t m_order = 0;
 };
+
+// ****************************************************************************
+//! The name of a skill cut in two: @c PickUp and its arguments.
+//!
+//! @code
+//! robotik::SkillCall const call = robotik::parseSkillCall("Pick(cup, box)");
+//! // call.name == "Pick", call.args == { "cup", "box" }
+//! @endcode
+// ****************************************************************************
+struct SkillCall
+{
+    std::string name{};              //!< Before the parenthesis.
+    std::vector<std::string> args{}; //!< Between the commas, trimmed.
+};
+
+// ----------------------------------------------------------------------------
+//! @param p_text Name of a skill, @c "Home" or @c "Pick(cup, box)".
+//! @return Its parts.
+// ----------------------------------------------------------------------------
+[[nodiscard]] SkillCall parseSkillCall(std::string_view p_text);
 
 } // namespace robotik

@@ -13,6 +13,8 @@ If words like *joint*, *frame* or *gripper* are new to you, read [Robotics in te
 | Add my own behavior | [Your first plugin](tutorials/04-your-first-plugin.md) | [Write a skill and run it in a tree](tutorials/06-skills-and-a-behavior-tree.md) |
 | Find out why a grasp failed | [See and grasp](tutorials/09-see-and-grasp.md) | [Disable the camera and recover](guides/recover-from-a-fault.md) |
 | Give the robot a goal | [A planned pick and place](tutorials/08-a-planned-pick-and-place.md) | [Ask the robot in words](tutorials/11-a-robot-that-talks.md) |
+| Make a robot that plans, deduces and talks, in a few lines | [A robot that reasons](tutorials/13-a-robot-that-reasons.md) | [A role instead of a script](concepts/13-roles.md) |
+| Know which piece to use, and organise my project | [Which piece for which job](concepts/14-which-piece-for-which-job.md) | [How a mission decides](architecture/16-how-a-mission-decides.md) |
 | Connect a real sensor | [A USB camera](tutorials/12-a-real-camera.md) | [How the robot perceives people](concepts/10-perceiving-people.md) |
 | Coordinate several robots | [Two arms sharing a task](case-studies/dual-arm.md) | [Cells and factories](concepts/11-cells-and-factories.md) |
 | Connect another simulator | [Install Pollen's MicroDuck simulator](guides/install-microduck-simulator.md) | [Control the simulated duck](../demos/MicroDuck/README.md#-control-the-official-pollen-simulator) |

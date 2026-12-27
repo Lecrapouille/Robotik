@@ -26,7 +26,7 @@ The words of this page:
 | **Domain** | The types of objects, the predicates and the actions of a task. Written once per plugin, in a `.pddl` file. |
 | **Problem** | The objects, what is true now, and the goal. Also written in a `.pddl` file but RobotIK writes it for you. |
 | **Kairos** | The PDDL solver RobotIK uses: it takes a problem and returns a plan. |
-| **Predicate** | A symbolic fact (true or false). You declare names in the domain. Kairos reads their value from **observers** (belief) and from `planner.facts` ([what goes where](#-what-goes-where)). Examples: `(holding red_cube)`, `(in red_cube box)`, `hand_empty`. |
+| **Predicate** | A symbolic fact (true or false). You declare names in the domain. Their value comes from **observers** (belief), from rules and from `facts` ([what goes where](#-what-goes-where)). Examples: `(holding red_cube)`, `(in red_cube box)`, `hand_empty`. |
 | **Action** | A symbolic step in the domain (not a skill): preconditions and effects in PDDL. Example: `pick` means "the robot should end up holding the object", not how to move the arm. |
 | **Plan** | The ordered list of actions Kairos returns, e.g. `(detect red_cube) (pick red_cube) (place red_cube box)`. It is a recipe on paper: it does not run the robot. |
 | **Skill** | C++ code that moves the robot or reads sensors for one step, through `RobotContext` ([05](07-skills-and-behavior-trees.md)). Examples: `Detect`, `Approach`, `Grasp`. |
@@ -42,10 +42,10 @@ In RobotIK, planning is split across **four places**: the domain file, the world
 |-----|-------------------|---------|
 | Vocabulary: types, predicate names, symbolic actions | `scenarios/<name>.domain.pddl` | `(:predicates (holding ?o - graspable))`, `(:action pick ...)` |
 | Problem objects (which things planner can name) | World YAML: `kind` on an entity | `kind: cube` on `red_cube` |
-| Facts that never change: true for the whole run | Scenario: `planner.facts` | `(before red black)` for the painter robot. |
-| Goal (what must become true) | Scenario: `planner.goal` | `(in red_cube box)` for the pick-and-place robot |
+| Facts that never change: true for the whole run | Scenario: `mission.facts` | `(before red black)` for the painter robot. |
+| Goal (what must become true) | Scenario: `mission.goals` | `(in red_cube box)` for the pick-and-place robot |
 | Current value of each predicate (from belief) | ScenarioLogic: one **observer** per predicate | `holding` reads the vacuum sensor and the label the grasp skill wrote |
-| Real execution of each PDDL action | ScenarioLogic: one **binding** per action | `pick` → `Approach`, `Reach`, `Grasp`, `Approach` |
+| Real execution of each PDDL action | ScenarioLogic: the skill of the same name, or a **binding** | `detect` → `Detect`; `pick` → `Approach`, `Reach`, `Grasp`, `Approach` |
 
 RobotIK builds `problem.pddl` from the world, scenario, and observers before each search. Bindings are used only at execution time ([how a plan runs](#-how-a-plan-runs)).
 
@@ -107,17 +107,16 @@ Only entities with a `kind` are objects of the problem. Their PDDL name is their
 
 ### 🎯 The goal: the scenario
 
-`demos/PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml`:
+`doc/tutorials/Sorter/scenarios/sort.scenario.yaml`:
 
 ```yaml
-  controller:
-    planner:
-      domain: scenarios/pick_and_place.domain.pddl
-      goal:
-        - (in red_cube box)
+  mission:
+    domain: scenarios/sorter.domain.pddl
+    facts: [ (belongs red_brick brick_box), (belongs apple fruit_box) ]
+    goals: [ (sorted red_brick), (sorted apple) ]
 ```
 
-Write one literal per line, or a flow list: `[ (in red_cube box), hand_empty ]`.
+A scenario with one goal and nothing else may use the short form `controller.planner`, as `pick_and_place_pddl.scenario.yaml` does: the same planner reads it ([The two forms](../reference/06-pddl-planner.md#-where-to-write-it)). A [mission](13-roles.md) can do more: serve people, keep something true, use a recipe.
 
 ### 🔭 The scenario logic: observers and bindings
 
@@ -125,20 +124,13 @@ Write one literal per line, or a flow list: `[ (in red_cube box), hand_empty ]`.
 
 ```cpp
 // --- State, from the beliefs only --------------------------------------
-p_domain.observe("seen", [](CellContext const& p_context, Args p_args) {
-    robotik::WorldObject const* object = p_context.beliefs.find(p_args[0]);
-    return robotik::truth(object != nullptr && observed(*object));
-});
-
-p_domain.observe("holding", [](CellContext const& p_context, Args p_args) {
-    return robotik::truth(
-        robotik::heldObject(robotik::onlyRobot(p_context)) == p_args[0]);
-});
-
-...
+p_domain.observe("seen", robotik::observers::isSeen);
+p_domain.observe("holding", robotik::observers::isHolding);
+p_domain.observe("hand_empty", robotik::observers::isHandEmpty);
+p_domain.observe("in", isIn);
 
 // --- Actions, as skills of PickPlaceLogic -----------------------------
-p_domain.bind("detect", { "Detect({0})" });
+// detect needs no line: it runs the skill of the same name.
 p_domain.bind("pick", { "Approach({0})", "Reach({0})", "Grasp({0})", "Approach({0})" });
 p_domain.bind("place", { "Transit({1})", "Approach({1})", "Release" });
 
@@ -146,7 +138,26 @@ p_domain.bind("place", { "Transit({1})", "Approach({1})", "Release" });
 p_domain.offer("in");
 ```
 
-The scenario logic calls this in `ScenarioLogic::setup`, on `p_mission.planning()`. An observer reads the `CellContext` (the beliefs, the time and every robot, read only: `onlyRobot(p_context)` gives the robot of a cell that has one), gets the entity ids (`p_args`) and returns `Truth::True`, `Truth::False` or `Truth::Unknown`. A binding lists the behavior tree nodes of the action; `{0}` is its first argument.
+The scenario logic calls this in `ScenarioLogic::setup`, on `p_mission.planning()`.
+
+An observer reads the `CellContext`: the beliefs, the time and every robot, read only. It gets the entity ids (`p_args`) and returns `Truth::True`, `Truth::False` or `Truth::Unknown`. It may return a `bool` when it always knows. The core has the usual ones in `robotik::observers` (`RobotIK/Autonomy/Planning/Observers.hpp`): what is held, an empty hand, an object above a place, an object seen. Write your own for the rest:
+
+```cpp
+domain.observe("lit", [](CellContext const& p_context, Args p_args)
+               { return p_context.beliefs.recall("lamp_" + p_args[0]).value_or(0.0) > 0.0; });
+```
+
+A binding lists the behavior tree nodes of the action; `{0}` is its first argument. Without a binding, an action runs the skill of its name when both have the same number of arguments: `pick_up` finds `PickUp`, and `detect` finds `Detect(?object)`.
+
+A skill serves every object. It is registered once, with a variable in its name:
+
+```cpp
+skills.add({ .name = "Detect(?object)", .resources = camera },
+           [](robotik::Args p_args)
+           { return std::make_unique<robotik::DetectSkill>(p_args[0]); });
+```
+
+The scheduler makes `Detect(red_cube)` when a plan, a tree or a program asks for it the first time ([One skill for every object](07-skills-and-behavior-trees.md#-one-skill-for-every-object)).
 
 A behavior tree node may read a value on its blackboard instead of its name. The Painter gestures read the color:
 
@@ -163,7 +174,7 @@ There are three places for a rule. Take the first one that is enough:
 | Place | Example | The planner | Use it for |
 |-------|---------|-------------|------------|
 | `:derived` in the PDDL domain | `(tidy ?t)`: there is a box with `(inside ?t ?b)` and `(belongs ?t ?b)` | computes it after each action | what an action changes: a goal, a precondition |
-| A file `x.pl` in Prolog (`planner.rules`) | `belongs(T, B) :- kind(T, K), kind(O, K), belongs(O, B).` | gets the value of now | knowledge that somebody adds or changes without a compiler, rules that call each other |
+| A file `x.pl` in Prolog (`mission.rules`) | `belongs(T, B) :- kind(T, K), kind(O, K), belongs(O, B).` | gets the value of now | knowledge that somebody adds or changes without a compiler, rules that call each other |
 | C++ (`PlanningDomain::derive`) | "the box is full": count the toys inside | gets the value of now | a count, a distance, the hour |
 
 "Gets the value of now" is the limit of the two last places: the planner does not know that `store` fills the box. If a rule in C++ or in Prolog computes a predicate of `mission.keep`, a recipe must achieve it, or the scenario is refused.
@@ -175,7 +186,7 @@ The beliefs stay the only memory of the robot. PDDL and Prolog get a copy of the
 **Everything is checked at load time.** A predicate without observer, rule, fact or `:derived` rule, an action without binding, an unknown `kind`, a goal with a wrong predicate, arity or type: the scenario is refused with the full list, one problem per line, such as:
 
 ```text
-- predicate 'holding' has no observer (PlanningDomain::observe in the scenario logic) and no fact (planner.facts)
+- predicate 'holding' has no observer (PlanningDomain::observe in the scenario logic) and no fact (facts:)
 - action 'place' has no binding (PlanningDomain::bind in the scenario logic)
 ```
 
@@ -322,11 +333,12 @@ The sections above explain what the planner does for a scenario. This section ex
 
 ### 🧱 The classes
 
-The planner is a controller of the mission, in the same place as a behavior tree: `Mission::step` ticks it before it updates the scheduler ([How RobotIK runs one tick](07-skills-and-behavior-trees.md#-how-robotik-runs-one-tick)). It lives in `Autonomy/`, so it reads the beliefs and never the truth of the simulator.
+A mission has one planner for all its goals. The supervisor gives it one goal after the other, and `Mission::step` ticks it before it updates the scheduler ([How a mission decides](../architecture/16-how-a-mission-decides.md)). It lives in `Autonomy/`, so it reads the beliefs and never the truth of the simulator.
 
 | Class | Where | What it does |
 |-------|-------|--------------|
-| `PlanExecutor` | `include/RobotIK/Autonomy/Planning/PlanExecutor.hpp` | the controller: its state, the plans, the tree of the plan, the history |
+| `Knowledge` | `include/RobotIK/Autonomy/Planning/Knowledge.hpp` | whether a fact is true now: it reads the domain file, the facts, the observers and the rules |
+| `PlanExecutor` | `include/RobotIK/Autonomy/Planning/PlanExecutor.hpp` | one goal at a time: its state, the plans, the tree of the plan, the history |
 | `PlanningDomain` | `include/RobotIK/Autonomy/Planning/PlanningDomain.hpp` | what the scenario logic fills: the observers (a predicate read from the beliefs) and the bindings (a PDDL action → the nodes of its skills) |
 | `PlanningEngine` | `src/RobotIK/Autonomy/Planning/PlanningEngine.hpp` (private) | the interface of a planner: check a domain, solve a problem in PDDL text |
 | `makeKairosPlanner()` | `src/RobotIK/Autonomy/Planning/Kairos/` | the only implementation; the only code that includes Kairos |
@@ -339,7 +351,8 @@ Why is the engine behind an interface? The rest of RobotIK speaks PDDL text and 
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Planning
+    [*] --> Idle
+    Idle --> Planning: start(goal)
     Planning --> Executing: a plan is found
     Planning --> Succeeded: the goal already holds (empty plan)
     Planning --> Waiting: no plan found (timeout, no solution)
@@ -352,7 +365,7 @@ stateDiagram-v2
 
 At each tick, the executor does the work of its state:
 
-1. In `Planning`, it reads each observer (`observe`), writes a PDDL problem from the true atoms and the goal (`problem`), and asks the engine to solve it. The answer is a list of actions with their start times. The executor then builds a behavior tree from it: one subtree per step, with the "Done already?" check, the "May start?" check, the nodes of the binding and the check of the effects (`verify`).
+1. In `Planning`, it asks `Knowledge` for the facts that are true, writes a PDDL problem from the true atoms and the goal (`problem`), and asks the engine to solve it. The answer is a list of actions with their start times. The executor then builds a behavior tree from it: one subtree per step, with the "Done already?" check, the "May start?" check, the nodes of the binding and the check of the effects (`verify`).
 2. In `Executing`, it ticks this tree. Before a step of a plain action starts, "May start?" reads its preconditions again (with `verify`): the world may have changed since the plan. If one is known to be false, the step does not start, and this is a failure. On a failure it stops the tree, cancels the skills it started, keeps the cause and waits.
 3. In `Waiting`, it waits `replan.delay` of the mission clock, so that the beliefs can change before it plans again.
 

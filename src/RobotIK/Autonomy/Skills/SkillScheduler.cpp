@@ -136,6 +136,114 @@ SkillId SkillScheduler::add(SkillSpec p_description,
 }
 
 // -----------------------------------------------------------------------------
+SkillCall parseSkillCall(std::string_view p_text)
+{
+    std::size_t const open = p_text.find('(');
+    if (open == std::string_view::npos || !p_text.ends_with(')'))
+    {
+        return { std::string(p_text), {} };
+    }
+    SkillCall call{ std::string(p_text.substr(0U, open)), {} };
+    std::string arg;
+    for (char const c : p_text.substr(open + 1U))
+    {
+        if (c == ',' || c == ')')
+        {
+            call.args.push_back(std::exchange(arg, {}));
+        }
+        else if (c != ' ')
+        {
+            arg += c;
+        }
+    }
+    return call;
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::add(SkillSpec p_description, SkillMaker p_maker)
+{
+    SkillCall const call = parseSkillCall(p_description.name);
+    if (call.args.empty() ||
+        !std::ranges::all_of(call.args,
+                             [](std::string const& p_arg)
+                             { return p_arg.starts_with('?'); }))
+    {
+        throw std::invalid_argument(
+            "Skill '" + p_description.name +
+            "': a skill that serves every object names its variables, as in "
+            "Pick(?cup)");
+    }
+    if (!p_description.description.empty())
+    {
+        throw std::invalid_argument(
+            "Skill '" + p_description.name +
+            "' has a description, but a person cannot ask for a skill with "
+            "arguments: bind a dialog tool instead");
+    }
+    if (findTemplate(p_description.name) != m_templates.size())
+    {
+        throw std::invalid_argument("Duplicated skill '" + p_description.name +
+                                    "'");
+    }
+    m_templates.push_back(std::move(p_description));
+    m_makers.push_back(std::move(p_maker));
+}
+
+// -----------------------------------------------------------------------------
+std::size_t SkillScheduler::findTemplate(std::string_view p_name) const
+{
+    SkillCall const call = parseSkillCall(p_name);
+    return static_cast<std::size_t>(
+        std::ranges::find_if(m_templates,
+                             [&call](SkillSpec const& p_spec)
+                             {
+                                 SkillCall const known =
+                                     parseSkillCall(p_spec.name);
+                                 return known.name == call.name &&
+                                        known.args.size() == call.args.size();
+                             }) -
+        m_templates.begin());
+}
+
+// -----------------------------------------------------------------------------
+bool SkillScheduler::serves(std::string_view p_name) const
+{
+    return find(p_name) != NO_SKILL ||
+           findTemplate(p_name) != m_templates.size();
+}
+
+// -----------------------------------------------------------------------------
+SkillId SkillScheduler::obtain(std::string_view p_name)
+{
+    if (SkillId const id = find(p_name); id != NO_SKILL)
+    {
+        return id;
+    }
+    // One spelling: a GRAFCET writes Convey(part,belt) without a space.
+    SkillCall const call = parseSkillCall(p_name);
+    std::string name = call.name;
+    for (std::size_t i = 0U; i < call.args.size(); ++i)
+    {
+        name += (i == 0U ? "(" : ", ") + call.args[i];
+    }
+    name += call.args.empty() ? "" : ")";
+    std::size_t const k = findTemplate(name);
+    if (SkillId const id = find(name);
+        id != NO_SKILL || k == m_templates.size())
+    {
+        return id;
+    }
+    std::unique_ptr<Skill> skill = m_makers[k](call.args);
+    if (skill == nullptr)
+    {
+        return NO_SKILL;
+    }
+    SkillSpec description = m_templates[k];
+    description.name = std::move(name);
+    return add(std::move(description), std::move(skill));
+}
+
+// -----------------------------------------------------------------------------
 SkillId SkillScheduler::find(std::string_view p_name) const
 {
     for (std::size_t i = 0; i < m_descriptions.size(); ++i)
@@ -161,7 +269,7 @@ Precondition const* SkillScheduler::precondition(SkillId p_id) const
 // -----------------------------------------------------------------------------
 RunId SkillScheduler::request(std::string_view p_name)
 {
-    SkillId const id = find(p_name);
+    SkillId const id = obtain(p_name);
     return id == NO_SKILL ? NO_RUN : request(id);
 }
 
