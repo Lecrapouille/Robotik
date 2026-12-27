@@ -46,7 +46,7 @@ static std::array<WorkspaceInfo, WORKSPACE_COUNT> const WORKSPACES{ {
       "Joints",
       "The robot body: joints and their limits, plots, manual moves, "
       "cameras." },
-    { "SimulatedMission",
+    { "Mission",
       "Ctrl+3",
       "Resources",
       "The execution graph, skills, resources and their timeline, the "
@@ -1311,7 +1311,8 @@ static void runBar(App& p_app)
             toggleEmergency(p_app);
         }
         ImGui::PopStyleColor(2);
-        ImGui::SetItemTooltip("The Stop skill takes every actuator  (Ctrl+E)");
+        ImGui::SetItemTooltip(
+            "The Stop skill of each robot takes its actuators  (Ctrl+E)");
     }
     ImGui::End();
 }

@@ -16,8 +16,7 @@
 #include <cstdint>
 #include <iostream>
 #include <stdexcept>
-
-static constexpr char const* STOP = "Stop";
+#include <vector>
 
 // -----------------------------------------------------------------------------
 //! The robot or the object that entity @p_id belongs to: the first of its
@@ -178,50 +177,59 @@ bool runColor(App const& p_app, ImVec4& p_color)
 }
 
 // -----------------------------------------------------------------------------
+//! @return The skills that stop a robot at once, one per robot: "Stop", or
+//! "left.Stop" and "right.Stop".
+static std::vector<robotik::SkillId> stopSkills(App const& p_app)
+{
+    std::vector<robotik::SkillId> stops;
+    if (p_app.simulation)
+    {
+        auto const& skills = p_app.simulation->mission().skills();
+        for (robotik::SkillId id = 0; id < skills.size(); ++id)
+        {
+            if (skills.description(id).urgent)
+            {
+                stops.push_back(id);
+            }
+        }
+    }
+    return stops;
+}
+
+// -----------------------------------------------------------------------------
 bool emergencyAvailable(App const& p_app)
 {
-    return p_app.simulation &&
-           p_app.simulation->mission().skills().find(STOP) != robotik::NO_SKILL;
+    return !stopSkills(p_app).empty();
 }
 
 // -----------------------------------------------------------------------------
 bool emergencyEngaged(App const& p_app)
 {
-    if (!p_app.simulation)
-    {
-        return false;
-    }
-    robotik::SkillScheduler const& skills = p_app.simulation->mission().skills();
-    robotik::SkillId const stop = skills.find(STOP);
-    if (stop == robotik::NO_SKILL)
-    {
-        return false;
-    }
-    robotik::SkillState const state = skills.state(stop);
-    return state == robotik::SkillState::Running ||
-           state == robotik::SkillState::Waiting;
+    return std::ranges::any_of(
+        stopSkills(p_app),
+        [&](robotik::SkillId p_id)
+        {
+            auto const state = p_app.simulation->mission().skills().state(p_id);
+            return state == robotik::SkillState::Running ||
+                   state == robotik::SkillState::Waiting;
+        });
 }
 
 // -----------------------------------------------------------------------------
 void toggleEmergency(App& p_app)
 {
-    if (!p_app.simulation)
+    bool const engaged = emergencyEngaged(p_app);
+    for (robotik::SkillId const stop : stopSkills(p_app))
     {
-        return;
-    }
-    robotik::SkillScheduler& skills = p_app.simulation->mission().skills();
-    robotik::SkillId const stop = skills.find(STOP);
-    if (stop == robotik::NO_SKILL)
-    {
-        return;
-    }
-    if (emergencyEngaged(p_app))
-    {
-        skills.cancelAll(stop);
-    }
-    else
-    {
-        skills.request(stop);
+        robotik::SkillScheduler& skills = p_app.simulation->mission().skills();
+        if (engaged)
+        {
+            skills.cancelAll(stop);
+        }
+        else
+        {
+            skills.request(stop);
+        }
     }
 }
 

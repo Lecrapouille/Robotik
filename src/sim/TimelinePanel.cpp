@@ -152,24 +152,6 @@ static void toggleFolded(TimelineView& p_view, std::string const& p_robot)
 }
 
 // -----------------------------------------------------------------------------
-//! Does skill @p_skill reserve resource @p_resource, and how.
-static robotik::ResourceRequirement const*
-needOf(robotik::SkillScheduler const& p_skills,
-       robotik::SkillId p_skill,
-       robotik::ResourceId p_resource)
-{
-    for (robotik::ResourceRequirement const& need :
-         p_skills.description(p_skill).resources)
-    {
-        if (need.id == p_resource)
-        {
-            return &need;
-        }
-    }
-    return nullptr;
-}
-
-// -----------------------------------------------------------------------------
 //! Short text written inside a phase.
 static std::string phaseText(robotik::SkillScheduler const& p_skills,
                              robotik::ResourceManager const& p_resources,
@@ -879,6 +861,555 @@ void timelinePanel(App& p_app)
     ImGui::End();
 }
 
+// ****************************************************************************
+//! The rows of the Timeline during one frame: their geometry, and what is
+//! drawn on them. Each method draws one thing, or reads the mouse.
+// ****************************************************************************
+struct Rows
+{
+    //! Draws the backgrounds and the names, and answers the clicks on them.
+    void drawNames();
+    //! Makes the lanes catch the mouse: its clicks, drags and wheel act on the
+    //! time axis.
+    void takeMouse();
+    //! Vertical lines on the ticks of the ruler, @p p_step seconds apart.
+    void drawGrid(double p_step) const;
+    //! Tree failures: from the first sight to the present.
+    void drawTreeFailures() const;
+    //! Skill phases, also of the robots folded into their header.
+    void drawPhases();
+    //! Resources: held by the running phases of the skills needing them.
+    void drawHolders();
+    //! Faults over the resource rows, or as marks on their header.
+    void drawFaults() const;
+    //! The present, and the time under the mouse.
+    void drawCursors() const;
+    //! Mouse on the lanes: wheel zoom, drag and Shift+wheel move, a click
+    //! selects a phase, a double-click follows the present again.
+    void navigate();
+
+    App& app;
+    robotik::SimulatedMission const& mission;
+    robotik::SkillScheduler const& skills;
+    robotik::ResourceManager const& resources;
+    std::span<robotik::SkillRun const> trace;
+    TimelineView& view;
+    TimelineMemory& memory;
+    std::vector<Row> const& rows;
+    TimeAxis const& axis;
+    double now;     //!< The present (s).
+    double pointed; //!< Time under the mouse (s), negative: none.
+    float row_h;    //!< Height of a row.
+    float label_w;  //!< Width of the names.
+    float full_w;   //!< Width of the names and the lanes.
+    bool grouped;   //!< The skills stand under the header of their robot.
+
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    ImVec2 origin = ImGui::GetCursorScreenPos();
+    ImVec2 mouse = ImGui::GetIO().MousePos;
+    float height = static_cast<float>(rows.size()) * row_h;
+    ImU32 muted = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+    ImU32 text = ImGui::GetColorU32(ImGuiCol_Text);
+    ImU32 red = ImGui::GetColorU32(RED);
+
+    //! Last phase of each skill.
+    std::vector<std::size_t> last = lastPhases(trace, skills.size());
+    //! Where each row stands on the screen, negative: not shown.
+    std::vector<float> skill_y = std::vector<float>(skills.size(), -1.0F);
+    std::vector<float> resource_y =
+        std::vector<float>(resources.countResources(), -1.0F);
+    std::vector<std::pair<std::string, float>> folded_y = {};
+    float resources_y = -1.0F;
+
+    std::size_t hovered = NO_PHASE; //!< Phase under the mouse.
+    bool on_lanes = false;          //!< The mouse is on the lanes.
+    bool dragging = false;          //!< Its button was pressed there.
+    bool released = false;          //!< Its button was just released.
+
+private:
+
+    // -----------------------------------------------------------------------------
+    [[nodiscard]] float yOf(std::size_t p_row) const
+    {
+        return origin.y + static_cast<float>(p_row) * row_h;
+    }
+    // -----------------------------------------------------------------------------
+    //! @return Top of a text in the middle of the row at @p p_y.
+    [[nodiscard]] float textY(float p_y) const
+    {
+        return p_y + (row_h - ImGui::GetTextLineHeight()) * 0.5F;
+    }
+    // -----------------------------------------------------------------------------
+    [[nodiscard]] bool isVisible(double p_start, double p_end) const
+    {
+        return p_end >= axis.t0 && p_start <= axis.t1;
+    }
+    // -----------------------------------------------------------------------------
+    //! @return True when the mouse is on a block, or near a very short one.
+    [[nodiscard]] bool isHit(float p_x0, float p_x1, float p_y) const
+    {
+        return on_lanes && mouse.y >= p_y && mouse.y < p_y + row_h &&
+               mouse.x >= p_x0 - 2.0F &&
+               mouse.x <= std::max(p_x1, p_x0 + 3.0F) + 2.0F;
+    }
+    // -----------------------------------------------------------------------------
+    //! @return End of a phase of the trace.
+    [[nodiscard]] double endOf(std::size_t p_phase) const
+    {
+        robotik::SkillRun const& run = trace[p_phase];
+        return phaseEnd(skills, run, last[run.skill] == p_phase, now);
+    }
+    [[nodiscard]] bool isChosen(Row const& p_row) const;
+    [[nodiscard]] ImU32 colorOf(Row const& p_row) const;
+    //! @return Where the phases of a skill go: its row, or the header of its
+    //! folded robot; negative when neither is shown.
+    [[nodiscard]] float laneOf(robotik::SkillId p_skill) const;
+    void drawName(Row const& p_row, std::size_t p_index);
+    void click(Row const& p_row, bool p_on_arrow);
+    //! Remembers where a row stands.
+    void place(Row const& p_row, float p_y);
+    //! The window of time stops where it is, and may be moved.
+    void freeze();
+    void zoom(float p_wheel);
+};
+
+// -----------------------------------------------------------------------------
+bool Rows::isChosen(Row const& p_row) const
+{
+    switch (p_row.kind)
+    {
+        case RowKind::Skill:
+            return isSelected(app, SelectionKind::Skill, p_row.label);
+        case RowKind::Resource:
+            return isSelected(app, SelectionKind::Resource, p_row.label);
+        case RowKind::Robot:
+            return isSelected(app, SelectionKind::Robot, p_row.robot);
+        case RowKind::Resources:
+        case RowKind::TreeFailure:
+            return false;
+    }
+    return false;
+}
+
+// -----------------------------------------------------------------------------
+ImU32 Rows::colorOf(Row const& p_row) const
+{
+    if (p_row.kind == RowKind::Skill)
+    {
+        return ImGui::GetColorU32(::colorOf(
+            skills.state(static_cast<robotik::SkillId>(p_row.index))));
+    }
+    bool const failed =
+        p_row.kind == RowKind::TreeFailure ||
+        (p_row.kind == RowKind::Resource &&
+         !resources.isAvailable(static_cast<robotik::ResourceId>(p_row.index)));
+    return failed ? red : text;
+}
+
+// -----------------------------------------------------------------------------
+void Rows::click(Row const& p_row, bool p_on_arrow)
+{
+    switch (p_row.kind)
+    {
+        case RowKind::Robot:
+            // The arrow folds a robot; its name selects it.
+            if (p_on_arrow)
+            {
+                toggleFolded(view, p_row.robot);
+            }
+            else
+            {
+                selectItem(app, SelectionKind::Robot, p_row.robot);
+            }
+            break;
+        case RowKind::Resources:
+            view.resources_open = !view.resources_open;
+            break;
+        case RowKind::Resource:
+            selectItem(app, SelectionKind::Resource, p_row.label);
+            break;
+        case RowKind::Skill:
+            selectItem(app, SelectionKind::Skill, p_row.label);
+            memory.selected = last[p_row.index];
+            break;
+        case RowKind::TreeFailure:
+            break;
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Rows::place(Row const& p_row, float p_y)
+{
+    switch (p_row.kind)
+    {
+        case RowKind::Skill:
+            skill_y[p_row.index] = p_y;
+            break;
+        case RowKind::Resource:
+            resource_y[p_row.index] = p_y;
+            break;
+        case RowKind::Robot:
+            if (isFolded(view, p_row.robot))
+            {
+                folded_y.emplace_back(p_row.robot, p_y);
+            }
+            break;
+        case RowKind::Resources:
+            resources_y = p_y;
+            break;
+        case RowKind::TreeFailure:
+            break;
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Rows::drawName(Row const& p_row, std::size_t p_index)
+{
+    float const y = yOf(p_index);
+    ImVec2 const a(origin.x, y);
+    ImVec2 const b(origin.x + full_w, y + row_h);
+    bool const header =
+        p_row.kind == RowKind::Robot || p_row.kind == RowKind::Resources;
+    if (header || p_index % 2U == 1U)
+    {
+        draw->AddRectFilled(a,
+                            b,
+                            ImGui::GetColorU32(header
+                                                   ? ImGuiCol_TableHeaderBg
+                                                   : ImGuiCol_TableRowBgAlt));
+    }
+    if (isChosen(p_row))
+    {
+        draw->AddRectFilled(a, b, ImGui::GetColorU32(ImGuiCol_Header));
+    }
+    float indent = indentOf(p_row, grouped);
+    if (header)
+    {
+        bool const open = p_row.kind == RowKind::Robot
+                              ? !isFolded(view, p_row.robot)
+                              : view.resources_open;
+        ImGui::RenderArrow(draw,
+                           ImVec2(origin.x + indent, textY(y)),
+                           text,
+                           open ? ImGuiDir_Down : ImGuiDir_Right,
+                           0.7F);
+        indent += 14.0F;
+    }
+    draw->PushClipRect(a, ImVec2(axis.x - 4.0F, y + row_h), true);
+    draw->AddText(ImVec2(origin.x + indent, textY(y)),
+                  colorOf(p_row),
+                  p_row.label.c_str());
+    draw->PopClipRect();
+    ImGui::SetCursorScreenPos(a);
+    ImGui::PushID(static_cast<int>(p_index));
+    if (ImGui::InvisibleButton("name", ImVec2(label_w - 4.0F, row_h)))
+    {
+        click(p_row, mouse.x < a.x + indent);
+    }
+    if (p_row.kind == RowKind::Skill && ImGui::IsItemHovered())
+    {
+        ImGui::SetTooltip(
+            "%s · %s\n%s",
+            p_row.label.c_str(),
+            robotik::toString(
+                skills.state(static_cast<robotik::SkillId>(p_row.index))),
+            p_row.robot.empty() ? "" : ("robot: " + p_row.robot).c_str());
+    }
+    ImGui::PopID();
+}
+
+// -----------------------------------------------------------------------------
+void Rows::drawNames()
+{
+    for (std::size_t r = 0; r < rows.size(); ++r)
+    {
+        drawName(rows[r], r);
+        place(rows[r], yOf(r));
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Rows::takeMouse()
+{
+    ImGui::SetCursorScreenPos(ImVec2(axis.x, origin.y));
+    ImGui::InvisibleButton("lanes", ImVec2(axis.width, std::max(height, 1.0F)));
+    on_lanes = ImGui::IsItemHovered();
+    dragging = ImGui::IsItemActive();
+    released = ImGui::IsItemDeactivated();
+}
+
+// -----------------------------------------------------------------------------
+void Rows::drawGrid(double p_step) const
+{
+    ImU32 const grid = ImGui::GetColorU32(ImGuiCol_Separator, 0.30F);
+    for (double t = std::floor(axis.t0 / p_step) * p_step; t <= axis.t1;
+         t += p_step)
+    {
+        if (t >= -1e-9)
+        {
+            float const x = xOf(axis, t);
+            draw->AddLine(
+                ImVec2(x, origin.y), ImVec2(x, origin.y + height), grid);
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Rows::drawTreeFailures() const
+{
+    for (std::size_t r = 0; r < rows.size(); ++r)
+    {
+        if (rows[r].kind == RowKind::TreeFailure)
+        {
+            TreeFailure const& failure = memory.tree_failures[rows[r].index];
+            block(draw,
+                  xOf(axis, failure.time),
+                  xOf(axis, now),
+                  yOf(r),
+                  row_h,
+                  faded(RED, 0.5F),
+                  red,
+                  text,
+                  "failed");
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+float Rows::laneOf(robotik::SkillId p_skill) const
+{
+    if (skill_y[p_skill] >= 0.0F)
+    {
+        return skill_y[p_skill];
+    }
+    std::string const& robot = robotOf(mission, p_skill);
+    auto const at = std::ranges::find(
+        folded_y, robot, &std::pair<std::string, float>::first);
+    return at == folded_y.end() ? -1.0F : at->second;
+}
+
+// -----------------------------------------------------------------------------
+void Rows::drawPhases()
+{
+    for (std::size_t i = 0; i < trace.size(); ++i)
+    {
+        robotik::SkillRun const& run = trace[i];
+        double const end = endOf(i);
+        float const y =
+            isVisible(run.start.value(), end) ? laneOf(run.skill) : -1.0F;
+        if (y < 0.0F)
+        {
+            continue;
+        }
+        float const x0 = xOf(axis, run.start.value());
+        float const x1 = xOf(axis, end);
+        bool const selected = i == memory.selected;
+        ImU32 fill = 0;
+        ImU32 line = 0;
+        phaseColors(run.state, fill, line);
+        block(draw,
+              x0,
+              x1,
+              y,
+              row_h,
+              fill,
+              selected ? text : line,
+              inkOn(run.state),
+              phaseText(skills, resources, run));
+        if (selected)
+        {
+            draw->AddRect(
+                ImVec2(x0 - 1.0F, y + 2.0F),
+                ImVec2(std::max(x1, x0 + 3.0F) + 1.0F, y + row_h - 2.0F),
+                text,
+                3.0F,
+                0,
+                2.0F);
+        }
+        if (isHit(x0, x1, y))
+        {
+            hovered = i;
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Rows::drawHolders()
+{
+    for (std::size_t i = 0; i < trace.size(); ++i)
+    {
+        robotik::SkillRun const& run = trace[i];
+        double const start = run.start.value();
+        double const end = endOf(i);
+        if (run.state == robotik::SkillState::Waiting || end <= start ||
+            !isVisible(start, end))
+        {
+            continue;
+        }
+        for (robotik::ResourceRequirement const& need :
+             skills.description(run.skill).resources)
+        {
+            float const y = resource_y[need.id];
+            if (y < 0.0F)
+            {
+                continue;
+            }
+            ImVec4 const color =
+                need.access == robotik::Access::Shared ? BLUE : ORANGE;
+            float const x0 = xOf(axis, start);
+            float const x1 = xOf(axis, end);
+            block(draw,
+                  x0,
+                  x1,
+                  y,
+                  row_h,
+                  faded(color, 0.55F),
+                  ImGui::GetColorU32(color),
+                  IM_COL32(20, 22, 25, 255),
+                  skills.name(run.skill));
+            if (isHit(x0, x1, y))
+            {
+                hovered = i;
+            }
+        }
+    }
+    // Who holds what now, on the folded header of the resources.
+    if (resources_y >= 0.0F && !view.resources_open)
+    {
+        draw->AddText(ImVec2(axis.x + 6.0F, textY(resources_y)),
+                      muted,
+                      holdersLine(skills, resources).c_str());
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Rows::drawFaults() const
+{
+    for (FaultSpan const& span : memory.faults)
+    {
+        bool const thin = resource_y[span.resource] < 0.0F;
+        float const y = thin ? resources_y : resource_y[span.resource];
+        if (y < 0.0F || !isVisible(span.start, span.end))
+        {
+            continue;
+        }
+        float const x0 = xOf(axis, span.start);
+        float const x1 = std::max(xOf(axis, span.end), x0 + 3.0F);
+        if (thin)
+        {
+            draw->AddRectFilled(ImVec2(x0, y + row_h - 5.0F),
+                                ImVec2(x1, y + row_h - 2.0F),
+                                red);
+        }
+        else
+        {
+            block(draw, x0, x1, y, row_h, faded(RED, 0.7F), red, text, "fault");
+        }
+        if (on_lanes && mouse.y >= y && mouse.y < y + row_h && mouse.x >= x0 &&
+            mouse.x <= x1)
+        {
+            ImGui::SetTooltip("%s in fault from %.2f s%s",
+                              resources.getName(span.resource).c_str(),
+                              span.start,
+                              span.open ? " (still)" : "");
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Rows::drawCursors() const
+{
+    auto const line = [this](double p_time, ImU32 p_color, float p_thickness)
+    {
+        float const x = xOf(axis, p_time);
+        draw->AddLine(ImVec2(x, origin.y),
+                      ImVec2(x, origin.y + height),
+                      p_color,
+                      p_thickness);
+    };
+    line(now, text, 1.5F);
+    if (pointed >= 0.0)
+    {
+        line(pointed, muted, 1.0F);
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Rows::freeze()
+{
+    view.follow = false;
+    view.whole_run = false;
+    view.start_s = axis.t0;
+    view.window_s = axis.t1 - axis.t0;
+}
+
+// -----------------------------------------------------------------------------
+void Rows::zoom(float p_wheel)
+{
+    double const width = axis.t1 - axis.t0;
+    double const next =
+        std::clamp(width * std::pow(0.8, p_wheel), MIN_WINDOW_S, MAX_WINDOW_S);
+    if (!view.follow || view.whole_run)
+    {
+        // The time under the mouse stays under it.
+        double const t = timeAt(axis, mouse.x);
+        freeze();
+        view.start_s = t - (t - axis.t0) * next / width;
+    }
+    view.window_s = next;
+}
+
+// -----------------------------------------------------------------------------
+void Rows::navigate()
+{
+    ImGuiIO const& io = ImGui::GetIO();
+    auto const pan = [this](float p_pixels)
+    {
+        freeze();
+        view.start_s -= static_cast<double>(p_pixels) * (axis.t1 - axis.t0) /
+                        static_cast<double>(axis.width);
+    };
+    if (on_lanes && io.MouseWheel != 0.0F && !io.KeyShift)
+    {
+        zoom(io.MouseWheel);
+    }
+    float const wheel =
+        (io.MouseWheelH + (io.KeyShift ? io.MouseWheel : 0.0F)) * 60.0F;
+    if (on_lanes && wheel != 0.0F)
+    {
+        pan(wheel);
+    }
+    if (dragging && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 3.0F) &&
+        io.MouseDelta.x != 0.0F)
+    {
+        pan(io.MouseDelta.x);
+    }
+    if (!view.follow && !view.whole_run)
+    {
+        view.start_s =
+            std::clamp(view.start_s, -0.5 * view.window_s, std::max(now, 0.0));
+    }
+    if (released && io.MouseDragMaxDistanceSqr[ImGuiMouseButton_Left] < 9.0F)
+    {
+        memory.selected = hovered;
+        if (hovered != NO_PHASE)
+        {
+            selectItem(
+                app, SelectionKind::Skill, skills.name(trace[hovered].skill));
+        }
+    }
+    if (on_lanes && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+    {
+        view.follow = true;
+        view.whole_run = false;
+    }
+    // Wheel over the names scrolls the rows.
+    if (ImGui::IsWindowHovered() && !on_lanes && io.MouseWheel != 0.0F)
+    {
+        ImGui::SetScrollY(ImGui::GetScrollY() - io.MouseWheel * row_h * 3.0F);
+    }
+}
+
 // -----------------------------------------------------------------------------
 void timelineView(App& p_app)
 {
@@ -889,29 +1420,24 @@ void timelineView(App& p_app)
     }
     robotik::Simulation const& simulation = *p_app.simulation;
     robotik::SimulatedMission const& mission = simulation.mission();
-    robotik::SkillScheduler const& skills = mission.skills();
-    robotik::ResourceManager const& resources = mission.cell().getResources();
-    std::span<robotik::SkillRun const> const trace = skills.trace();
     TimelineView& view = p_app.ui.timeline;
     TimelineMemory& memory = p_app.ui.timeline_memory;
     double const now = simulation.time().value();
-    ImGuiIO const& io = ImGui::GetIO();
 
     toolbar(view, now);
     std::vector<Row> const rows = rowsOf(p_app);
 
     // Geometry shared by the ruler and the rows.
     float const row_h = ImGui::GetTextLineHeight() + 9.0F;
-    bool const robot_headers =
-        std::ranges::any_of(rows,
-                            [](Row const& p_row) noexcept
-                            { return p_row.kind == RowKind::Robot; });
+    bool const grouped = std::ranges::any_of(
+        rows,
+        [](Row const& p_row) noexcept { return p_row.kind == RowKind::Robot; });
     float label_w = 110.0F;
     for (Row const& row : rows)
     {
         label_w = std::max(label_w,
                            ImGui::CalcTextSize(row.label.c_str()).x +
-                               indentOf(row, robot_headers) + 30.0F);
+                               indentOf(row, grouped) + 30.0F);
     }
     float const full_w = ImGui::GetContentRegionAvail().x;
     label_w = std::min(label_w, std::max(110.0F, full_w * 0.35F));
@@ -922,17 +1448,16 @@ void timelineView(App& p_app)
                           20.0F);
 
     // The time under the mouse, from the previous frame's rows rectangle.
-    ImVec2 const mouse = io.MousePos;
-    double hover_t = -1.0;
-    ImGuiID const rows_id = ImGui::GetID("rows");
+    ImVec2 const mouse = ImGui::GetIO().MousePos;
+    double pointed = -1.0;
     if (ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
         mouse.y >= ImGui::GetCursorScreenPos().y && mouse.x >= axis.x &&
         mouse.x <= axis.x + axis.width)
     {
-        hover_t = std::max(timeAt(axis, mouse.x), 0.0);
+        pointed = std::max(timeAt(axis, mouse.x), 0.0);
     }
     double step = 1.0;
-    ruler(axis, now, hover_t, step);
+    ruler(axis, now, pointed, step);
     marks(p_app, axis, runEvents(p_app, false));
 
     // Rows, scrolled vertically; the line of details stays below them.
@@ -941,430 +1466,56 @@ void timelineView(App& p_app)
                        std::max(ImGui::GetContentRegionAvail().y - footer,
                                 row_h * 2.0F));
     std::size_t hovered = NO_PHASE;
-    if (ImGui::BeginChild(rows_id, child, ImGuiChildFlags_None,
+    if (ImGui::BeginChild("rows",
+                          child,
+                          ImGuiChildFlags_None,
                           ImGuiWindowFlags_NoScrollWithMouse))
     {
-        ImDrawList* draw = ImGui::GetWindowDrawList();
-        ImVec2 const origin = ImGui::GetCursorScreenPos();
-        float const height = static_cast<float>(rows.size()) * row_h;
-        ImU32 const muted = ImGui::GetColorU32(ImGuiCol_TextDisabled);
-        ImU32 const text = ImGui::GetColorU32(ImGuiCol_Text);
-        ImU32 const grid = ImGui::GetColorU32(ImGuiCol_Separator, 0.30F);
-        ImU32 const stripe = ImGui::GetColorU32(ImGuiCol_TableRowBgAlt);
-        ImU32 const header = ImGui::GetColorU32(ImGuiCol_TableHeaderBg);
-        ImU32 const red = ImGui::GetColorU32(RED);
-        Selection const& chosen = p_app.ui.selection;
-        robotik::SkillId const selected_skill =
-            chosen.kind == SelectionKind::Skill ? skills.find(chosen.name)
-                                                : robotik::NO_SKILL;
-
-        // Backgrounds, labels, and the clickable names.
-        std::vector<std::size_t> const last = lastPhases(trace, skills.size());
-        std::vector<float> skill_y(skills.size(), -1.0F);
-        std::vector<float> resource_y(resources.countResources(), -1.0F);
-        std::vector<std::pair<std::string, float>> folded_y;
-        float resources_y = -1.0F;
-        for (std::size_t r = 0; r < rows.size(); ++r)
-        {
-            Row const& row = rows[r];
-            float const y = origin.y + static_cast<float>(r) * row_h;
-            ImVec2 const a(origin.x, y);
-            ImVec2 const b(origin.x + full_w, y + row_h);
-            bool const is_header =
-                row.kind == RowKind::Robot || row.kind == RowKind::Resources;
-            if (is_header)
-            {
-                draw->AddRectFilled(a, b, header);
-            }
-            else if (r % 2U == 1U)
-            {
-                draw->AddRectFilled(a, b, stripe);
-            }
-            bool const chosen_row =
-                (row.kind == RowKind::Skill && row.index == selected_skill) ||
-                (row.kind == RowKind::Resource &&
-                 isSelected(p_app, SelectionKind::Resource, row.label)) ||
-                (row.kind == RowKind::Robot &&
-                 isSelected(p_app, SelectionKind::Robot, row.robot));
-            if (chosen_row)
-            {
-                draw->AddRectFilled(a, b, ImGui::GetColorU32(ImGuiCol_Header));
-            }
-            float indent = indentOf(row, robot_headers);
-            float const text_y =
-                y + (row_h - ImGui::GetTextLineHeight()) * 0.5F;
-            ImU32 color = text;
-            if (row.kind == RowKind::TreeFailure)
-            {
-                color = red;
-            }
-            else if (row.kind == RowKind::Skill)
-            {
-                color = ImGui::GetColorU32(::colorOf(
-                    skills.state(static_cast<robotik::SkillId>(row.index))));
-            }
-            else if (row.kind == RowKind::Resource &&
-                     !resources.isAvailable(
-                         static_cast<robotik::ResourceId>(row.index)))
-            {
-                color = red;
-            }
-            if (is_header)
-            {
-                bool const open = row.kind == RowKind::Robot
-                                      ? !isFolded(view, row.robot)
-                                      : view.resources_open;
-                ImGui::RenderArrow(draw,
-                                   ImVec2(origin.x + indent, text_y),
-                                   text,
-                                   open ? ImGuiDir_Down : ImGuiDir_Right,
-                                   0.7F);
-                indent += 14.0F;
-            }
-            draw->PushClipRect(a, ImVec2(axis.x - 4.0F, y + row_h), true);
-            draw->AddText(ImVec2(origin.x + indent, text_y), color,
-                          row.label.c_str());
-            draw->PopClipRect();
-            ImGui::SetCursorScreenPos(a);
-            ImGui::PushID(static_cast<int>(r));
-            if (ImGui::InvisibleButton("name", ImVec2(label_w - 4.0F, row_h)))
-            {
-                // The arrow folds a robot; its name selects it.
-                bool const on_arrow = io.MousePos.x < a.x + indent;
-                if (row.kind == RowKind::Robot && on_arrow)
-                {
-                    toggleFolded(view, row.robot);
-                }
-                else if (row.kind == RowKind::Robot)
-                {
-                    selectItem(p_app, SelectionKind::Robot, row.robot);
-                }
-                else if (row.kind == RowKind::Resources)
-                {
-                    view.resources_open = !view.resources_open;
-                }
-                else if (row.kind == RowKind::Resource)
-                {
-                    selectItem(p_app, SelectionKind::Resource, row.label);
-                }
-                else if (row.kind == RowKind::Skill)
-                {
-                    selectItem(p_app, SelectionKind::Skill, row.label);
-                    memory.selected = lastPhase(
-                        trace, static_cast<robotik::SkillId>(row.index));
-                }
-            }
-            if (row.kind == RowKind::Skill && ImGui::IsItemHovered())
-            {
-                ImGui::SetTooltip(
-                    "%s · %s\n%s",
-                    row.label.c_str(),
-                    robotik::toString(
-                        skills.state(static_cast<robotik::SkillId>(row.index))),
-                    row.robot.empty() ? "" : ("robot: " + row.robot).c_str());
-            }
-            ImGui::PopID();
-            switch (row.kind)
-            {
-                case RowKind::Skill:
-                    skill_y[row.index] = y;
-                    break;
-                case RowKind::Resource:
-                    resource_y[row.index] = y;
-                    break;
-                case RowKind::Robot:
-                    if (isFolded(view, row.robot))
-                    {
-                        folded_y.emplace_back(row.robot, y);
-                    }
-                    break;
-                case RowKind::Resources:
-                    resources_y = y;
-                    break;
-                case RowKind::TreeFailure:
-                    break;
-            }
-        }
-
-        // The lanes: clicks, drags and the wheel act on the time axis.
-        ImGui::SetCursorScreenPos(ImVec2(axis.x, origin.y));
-        ImGui::InvisibleButton("lanes",
-                               ImVec2(axis.width, std::max(height, 1.0F)));
-        bool const lanes_hovered = ImGui::IsItemHovered();
-        bool const lanes_active = ImGui::IsItemActive();
-        bool const released = ImGui::IsItemDeactivated();
-        bool const double_clicked =
-            lanes_hovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
-
-        draw->PushClipRect(ImVec2(axis.x, origin.y),
-                           ImVec2(axis.x + axis.width, origin.y + height),
-                           true);
-        // Grid on the ticks of the ruler.
-        for (double t = std::floor(axis.t0 / step) * step; t <= axis.t1;
-             t += step)
-        {
-            if (t >= -1e-9)
-            {
-                float const x = xOf(axis, t);
-                draw->AddLine(ImVec2(x, origin.y), ImVec2(x, origin.y + height),
-                              grid);
-            }
-        }
-        auto visible = [&](double p_start, double p_end)
-        { return p_end >= axis.t0 && p_start <= axis.t1; };
-        auto hit = [&](float p_x0, float p_x1, float p_y)
-        {
-            return lanes_hovered && mouse.y >= p_y && mouse.y < p_y + row_h &&
-                   mouse.x >= p_x0 - 2.0F &&
-                   mouse.x <= std::max(p_x1, p_x0 + 3.0F) + 2.0F;
-        };
-
-        // Tree failures: from the first sight to the present.
-        for (std::size_t r = 0; r < rows.size(); ++r)
-        {
-            if (rows[r].kind != RowKind::TreeFailure)
-            {
-                continue;
-            }
-            float const y = origin.y + static_cast<float>(r) * row_h;
-            TreeFailure const& failure = memory.tree_failures[rows[r].index];
-            block(draw, xOf(axis, failure.time), xOf(axis, now), y, row_h,
-                  faded(RED, 0.5F), red, text, "failed");
-        }
-
-        // Skill phases, and the robots folded into their header.
-        for (std::size_t i = 0; i < trace.size(); ++i)
-        {
-            robotik::SkillRun const& run = trace[i];
-            double const end = phaseEnd(skills, run, last[run.skill] == i, now);
-            if (!visible(run.start.value(), end))
-            {
-                continue;
-            }
-            float y = skill_y[run.skill];
-            if (y < 0.0F)
-            {
-                std::string const& robot = robotOf(mission, run.skill);
-                auto const at = std::ranges::find_if(
-                    folded_y,
-                    [&](auto const& p_pair) noexcept { return p_pair.first == robot; });
-                if (at == folded_y.end())
-                {
-                    continue;
-                }
-                y = at->second;
-            }
-            float const x0 = xOf(axis, run.start.value());
-            float const x1 = xOf(axis, end);
-            ImU32 fill = 0;
-            ImU32 line = 0;
-            phaseColors(run.state, fill, line);
-            if (i == memory.selected)
-            {
-                line = text;
-            }
-            block(draw, x0, x1, y, row_h, fill, line, inkOn(run.state),
-                  phaseText(skills, resources, run));
-            if (i == memory.selected)
-            {
-                draw->AddRect(ImVec2(x0 - 1.0F, y + 2.0F),
-                              ImVec2(std::max(x1, x0 + 3.0F) + 1.0F,
-                                     y + row_h - 2.0F),
-                              text, 3.0F, 0, 2.0F);
-            }
-            if (hit(x0, x1, y))
-            {
-                hovered = i;
-            }
-        }
-
-        // Resources: held by the running phases of the skills needing them.
-        for (robotik::ResourceId id = 0; id < resources.countResources(); ++id)
-        {
-            float const y = resource_y[id];
-            if (y < 0.0F)
-            {
-                continue;
-            }
-            for (std::size_t i = 0; i < trace.size(); ++i)
-            {
-                robotik::SkillRun const& run = trace[i];
-                double const end =
-                    phaseEnd(skills, run, last[run.skill] == i, now);
-                if (run.state == robotik::SkillState::Waiting ||
-                    end <= run.start.value() ||
-                    !visible(run.start.value(), end))
-                {
-                    continue;
-                }
-                robotik::ResourceRequirement const* need =
-                    needOf(skills, run.skill, id);
-                if (need == nullptr)
-                {
-                    continue;
-                }
-                ImVec4 const color =
-                    need->access == robotik::Access::Shared ? BLUE : ORANGE;
-                float const x0 = xOf(axis, run.start.value());
-                float const x1 = xOf(axis, end);
-                block(draw, x0, x1, y, row_h, faded(color, 0.55F),
-                      ImGui::GetColorU32(color),
-                      IM_COL32(20, 22, 25, 255), skills.name(run.skill));
-                if (hit(x0, x1, y))
-                {
-                    hovered = i;
-                }
-            }
-        }
-        // Faults over the resource rows, or as marks on their header.
-        for (FaultSpan const& span : memory.faults)
-        {
-            float y = resource_y[span.resource];
-            bool const thin = y < 0.0F;
-            if (thin)
-            {
-                y = resources_y;
-            }
-            if (y < 0.0F || !visible(span.start, span.end))
-            {
-                continue;
-            }
-            float const x0 = xOf(axis, span.start);
-            float const x1 = std::max(xOf(axis, span.end), x0 + 3.0F);
-            if (thin)
-            {
-                draw->AddRectFilled(ImVec2(x0, y + row_h - 5.0F),
-                                    ImVec2(x1, y + row_h - 2.0F), red);
-            }
-            else
-            {
-                block(draw, x0, x1, y, row_h, faded(RED, 0.7F),
-                      red, text, "fault");
-            }
-            if (lanes_hovered && mouse.y >= y && mouse.y < y + row_h &&
-                mouse.x >= x0 && mouse.x <= x1)
-            {
-                ImGui::SetTooltip("%s in fault from %.2f s%s",
-                                  resources.getName(span.resource).c_str(),
-                                  span.start,
-                                  span.open ? " (still)" : "");
-            }
-        }
-        // Who holds what now, on the folded header of the resources.
-        if (resources_y >= 0.0F && !view.resources_open)
-        {
-            std::string const line = holdersLine(skills, resources);
-            draw->AddText(
-                ImVec2(axis.x + 6.0F,
-                       resources_y +
-                           (row_h - ImGui::GetTextLineHeight()) * 0.5F),
-                muted,
-                line.c_str());
-        }
-
-        // The present, and the time under the mouse.
-        float const now_x = xOf(axis, now);
-        draw->AddLine(ImVec2(now_x, origin.y), ImVec2(now_x, origin.y + height),
-                      text, 1.5F);
-        if (hover_t >= 0.0)
-        {
-            float const x = xOf(axis, hover_t);
-            draw->AddLine(ImVec2(x, origin.y), ImVec2(x, origin.y + height),
-                          muted);
-        }
-        draw->PopClipRect();
-
+        Rows lanes{ .app = p_app,
+                    .mission = mission,
+                    .skills = mission.skills(),
+                    .resources = mission.cell().getResources(),
+                    .trace = mission.skills().trace(),
+                    .view = view,
+                    .memory = memory,
+                    .rows = rows,
+                    .axis = axis,
+                    .now = now,
+                    .pointed = pointed,
+                    .row_h = row_h,
+                    .label_w = label_w,
+                    .full_w = full_w,
+                    .grouped = grouped };
+        lanes.drawNames();
+        lanes.takeMouse();
+        lanes.draw->PushClipRect(
+            ImVec2(axis.x, lanes.origin.y),
+            ImVec2(axis.x + axis.width, lanes.origin.y + lanes.height),
+            true);
+        lanes.drawGrid(step);
+        lanes.drawTreeFailures();
+        lanes.drawPhases();
+        lanes.drawHolders();
+        lanes.drawFaults();
+        lanes.drawCursors();
+        lanes.draw->PopClipRect();
+        hovered = lanes.hovered;
         if (hovered != NO_PHASE)
         {
             ImGui::SetTooltip("%s", phaseSentence(simulation, hovered).c_str());
         }
-
-        // Mouse on the lanes: wheel zoom, drag and Shift+wheel move.
-        double const width_s = axis.t1 - axis.t0;
-        double const per_px = width_s / static_cast<double>(axis.width);
-        auto freeze = [&]
-        {
-            view.follow = false;
-            view.whole_run = false;
-            view.start_s = axis.t0;
-            view.window_s = width_s;
-        };
-        if (lanes_hovered && io.MouseWheel != 0.0F && !io.KeyShift)
-        {
-            double const t = timeAt(axis, mouse.x);
-            double const next =
-                std::clamp(width_s * std::pow(0.8, io.MouseWheel),
-                           MIN_WINDOW_S, MAX_WINDOW_S);
-            if (view.follow && !view.whole_run)
-            {
-                view.window_s = next;
-            }
-            else
-            {
-                freeze();
-                view.start_s = t - (t - axis.t0) * next / width_s;
-                view.window_s = next;
-            }
-        }
-        float const pan_px =
-            io.KeyShift ? io.MouseWheel * 60.0F + io.MouseWheelH * 60.0F
-                        : io.MouseWheelH * 60.0F;
-        if (lanes_hovered && pan_px != 0.0F)
-        {
-            freeze();
-            view.start_s -= static_cast<double>(pan_px) * per_px;
-        }
-        if (lanes_active &&
-            ImGui::IsMouseDragging(ImGuiMouseButton_Left, 3.0F) &&
-            io.MouseDelta.x != 0.0F)
-        {
-            freeze();
-            view.start_s -= static_cast<double>(io.MouseDelta.x) * per_px;
-        }
-        if (!view.follow && !view.whole_run)
-        {
-            view.start_s = std::clamp(view.start_s, -0.5 * view.window_s,
-                                      std::max(now, 0.0));
-        }
-        if (released &&
-            io.MouseDragMaxDistanceSqr[ImGuiMouseButton_Left] < 9.0F)
-        {
-            memory.selected = hovered;
-            if (hovered != NO_PHASE)
-            {
-                selectItem(p_app, SelectionKind::Skill,
-                           skills.name(trace[hovered].skill));
-            }
-        }
-        if (double_clicked)
-        {
-            view.follow = true;
-            view.whole_run = false;
-        }
-        // Wheel over the names scrolls the rows.
-        if (ImGui::IsWindowHovered() && !lanes_hovered && io.MouseWheel != 0.0F)
-        {
-            ImGui::SetScrollY(ImGui::GetScrollY() -
-                              io.MouseWheel * row_h * 3.0F);
-        }
-        ImGui::SetCursorScreenPos(origin);
-        ImGui::Dummy(ImVec2(full_w - ImGui::GetStyle().ScrollbarSize, height));
+        lanes.navigate();
+        ImGui::SetCursorScreenPos(lanes.origin);
+        ImGui::Dummy(
+            ImVec2(full_w - ImGui::GetStyle().ScrollbarSize, lanes.height));
     }
     ImGui::EndChild();
 
     // One line of details: the phase hovered or clicked, else the moment.
-    std::string line;
-    if (hovered != NO_PHASE)
-    {
-        line = phaseSentence(simulation, hovered);
-    }
-    else if (memory.selected != NO_PHASE)
-    {
-        line = phaseSentence(simulation, memory.selected);
-    }
-    else
-    {
-        line = momentSentence(simulation, hover_t >= 0.0 ? hover_t : now);
-    }
+    std::size_t const phase = hovered != NO_PHASE ? hovered : memory.selected;
+    std::string const line =
+        phase != NO_PHASE
+            ? phaseSentence(simulation, phase)
+            : momentSentence(simulation, pointed >= 0.0 ? pointed : now);
     ImGui::TextUnformatted(line.c_str());
 }
