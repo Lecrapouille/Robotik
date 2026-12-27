@@ -7,6 +7,8 @@
 
 #include "RobotIK/Autonomy/Dialog/Tools.hpp"
 
+#include "RobotIK/Common/Text.hpp"
+
 #include <cctype>
 #include <charconv>
 #include <stdexcept>
@@ -103,22 +105,6 @@ static std::string lower(std::string_view p_text)
     return out;
 }
 
-// -----------------------------------------------------------------------------
-//! @return The choices joined for a sentence: "a, b or c".
-static std::string joined(std::span<std::string const> p_choices)
-{
-    std::string out;
-    for (std::size_t i = 0U; i < p_choices.size(); ++i)
-    {
-        if (i > 0U)
-        {
-            out += (i + 1U == p_choices.size()) ? " or " : ", ";
-        }
-        out += p_choices[i];
-    }
-    return out;
-}
-
 namespace detail
 {
 
@@ -207,7 +193,7 @@ Result<std::string> parseEntity(std::string_view p_text,
         }
     }
     return failure("'" + std::string(text) + "' is not a " +
-                   std::string(p_type) + ": choose " + joined(found->second));
+                   std::string(p_type) + ": choose " + choiceOf(found->second));
 }
 
 // -----------------------------------------------------------------------------
@@ -223,7 +209,7 @@ Result<std::size_t> parseChoice(std::string_view p_text,
         }
     }
     return failure("'" + std::string(trim(p_text)) + "' is not one of " +
-                   joined(p_choices));
+                   choiceOf(p_choices));
 }
 
 // -----------------------------------------------------------------------------
@@ -305,12 +291,7 @@ entityCheckers(std::vector<ParamSpec>& p_params, std::string const& p_name)
             [kind = param.kind](std::string_view p_text,
                                 ObjectsByType const& p_objects) -> Result<void>
             {
-                Result<std::string> const id =
-                    detail::parseEntity(p_text, kind, p_objects);
-                if (!id)
-                {
-                    return failure(id.error());
-                }
+                ROBOTIK_TRY(detail::parseEntity(p_text, kind, p_objects));
                 return success();
             });
     }
@@ -387,13 +368,9 @@ void DialogTools::bindGoal(std::string p_name,
                 atom.args.push_back(variable);
                 continue;
             }
-            Result<std::string> id =
-                detail::parseEntity(*text, param.kind, p_objects);
-            if (!id)
-            {
-                return failure(id.error());
-            }
-            atom.args.push_back(id.take());
+            ROBOTIK_TRY_LET(id,
+                            detail::parseEntity(*text, param.kind, p_objects));
+            atom.args.push_back(std::move(id));
         }
         if (variables.empty())
         {
@@ -611,24 +588,16 @@ DialogTools::setValue(std::string_view p_tool,
             {
                 continue;
             }
-            Result<void> const valid = entry.checkers[i](p_value, p_objects);
-            if (!valid)
-            {
-                return failure("the value of '" + std::string(p_param) +
-                               "' of '" + std::string(p_tool) +
-                               "': " + valid.error());
-            }
+            ROBOTIK_TRY(within("the value of '" + std::string(p_param) +
+                                   "' of '" + std::string(p_tool) + "'",
+                               entry.checkers[i](p_value, p_objects)));
             param.*p_field = p_value;
             return success();
         }
-        std::string names;
-        for (ParamSpec const& param : entry.spec.params)
-        {
-            names += (names.empty() ? "" : ", ") + param.name;
-        }
         return failure("the tool '" + std::string(p_tool) +
                        "' has no argument '" + std::string(p_param) +
-                       "' (it has: " + names + ")");
+                       "' (it has: " +
+                       joined(entry.spec.params, ", ", &ParamSpec::name) + ")");
     }
     return failure("no tool named '" + std::string(p_tool) + "'");
 }

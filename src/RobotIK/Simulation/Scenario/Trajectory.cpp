@@ -7,6 +7,7 @@
 
 #include "RobotIK/Simulation/Scenario/Trajectory.hpp"
 
+#include "RobotIK/Common/Text.hpp"
 #include "RobotIK/Simulation/Assets/Config.hpp"
 
 #include <fstream>
@@ -22,20 +23,14 @@ namespace robotik
 using JointKinds = std::unordered_map<std::string, JointType>;
 
 // -----------------------------------------------------------------------------
-//! Reads a YAML sequence of numbers.
-static Result<std::vector<double>> numbers(ConfigNode const& p_node)
+//! Reads a number.
+static Result<double> number(ConfigNode const& p_node)
 {
-    std::vector<double> result;
-    for (ConfigNode const& item : p_node.items())
+    if (std::optional<double> const value = p_node.asNumber())
     {
-        std::optional<double> const value = item.asNumber();
-        if (!value)
-        {
-            return failure("'" + item.scalar() + "' is not a number");
-        }
-        result.push_back(*value);
+        return *value;
     }
-    return result;
+    return failure("'" + p_node.scalar() + "' is not a number");
 }
 
 // -----------------------------------------------------------------------------
@@ -53,12 +48,8 @@ static Result<JointKinds> jointKinds(CellDesc const& p_world)
         {
             continue;
         }
-        auto types = readJointTypes(entity.model);
-        if (!types)
-        {
-            return failure(entity.id + ": " + types.error());
-        }
-        for (auto const& [name, type] : types.value())
+        ROBOTIK_TRY_LET(types, within(entity.id, readJointTypes(entity.model)));
+        for (auto const& [name, type] : types)
         {
             auto const [found, added] = kinds.emplace(name, type);
             bool const slides = type == JointType::Prismatic;
@@ -108,32 +99,22 @@ static Result<JointPosture> posture(ConfigNode const& p_node,
     JointPosture result;
     for (auto const& [name, value] : p_node.entries())
     {
-        std::optional<double> const number = value.asNumber();
-        if (!number)
-        {
-            return failure(name + " is not a number");
-        }
-        ROBOTIK_TRY(setJoint(result, p_kinds, name, *number));
+        ROBOTIK_TRY_LET(position, within(name, number(value)));
+        ROBOTIK_TRY(setJoint(result, p_kinds, name, position));
     }
     return result;
 }
 
 // -----------------------------------------------------------------------------
-//! Reads an optional duration; @p_default when the key is missing.
-static Result<std::optional<Seconds>> duration(ConfigNode const& p_node,
-                                               std::optional<Seconds> p_default)
+//! Reads the time of a move.
+static Result<Seconds> duration(ConfigNode const& p_node)
 {
-    if (!p_node.has("duration"))
-    {
-        return p_default;
-    }
-    double value = 0.0;
-    ROBOTIK_TRY_ASSIGN(value, p_node.number("duration", 0.0));
+    double const value = p_node.asNumber().value_or(0.0);
     if (!(value > 0.0))
     {
         return failure("duration must be more than 0 s");
     }
-    return std::optional<Seconds>(Seconds(value));
+    return Seconds(value);
 }
 
 // -----------------------------------------------------------------------------
@@ -142,55 +123,48 @@ static Result<CartesianTrajectory> cartesian(ConfigNode const& p_node,
                                              JointKinds const& p_kinds,
                                              std::optional<Seconds> p_duration)
 {
+    using Path = CartesianTrajectory::Path;
     CartesianTrajectory trajectory;
-    trajectory.frame = p_node.text("frame");
-    trajectory.tool_frame = p_node.text("tool_frame");
-    std::string const path = p_node.text("path", "joint");
-    if (path == "linear")
-    {
-        trajectory.path = CartesianTrajectory::Path::Linear;
-    }
-    else if (path != "joint")
-    {
-        return failure("path must be joint or linear");
-    }
     Pose orientation;
-    ROBOTIK_TRY_ASSIGN(orientation, p_node.pose("orientation"));
+    ROBOTIK_TRY(p_node.get({ "frame", trajectory.frame }));
+    ROBOTIK_TRY(p_node.get({ "tool_frame", trajectory.tool_frame }));
+    ROBOTIK_TRY(p_node.get(
+        { "path",
+          trajectory.path,
+          { { "joint", Path::Joint }, { "linear", Path::Linear } } }));
+    ROBOTIK_TRY(p_node.get({ "orientation", orientation }));
     for (ConfigNode const& point : p_node.at("points").items())
     {
-        CartesianWaypoint waypoint;
-        waypoint.pose = Pose{ Vector3::ZERO, orientation.rotation };
+        CartesianWaypoint& waypoint = trajectory.waypoints.emplace_back();
         waypoint.duration = p_duration;
         if (point.isMap())
         {
-            ROBOTIK_TRY(point.checkKeys(
-                { "label", "position", "rpy", "quaternion", "duration", "seed" },
-                "point"));
-            waypoint.label = point.text("label");
-            Pose const read = waypoint.pose;
+            ROBOTIK_TRY(
+                point.read("point",
+                           { { "label", waypoint.label },
+                             "position",
+                             "rpy",
+                             "quaternion",
+                             { "duration", waypoint.duration, duration },
+                             { "seed",
+                               waypoint.seed,
+                               [&](ConfigNode const& p_seed)
+                               { return posture(p_seed, p_kinds); } } }));
             ROBOTIK_TRY_ASSIGN(waypoint.pose, point.asPose());
-            if (!point.has("rpy") && !point.has("quaternion"))
-            {
-                waypoint.pose.rotation = read.rotation;
-            }
-            ROBOTIK_TRY_ASSIGN(waypoint.duration, duration(point, p_duration));
-            if (point.has("seed"))
-            {
-                JointPosture seed;
-                ROBOTIK_TRY_ASSIGN(seed, posture(point.at("seed"), p_kinds));
-                waypoint.seed = std::move(seed);
-            }
-            trajectory.waypoints.push_back(std::move(waypoint));
-            continue;
         }
-        std::vector<double> xyz;
-        ROBOTIK_TRY_ASSIGN(xyz, numbers(point));
-        if (xyz.size() != 3U)
+        else
         {
-            return failure("a cartesian point is [x, y, z] or a map");
+            ROBOTIK_TRY_LET(xyz, readEach(point, number));
+            if (xyz.size() != 3U)
+            {
+                return failure("a cartesian point is [x, y, z] or a map");
+            }
+            waypoint.pose.position = Vector3(xyz[0], xyz[1], xyz[2]);
         }
-        waypoint.pose.position = Vector3(xyz[0], xyz[1], xyz[2]);
-        trajectory.waypoints.push_back(std::move(waypoint));
+        if (!point.has("rpy") && !point.has("quaternion"))
+        {
+            waypoint.pose.rotation = orientation.rotation;
+        }
     }
     return trajectory;
 }
@@ -205,38 +179,38 @@ static Result<JointTrajectory> joint(ConfigNode const& p_node,
     std::vector<std::string> const names = p_node.strings("joints");
     for (ConfigNode const& point : p_node.at("points").items())
     {
-        JointWaypoint waypoint;
+        JointWaypoint& waypoint = trajectory.waypoints.emplace_back();
         waypoint.duration = p_duration;
         if (point.isMap())
         {
-            ROBOTIK_TRY(point.checkKeys({ "label", "duration", "posture" },
-                                        "point"));
-            waypoint.label = point.text("label");
-            ROBOTIK_TRY_ASSIGN(waypoint.duration, duration(point, p_duration));
-            ROBOTIK_TRY_ASSIGN(waypoint.posture,
-                               posture(point.at("posture"), p_kinds));
+            ROBOTIK_TRY(
+                point.read("point",
+                           { { "label", waypoint.label },
+                             { "duration", waypoint.duration, duration },
+                             { "posture",
+                               waypoint.posture,
+                               [&](ConfigNode const& p_posture)
+                               { return posture(p_posture, p_kinds); } } }));
             if (isEmpty(waypoint.posture))
             {
                 return failure("a point gives the value of one joint or more");
             }
-            trajectory.waypoints.push_back(std::move(waypoint));
             continue;
         }
         if (names.empty())
         {
             return failure("a list point needs the names under 'joints:'");
         }
-        std::vector<double> values;
-        ROBOTIK_TRY_ASSIGN(values, numbers(point));
+        ROBOTIK_TRY_LET(values, readEach(point, number));
         if (values.size() != names.size())
         {
             return failure("every point gives one value per joint");
         }
         for (std::size_t i = 0; i < names.size(); ++i)
         {
-            ROBOTIK_TRY(setJoint(waypoint.posture, p_kinds, names[i], values[i]));
+            ROBOTIK_TRY(
+                setJoint(waypoint.posture, p_kinds, names[i], values[i]));
         }
-        trajectory.waypoints.push_back(std::move(waypoint));
     }
     return trajectory;
 }
@@ -246,32 +220,23 @@ static Result<JointTrajectory> joint(ConfigNode const& p_node,
 static Result<Trajectory> readTrajectory(std::filesystem::path const& p_file,
                                          CellDesc const& p_world)
 {
-    ConfigNode root;
-    ROBOTIK_TRY_ASSIGN(root, ConfigNode::load(p_file));
-    ROBOTIK_TRY(root.checkKeys({ "trajectory" }, "file"));
-    ConfigNode const& node = root.at("trajectory");
-    if (!node.isMap())
-    {
-        return failure("no 'trajectory:' section");
-    }
-    ROBOTIK_TRY(node.checkKeys({ "type",
-                                 "frame",
-                                 "tool_frame",
-                                 "path",
-                                 "orientation",
-                                 "duration",
-                                 "joints",
-                                 "points" },
-                               "trajectory"));
-    if (!node.at("points").isSequence() || node.at("points").items().empty())
+    ROBOTIK_TRY_LET(node, ConfigNode::loadSection(p_file, "trajectory"));
+    std::string type = "cartesian";
+    std::optional<Seconds> all;
+    ROBOTIK_TRY(node.read("trajectory",
+                          { { "type", type },
+                            "frame",
+                            "tool_frame",
+                            "path",
+                            "orientation",
+                            { "duration", all, duration },
+                            "joints",
+                            "points" }));
+    if (node.at("points").items().empty())
     {
         return failure("points must be a non-empty list");
     }
-    std::optional<Seconds> all;
-    ROBOTIK_TRY_ASSIGN(all, duration(node, std::nullopt));
-    JointKinds kinds;
-    ROBOTIK_TRY_ASSIGN(kinds, jointKinds(p_world));
-    std::string const type = node.text("type", "cartesian");
+    ROBOTIK_TRY_LET(kinds, jointKinds(p_world));
     if (type == "cartesian")
     {
         ROBOTIK_TRY_LET(path, cartesian(node, kinds, all));
@@ -291,31 +256,10 @@ Result<Trajectory> loadTrajectory(std::filesystem::path const& p_path,
 {
     std::filesystem::path const file =
         std::filesystem::absolute(p_path).lexically_normal();
-    Result<Trajectory> read = readTrajectory(file, p_world);
-    if (!read)
-    {
-        return failure(file.string() + ": " + read.error());
-    }
-    return read;
+    return within(file.string(), readTrajectory(file, p_world));
 }
 
 // --- Writing ----------------------------------------------------------------
-
-// -----------------------------------------------------------------------------
-//! A text between double quotes, for YAML.
-static std::string quoted(std::string const& p_text)
-{
-    std::string result = "\"";
-    for (char const c : p_text)
-    {
-        if (c == '"' || c == '\\')
-        {
-            result += '\\';
-        }
-        result += c;
-    }
-    return result + "\"";
-}
 
 // -----------------------------------------------------------------------------
 //! `{ joint1: 0.1, joint2: 0.2 }`, names in alphabetical order.
@@ -351,7 +295,7 @@ static std::string commonText(std::string const& p_label,
     text << std::setprecision(17);
     if (!p_label.empty())
     {
-        text << "label: " << quoted(p_label) << ", ";
+        text << "label: " << jsonText(p_label) << ", ";
     }
     if (p_duration)
     {
@@ -381,11 +325,11 @@ Result<void> saveTrajectory(std::filesystem::path const& p_path,
         text << "  type: cartesian\n";
         if (!cartesian.frame.empty())
         {
-            text << "  frame: " << quoted(cartesian.frame) << "\n";
+            text << "  frame: " << jsonText(cartesian.frame) << "\n";
         }
         if (!cartesian.tool_frame.empty())
         {
-            text << "  tool_frame: " << quoted(cartesian.tool_frame) << "\n";
+            text << "  tool_frame: " << jsonText(cartesian.tool_frame) << "\n";
         }
         text << "  path: "
              << (cartesian.path == CartesianTrajectory::Path::Linear ? "linear"

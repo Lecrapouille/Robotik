@@ -7,6 +7,8 @@
 
 #include "RobotIK/Simulation/Package/SimulatedMissionSpec.hpp"
 
+#include "RobotIK/Common/Text.hpp"
+
 #include <algorithm>
 #include <map>
 #include <optional>
@@ -103,12 +105,7 @@ static std::optional<std::string> afterLoop(StorySpec const& p_story,
     {
         return std::nullopt;
     }
-    std::string text;
-    for (std::string const& id : path)
-    {
-        text += (text.empty() ? "" : " -> ") + id;
-    }
-    return text;
+    return joined(path, " -> ");
 }
 
 // -----------------------------------------------------------------------------

@@ -6,7 +6,9 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
+
 #include "RobotIK/Common/SExpression.hpp"
+#include "RobotIK/Common/Text.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -15,173 +17,56 @@
 namespace robotik
 {
 
-// ****************************************************************************
-//! An S-expression: a lower-case atom or a list.
-// ****************************************************************************
-struct Sexpr
+// -----------------------------------------------------------------------------
+//! A part of a PDDL file, its words in lower case.
+using Node = SExpression;
+
+// -----------------------------------------------------------------------------
+static bool isList(Node const& p_node)
 {
-    std::string atom;
-    std::vector<Sexpr> list;
-    bool is_list = false;
-    //! Offset of its first character in the text.
-    std::size_t begin = 0U;
+    return p_node.kind == Node::Kind::List;
+}
 
-    // -----------------------------------------------------------------------------
-    [[nodiscard]] bool isAtom(std::string_view p_text) const
-    {
-        return !is_list && atom == p_text;
-    }
-
-    // -----------------------------------------------------------------------------
-    //! Head of a list: @c "and" for @c (and ...), empty otherwise.
-    [[nodiscard]] std::string_view head() const
-    {
-        return is_list && !list.empty() && !list[0].is_list
-                   ? std::string_view(list[0].atom)
-                   : std::string_view();
-    }
-};
-
-// ****************************************************************************
-//! Reads PDDL text into S-expressions; comments start with ';'.
-// ****************************************************************************
-class Reader
+// -----------------------------------------------------------------------------
+static bool isWord(Node const& p_node, std::string_view p_text)
 {
-public:
+    return p_node.kind == Node::Kind::Atom && p_node.text == p_text;
+}
 
-    // -----------------------------------------------------------------------------
-    explicit Reader(std::string_view p_text) : m_text(p_text) {}
-
-    // -----------------------------------------------------------------------------
-    Result<Sexpr> read()
-    {
-        skip();
-        if (m_at >= m_text.size())
-        {
-            return failure("PDDL: empty text");
-        }
-        Sexpr result;
-        ROBOTIK_TRY_ASSIGN(result, next());
-        skip();
-        if (m_at < m_text.size())
-        {
-            return failure("PDDL: text after the closing parenthesis, line " +
-                           std::to_string(line()));
-        }
-        return result;
-    }
-
-private:
-
-    // -----------------------------------------------------------------------------
-    void skip()
-    {
-        while (m_at < m_text.size())
-        {
-            char const c = m_text[m_at];
-            if (c == ';')
-            {
-                while (m_at < m_text.size() && m_text[m_at] != '\n')
-                {
-                    ++m_at;
-                }
-            }
-            else if (std::isspace(static_cast<unsigned char>(c)) != 0)
-            {
-                ++m_at;
-            }
-            else
-            {
-                return;
-            }
-        }
-    }
-
-    // -----------------------------------------------------------------------------
-    [[nodiscard]] std::size_t line() const
-    {
-        return 1U + static_cast<std::size_t>(
-                        std::count(m_text.begin(),
-                                   m_text.begin() + static_cast<long>(m_at),
-                                   '\n'));
-    }
-
-    // -----------------------------------------------------------------------------
-    Result<Sexpr> next()
-    {
-        skip();
-        if (m_at >= m_text.size())
-        {
-            return failure("PDDL: missing ')' at the end");
-        }
-        Sexpr result;
-        result.begin = m_at;
-        if (m_text[m_at] == '(')
-        {
-            result.is_list = true;
-            ++m_at;
-            for (;;)
-            {
-                skip();
-                if (m_at >= m_text.size())
-                {
-                    return failure("PDDL: missing ')' at the end");
-                }
-                if (m_text[m_at] == ')')
-                {
-                    ++m_at;
-                    return result;
-                }
-                Sexpr item;
-                ROBOTIK_TRY_ASSIGN(item, next());
-                result.list.push_back(std::move(item));
-            }
-        }
-        if (m_text[m_at] == ')')
-        {
-            return failure("PDDL: unexpected ')' line " + std::to_string(line()));
-        }
-        std::size_t const start = m_at;
-        while (m_at < m_text.size() && m_text[m_at] != '(' &&
-               m_text[m_at] != ')' && m_text[m_at] != ';' &&
-               std::isspace(static_cast<unsigned char>(m_text[m_at])) == 0)
-        {
-            ++m_at;
-        }
-        result.atom = lowerCase(m_text.substr(start, m_at - start));
-        return result;
-    }
-
-    std::string_view m_text;
-    std::size_t m_at = 0U;
-};
+// -----------------------------------------------------------------------------
+//! Head of a list: @c "and" for @c (and ...), empty otherwise.
+static std::string_view headOf(Node const& p_node)
+{
+    return p_node.items.empty() ? std::string_view()
+                                : std::string_view(p_node.items[0].text);
+}
 
 // ----------------------------------------------------------------------------
 //! Reads a typed list: @c "a b - t c - u d" gives a:t b:t c:u d:object.
 //! @c (either ...) types are read as @c object.
 // ----------------------------------------------------------------------------
-static std::vector<Parameter> typedList(std::vector<Sexpr> const& p_items,
+static std::vector<Parameter> typedList(std::vector<Node> const& p_items,
                                         std::size_t p_from)
 {
     std::vector<Parameter> result;
     std::size_t pending = result.size();
     for (std::size_t i = p_from; i < p_items.size(); ++i)
     {
-        Sexpr const& item = p_items[i];
-        if (item.isAtom("-") && i + 1U < p_items.size())
+        Node const& item = p_items[i];
+        if (isWord(item, "-") && i + 1U < p_items.size())
         {
-            Sexpr const& type = p_items[++i];
+            Node const& type = p_items[++i];
             std::string const name =
-                type.is_list ? std::string("object") : type.atom;
+                isList(type) ? std::string("object") : type.text;
             for (std::size_t k = pending; k < result.size(); ++k)
             {
                 result[k].type = name;
             }
             pending = result.size();
         }
-        else if (!item.is_list)
+        else if (!isList(item))
         {
-            std::string name = item.atom;
+            std::string name = item.text;
             if (!name.empty() && name.front() == '?')
             {
                 name.erase(0, 1);
@@ -195,13 +80,13 @@ static std::vector<Parameter> typedList(std::vector<Sexpr> const& p_items,
 // ----------------------------------------------------------------------------
 //! @c (p a ?x) as an atom.
 // ----------------------------------------------------------------------------
-static Atom atomOf(Sexpr const& p_node)
+static Atom atomOf(Node const& p_node)
 {
     Atom atom;
-    atom.predicate = std::string(p_node.head());
-    for (std::size_t i = 1U; i < p_node.list.size(); ++i)
+    atom.predicate = std::string(headOf(p_node));
+    for (std::size_t i = 1U; i < p_node.items.size(); ++i)
     {
-        atom.args.push_back(p_node.list[i].atom);
+        atom.args.push_back(p_node.items[i].text);
     }
     return atom;
 }
@@ -209,16 +94,16 @@ static Atom atomOf(Sexpr const& p_node)
 // -----------------------------------------------------------------------------
 //! True for @c (at start ...), @c (at end ...) and @c (over all ...) of a
 //! durative action; @c (at ?p ?l) is a predicate named at.
-static bool isTimed(Sexpr const& p_node)
+static bool isTimed(Node const& p_node)
 {
-    std::string_view const head = p_node.head();
-    if (!p_node.is_list || p_node.list.size() != 3U)
+    std::string_view const head = headOf(p_node);
+    if (!isList(p_node) || p_node.items.size() != 3U)
     {
         return false;
     }
-    return (head == "at" &&
-            (p_node.list[1].isAtom("start") || p_node.list[1].isAtom("end"))) ||
-           (head == "over" && p_node.list[1].isAtom("all"));
+    return (head == "at" && (isWord(p_node.items[1], "start") ||
+                             isWord(p_node.items[1], "end"))) ||
+           (head == "over" && isWord(p_node.items[1], "all"));
 }
 
 // ----------------------------------------------------------------------------
@@ -226,31 +111,31 @@ static bool isTimed(Sexpr const& p_node)
 //! quantified and numeric effects mark the action as partial. For a durative
 //! action, only @c at @c end effects are kept: they hold once it is done.
 // ----------------------------------------------------------------------------
-static void collectEffects(Sexpr const& p_node, ActionSchema& p_action)
+static void collectEffects(Node const& p_node, ActionSchema& p_action)
 {
-    std::string_view const head = p_node.head();
-    if (!p_node.is_list || p_node.list.empty())
+    std::string_view const head = headOf(p_node);
+    if (!isList(p_node) || p_node.items.empty())
     {
         return;
     }
     if (head == "and")
     {
-        for (std::size_t i = 1U; i < p_node.list.size(); ++i)
+        for (std::size_t i = 1U; i < p_node.items.size(); ++i)
         {
-            collectEffects(p_node.list[i], p_action);
+            collectEffects(p_node.items[i], p_action);
         }
     }
     else if (isTimed(p_node))
     {
-        if (p_node.list[1].isAtom("end"))
+        if (isWord(p_node.items[1], "end"))
         {
-            collectEffects(p_node.list[2], p_action);
+            collectEffects(p_node.items[2], p_action);
         }
     }
-    else if (head == "not" && p_node.list.size() == 2U &&
-             p_node.list[1].is_list)
+    else if (head == "not" && p_node.items.size() == 2U &&
+             isList(p_node.items[1]))
     {
-        p_action.effects.push_back({ atomOf(p_node.list[1]), false });
+        p_action.effects.push_back({ atomOf(p_node.items[1]), false });
     }
     else if (head == "forall" || head == "when" || head == "increase" ||
              head == "decrease" || head == "assign" || head == "scale-up" ||
@@ -277,24 +162,17 @@ static bool connective(std::string_view p_head)
         "-",      "*",        "/",          "increase",   "decrease",
         "assign", "scale-up", "scale-down", "preference",
     };
-    for (std::string_view const word : WORDS)
-    {
-        if (p_head == word)
-        {
-            return true;
-        }
-    }
-    return false;
+    return std::ranges::find(WORDS, p_head) != std::end(WORDS);
 }
 
 // -----------------------------------------------------------------------------
 //! True for an atom of a formula: a predicate and its arguments, the
 //! predicate @c at included.
-static bool atomic(Sexpr const& p_node)
+static bool atomic(Node const& p_node)
 {
-    return p_node.is_list && !p_node.list.empty() && !p_node.head().empty() &&
-           (!connective(p_node.head()) ||
-            (p_node.head() == "at" && !isTimed(p_node)));
+    return isList(p_node) && !p_node.items.empty() && !headOf(p_node).empty() &&
+           (!connective(headOf(p_node)) ||
+            (headOf(p_node) == "at" && !isTimed(p_node)));
 }
 
 // ----------------------------------------------------------------------------
@@ -302,35 +180,35 @@ static bool atomic(Sexpr const& p_node)
 //! of atoms and negated atoms (@c at @c start and @c over @c all for a
 //! durative action). Anything else marks them partial.
 // ----------------------------------------------------------------------------
-static void collectPreconditions(Sexpr const& p_node, ActionSchema& p_action)
+static void collectPreconditions(Node const& p_node, ActionSchema& p_action)
 {
-    std::string_view const head = p_node.head();
-    if (!p_node.is_list || p_node.list.empty())
+    std::string_view const head = headOf(p_node);
+    if (!isList(p_node) || p_node.items.empty())
     {
         return;
     }
     if (head == "and")
     {
-        for (std::size_t i = 1U; i < p_node.list.size(); ++i)
+        for (std::size_t i = 1U; i < p_node.items.size(); ++i)
         {
-            collectPreconditions(p_node.list[i], p_action);
+            collectPreconditions(p_node.items[i], p_action);
         }
     }
     else if (isTimed(p_node))
     {
-        if (p_node.list[1].isAtom("start") || p_node.list[1].isAtom("all"))
+        if (isWord(p_node.items[1], "start") || isWord(p_node.items[1], "all"))
         {
-            collectPreconditions(p_node.list[2], p_action);
+            collectPreconditions(p_node.items[2], p_action);
         }
         else
         {
             p_action.partial_preconditions = true;
         }
     }
-    else if (head == "not" && p_node.list.size() == 2U &&
-             atomic(p_node.list[1]))
+    else if (head == "not" && p_node.items.size() == 2U &&
+             atomic(p_node.items[1]))
     {
-        p_action.preconditions.push_back({ atomOf(p_node.list[1]), false });
+        p_action.preconditions.push_back({ atomOf(p_node.items[1]), false });
     }
     else if (atomic(p_node))
     {
@@ -356,21 +234,21 @@ enum class When
 //! @c (f ?a) inside a comparison or an assignment, sorted by the phase it
 //! applies to. The variable lists of @c forall / @c exists are skipped.
 // ----------------------------------------------------------------------------
-static void collectAtoms(Sexpr const& p_node,
+static void collectAtoms(Node const& p_node,
                          ActionSchema& p_action,
                          bool p_effect,
                          When p_when)
 {
-    if (!p_node.is_list || p_node.list.empty())
+    if (!isList(p_node) || p_node.items.empty())
     {
         return;
     }
-    std::string_view const head = p_node.head();
+    std::string_view const head = headOf(p_node);
     // (at ?r ?room) is an atom; (at start φ) and (over all φ) are not.
     bool const timed =
-        p_node.list.size() == 3U && !p_node.list[1].is_list &&
-        (p_node.list[1].isAtom("start") || p_node.list[1].isAtom("end") ||
-         p_node.list[1].isAtom("all"));
+        p_node.items.size() == 3U && !isList(p_node.items[1]) &&
+        (isWord(p_node.items[1], "start") || isWord(p_node.items[1], "end") ||
+         isWord(p_node.items[1], "all"));
     bool const word =
         (head == "at" || head == "over") ? timed : connective(head);
     if (head.empty())
@@ -402,34 +280,34 @@ static void collectAtoms(Sexpr const& p_node,
     }
     if (timed)
     {
-        When const when = p_node.list[1].isAtom("start") ? When::Start
-                          : p_node.list[1].isAtom("end") ? When::End
-                                                         : When::Always;
-        collectAtoms(p_node.list[2], p_action, p_effect, when);
+        When const when = isWord(p_node.items[1], "start") ? When::Start
+                          : isWord(p_node.items[1], "end") ? When::End
+                                                           : When::Always;
+        collectAtoms(p_node.items[2], p_action, p_effect, when);
         return;
     }
     std::size_t const first = head == "forall" || head == "exists" ? 2U : 1U;
-    for (std::size_t i = first; i < p_node.list.size(); ++i)
+    for (std::size_t i = first; i < p_node.items.size(); ++i)
     {
-        collectAtoms(p_node.list[i], p_action, p_effect, p_when);
+        collectAtoms(p_node.items[i], p_action, p_effect, p_when);
     }
 }
 
 // ----------------------------------------------------------------------------
 //! Reads the body of a @c :derived rule.
 // ----------------------------------------------------------------------------
-static Formula formulaOf(Sexpr const& p_node)
+static Formula formulaOf(Node const& p_node)
 {
     Formula formula;
-    std::string_view const head = p_node.head();
+    std::string_view const head = headOf(p_node);
     if (atomic(p_node))
     {
         formula.kind = Formula::Kind::Atom;
         formula.atom = atomOf(p_node);
         return formula;
     }
-    std::vector<Sexpr> const& list = p_node.list;
-    auto isName = [](Sexpr const& p_item) { return !p_item.is_list; };
+    std::vector<Node> const& list = p_node.items;
+    auto isName = [](Node const& p_item) { return !isList(p_item); };
     if (head == "=" && list.size() == 3U && std::ranges::all_of(list, isName))
     {
         formula.kind = Formula::Kind::Equal;
@@ -457,7 +335,7 @@ static Formula formulaOf(Sexpr const& p_node)
     {
         formula.kind =
             head == "exists" ? Formula::Kind::Exists : Formula::Kind::Forall;
-        formula.variables = typedList(list[1].list, 0U);
+        formula.variables = typedList(list[1].items, 0U);
         first = 2U;
     }
     else
@@ -474,13 +352,13 @@ static Formula formulaOf(Sexpr const& p_node)
 // ----------------------------------------------------------------------------
 //! Value following @p_key in a flat list (@c :parameters (...)).
 // ----------------------------------------------------------------------------
-static Sexpr const* keyed(Sexpr const& p_node, std::string_view p_key)
+static Node const* keyed(Node const& p_node, std::string_view p_key)
 {
-    for (std::size_t i = 0U; i + 1U < p_node.list.size(); ++i)
+    for (std::size_t i = 0U; i + 1U < p_node.items.size(); ++i)
     {
-        if (p_node.list[i].isAtom(p_key))
+        if (isWord(p_node.items[i], p_key))
         {
-            return &p_node.list[i + 1U];
+            return &p_node.items[i + 1U];
         }
     }
     return nullptr;
@@ -490,24 +368,16 @@ static Sexpr const* keyed(Sexpr const& p_node, std::string_view p_key)
 //! Drops leading and trailing whitespace.
 static std::string trim(std::string_view p_text)
 {
-    std::size_t first = 0U;
-    std::size_t last = p_text.size();
-    while (first < last &&
-           std::isspace(static_cast<unsigned char>(p_text[first])) != 0)
-    {
-        ++first;
-    }
-    while (last > first &&
-           std::isspace(static_cast<unsigned char>(p_text[last - 1U])) != 0)
-    {
-        --last;
-    }
-    return std::string(p_text.substr(first, last - first));
+    static constexpr std::string_view BLANKS = " \t\r\n";
+    std::size_t const first = p_text.find_first_not_of(BLANKS);
+    return first == std::string_view::npos
+               ? std::string()
+               : std::string(p_text.substr(
+                     first, p_text.find_last_not_of(BLANKS) - first + 1U));
 }
 
 // -----------------------------------------------------------------------------
-//! True when a PDDL name starts with a letter and stays a token.
-static bool validName(std::string_view p_name)
+bool isPddlName(std::string_view p_name)
 {
     if (p_name.empty() ||
         std::isalpha(static_cast<unsigned char>(p_name.front())) == 0)
@@ -581,7 +451,7 @@ static Result<Atom> atomOf(SExpression const& p_node,
     Atom atom;
     if (p_node.kind == SExpression::Kind::Atom)
     {
-        if (!validName(p_node.text))
+        if (!isPddlName(p_node.text))
         {
             return bad("bad name '" + p_node.text + "'");
         }
@@ -597,7 +467,7 @@ static Result<Atom> atomOf(SExpression const& p_node,
         bool const variable = p_variables && &word != &p_node.items.front() &&
                               word.text.starts_with('?');
         if (word.kind != SExpression::Kind::Atom ||
-            !validName(variable ? word.text.substr(1U) : word.text))
+            !isPddlName(variable ? word.text.substr(1U) : word.text))
         {
             return bad(word.kind == SExpression::Kind::List
                           ? "nested list"
@@ -627,12 +497,9 @@ static Result<Literal> readLiteral(std::string_view p_text, bool p_variables)
                        "': write a PDDL literal such as (in red_cube box), "
                        "not in(red_cube, box)");
     }
-    Result<SExpression> parsed = parseSExpression(p_text);
-    if (!parsed)
-    {
-        return failure("'" + std::string(p_text) + "': " + parsed.error());
-    }
-    SExpression const& node = parsed.value();
+    ROBOTIK_TRY_LET(
+        node,
+        within("'" + std::string(p_text) + "'", parseSExpression(p_text)));
     Literal literal;
     if (node.kind == SExpression::Kind::List && !node.items.empty() &&
         node.items.front().kind == SExpression::Kind::Atom &&
@@ -678,15 +545,11 @@ std::string toString(Literal const& p_literal)
 // ----------------------------------------------------------------------------
 std::string toString(Goal const& p_goal)
 {
-    std::string text = p_goal.pddl;
-    if (text.empty())
-    {
-        for (Literal const& literal : p_goal.literals)
-        {
-            text += (text.empty() ? "" : " and ") + toString(literal);
-        }
-    }
-    return text;
+    return p_goal.pddl.empty() ? joined(p_goal.literals,
+                                        " and ",
+                                        [](Literal const& p_literal)
+                                        { return toString(p_literal); })
+                               : p_goal.pddl;
 }
 
 // ----------------------------------------------------------------------------
@@ -735,103 +598,112 @@ static std::string lineComment(std::string_view p_text, std::size_t p_begin)
 }
 
 // ----------------------------------------------------------------------------
+//! The types of a typed list, in order.
+static std::vector<std::string> typesOf(Node const& p_node)
+{
+    std::vector<std::string> types;
+    for (Parameter const& parameter : typedList(p_node.items, 1U))
+    {
+        types.push_back(parameter.type);
+    }
+    return types;
+}
+
+// ----------------------------------------------------------------------------
+//! Reads @c (:derived (p ?x) (formula)).
+static void readRule(Node const& p_section, DomainSchema& p_schema)
+{
+    Node const& item = p_section.items[1];
+    std::string const name(headOf(item));
+    PredicateSchema& predicate = p_schema.predicates[name];
+    predicate.name = name;
+    predicate.derived = true;
+    if (predicate.types.empty())
+    {
+        predicate.types = typesOf(item);
+    }
+    if (p_section.items.size() == 3U)
+    {
+        predicate.rules.push_back(
+            { typedList(item.items, 1U), formulaOf(p_section.items[2]) });
+    }
+}
+
+// ----------------------------------------------------------------------------
+//! Reads @c (:action ...) or @c (:durative-action ...).
+static ActionSchema readAction(Node const& p_section)
+{
+    ActionSchema action;
+    action.name = p_section.items[1].text;
+    action.durative = headOf(p_section) == ":durative-action";
+    if (Node const* parameters = keyed(p_section, ":parameters"))
+    {
+        action.parameters = typedList(parameters->items, 0U);
+    }
+    if (Node const* effect = keyed(p_section, ":effect"))
+    {
+        collectEffects(*effect, action);
+        collectAtoms(*effect, action, true, When::Untimed);
+    }
+    for (std::string_view const key : { ":precondition", ":condition" })
+    {
+        if (Node const* condition = keyed(p_section, key))
+        {
+            collectAtoms(*condition, action, false, When::Untimed);
+            collectPreconditions(*condition, action);
+        }
+    }
+    return action;
+}
+
+// ----------------------------------------------------------------------------
 Result<DomainSchema> parseDomain(std::string_view p_text)
 {
-    Sexpr root;
-    ROBOTIK_TRY_ASSIGN(root, Reader(p_text).read());
+    ROBOTIK_TRY_LET(root,
+                    within("PDDL", parseSExpression(lowerCase(p_text), true)));
+    if (headOf(root) != "define" || root.items.size() < 2U ||
+        headOf(root.items[1]) != "domain" || root.items[1].items.size() != 2U)
     {
-        if (root.head() != "define" || root.list.size() < 2U ||
-            root.list[1].head() != "domain" || root.list[1].list.size() != 2U)
-        {
-            return failure("PDDL: a domain starts with (define (domain <name>)");
-        }
-        DomainSchema schema;
-        schema.name = root.list[1].list[1].atom;
-        for (std::size_t i = 2U; i < root.list.size(); ++i)
-        {
-            Sexpr const& section = root.list[i];
-            std::string_view const head = section.head();
-            if (head == ":types")
-            {
-                for (Parameter const& type : typedList(section.list, 1U))
-                {
-                    schema.types[type.name] = type.type;
-                }
-            }
-            else if (head == ":constants")
-            {
-                for (Parameter const& constant : typedList(section.list, 1U))
-                {
-                    schema.constants[constant.name] = constant.type;
-                }
-            }
-            else if (head == ":predicates")
-            {
-                for (std::size_t k = 1U; k < section.list.size(); ++k)
-                {
-                    Sexpr const& item = section.list[k];
-                    if (item.head().empty())
-                    {
-                        continue;
-                    }
-                    PredicateSchema predicate;
-                    predicate.name = std::string(item.head());
-                    predicate.comment = lineComment(p_text, item.begin);
-                    for (Parameter const& parameter : typedList(item.list, 1U))
-                    {
-                        predicate.types.push_back(parameter.type);
-                    }
-                    schema.predicates[predicate.name] = std::move(predicate);
-                }
-            }
-            else if (head == ":derived" && section.list.size() >= 2U)
-            {
-                Sexpr const& item = section.list[1];
-                PredicateSchema& predicate =
-                    schema.predicates[std::string(item.head())];
-                predicate.name = std::string(item.head());
-                predicate.derived = true;
-                if (predicate.types.empty())
-                {
-                    for (Parameter const& parameter : typedList(item.list, 1U))
-                    {
-                        predicate.types.push_back(parameter.type);
-                    }
-                }
-                if (section.list.size() == 3U)
-                {
-                    predicate.rules.push_back({ typedList(item.list, 1U),
-                                                formulaOf(section.list[2]) });
-                }
-            }
-            else if ((head == ":action" || head == ":durative-action") &&
-                     section.list.size() >= 2U)
-            {
-                ActionSchema action;
-                action.name = section.list[1].atom;
-                action.durative = head == ":durative-action";
-                if (Sexpr const* parameters = keyed(section, ":parameters"))
-                {
-                    action.parameters = typedList(parameters->list, 0U);
-                }
-                if (Sexpr const* effect = keyed(section, ":effect"))
-                {
-                    collectEffects(*effect, action);
-                    collectAtoms(*effect, action, true, When::Untimed);
-                }
-                for (std::string_view const key : { ":precondition", ":condition" })
-                {
-                    if (Sexpr const* condition = keyed(section, key))
-                    {
-                        collectAtoms(*condition, action, false, When::Untimed);
-                        collectPreconditions(*condition, action);
-                    }
-                }
-                schema.actions[action.name] = std::move(action);
-            }
-        }
-        return schema;
+        return failure("PDDL: a domain starts with (define (domain <name>)");
     }
+    DomainSchema schema;
+    schema.name = root.items[1].items[1].text;
+    for (Node const& section : root.items)
+    {
+        std::string_view const head = headOf(section);
+        if (head == ":types" || head == ":constants")
+        {
+            auto& names = head == ":types" ? schema.types : schema.constants;
+            for (Parameter const& item : typedList(section.items, 1U))
+            {
+                names[item.name] = item.type;
+            }
+        }
+        else if (head == ":predicates")
+        {
+            for (Node const& item : section.items)
+            {
+                if (std::string const name(headOf(item)); !name.empty())
+                {
+                    PredicateSchema& predicate = schema.predicates[name];
+                    predicate.name = name;
+                    predicate.comment = lineComment(p_text, item.begin);
+                    predicate.types = typesOf(item);
+                }
+            }
+        }
+        else if (head == ":derived" && section.items.size() >= 2U)
+        {
+            readRule(section, schema);
+        }
+        else if ((head == ":action" || head == ":durative-action") &&
+                 section.items.size() >= 2U)
+        {
+            ActionSchema action = readAction(section);
+            schema.actions[action.name] = std::move(action);
+        }
+    }
+    return schema;
 }
 
 } // namespace robotik

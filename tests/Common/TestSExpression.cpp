@@ -8,6 +8,7 @@
 #include "main.hpp"
 
 #include "RobotIK/Common/SExpression.hpp"
+#include "RobotIK/Common/Text.hpp"
 
 // -----------------------------------------------------------------------------
 TEST(SExpression, ReadsAtomsTextsAndLists)

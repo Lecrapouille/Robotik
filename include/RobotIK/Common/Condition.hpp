@@ -42,14 +42,19 @@
 
 #pragma once
 
-#include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Common/Metrics.hpp"
+#include "RobotIK/Common/Raise.hpp"
+#include "RobotIK/Common/Result.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace robotik
@@ -121,6 +126,90 @@ struct ConditionQuery
     //! at the first answer.
     std::function<Result<void>(std::vector<std::string> const&)> check = {};
 };
+
+//! The arguments of a query, as written.
+using QueryArgs = std::vector<std::string>;
+
+// ----------------------------------------------------------------------------
+//! Makes the usual query: a fixed number of arguments and a simple answer.
+//!
+//! @code
+//! queries.push_back(robotik::makeQuery(
+//!     "near", 2U, [&cell](robotik::QueryArgs const& p_args)
+//!     { return cell.requireQuery("distance", p_args).value() < 0.1; }));
+//! @endcode
+//! @param p_name Name used in conditions.
+//! @param p_count Number of arguments.
+//! @param p_answer Answers for these arguments: a number, yes or no (1 or 0),
+//!   or an optional one, empty when nobody knows.
+//! @return The query.
+// ----------------------------------------------------------------------------
+template <typename Answer>
+[[nodiscard]] ConditionQuery
+makeQuery(std::string p_name, std::size_t p_count, Answer p_answer)
+{
+    auto answer = [p_answer = std::move(p_answer)](
+                      QueryArgs const& p_args) -> std::optional<double>
+    {
+        auto const value = p_answer(p_args);
+        if constexpr (requires { value.has_value(); })
+        {
+            return value ? std::optional(static_cast<double>(*value))
+                         : std::nullopt;
+        }
+        else
+        {
+            return static_cast<double>(value);
+        }
+    };
+    return { std::move(p_name), p_count, p_count, std::move(answer) };
+}
+
+// ----------------------------------------------------------------------------
+//! @param p_queries The queries known.
+//! @param p_name Name of one of them.
+//! @return The query, or null.
+// ----------------------------------------------------------------------------
+[[nodiscard]] inline ConditionQuery const*
+findQuery(std::span<ConditionQuery const> p_queries, std::string_view p_name)
+{
+    auto const found =
+        std::ranges::find(p_queries, p_name, &ConditionQuery::name);
+    return found == p_queries.end() ? nullptr : &*found;
+}
+
+// ----------------------------------------------------------------------------
+//! Answers a query asked by its name, from C++.
+//! @param p_queries The queries known.
+//! @param p_name Name of one of them.
+//! @param p_args Its arguments.
+//! @return The answer, empty when nobody knows.
+//! @throws std::invalid_argument for an unknown query, or a wrong number of
+//!   arguments.
+// ----------------------------------------------------------------------------
+[[nodiscard]] inline std::optional<double>
+askQuery(std::span<ConditionQuery const> p_queries,
+         std::string_view p_name,
+         QueryArgs const& p_args)
+{
+    ConditionQuery const* const query = findQuery(p_queries, p_name);
+    if (query == nullptr)
+    {
+        raise<std::invalid_argument>("unknown query '" + std::string(p_name) +
+                                     "'");
+    }
+    if (p_args.size() < query->min_args || p_args.size() > query->max_args)
+    {
+        raise<std::invalid_argument>(
+            "(" + query->name + " ...) takes " +
+            std::to_string(query->min_args) +
+            (query->min_args == query->max_args
+                 ? ""
+                 : " to " + std::to_string(query->max_args)) +
+            " argument(s)");
+    }
+    return query->answer(p_args);
+}
 
 // ****************************************************************************
 //! What a condition may name: the metrics and the queries.

@@ -37,11 +37,9 @@ VisitorRegister::configure(robotik::ConfigNode const& p_node)
     {
         return robotik::failure("reception: expected an agenda map");
     }
-    ROBOTIK_TRY(
-        p_node.checkKeys({ "appointments", "late_after" }, "reception"));
-    robotik::Seconds late_after{ 0.0 };
-    ROBOTIK_TRY_ASSIGN(late_after,
-                       p_node.quantity("late_after", robotik::Seconds(900.0)));
+    robotik::Seconds late_after{ 900.0 };
+    ROBOTIK_TRY(p_node.read("reception",
+                            { "appointments", { "late_after", late_after } }));
     // ConfigNode represents an empty YAML sequence as a null node.
     auto const& appointments_node = p_node.at("appointments");
     if (!appointments_node.isNull() && !appointments_node.isSequence())
@@ -52,8 +50,8 @@ VisitorRegister::configure(robotik::ConfigNode const& p_node)
     std::set<std::string> ids;
     for (auto const& node : p_node.at("appointments").items())
     {
-        ROBOTIK_TRY(node.checkKeys({ "id", "visitor", "host", "time", "room" },
-                                   "reception appointment"));
+        ROBOTIK_TRY(node.read("reception appointment",
+                              { "id", "visitor", "host", "time", "room" }));
         Appointment appointment;
         ROBOTIK_TRY_ASSIGN(appointment.id, readText(node, "id"));
         ROBOTIK_TRY_ASSIGN(appointment.visitor, readText(node, "visitor"));

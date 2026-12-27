@@ -194,13 +194,11 @@ AssetResolver::prepareModel(std::filesystem::path const& p_urdf,
             {
                 continue;
             }
-            auto file = resolveFile(name, context);
-            if (!file)
-            {
-                return failure("URDF '" + p_urdf.string() + "': link '" +
-                               linkOf(found.node()) + "': " + file.error());
-            }
-            filename.set_value(file.value().string().c_str());
+            ROBOTIK_TRY_LET(file,
+                            within("URDF '" + p_urdf.string() + "': link '" +
+                                       linkOf(found.node()) + "'",
+                                   resolveFile(name, context)));
+            filename.set_value(file.string().c_str());
             changed = true;
         }
     }

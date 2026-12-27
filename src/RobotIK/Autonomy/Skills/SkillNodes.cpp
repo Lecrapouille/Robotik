@@ -273,12 +273,8 @@ Result<void> registerConditions(bt::NodeFactory& p_factory,
             replaceKeys(text,
                         [](std::string const&) -> std::optional<std::string>
                         { return std::string("_"); });
-        Result<Condition> const checked =
-            compileCondition(*sample, p_vocabulary);
-        if (!checked)
-        {
-            return failure("condition '" + text + "': " + checked.error());
-        }
+        ROBOTIK_TRY(within("condition '" + text + "'",
+                           compileCondition(*sample, p_vocabulary)));
         auto shared = std::make_shared<TextCondition::Shared const>(
             TextCondition::Shared{ text, p_vocabulary, p_metrics });
         p_factory.registerNode(text,

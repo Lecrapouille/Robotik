@@ -28,7 +28,7 @@
 //! - Expects: an override path (@c set) names a field that exists, or a new key
 //!   of a map.
 //! - Errors: nothing throws. A field of the wrong type (@c number on a
-//!   word) and an unknown key (@ref robotik::ConfigNode::checkKeys) give a
+//!   word) and an unknown key (@ref robotik::ConfigNode::read) give a
 //!   failed @c Result; the readers pass it on with @c ROBOTIK_TRY.
 // ****************************************************************************
 
@@ -38,13 +38,16 @@
 #include "RobotIK/Common/Result.hpp"
 
 #include <array>
+#include <concepts>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <initializer_list>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -58,10 +61,10 @@ namespace robotik
 //! All RobotIK YAML files use the same reading rules and error messages. A
 //! missing key gives an empty node; a typed read then returns its default
 //! value. A wrong value returns a failed @c Result instead of throwing an
-//! exception. Readers call @ref checkKeys to catch misspelled keys. An unknown
-//! key stops loading and the error suggests the nearest known spelling. @ref
-//! set changes values before use, as experiments do for their scenario
-//! variants.
+//! exception. A reader names the keys of a map once, with @ref read: each value
+//! goes to its variable, and a misspelled key stops loading with the nearest
+//! known spelling. @ref set changes values before use, as experiments do for
+//! their scenario variants.
 //!
 //! @code
 //! robotik::ConfigNode const node = robotik::ConfigNode::parse(
@@ -72,9 +75,13 @@ namespace robotik
 //! std::vector<std::string> tags = node.strings("tags");      // red, small
 //! robotik::Result<bool> fixed = node.flag("fixed", false);   // missing: false
 //!
-//! // In a reader that returns a Result:
-//! ROBOTIK_TRY(node.checkKeys({ "mass", "size", "tags", "fixed" }, "box"));
-//! ROBOTIK_TRY_ASSIGN(spec.mass, node.quantity("mass", spec.mass));
+//! // In a reader that returns a Result: a variable whose key is missing keeps
+//! // its value, so the default values stay in the structure.
+//! ROBOTIK_TRY(node.read("box",
+//!                       { { "mass", spec.mass },
+//!                         { "size", spec.size },
+//!                         { "tags", spec.tags },
+//!                         { "fixed", spec.fixed } }));
 //! @endcode
 // ****************************************************************************
 class ConfigNode
@@ -91,6 +98,11 @@ public:
         Sequence, //!< A list of nodes.
         Map,      //!< Keys and nodes, in file order.
     };
+
+    // ------------------------------------------------------------------------
+    //! A key of a map, and the variable that takes its value (see @ref read).
+    // ------------------------------------------------------------------------
+    class Key;
 
     //! Null node.
     ConfigNode() = default;
@@ -116,6 +128,17 @@ public:
     //! @return The root node; fails when the text cannot be parsed.
     // -------------------------------------------------------------------------
     [[nodiscard]] static Result<ConfigNode> parse(std::string const& p_text);
+
+    // -------------------------------------------------------------------------
+    //! Reads the only section of a file: @c world: of a x.world.yaml.
+    //! @param p_path File to read.
+    //! @param p_section Name of the section.
+    //! @return The map under that name; fails when the file cannot be parsed,
+    //!   has another section, or not this one.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static Result<ConfigNode>
+    loadSection(std::filesystem::path const& p_path,
+                std::string const& p_section);
 
     //! @return What the node holds.
     [[nodiscard]] Kind kind() const
@@ -173,29 +196,49 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Refuses a key that the reader does not know.
+    //! Reads the keys of this map into variables, and refuses any other key.
     //!
-    //! A missing key gives a default value, so a typo (@c phse for
-    //! @c phase) would change the meaning of a file without a word. Each
-    //! reader names the keys of its map; any other key stops the load.
+    //! A missing key keeps the value of its variable. A typo (@c phse for
+    //! @c phase) would then change the meaning of a file without a word: this
+    //! is why the reader names every key of the map, also those that it reads
+    //! by itself.
     //!
     //! @code
-    //! ROBOTIK_TRY(p_node.checkKeys(
-    //!     { "condition", "phase", "at", "within", "stop" }, "assertion"));
-    //! // phse: always  ->  "assertion: unknown key 'phse' (did you mean
-    //! //                    'phase'?)"
+    //! ROBOTIK_TRY(p_node.read("physics",
+    //!     { { "gravity", spec.gravity },               // any type below
+    //!       { "backend", spec.backend,                 // a word of a list
+    //!         { { "mujoco", Backend::Mujoco },
+    //!           { "external", Backend::External } } },
+    //!       "overrides" }));                           // read after this
+    //! // bakend: mujoco  ->  "physics: unknown key 'bakend' (did you mean
+    //! //                      'backend'?)"
+    //! // backend: bullet ->  "physics: backend must be mujoco or external,
+    //! //                      not 'bullet'"
     //! @endcode
+    //!
+    //! The types: @c double, @c bool, a whole number without sign, a text, a
+    //! list of texts, a map of texts, @c Vector3, @c Pose, a @c [min, max], a
+    //! quantity (@c Seconds, @c Length...) and a @c std::optional of them; a
+    //! function reads any other one: @c { "mount", spec.mount, readMount }.
     //!
     //! An empty node or single value is accepted here. The caller checks
     //! whether it has the required form.
-    //! @param p_keys Keys the reader knows.
-    //! @param p_where Name of the map, for the message (e.g. @c "planner").
-    //! @return Fails naming the key, the closest known key, and the known
-    //!   keys when none is close.
+    //! @param p_where Name of the map, for the messages (e.g. @c "planner").
+    //! @param p_keys Every key of the map.
+    //! @return Fails naming the unknown key, the closest known key (or all of
+    //!   them), or the first value that is not of its type. The message starts
+    //!   with @p p_where, once.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Result<void>
-    checkKeys(std::initializer_list<std::string_view> p_keys,
-              std::string_view p_where) const;
+    [[nodiscard]] Result<void> read(std::string_view p_where,
+                                    std::initializer_list<Key> p_keys) const;
+
+    // -------------------------------------------------------------------------
+    //! Reads one key, and says nothing about the other ones: for a map that
+    //! several readers share.
+    //! @param p_key The key and its variable.
+    //! @return Fails when the value is not of its type.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<void> get(Key const& p_key) const;
 
     // --- Sequences ----------------------------------------------------------
 
@@ -333,6 +376,16 @@ public:
 
 private:
 
+    //! Reads one key into a variable, which keeps its value when the key is
+    //! missing.
+    template <typename T>
+    [[nodiscard]] Result<void> store(std::string_view p_key, T& p_value) const;
+
+    //! Reads a map of texts.
+    [[nodiscard]] Result<void>
+    store(std::string_view p_key,
+          std::map<std::string, std::string, std::less<>>& p_values) const;
+
     //! Child of one @ref set path segment, created for a missing map key.
     [[nodiscard]] ConfigNode* child(std::string_view p_segment);
 
@@ -345,6 +398,180 @@ private:
     //! Entries of a map, in file order.
     std::vector<std::pair<std::string, ConfigNode>> m_entries;
 };
+
+// ****************************************************************************
+//! A key of a map, and the variable that takes its value. Written between
+//! braces in a call of @ref ConfigNode::read, never kept: it refers to the
+//! variable.
+// ****************************************************************************
+class ConfigNode::Key
+{
+    friend class ConfigNode; // reads it
+
+public:
+
+    //! A key that the caller reads by itself.
+    Key(char const* p_name) : m_name(p_name) {}
+
+    //! @param p_name The key.
+    //! @param p_value Takes the value; not changed when the key is missing.
+    template <typename T>
+    Key(std::string_view p_name, T& p_value)
+        : m_name(p_name),
+          m_read([&p_value](ConfigNode const& p_node, std::string_view p_key)
+                 { return p_node.store(p_key, p_value); })
+    {
+    }
+
+    //! @param p_name The key.
+    //! @param p_value Takes the value; not changed when the key is missing.
+    //! @param p_words The words the file may write, and what each one means.
+    template <typename T>
+    Key(std::string_view p_name,
+        T& p_value,
+        std::initializer_list<
+            std::pair<std::string_view, std::type_identity_t<T>>> p_words)
+        : m_name(p_name),
+          m_read(
+              [&p_value, words = std::vector(p_words)](
+                  ConfigNode const& p_node,
+                  std::string_view p_key) -> Result<void>
+              {
+                  std::vector<std::string_view> names;
+                  for (auto const& [word, meaning] : words)
+                  {
+                      if (word == p_node.at(p_key).scalar())
+                      {
+                          p_value = meaning;
+                          return success();
+                      }
+                      names.push_back(word);
+                  }
+                  return notOneOf(names, p_key, p_node.at(p_key).scalar());
+              })
+    {
+    }
+
+    //! @param p_name The key.
+    //! @param p_value Takes the value; not changed when the key is missing.
+    //! @param p_read Makes the value from the node of the key: a function
+    //!   that gives a @c Result.
+    template <typename T, std::invocable<ConfigNode const&> Read>
+    Key(std::string_view p_name, T& p_value, Read p_read)
+        : m_name(p_name),
+          m_read(
+              [&p_value, p_read = std::move(p_read)](
+                  ConfigNode const& p_node,
+                  std::string_view p_key) -> Result<void>
+              {
+                  ROBOTIK_TRY_ASSIGN(p_value,
+                                     within(p_key, p_read(p_node.at(p_key))));
+                  return success();
+              })
+    {
+    }
+
+private:
+
+    //! @return "backend must be mujoco or external, not 'bullet'".
+    [[nodiscard]] static Failure
+    notOneOf(std::vector<std::string_view> const& p_words,
+             std::string_view p_key,
+             std::string const& p_text);
+
+    std::string_view m_name;
+    //! Reads the key; empty when the caller does it.
+    std::function<Result<void>(ConfigNode const&, std::string_view)> m_read;
+};
+
+// -----------------------------------------------------------------------------
+template <typename T>
+Result<void> ConfigNode::store(std::string_view p_key, T& p_value) const
+{
+    if constexpr (std::is_same_v<T, bool>)
+    {
+        ROBOTIK_TRY_ASSIGN(p_value, flag(p_key, p_value));
+    }
+    else if constexpr (std::is_same_v<T, double>)
+    {
+        ROBOTIK_TRY_ASSIGN(p_value, number(p_key, p_value));
+    }
+    else if constexpr (std::unsigned_integral<T>)
+    {
+        ROBOTIK_TRY_ASSIGN(p_value, count(p_key, 0U));
+    }
+    else if constexpr (std::is_same_v<T, std::string>)
+    {
+        p_value = text(p_key, p_value);
+    }
+    else if constexpr (std::is_same_v<T, std::vector<std::string>>)
+    {
+        for (ConfigNode const& item : at(p_key).items())
+        {
+            if (!item.isScalar())
+            {
+                return failure("'" + std::string(p_key) +
+                               "' must be a list of texts");
+            }
+        }
+        p_value = strings(p_key);
+    }
+    else if constexpr (std::is_same_v<T, Vector3>)
+    {
+        ROBOTIK_TRY_ASSIGN(p_value, vector3(p_key, p_value));
+    }
+    else if constexpr (std::is_same_v<T, Pose>)
+    {
+        ROBOTIK_TRY_ASSIGN(p_value, pose(p_key));
+    }
+    else if constexpr (std::is_same_v<T, std::array<double, 2>>)
+    {
+        ROBOTIK_TRY_ASSIGN(p_value, range(p_key));
+    }
+    else if constexpr (requires { p_value.emplace(); })
+    {
+        ROBOTIK_TRY(store(p_key, p_value.emplace()));
+    }
+    else
+    {
+        ROBOTIK_TRY_ASSIGN(p_value, quantity(p_key, p_value));
+    }
+    return success();
+}
+
+// ----------------------------------------------------------------------------
+//! Reads each item of a list.
+//! @code
+//! ROBOTIK_TRY_ASSIGN(factory.buffers, readEach(node.at("buffers"), readBuffer));
+//! @endcode
+//! @param p_node A list; any other node gives nothing.
+//! @param p_read Reads one item into a @c Result.
+//! @return What @p p_read gave, in order; stops at its first failure.
+// ----------------------------------------------------------------------------
+template <typename Read>
+[[nodiscard]] auto readEach(ConfigNode const& p_node, Read p_read)
+    -> Result<std::vector<std::decay_t<decltype(p_read(p_node).take())>>>
+{
+    std::vector<std::decay_t<decltype(p_read(p_node).take())>> values;
+    for (ConfigNode const& item : p_node.items())
+    {
+        ROBOTIK_TRY_LET(value, p_read(item));
+        values.push_back(std::move(value));
+    }
+    return values;
+}
+
+// ----------------------------------------------------------------------------
+//! The same for a @ref ConfigNode::Key: @c { "buffers", buffers, each(read) }.
+//! @param p_read Reads one item into a @c Result.
+//! @return A function that reads the list.
+// ----------------------------------------------------------------------------
+template <typename Read>
+[[nodiscard]] auto each(Read p_read)
+{
+    return [p_read = std::move(p_read)](ConfigNode const& p_node)
+    { return readEach(p_node, p_read); };
+}
 
 // ----------------------------------------------------------------------------
 //! Copy of a tree where each @c ${name} is replaced by a value.

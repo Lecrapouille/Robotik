@@ -325,15 +325,15 @@ CustomStoryAction SimulatedMission::moveObject()
         .keyword = "move_object",
         .check = [this, isProp](ConfigNode const& p_options) -> Result<void>
         {
-            ROBOTIK_TRY(p_options.checkKeys({ "object", "to" }, "move_object"));
-            std::string const object = p_options.text("object");
+            std::string object;
+            ROBOTIK_TRY(
+                p_options.read("move_object", { { "object", object }, "to" }));
             if (!isProp(object))
             {
                 return failure("move_object: '" + object +
                                "' is not an object of the world");
             }
-            std::variant<std::string, std::vector<double>> to;
-            ROBOTIK_TRY_ASSIGN(to, moveTarget(p_options.at("to")));
+            ROBOTIK_TRY_LET(to, moveTarget(p_options.at("to")));
             if (auto const* const entity = std::get_if<std::string>(&to);
                 entity != nullptr && !m_cell.entity(*entity))
             {
@@ -624,7 +624,7 @@ void SimulatedMission::hear()
             continue;
         }
         if (m_story->isActor(sentence.speaker) &&
-            m_story->requireSpeaking(sentence.speaker))
+            m_story->requireActor(sentence.speaker).speaking)
         {
             break;
         }
@@ -781,7 +781,7 @@ void SimulatedMission::perceiveTruth()
             continue;
         }
         // A hidden actor has left the scene: nobody can see it.
-        if (actor && (!m_story || !m_story->requireShown(entity.id)))
+        if (actor && (!m_story || !m_story->requireActor(entity.id).shown))
         {
             continue;
         }
@@ -845,103 +845,77 @@ Pose SimulatedMission::trueBeliefFrame() const
                : Pose{ Vector3::ZERO, Quaternion{} };
 }
 // -----------------------------------------------------------------------------
-//! Answers a query, after checking the number of its arguments.
-static std::optional<double> ask(ConditionQuery const& p_query,
-                                 std::vector<std::string> const& p_args)
-{
-    if (p_args.size() < p_query.min_args || p_args.size() > p_query.max_args)
-    {
-        throw std::invalid_argument(
-            "(" + p_query.name + " ...) takes " +
-            std::to_string(p_query.min_args) +
-            (p_query.min_args == p_query.max_args
-                 ? ""
-                 : " to " + std::to_string(p_query.max_args)) +
-            " argument(s)");
-    }
-    return p_query.answer(p_args);
-}
-
-// -----------------------------------------------------------------------------
 std::optional<double>
 SimulatedMission::requireQuery(std::string_view p_name,
                                std::vector<std::string> const& p_args) const
 {
-    for (ConditionQuery const& query : getQueries())
+    for (std::vector<ConditionQuery> const* queries :
+         { &getQueries(), &m_simulation_queries })
     {
-        if (query.name == p_name)
+        if (findQuery(*queries, p_name) != nullptr)
         {
-            return ask(query, p_args);
-        }
-    }
-    for (ConditionQuery const& query : m_simulation_queries)
-    {
-        if (query.name == p_name)
-        {
-            return ask(query, p_args);
+            return askQuery(*queries, p_name, p_args);
         }
     }
     return m_cell.requireQuery(p_name, p_args);
 }
 
 // -----------------------------------------------------------------------------
+//! True while a gripper carries the entity @p p_id.
+static bool isHeld(RoboticCell const& p_cell, std::string_view p_id)
+{
+    compages::world::Entity const entity =
+        const_cast<RoboticCell&>(p_cell).entity(p_id);
+    for (RobotRuntime const* robot : p_cell.runtimes())
+    {
+        ActuatorSet const& actuators = robot->robot().getActuators();
+        for (std::size_t i = 0; i < actuators.countDevices(); ++i)
+        {
+            auto const* cup = dynamic_cast<VacuumGripper const*>(&actuators[i]);
+            if (cup != nullptr && entity && p_cell.held(*cup) == entity.id())
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// -----------------------------------------------------------------------------
 std::vector<ConditionQuery> SimulatedMission::simulationQueries() const
 {
-    using Arguments = std::vector<std::string>;
-    std::vector<ConditionQuery> queries;
     // Distance between where the robot believes an object is and where it
     // is. No answer when the object was never seen, its belief is older
     // than perception.max_age, or a gripper carries it (nobody tracks it).
-    queries.push_back(
-        { "belief_error",
-          1U,
-          1U,
-          [this](Arguments const& p_args) -> std::optional<double>
-          {
-              // Throws for an unknown entity, as every query.
-              Pose const truth = m_cell.requirePose(p_args[0]);
-              compages::world::Entity const entity =
-                  const_cast<RoboticCell&>(m_cell).entity(p_args[0]);
-              if (WorldPerson const* person =
-                      getBeliefs().findPerson(p_args[0]))
-              {
-                  if (m_cell.time() - person->seen >
-                      getSpec().perception.max_age)
-                  {
-                      return std::nullopt;
-                  }
-                  return norm(robotik::beliefFrame(*this) * person->position -
-                              truth.position);
-              }
-              WorldObject const* belief = getBeliefs().find(p_args[0]);
-              if (belief == nullptr || !observed(*belief) ||
-                  m_cell.time() - belief->seen > getSpec().perception.max_age)
-              {
-                  return std::nullopt;
-              }
-              for (RobotRuntime const* robot : m_cell.runtimes())
-              {
-                  ActuatorSet const& actuators = robot->robot().getActuators();
-                  for (std::size_t i = 0; i < actuators.countDevices(); ++i)
-                  {
-                      auto const* cup =
-                          dynamic_cast<VacuumGripper const*>(&actuators[i]);
-                      if (cup != nullptr && entity &&
-                          m_cell.held(*cup) == entity.id())
-                      {
-                          return std::nullopt;
-                      }
-                  }
-              }
-              return norm(robotik::beliefFrame(*this) * belief->position -
-                          truth.position);
-          } });
-    std::vector<ConditionQuery> const story_queries = storyQueries(
+    std::vector<ConditionQuery> queries = storyQueries(
         m_simulated.story,
         m_cell.getDesc(),
         [this]() noexcept { return static_cast<Story const*>(m_story.get()); },
         [this](std::string_view p_id) { return m_cell.requirePose(p_id); });
-    queries.insert(queries.end(), story_queries.begin(), story_queries.end());
+    queries.push_back(makeQuery(
+        "belief_error",
+        1U,
+        [this](QueryArgs const& p_args) -> std::optional<double>
+        {
+            // Throws for an unknown entity, as every query.
+            Vector3 const truth = m_cell.requirePose(p_args[0]).position;
+            WorldPerson const* person = getBeliefs().findPerson(p_args[0]);
+            WorldObject const* object = getBeliefs().find(p_args[0]);
+            if (person == nullptr && (object == nullptr || !observed(*object) ||
+                                      isHeld(m_cell, p_args[0])))
+            {
+                return std::nullopt;
+            }
+            Seconds const seen =
+                person != nullptr ? person->seen : object->seen;
+            if (m_cell.time() - seen > getSpec().perception.max_age)
+            {
+                return std::nullopt;
+            }
+            Vector3 const believed =
+                person != nullptr ? person->position : object->position;
+            return norm(robotik::beliefFrame(*this) * believed - truth);
+        }));
     return queries;
 }
 

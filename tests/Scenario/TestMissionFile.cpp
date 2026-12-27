@@ -225,7 +225,7 @@ TEST(MissionFile, MistakesAreLoadErrors)
         error("  mission: { steps: [ go ], " + planning + " }\n").find("steps"),
         std::string::npos);
     EXPECT_NE(error("  mission: { rest: at(station), " + planning + " }\n")
-                  .find("mission.rest"),
+                  .find("mission: rest"),
               std::string::npos);
     EXPECT_NE(error("  mission: { rest: (at station), planning: { domain: "
                     "scenarios/cafe.domain.pddl, goal: [ (at station) ] } }\n")

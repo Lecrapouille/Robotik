@@ -6,11 +6,13 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
+
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Planning/Backchaining.hpp"
 #include "RobotIK/Autonomy/Planning/PlanGraph.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningEngine.hpp"
 #include "RobotIK/Autonomy/Planning/TreeText.hpp"
+#include "RobotIK/Common/Text.hpp"
 
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
@@ -236,23 +238,22 @@ Result<void> PlanExecutor::check(Goal const& p_goal) const
             "planner.method pabt grows its tree from a goal list: "
             "goal_pddl is for the search only");
     }
-    std::string errors;
+    std::vector<std::string> errors;
     for (Literal const& literal : p_goal.literals)
     {
         if (Result<void> const fits = m_knowledge.check(literal); !fits)
         {
-            errors += (errors.empty() ? "" : "; ") + toString(literal) + ": " +
-                      fits.error();
+            errors.push_back(toString(literal) + ": " + fits.error());
         }
         else if (std::ranges::any_of(literal.atom.args,
                                      [](std::string const& p_arg)
                                      { return p_arg.starts_with('?'); }))
         {
-            errors += (errors.empty() ? "" : "; ") + toString(literal) +
-                      ": name the objects, not a variable";
+            errors.push_back(toString(literal) +
+                             ": name the objects, not a variable");
         }
     }
-    return errors.empty() ? success() : robotik::failure(errors);
+    return errors.empty() ? success() : robotik::failure(joined(errors, "; "));
 }
 
 // -----------------------------------------------------------------------------
@@ -608,14 +609,13 @@ std::string PlanExecutor::title(std::size_t p_step) const
 //! "1" for the end of step 1, "start of 1" for its start.
 static std::string toText(std::vector<PlanEvent> const& p_events)
 {
-    std::string text;
-    for (PlanEvent const& event : p_events)
-    {
-        text += (text.empty() ? "" : ", ") +
-                std::string(event.end ? "" : "start of ") +
-                std::to_string(event.step + 1U);
-    }
-    return text;
+    return joined(p_events,
+                  ", ",
+                  [](PlanEvent const& p_event)
+                  {
+                      return (p_event.end ? "" : "start of ") +
+                             std::to_string(p_event.step + 1U);
+                  });
 }
 
 // -----------------------------------------------------------------------------

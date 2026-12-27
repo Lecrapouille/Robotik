@@ -7,6 +7,7 @@
 
 #include "RobotIK/Simulation/Package/ExternalRuns.hpp"
 
+#include "RobotIK/Common/Text.hpp"
 #include "RobotIK/Simulation/Assets/Config.hpp"
 
 #include <cstdio>
@@ -18,35 +19,6 @@ namespace robotik
 {
 
 // ----------------------------------------------------------------------------
-//! A string as a JSON string, quotes included.
-static std::string quoted(std::string const& p_text)
-{
-    std::string out = "\"";
-    for (char const c : p_text)
-    {
-        if (c == '"' || c == '\\')
-        {
-            out += '\\';
-            out += c;
-        }
-        else if (static_cast<unsigned char>(c) < 0x20U)
-        {
-            char escaped[8];
-            std::snprintf(escaped,
-                          sizeof(escaped),
-                          "\\u%04x",
-                          static_cast<unsigned>(c));
-            out += escaped;
-        }
-        else
-        {
-            out += c;
-        }
-    }
-    return out + "\"";
-}
-
-// ----------------------------------------------------------------------------
 //! The values of inputs as a JSON object.
 static std::string
 inputsObject(std::map<std::string, std::string, std::less<>> const& p_inputs)
@@ -55,7 +27,7 @@ inputsObject(std::map<std::string, std::string, std::less<>> const& p_inputs)
     char const* comma = "";
     for (auto const& [name, value] : p_inputs)
     {
-        out += comma + quoted(name) + ": " + quoted(value);
+        out += comma + jsonText(name) + ": " + jsonText(value);
         comma = ", ";
     }
     return out + "}";
@@ -235,8 +207,8 @@ std::string ExternalRuns::list() const
         ExternalRun const& run = m_runs[i];
         out << (i == 0U ? "" : ", ") << "{\"index\": " << i
             << ", \"count\": " << m_runs.size()
-            << ", \"case\": " << quoted(run.case_id)
-            << ", \"scenario\": " << quoted(run.scenario) << ", \"seed\": ";
+            << ", \"case\": " << jsonText(run.case_id)
+            << ", \"scenario\": " << jsonText(run.scenario) << ", \"seed\": ";
         if (run.seed)
         {
             out << *run.seed;
@@ -284,13 +256,13 @@ std::string describeRun(Simulation const& p_simulation,
 {
     std::ostringstream out;
     out << "{\"index\": " << p_index << ", \"count\": " << p_count
-        << ", \"case\": " << quoted(p_case) << ", \"scenario\": "
-        << quoted(p_simulation.scenario().mission.id)
+        << ", \"case\": " << jsonText(p_case)
+        << ", \"scenario\": " << jsonText(p_simulation.scenario().mission.id)
         << ", \"seed\": " << p_simulation.seed().value << ", \"inputs\": {";
     char const* comma = "";
     for (auto const& [name, value] : p_simulation.scenario().mission.inputs)
     {
-        out << comma << quoted(name) << ": " << quoted(value.text);
+        out << comma << jsonText(name) << ": " << jsonText(value.text);
         comma = ", ";
     }
     out << "}}";

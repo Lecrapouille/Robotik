@@ -7,6 +7,8 @@
 
 #include "RobotIK/Autonomy/Dialog/Conversation.hpp"
 
+#include "RobotIK/Common/Text.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <stdexcept>
@@ -56,28 +58,12 @@ static constexpr char const* PHRASE_RULES =
 //! @return "a=1, b=2" for the prompt.
 static std::string listed(ToolArgs const& p_args)
 {
-    std::string out;
-    for (auto const& [name, value] : p_args)
-    {
-        out += (out.empty() ? "" : ", ") + name + "=" + value;
-    }
-    return out.empty() ? "none" : out;
-}
-
-// -----------------------------------------------------------------------------
-//! @return The words joined: "a, b or c".
-static std::string joined(std::vector<std::string> const& p_words)
-{
-    std::string out;
-    for (std::size_t i = 0U; i < p_words.size(); ++i)
-    {
-        if (i > 0U)
-        {
-            out += (i + 1U == p_words.size()) ? " or " : ", ";
-        }
-        out += p_words[i];
-    }
-    return out;
+    return p_args.empty()
+               ? "none"
+               : joined(p_args,
+                        ", ",
+                        [](auto const& p_arg)
+                        { return p_arg.first + "=" + p_arg.second; });
 }
 
 // -----------------------------------------------------------------------------
@@ -396,7 +382,7 @@ void Conversation::extract(Describer const& p_context,
     }
     if (!m_waived.empty())
     {
-        now += "\nThe person does not know: " + joined(m_waived) +
+        now += "\nThe person does not know: " + choiceOf(m_waived) +
                ". Leave them out; do not guess them.";
     }
     request.messages.push_back({ LanguageModel::Message::Role::System, now });
@@ -610,7 +596,7 @@ Conversation::Step Conversation::decide(std::string_view p_hint,
         param.question.empty() && p_hint.find('?') == std::string_view::npos)
     {
         question.pop_back();
-        question += ": " + joined(problem.choices) + "?";
+        question += ": " + choiceOf(problem.choices) + "?";
     }
     m_asked = problem.param;
     m_question = question;

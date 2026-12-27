@@ -643,9 +643,10 @@ void Cafe::addMoves(robotik::SimulatedMission& p_mission)
         { .keyword = "move_cup",
           .check = [this](ConfigNode const& p_options) -> Result<void>
           {
-              ROBOTIK_TRY(p_options.checkKeys({ "cup", "to" }, "move_cup"));
-              std::string const cup = p_options.text("cup");
-              std::string const to = p_options.text("to");
+              std::string cup;
+              std::string to;
+              ROBOTIK_TRY(
+                  p_options.read("move_cup", { { "cup", cup }, { "to", to } }));
               if (std::ranges::find(m_cups, cup) == m_cups.end())
               {
                   return failure("move_cup: '" + cup + "' is not a cup");

@@ -7,6 +7,8 @@
 
 #include "StoryReader.hpp"
 
+#include "RobotIK/Common/Text.hpp"
+
 #include <algorithm>
 #include <array>
 #include <map>
@@ -27,236 +29,147 @@ static Failure fail(std::string const& p_where, std::string const& p_what)
 // -----------------------------------------------------------------------------
 //! Read one value as a number, or return an error message.
 template <class Quantity = double>
-static Result<Quantity> numberOf(std::string const& p_where,
-                                 ConfigNode const& p_node)
+static Result<Quantity> numberOf(ConfigNode const& p_node)
 {
     std::optional<double> const value = p_node.asNumber();
-    if (!p_node.isScalar() || !value)
+    if (!value)
     {
-        return fail(p_where, "a number is expected");
+        return failure("a number is expected");
     }
     return Quantity(*value);
 }
 
 // -----------------------------------------------------------------------------
-//! Read one value as true or false, or return an error message.
-static Result<bool> booleanOf(std::string const& p_where,
-                              ConfigNode const& p_node)
-{
-    if (p_node.isScalar())
-    {
-        std::string const& text = p_node.scalar();
-        if (text == "true" || text == "yes" || text == "on" || text == "1")
-        {
-            return true;
-        }
-        if (text == "false" || text == "no" || text == "off" || text == "0")
-        {
-            return false;
-        }
-    }
-    return fail(p_where, "true or false is expected");
-}
-
-// -----------------------------------------------------------------------------
 //! A list of numbers [x, y] or [x, y, z].
-static Result<Vector3> pointOf(std::string const& p_where,
-                               ConfigNode const& p_node)
+static Result<Vector3> pointOf(ConfigNode const& p_node)
 {
-    std::vector<ConfigNode> const& items = p_node.items();
-    if (!p_node.isSequence() || items.size() < 2U || items.size() > 3U)
+    ROBOTIK_TRY_LET(xyz, readEach(p_node, numberOf<double>));
+    if (xyz.size() < 2U || xyz.size() > 3U)
     {
-        return fail(p_where, "a point is [x, y] or [x, y, z]");
+        return failure("a point is [x, y] or [x, y, z]");
     }
-    std::array<double, 3> xyz{ 0.0, 0.0, 0.0 };
-    for (std::size_t i = 0; i < items.size(); ++i)
-    {
-        ROBOTIK_TRY_ASSIGN(xyz[i], numberOf(p_where, items[i]));
-    }
-    return Vector3(xyz[0], xyz[1], xyz[2]);
+    return Vector3(xyz[0], xyz[1], xyz.size() == 3U ? xyz[2] : 0.0);
 }
 
 // -----------------------------------------------------------------------------
 //! A target: a name (place, entity, entity.frame) or a point.
-static Result<StoryTarget> targetOf(std::string const& p_where,
-                                    ConfigNode const& p_node)
+static Result<StoryTarget> targetOf(ConfigNode const& p_node)
 {
     StoryTarget target;
-    if (p_node.isScalar() && !p_node.scalar().empty())
-    {
-        target.reference = p_node.scalar();
-        return target;
-    }
+    target.reference = p_node.scalar();
     if (p_node.isSequence())
     {
-        ROBOTIK_TRY_ASSIGN(target.point, pointOf(p_where, p_node));
-        return target;
+        ROBOTIK_TRY_ASSIGN(target.point, pointOf(p_node));
     }
-    return fail(p_where,
-                "a target is a place, an entity, entity.frame or [x, y]");
+    else if (target.reference.empty())
+    {
+        return failure(
+            "a target is a place, an entity, entity.frame or [x, y]");
+    }
+    return target;
+}
+
+// -----------------------------------------------------------------------------
+//! The only target of an action.
+static Result<std::vector<StoryTarget>> oneTarget(ConfigNode const& p_node)
+{
+    ROBOTIK_TRY_LET(target, targetOf(p_node));
+    return std::vector<StoryTarget>{ std::move(target) };
 }
 
 // -----------------------------------------------------------------------------
 //! A time: a number, or [min, max] drawn at each run.
-static Result<void> durationOf(std::string const& p_where,
-                               ConfigNode const& p_node,
-                               StoryAction& p_action)
+static Result<void> readDuration(ConfigNode const& p_node,
+                                 StoryAction& p_action)
 {
     if (p_node.isSequence())
     {
-        std::vector<ConfigNode> const& items = p_node.items();
-        if (items.size() != 2U)
+        ROBOTIK_TRY_LET(times, readEach(p_node, numberOf<Seconds>));
+        if (times.size() != 2U || times[1] < times[0])
         {
-            return fail(p_where, "a time is a number or [min, max]");
+            return failure("a time is a number or [min, max]");
         }
-        ROBOTIK_TRY_ASSIGN(p_action.duration,
-                           numberOf<Seconds>(p_where, items[0]));
-        ROBOTIK_TRY_ASSIGN(p_action.duration_max,
-                           numberOf<Seconds>(p_where, items[1]));
-        if (p_action.duration_max < p_action.duration)
-        {
-            return fail(p_where, "[min, max] with max < min");
-        }
+        p_action.duration = times[0];
+        p_action.duration_max = times[1];
     }
     else
     {
-        ROBOTIK_TRY_ASSIGN(p_action.duration,
-                           numberOf<Seconds>(p_where, p_node));
+        ROBOTIK_TRY_ASSIGN(p_action.duration, numberOf<Seconds>(p_node));
     }
-    if (p_action.duration < Seconds(0.0))
-    {
-        return fail(p_where, "a time is not negative");
-    }
-    return success();
+    return p_action.duration < Seconds(0.0) ? failure("a time is not negative")
+                                            : success();
 }
 
 // -----------------------------------------------------------------------------
-//! The optional speed and gait of a move.
-static Result<void> paceOf(std::string const& p_where,
-                           ConfigNode const& p_node,
-                           StoryAction& p_action)
+//! The speed of a move.
+static Result<LinearVelocity> speedOf(ConfigNode const& p_node)
 {
-    if (p_node.has("speed"))
+    double const speed = p_node.asNumber().value_or(0.0);
+    if (!(speed > 0.0))
     {
-        double speed = 0.0;
-        ROBOTIK_TRY_ASSIGN(speed,
-                           numberOf(p_where + ", speed", p_node.at("speed")));
-        if (!(speed > 0.0))
-        {
-            return fail(p_where, "speed must be positive");
-        }
-        p_action.speed = LinearVelocity(speed);
+        return failure("a positive number is expected");
     }
-    std::string const gait =
-        p_node.text("gait", p_action.gait == Gait::Run ? "run" : "walk");
-    if (gait != "walk" && gait != "run")
-    {
-        return fail(p_where, "gait must be walk or run, not '" + gait + "'");
-    }
-    p_action.gait = gait == "run" ? Gait::Run : Gait::Walk;
-    ROBOTIK_TRY_ASSIGN(p_action.timeout,
-                       p_node.quantity("timeout", Seconds(0.0)));
-    return success();
+    return LinearVelocity(speed);
 }
+
+//! The words of @c gait:.
+static constexpr std::initializer_list<std::pair<std::string_view, Gait>>
+    GAITS = { { "walk", Gait::Walk }, { "run", Gait::Run } };
 
 // -----------------------------------------------------------------------------
 //! A name or a list of names (start, stop).
-static Result<std::vector<std::string>> namesOf(std::string const& p_where,
-                                                ConfigNode const& p_node)
+static Result<std::vector<std::string>> namesOf(ConfigNode const& p_node)
 {
     std::vector<std::string> names;
     if (p_node.isScalar())
     {
         names.push_back(p_node.scalar());
     }
-    else if (p_node.isSequence())
+    for (ConfigNode const& item : p_node.items())
     {
-        for (ConfigNode const& item : p_node.items())
-        {
-            if (!item.isScalar())
-            {
-                return fail(p_where, "a list of names is expected");
-            }
-            names.push_back(item.scalar());
-        }
+        names.push_back(item.scalar());
     }
-    if (names.empty())
+    if (names.empty() || std::ranges::find(names, "") != names.end())
     {
-        return fail(p_where, "a name or a list of names is expected");
+        return failure("a name or a list of names is expected");
     }
     return names;
 }
 
 // -----------------------------------------------------------------------------
-//! @c tells: of a @c say, a map slot -> text value; null: nothing told.
-static Result<std::map<std::string, std::string, std::less<>>>
-readTells(ConfigNode const& p_node, std::string const& p_where)
-{
-    std::map<std::string, std::string, std::less<>> tells;
-    if (p_node.isNull())
-    {
-        return tells;
-    }
-    if (!p_node.isMap())
-    {
-        return fail(p_where, "tells: a map slot: value is expected");
-    }
-    for (auto const& [slot, value] : p_node.entries())
-    {
-        if (!value.isScalar())
-        {
-            return fail(p_where,
-                        "tells: the value of '" + slot + "' must be a text");
-        }
-        tells.emplace(slot, value.scalar());
-    }
-    return tells;
-}
-
-// -----------------------------------------------------------------------------
 //! @c text: of a @c say: one text, or @c { one_of: [texts] } drawn at each
 //! run of the action.
-static Result<void> readText(ConfigNode const& p_node,
-                             std::string const& p_where,
-                             StoryAction& p_action)
+static Result<void> readText(ConfigNode const& p_node, StoryAction& p_action)
 {
-    if (p_node.isScalar())
+    p_action.text = p_node.scalar();
+    ROBOTIK_TRY(p_node.read("text", { { "one_of", p_action.texts } }));
+    if (p_node.isMap() &&
+        (p_action.texts.empty() ||
+         std::ranges::find(p_action.texts, "") != p_action.texts.end()))
     {
-        p_action.text = p_node.scalar();
-        return success();
-    }
-    if (p_node.isNull())
-    {
-        return success();
-    }
-    ROBOTIK_TRY(p_node.checkKeys({ "one_of" }, p_where + ", text"));
-    for (ConfigNode const& item : p_node.at("one_of").items())
-    {
-        if (!item.isScalar() || item.scalar().empty())
-        {
-            return fail(p_where, "text: one_of takes a list of texts");
-        }
-        p_action.texts.push_back(item.scalar());
-    }
-    if (p_action.texts.empty())
-    {
-        return fail(p_where, "text: one_of takes a list of texts");
+        return failure("text: one_of takes a list of texts");
     }
     return success();
 }
 
 // -----------------------------------------------------------------------------
-//! @c asks: of a @c say, a slot or a list of slots; null: nothing asked.
-static Result<std::vector<std::string>> readAsks(ConfigNode const& p_node,
-                                                 std::string const& p_where)
+//! @return A map with this value only.
+static ConfigNode named(std::string const& p_key, ConfigNode const& p_value)
 {
-    if (p_node.isNull())
-    {
-        return std::vector<std::string>{};
-    }
-    return namesOf(p_where + ", asks", p_node);
+    ConfigNode map;
+    map.put(p_key, p_value);
+    return map;
 }
 
+// -----------------------------------------------------------------------------
+//! @return @p p_node, or a map that gives it as @p p_key: most actions are
+//! written with their main value only, <tt>walk_to: desk</tt>.
+static ConfigNode asMap(ConfigNode const& p_node, std::string const& p_key)
+{
+    return p_node.isMap() ? p_node : named(p_key, p_node);
+}
+
+// ****************************************************************************
 //! The behaviors a story may call, and the calls being expanded.
 struct Library
 {
@@ -269,6 +182,10 @@ struct Library
     //! The actor of the event being read; empty for an event of the world.
     std::string actor;
 };
+
+//! The key of an entry of a map, for the messages.
+static constexpr auto FIRST = [](auto const& p_entry) -> std::string const&
+{ return p_entry.first; };
 
 // -----------------------------------------------------------------------------
 //! The value of @c ${knows.x} for the actor of the event being read;
@@ -296,14 +213,10 @@ static Result<std::optional<ConfigNode>> knowsOf(Library const& p_library,
     }
     if (!actor->second.has(key))
     {
-        std::string known;
-        for (auto const& [name, value] : actor->second.entries())
-        {
-            known += (known.empty() ? "" : ", ") + name;
-        }
         return failure("'${" + std::string(p_name) + "}': the actor '" +
                        p_library.actor + "' does not know '" + key +
-                       "' (it knows: " + known + ")");
+                       "' (it knows: " +
+                       joined(actor->second.entries(), ", ", FIRST) + ")");
     }
     return std::optional<ConfigNode>(actor->second.at(key));
 }
@@ -321,13 +234,14 @@ static Result<void> appendActions(std::string const& p_where,
                                   std::vector<StoryAction>& p_actions);
 
 // ****************************************************************************
-//! One action being read: what the file wrote, and the action it fills.
+//! One action being read: what the file wrote, and the action it fills. The
+//! errors do not name the action: @ref actionOf does.
 // ****************************************************************************
 struct ActionReader
 {
     std::string const& keyword; //!< "walk_to".
     ConfigNode const& value;    //!< What stands under the keyword.
-    std::string const& where;   //!< For the messages.
+    std::string const& where;   //!< For the messages of the actions inside.
     std::string const& event;   //!< Id of the event.
     std::size_t index;          //!< Place of the action in its list.
     Library& library;           //!< To expand the branches.
@@ -335,135 +249,74 @@ struct ActionReader
 };
 
 // -----------------------------------------------------------------------------
-//! Adds a target: @c desk, @c [x, y] or the key @c target: of a map.
-static Result<void> addTarget(ActionReader const& p_reader,
-                              ConfigNode const& p_node)
-{
-    StoryTarget target;
-    ROBOTIK_TRY_ASSIGN(target, targetOf(p_reader.where, p_node));
-    p_reader.action.targets.push_back(std::move(target));
-    return success();
-}
-
-// -----------------------------------------------------------------------------
 //! @c walk_to, @c run_to: a target, or a map with its pace.
 static Result<void> readWalkTo(ActionReader const& p_reader)
 {
-    auto const& [keyword, value, where, event, index, library, action] =
-        p_reader;
+    StoryAction& action = p_reader.action;
     action.type = StoryAction::Type::WalkTo;
-    action.gait = keyword == "run_to" ? Gait::Run : Gait::Walk;
-    if (!value.isMap())
-    {
-        return addTarget(p_reader, value);
-    }
-    ROBOTIK_TRY(value.checkKeys(
-        { "target", "speed", "gait", "distance", "timeout" }, where));
-    ROBOTIK_TRY(addTarget(p_reader, value.at("target")));
-    ROBOTIK_TRY(paceOf(where, value, action));
-    ROBOTIK_TRY_ASSIGN(action.distance,
-                       value.quantity("distance", Length(0.0)));
-    return success();
+    action.gait = p_reader.keyword == "run_to" ? Gait::Run : Gait::Walk;
+    return asMap(p_reader.value, "target")
+        .read(p_reader.where,
+              { { "target", action.targets, oneTarget },
+                { "speed", action.speed, speedOf },
+                { "gait", action.gait, GAITS },
+                { "distance", action.distance },
+                { "timeout", action.timeout } });
 }
 
 // -----------------------------------------------------------------------------
 //! @c follow_path: a list of points, or a map with its pace.
 static Result<void> readFollowPath(ActionReader const& p_reader)
 {
-    auto const& [keyword, value, where, event, index, library, action] =
-        p_reader;
+    StoryAction& action = p_reader.action;
     action.type = StoryAction::Type::FollowPath;
-    ConfigNode const* points = &value;
-    if (value.isMap())
-    {
-        ROBOTIK_TRY(value.checkKeys(
-            { "points", "loop", "speed", "gait", "timeout" }, where));
-        points = &value.at("points");
-        ROBOTIK_TRY(paceOf(where, value, action));
-        ROBOTIK_TRY_ASSIGN(action.loop, value.flag("loop", false));
-    }
-    if (!points->isSequence() || points->items().empty())
-    {
-        return fail(where, "follow_path needs a list of points");
-    }
-    for (ConfigNode const& point : points->items())
-    {
-        ROBOTIK_TRY(addTarget(p_reader, point));
-    }
-    return success();
+    return asMap(p_reader.value, "points")
+        .read(p_reader.where,
+              { { "points", action.targets, each(targetOf) },
+                { "loop", action.loop },
+                { "speed", action.speed, speedOf },
+                { "gait", action.gait, GAITS },
+                { "timeout", action.timeout } });
 }
 
 // -----------------------------------------------------------------------------
-//! @c beside: of a @c follow: the side of the target where the actor walks.
-static Result<void> readBeside(ActionReader const& p_reader)
-{
-    std::string const beside = p_reader.value.text("beside");
-    if (beside.empty())
-    {
-        return success();
-    }
-    if (beside != "left" && beside != "right")
-    {
-        return fail(p_reader.where,
-                    "beside is left or right, not '" + beside + "'");
-    }
-    if (p_reader.action.targets.back().point)
-    {
-        return fail(p_reader.where,
-                    "beside needs an entity as target, not a point");
-    }
-    p_reader.action.beside = beside == "left" ? 1 : -1;
-    return success();
-}
-
-// -----------------------------------------------------------------------------
-//! @c follow: a target, or a map with the distance to keep.
+//! @c follow: a target, or a map with the distance to keep, and @c beside: the
+//! side of the target where the actor walks.
 static Result<void> readFollow(ActionReader const& p_reader)
 {
-    auto const& [keyword, value, where, event, index, library, action] =
-        p_reader;
+    StoryAction& action = p_reader.action;
     action.type = StoryAction::Type::Follow;
     action.distance = Length(1.0);
-    if (!value.isMap())
-    {
-        return addTarget(p_reader, value);
-    }
-    ROBOTIK_TRY(value.checkKeys(
-        { "target", "distance", "beside", "until", "speed", "gait", "timeout" },
-        where));
-    ROBOTIK_TRY(addTarget(p_reader, value.at("target")));
-    ROBOTIK_TRY_ASSIGN(action.distance,
-                       value.quantity("distance", Length(1.0)));
-    ROBOTIK_TRY(readBeside(p_reader));
-    action.condition = value.text("until");
-    return paceOf(where, value, action);
+    ROBOTIK_TRY(asMap(p_reader.value, "target")
+                    .read(p_reader.where,
+                          { { "target", action.targets, oneTarget },
+                            { "distance", action.distance },
+                            { "beside",
+                              action.beside,
+                              { { "left", 1 }, { "right", -1 } } },
+                            { "until", action.condition },
+                            { "speed", action.speed, speedOf },
+                            { "gait", action.gait, GAITS },
+                            { "timeout", action.timeout } }));
+    return action.beside != 0 && !action.targets.empty() &&
+                   action.targets.back().point
+               ? failure("beside needs an entity as target, not a point")
+               : success();
 }
 
 // -----------------------------------------------------------------------------
 //! @c turn_to: a target, or a map with a target or a heading.
 static Result<void> readTurnTo(ActionReader const& p_reader)
 {
-    auto const& [keyword, value, where, event, index, library, action] =
-        p_reader;
+    StoryAction& action = p_reader.action;
     action.type = StoryAction::Type::TurnTo;
-    if (!value.isMap())
-    {
-        return addTarget(p_reader, value);
-    }
-    ROBOTIK_TRY(value.checkKeys({ "target", "heading" }, where));
-    if (value.has("heading") == value.has("target"))
-    {
-        return fail(where,
-                    "turn_to takes a target or a heading (rad), not both");
-    }
-    if (value.has("target"))
-    {
-        return addTarget(p_reader, value.at("target"));
-    }
-    double heading = 0.0;
-    ROBOTIK_TRY_ASSIGN(heading, value.number("heading", 0.0));
-    action.heading = Radians(heading);
-    return success();
+    ROBOTIK_TRY(asMap(p_reader.value, "target")
+                    .read(p_reader.where,
+                          { { "target", action.targets, oneTarget },
+                            { "heading", action.heading } }));
+    return action.heading.has_value() != action.targets.empty()
+               ? failure("turn_to takes a target or a heading (rad), not both")
+               : success();
 }
 
 // -----------------------------------------------------------------------------
@@ -471,87 +324,59 @@ static Result<void> readTurnTo(ActionReader const& p_reader)
 static Result<void> readWait(ActionReader const& p_reader)
 {
     p_reader.action.type = StoryAction::Type::Wait;
-    return durationOf(p_reader.where, p_reader.value, p_reader.action);
+    return readDuration(p_reader.value, p_reader.action);
 }
 
 // -----------------------------------------------------------------------------
 //! @c wait_until: a condition, or a map with a timeout.
 static Result<void> readWaitUntil(ActionReader const& p_reader)
 {
-    auto const& [keyword, value, where, event, index, library, action] =
-        p_reader;
+    StoryAction& action = p_reader.action;
     action.type = StoryAction::Type::WaitUntil;
-    if (value.isMap())
-    {
-        ROBOTIK_TRY(value.checkKeys({ "condition", "timeout" }, where));
-        action.condition = value.text("condition");
-        ROBOTIK_TRY_ASSIGN(action.timeout,
-                           value.quantity("timeout", Seconds(0.0)));
-    }
-    else if (value.isScalar())
-    {
-        action.condition = value.scalar();
-    }
+    ROBOTIK_TRY(asMap(p_reader.value, "condition")
+                    .read(p_reader.where,
+                          { { "condition", action.condition },
+                            { "timeout", action.timeout } }));
     return action.condition.empty()
-               ? fail(where, "wait_until needs a condition, e.g. (> time 5)")
+               ? failure("wait_until needs a condition, e.g. (> time 5)")
                : success();
 }
 
 // -----------------------------------------------------------------------------
-//! @c say: a text, or a map with whom it is for and what it tells.
+//! @c say: a text, or a map with whom it is for, what it tells (slot: text
+//! value) and what it asks for (a slot, or a list of slots).
 static Result<void> readSay(ActionReader const& p_reader)
 {
-    auto const& [keyword, value, where, event, index, library, action] =
-        p_reader;
+    StoryAction& action = p_reader.action;
     action.type = StoryAction::Type::Say;
-    if (value.isMap())
-    {
-        ROBOTIK_TRY(value.checkKeys(
-            { "id", "text", "to", "duration", "tells", "asks" }, where));
-        action.name = value.text("id");
-        ROBOTIK_TRY(readText(value.at("text"), where, action));
-        action.to = value.text("to");
-        ROBOTIK_TRY_ASSIGN(action.tells, readTells(value.at("tells"), where));
-        ROBOTIK_TRY_ASSIGN(action.asks, readAsks(value.at("asks"), where));
-        ROBOTIK_TRY_ASSIGN(action.duration,
-                           value.quantity("duration", Seconds(0.0)));
-    }
-    else if (value.isScalar())
-    {
-        action.text = value.scalar();
-    }
-    if (action.text.empty() && action.texts.empty())
-    {
-        return fail(where, "say needs a text");
-    }
-    if (action.name.empty())
-    {
-        action.name = event + "_" + std::to_string(index + 1U);
-    }
-    return success();
+    action.name = p_reader.event + "_" + std::to_string(p_reader.index + 1U);
+    ConfigNode const node = asMap(p_reader.value, "text");
+    ROBOTIK_TRY(node.read(p_reader.where,
+                          { { "id", action.name },
+                            "text",
+                            { "to", action.to },
+                            { "duration", action.duration },
+                            { "tells", action.tells },
+                            { "asks", action.asks } }));
+    ROBOTIK_TRY(readText(node.at("text"), action));
+    return action.text.empty() && action.texts.empty()
+               ? failure("say needs a text")
+               : success();
 }
 
 // -----------------------------------------------------------------------------
 //! @c play: the role of a clip, or a map with its duration.
 static Result<void> readPlay(ActionReader const& p_reader)
 {
-    auto const& [keyword, value, where, event, index, library, action] =
-        p_reader;
+    StoryAction& action = p_reader.action;
     action.type = StoryAction::Type::Play;
-    if (value.isMap())
-    {
-        ROBOTIK_TRY(value.checkKeys({ "clip", "duration", "loop" }, where));
-        action.name = value.text("clip");
-        ROBOTIK_TRY_ASSIGN(action.duration,
-                           value.quantity("duration", Seconds(0.0)));
-        ROBOTIK_TRY_ASSIGN(action.loop, value.flag("loop", false));
-    }
-    else if (value.isScalar())
-    {
-        action.name = value.scalar();
-    }
+    ROBOTIK_TRY(asMap(p_reader.value, "clip")
+                    .read(p_reader.where,
+                          { { "clip", action.name },
+                            { "duration", action.duration },
+                            { "loop", action.loop } }));
     return action.name.empty()
-               ? fail(where, "play needs a clip role, e.g. 'play: wave'")
+               ? failure("play needs a clip role, e.g. 'play: wave'")
                : success();
 }
 
@@ -559,24 +384,16 @@ static Result<void> readPlay(ActionReader const& p_reader)
 //! @c expression: a name, or a map with its weight.
 static Result<void> readExpression(ActionReader const& p_reader)
 {
-    auto const& [keyword, value, where, event, index, library, action] =
-        p_reader;
+    StoryAction& action = p_reader.action;
     action.type = StoryAction::Type::Expression;
     action.value = 1.0;
-    if (value.isMap())
-    {
-        ROBOTIK_TRY(value.checkKeys({ "name", "weight", "duration" }, where));
-        action.name = value.text("name");
-        ROBOTIK_TRY_ASSIGN(action.value, value.number("weight", 1.0));
-        ROBOTIK_TRY_ASSIGN(action.duration,
-                           value.quantity("duration", Seconds(0.0)));
-    }
-    else if (value.isScalar())
-    {
-        action.name = value.scalar();
-    }
+    ROBOTIK_TRY(asMap(p_reader.value, "name")
+                    .read(p_reader.where,
+                          { { "name", action.name },
+                            { "weight", action.value },
+                            { "duration", action.duration } }));
     return action.name.empty() || action.value < 0.0 || action.value > 1.0
-               ? fail(where, "expression needs a name and a weight in [0, 1]")
+               ? failure("expression needs a name and a weight in [0, 1]")
                : success();
 }
 
@@ -584,15 +401,13 @@ static Result<void> readExpression(ActionReader const& p_reader)
 //! @c teleport: a pose.
 static Result<void> readTeleport(ActionReader const& p_reader)
 {
-    ConfigNode const& value = p_reader.value;
     p_reader.action.type = StoryAction::Type::Teleport;
-    if (!value.isMap())
+    if (!p_reader.value.isMap())
     {
-        return fail(p_reader.where,
-                    "teleport takes { position: [x, y, z], rpy: [r, p, y] }");
+        return failure(
+            "teleport takes { position: [x, y, z], rpy: [r, p, y] }");
     }
-    ROBOTIK_TRY_ASSIGN(p_reader.action.pose, value.asPose());
-    return value.checkKeys({ "position", "rpy", "quaternion" }, p_reader.where);
+    return named("pose", p_reader.value).get({ "pose", p_reader.action.pose });
 }
 
 // -----------------------------------------------------------------------------
@@ -600,9 +415,9 @@ static Result<void> readTeleport(ActionReader const& p_reader)
 static Result<void> readShow(ActionReader const& p_reader)
 {
     p_reader.action.type = StoryAction::Type::Show;
-    bool shown = true;
-    ROBOTIK_TRY_ASSIGN(shown, booleanOf(p_reader.where, p_reader.value));
-    p_reader.action.value = shown == (p_reader.keyword == "show") ? 1.0 : 0.0;
+    std::string const& keyword = p_reader.keyword;
+    ROBOTIK_TRY_LET(said, named(keyword, p_reader.value).flag(keyword, true));
+    p_reader.action.value = said == (keyword == "show") ? 1.0 : 0.0;
     return success();
 }
 
@@ -610,17 +425,17 @@ static Result<void> readShow(ActionReader const& p_reader)
 //! @c set, @c add: one variable and its value.
 static Result<void> readVariable(ActionReader const& p_reader)
 {
-    auto const& [keyword, value, where, event, index, library, action] =
-        p_reader;
-    action.type =
-        keyword == "set" ? StoryAction::Type::Set : StoryAction::Type::Add;
-    if (!value.isMap() || value.entries().size() != 1U)
+    StoryAction& action = p_reader.action;
+    action.type = p_reader.keyword == "set" ? StoryAction::Type::Set
+                                            : StoryAction::Type::Add;
+    if (p_reader.value.entries().size() != 1U)
     {
-        return fail(where, keyword + " takes one variable: { name: value }");
+        return failure(p_reader.keyword +
+                       " takes one variable: { name: value }");
     }
-    auto const& [name, amount] = value.entries().front();
+    auto const& [name, amount] = p_reader.value.entries().front();
     action.name = name;
-    ROBOTIK_TRY_ASSIGN(action.value, numberOf(where, amount));
+    ROBOTIK_TRY_ASSIGN(action.value, numberOf(amount));
     return success();
 }
 
@@ -631,70 +446,51 @@ static Result<void> readEvents(ActionReader const& p_reader)
     p_reader.action.type = p_reader.keyword == "start"
                                ? StoryAction::Type::Start
                                : StoryAction::Type::Stop;
-    ROBOTIK_TRY_ASSIGN(p_reader.action.events,
-                       namesOf(p_reader.where, p_reader.value));
+    ROBOTIK_TRY_ASSIGN(p_reader.action.events, namesOf(p_reader.value));
     return success();
 }
 
 // -----------------------------------------------------------------------------
-//! @c choose: branches, each with its weight.
-static Result<void> readChoose(ActionReader const& p_reader)
+//! @c choose: branches, each with its weight. @c parallel, @c race: branches
+//! played together; each one is one action, or a list of actions played in
+//! order.
+static Result<void> readBranches(ActionReader const& p_reader)
 {
     auto const& [keyword, value, where, event, index, library, action] =
         p_reader;
-    action.type = StoryAction::Type::Choose;
-    if (!value.isSequence() || value.items().empty())
+    bool const choose = keyword == "choose";
+    action.type = choose                  ? StoryAction::Type::Choose
+                  : keyword == "parallel" ? StoryAction::Type::Parallel
+                                          : StoryAction::Type::Race;
+    if (value.items().size() < (choose ? 1U : 2U))
     {
-        return fail(where, "choose takes a list of { weight, actions }");
+        return failure(choose ? "choose takes a list of { weight, actions }"
+                              : keyword +
+                                    " takes a list of two branches at least");
     }
     for (ConfigNode const& item : value.items())
     {
-        std::string const branch_where =
+        std::string const inside =
             where + ", branch " + std::to_string(action.branches.size() + 1U);
-        ROBOTIK_TRY(item.checkKeys({ "weight", "actions" }, branch_where));
-        StoryBranch branch;
-        ROBOTIK_TRY_ASSIGN(branch.weight, item.number("weight", 1.0));
-        if (!(branch.weight > 0.0))
+        StoryBranch& branch = action.branches.emplace_back();
+        ConfigNode list = item;
+        if (choose)
         {
-            return fail(branch_where, "weight must be positive");
+            ROBOTIK_TRY(
+                item.read(inside, { { "weight", branch.weight }, "actions" }));
+            if (!(branch.weight > 0.0))
+            {
+                return failure(inside + ": weight must be positive");
+            }
+            list = item.at("actions");
         }
-        ROBOTIK_TRY_ASSIGN(
-            branch.actions,
-            actionsOf(branch_where, item.at("actions"), event, library));
-        action.branches.push_back(std::move(branch));
-    }
-    return success();
-}
-
-// -----------------------------------------------------------------------------
-//! @c parallel, @c race: branches played together. Each one is one action, or
-//! a list of actions played in order.
-static Result<void> readTogether(ActionReader const& p_reader)
-{
-    auto const& [keyword, value, where, event, index, library, action] =
-        p_reader;
-    action.type = keyword == "parallel" ? StoryAction::Type::Parallel
-                                        : StoryAction::Type::Race;
-    if (!value.isSequence() || value.items().size() < 2U)
-    {
-        return fail(where, keyword + " takes a list of two branches at least");
-    }
-    for (ConfigNode const& item : value.items())
-    {
-        std::string const branch_where =
-            where + ", branch " + std::to_string(action.branches.size() + 1U);
-        StoryBranch branch;
-        if (item.isSequence())
+        else if (!item.isSequence())
         {
-            ROBOTIK_TRY_ASSIGN(branch.actions,
-                               actionsOf(branch_where, item, event, library));
+            list = ConfigNode();
+            list.push(item);
         }
-        else
-        {
-            ROBOTIK_TRY(appendActions(
-                branch_where, item, event, 0U, library, branch.actions));
-        }
-        action.branches.push_back(std::move(branch));
+        ROBOTIK_TRY_ASSIGN(branch.actions,
+                           actionsOf(inside, list, event, library));
     }
     return success();
 }
@@ -737,9 +533,9 @@ static Result<StoryAction> actionOf(std::string const& p_where,
         { "add", readVariable },
         { "start", readEvents },
         { "stop", readEvents },
-        { "choose", readChoose },
-        { "parallel", readTogether },
-        { "race", readTogether },
+        { "choose", readBranches },
+        { "parallel", readBranches },
+        { "race", readBranches },
     };
     if (!p_item.isMap() || p_item.entries().size() != 1U)
     {
@@ -754,8 +550,16 @@ static Result<StoryAction> actionOf(std::string const& p_where,
     std::string const where = p_where + ", " + action.where;
     auto const found = READERS.find(keyword);
     Reader const read = found == READERS.end() ? readCustom : found->second;
-    ROBOTIK_TRY(
-        read({ keyword, value, where, p_event, p_index, p_library, action }));
+    ROBOTIK_TRY(within(
+        where,
+        read({ keyword, value, where, p_event, p_index, p_library, action })));
+    using Type = StoryAction::Type;
+    if ((action.type == Type::WalkTo || action.type == Type::Follow ||
+         action.type == Type::FollowPath) &&
+        action.targets.empty())
+    {
+        return fail(where, "it needs a target, or a list of points");
+    }
     if (action.timeout < Seconds(0.0) || action.distance < Length(0.0))
     {
         return fail(where, "timeout and distance are not negative");
@@ -790,11 +594,7 @@ substituted(std::string const& p_where,
             }
             return std::optional<ConfigNode>(found->second);
         });
-    if (!copy)
-    {
-        return fail(p_where, copy.error());
-    }
-    return copy;
+    return within(p_where, std::move(copy));
 }
 
 // -----------------------------------------------------------------------------
@@ -807,44 +607,25 @@ static Result<void> callOf(std::string const& p_where,
                            std::vector<StoryAction>& p_actions)
 {
     std::string name;
-    ConfigNode const* args = nullptr;
-    std::string const label =
-        "action " + std::to_string(p_index + 1U) + " (call)";
-    if (p_value.isMap())
-    {
-        ROBOTIK_TRY(
-            p_value.checkKeys({ "behavior", "args" }, p_where + ", " + label));
-        name = p_value.text("behavior");
-        args = &p_value.at("args");
-    }
-    else if (p_value.isScalar())
-    {
-        name = p_value.scalar();
-    }
-    std::string const named =
-        "action " + std::to_string(p_index + 1U) + " (call " + name + ")";
-    std::string const where = p_where + ", " + named;
+    std::string const number = "action " + std::to_string(p_index + 1U);
+    ConfigNode const call = asMap(p_value, "behavior");
+    ROBOTIK_TRY(call.read(p_where + ", " + number + " (call)",
+                          { { "behavior", name }, "args" }));
+    std::string const label = number + " (call " + name + ")";
+    std::string const where = p_where + ", " + label;
     auto const found = p_library.behaviors.find(name);
     if (found == p_library.behaviors.end())
     {
-        std::string known;
-        for (auto const& [behavior, node] : p_library.behaviors)
-        {
-            known += (known.empty() ? "" : ", ") + behavior;
-        }
+        std::string const known = joined(p_library.behaviors, ", ", FIRST);
         return fail(where,
-                    "no behavior '" + name + "' (known: " +
-                        (known.empty() ? std::string("none") : known) + ")");
+                    "no behavior '" + name +
+                        "' (known: " + (known.empty() ? "none" : known) + ")");
     }
     if (std::ranges::find(p_library.calls, name) != p_library.calls.end())
     {
-        std::string loop;
-        for (std::string const& call : p_library.calls)
-        {
-            loop += call + " -> ";
-        }
         return fail(where,
-                    "a behavior that calls itself (" + loop + name + ")");
+                    "a behavior that calls itself (" +
+                        joined(p_library.calls, " -> ") + " -> " + name + ")");
     }
 
     // Parameters: a list (all needed) or a map of defaults (null: needed).
@@ -867,19 +648,16 @@ static Result<void> callOf(std::string const& p_where,
             values[parameter] = fallback;
         }
     }
-    if (args != nullptr)
+    for (auto const& [key, value] : call.at("args").entries())
     {
-        for (auto const& [key, value] : args->entries())
+        if (!values.contains(key) &&
+            std::ranges::find(needed, key) == needed.end())
         {
-            if (!values.contains(key) &&
-                std::ranges::find(needed, key) == needed.end())
-            {
-                return fail(where,
-                            "behavior '" + name + "' has no parameter '" + key +
-                                "'");
-            }
-            values[key] = value;
+            return fail(where,
+                        "behavior '" + name + "' has no parameter '" + key +
+                            "'");
         }
+        values[key] = value;
     }
     for (std::string const& parameter : needed)
     {
@@ -890,17 +668,15 @@ static Result<void> callOf(std::string const& p_where,
                             parameter + "'");
         }
     }
-    ConfigNode actions;
-    ROBOTIK_TRY_ASSIGN(
+    ROBOTIK_TRY_LET(
         actions,
         substituted(where, definition.at("actions"), values, p_library));
     p_library.calls.push_back(name);
-    std::vector<StoryAction> inner;
-    ROBOTIK_TRY_ASSIGN(inner, actionsOf(where, actions, p_event, p_library));
+    ROBOTIK_TRY_LET(inner, actionsOf(where, actions, p_event, p_library));
     p_library.calls.pop_back();
     for (StoryAction& action : inner)
     {
-        action.where = named + ", " + action.where;
+        action.where = label + ", " + action.where;
         p_actions.push_back(std::move(action));
     }
     return success();
@@ -926,9 +702,8 @@ static Result<void> appendActions(std::string const& p_where,
                       p_library,
                       p_actions);
     }
-    StoryAction action;
-    ROBOTIK_TRY_ASSIGN(action,
-                       actionOf(p_where, p_item, p_event, p_index, p_library));
+    ROBOTIK_TRY_LET(action,
+                    actionOf(p_where, p_item, p_event, p_index, p_library));
     p_actions.push_back(std::move(action));
     return success();
 }
@@ -963,48 +738,31 @@ eventOf(ConfigNode const& p_node, std::size_t p_index, Library& p_library)
     std::string const where =
         "story, event '" +
         (event.id.empty() ? std::to_string(p_index + 1U) : event.id) + "'";
-    ROBOTIK_TRY(p_node.checkKeys({ "id",
-                                   "actor",
-                                   "start",
-                                   "after",
-                                   "delay",
-                                   "repeat",
-                                   "interrupt",
-                                   "stop_when",
-                                   "actions" },
-                                 where));
+    ROBOTIK_TRY(p_node.read(where,
+                            { "id",
+                              { "actor", event.actor },
+                              { "start", event.start },
+                              { "after", event.after, namesOf },
+                              { "delay", event.delay },
+                              "repeat",
+                              { "interrupt", event.interrupt },
+                              { "stop_when", event.stop_when },
+                              "actions" }));
     if (event.id.empty() || event.id.find_first_of(" ().") != std::string::npos)
     {
         return fail(where, "every event needs an id without space, '(' or '.'");
     }
-    event.actor = p_node.text("actor");
-    event.start = p_node.text("start");
-    event.stop_when = p_node.text("stop_when");
-    if (p_node.has("after"))
-    {
-        ROBOTIK_TRY_ASSIGN(event.after,
-                           namesOf(where + ", after", p_node.at("after")));
-    }
-    ROBOTIK_TRY_ASSIGN(event.delay, p_node.quantity("delay", Seconds(0.0)));
     if (event.delay < Seconds(0.0))
     {
         return fail(where, "delay is not negative");
     }
-    if (p_node.text("repeat") == "forever")
+    auto const repeat = p_node.count("repeat", 1U);
+    bool const forever = p_node.text("repeat") == "forever";
+    if (!forever && (!repeat || repeat.value() < 1U))
     {
-        event.repeat = 0U;
+        return fail(where, "repeat is a whole count of 1 at least, or forever");
     }
-    else
-    {
-        Result<std::uint32_t> repeat = p_node.count("repeat", 1U);
-        if (!repeat || repeat.value() < 1U)
-        {
-            return fail(where,
-                        "repeat is a whole count of 1 at least, or forever");
-        }
-        event.repeat = repeat.value();
-    }
-    ROBOTIK_TRY_ASSIGN(event.interrupt, p_node.flag("interrupt", false));
+    event.repeat = forever ? 0U : repeat.value();
     ROBOTIK_TRY_ASSIGN(
         event.actions,
         actionsOf(where, p_node.at("actions"), event.id, p_library));
@@ -1027,21 +785,16 @@ static Result<void> readShared(std::string const& p_where,
         {
             // A place that follows an entity: { of: robot, at: [1.2, 0.0] };
             // without 'at', the place is the entity itself.
-            ROBOTIK_TRY(value.checkKeys({ "of", "at" }, where));
-            place.of = value.text("of");
+            ROBOTIK_TRY(value.read(
+                where, { { "of", place.of }, { "at", place.point, pointOf } }));
             if (place.of.empty())
             {
                 return fail(where, "'of' names the entity the place follows");
             }
-            if (value.has("at"))
-            {
-                ROBOTIK_TRY_ASSIGN(place.point,
-                                   pointOf(where + ", at", value.at("at")));
-            }
         }
         else
         {
-            ROBOTIK_TRY_ASSIGN(place.point, pointOf(where, value));
+            ROBOTIK_TRY_ASSIGN(place.point, within(where, pointOf(value)));
         }
         if (!p_story.places.emplace(name, place).second)
         {
@@ -1052,9 +805,9 @@ static Result<void> readShared(std::string const& p_where,
     }
     for (auto const& [name, value] : p_node.at("variables").entries())
     {
-        double number = 0.0;
-        ROBOTIK_TRY_ASSIGN(
-            number, numberOf(p_where + ", variable '" + name + "'", value));
+        ROBOTIK_TRY_LET(
+            number,
+            within(p_where + ", variable '" + name + "'", numberOf(value)));
         if (!p_story.variables.emplace(name, number).second)
         {
             return fail(p_where,
@@ -1065,7 +818,7 @@ static Result<void> readShared(std::string const& p_where,
     for (auto const& [name, value] : p_node.at("behaviors").entries())
     {
         std::string const where = p_where + ", behavior '" + name + "'";
-        ROBOTIK_TRY(value.checkKeys({ "parameters", "actions" }, where));
+        ROBOTIK_TRY(value.read(where, { "parameters", "actions" }));
         ConfigNode const& parameters = value.at("parameters");
         bool shape = parameters.isNull() || parameters.isSequence() ||
                      parameters.isMap();
@@ -1105,22 +858,21 @@ Result<StorySpec> readStory(ConfigNode const& p_node,
             return failure(import.file + ": no 'story:' section");
         }
         std::string const where = import.file + ": story";
-        ROBOTIK_TRY(
-            shared.checkKeys({ "places", "variables", "behaviors" }, where));
+        ROBOTIK_TRY(shared.read(where, { "places", "variables", "behaviors" }));
         ROBOTIK_TRY(readShared(where, shared, story, library));
     }
     if (p_node.isNull())
     {
         return story;
     }
-    ROBOTIK_TRY(p_node.checkKeys(
-        { "imports", "places", "variables", "behaviors", "actors", "events" },
-        "story"));
+    ROBOTIK_TRY(p_node.read(
+        "story",
+        { "imports", "places", "variables", "behaviors", "actors", "events" }));
     ROBOTIK_TRY(readShared("story", p_node, story, library));
     for (auto const& [id, actor] : p_node.at("actors").entries())
     {
         std::string const where = "story, actor '" + id + "'";
-        ROBOTIK_TRY(actor.checkKeys({ "knows" }, where));
+        ROBOTIK_TRY(actor.read(where, { "knows" }));
         if (!actor.at("knows").isMap())
         {
             return fail(where, "knows is a map of names to values");
@@ -1136,27 +888,19 @@ Result<StorySpec> readStory(ConfigNode const& p_node,
     for (std::size_t i = 0; i < events.items().size(); ++i)
     {
         // An event with for_each stands for one event per value.
-        Result<std::vector<ConfigNode>> copies =
-            expandForEach(events.items()[i]);
-        if (!copies)
-        {
-            return fail("story, event " + std::to_string(i + 1U),
-                        copies.error());
-        }
-        for (ConfigNode const& copy : copies.value())
+        ROBOTIK_TRY_LET(copies,
+                        within("story, event " + std::to_string(i + 1U),
+                               expandForEach(events.items()[i])));
+        for (ConfigNode const& copy : copies)
         {
             library.actor = copy.text("actor");
-            Result<ConfigNode> known =
-                substitute(copy,
-                           [&library](std::string_view p_name)
-                           { return knowsOf(library, p_name); });
-            if (!known)
-            {
-                return fail("story, event '" + copy.text("id") + "'",
-                            known.error());
-            }
-            StoryEvent event;
-            ROBOTIK_TRY_ASSIGN(event, eventOf(known.value(), index, library));
+            ROBOTIK_TRY_LET(
+                known,
+                within("story, event '" + copy.text("id") + "'",
+                       substitute(copy,
+                                  [&library](std::string_view p_name)
+                                  { return knowsOf(library, p_name); })));
+            ROBOTIK_TRY_LET(event, eventOf(known, index, library));
             if (std::ranges::any_of(story.events,
                                     [&event](StoryEvent const& p_other) noexcept
                                     { return p_other.id == event.id; }))

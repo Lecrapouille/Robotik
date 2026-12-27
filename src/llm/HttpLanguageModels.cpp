@@ -231,11 +231,13 @@ class OpenAiFormat final: public ApiFormat
 {
 public:
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] std::string path() const override
     {
         return "/chat/completions";
     }
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] httplib::Headers
     headers(std::string const& p_key) const override
     {
@@ -247,6 +249,7 @@ public:
         return result;
     }
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] Json body(LlmSpec const& p_spec,
                             Request const& p_request) const override
     {
@@ -301,6 +304,7 @@ public:
         return result;
     }
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] Result<Reply> read(LlmSpec const& p_spec,
                                      Json const& p_body) const override
     {
@@ -345,11 +349,13 @@ class AnthropicFormat final: public ApiFormat
 {
 public:
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] std::string path() const override
     {
         return "/messages";
     }
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] httplib::Headers
     headers(std::string const& p_key) const override
     {
@@ -359,6 +365,7 @@ public:
                  { "anthropic-beta", "server-side-fallback-2026-07-01" } };
     }
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] Json body(LlmSpec const& p_spec,
                             Request const& p_request) const override
     {
@@ -428,6 +435,7 @@ public:
         return result;
     }
 
+    // -----------------------------------------------------------------------------
     [[nodiscard]] Result<Reply> read(LlmSpec const& /*p_spec*/,
                                      Json const& p_body) const override
     {
@@ -497,6 +505,7 @@ public:
         m_worker = std::thread([this] { work(); });
     }
 
+    // -----------------------------------------------------------------------------
     ~HttpLanguageModel() override
     {
         {
@@ -729,11 +738,7 @@ private:
         {
             return failure(getName() + ": the reply is not JSON");
         }
-        Result<Reply> reply = m_format->read(p_spec, json);
-        if (!reply)
-        {
-            return failure(getName() + ": " + reply.error());
-        }
+        ROBOTIK_TRY_LET(reply, within(getName(), m_format->read(p_spec, json)));
         return reply;
     }
 

@@ -47,16 +47,9 @@ OffscreenGpu::~OffscreenGpu() = default;
 Result<OffscreenGpu> OffscreenGpu::open()
 {
     OffscreenGpu gpu;
-    auto opened = compages::HeadlessContext::open();
-    if (!opened)
-    {
-        return failure(opened.error());
-    }
-    gpu.m_impl->context.emplace(std::move(opened.value()));
-    if (auto started = compages::gpu::init(&compages::HeadlessContext::load); !started)
-    {
-        return failure(started.error());
-    }
+    ROBOTIK_TRY_LET(opened, compages::HeadlessContext::open());
+    gpu.m_impl->context.emplace(std::move(opened));
+    ROBOTIK_TRY(compages::gpu::init(&compages::HeadlessContext::load));
     gpu.m_impl->started = true;
     // A scene built before without a GPU may have left an error in the
     // frame error channel of Compages, which is global: it is not ours.

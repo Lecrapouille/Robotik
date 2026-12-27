@@ -48,20 +48,13 @@ Result<StandaloneRobot> StandaloneRobot::open(std::string const& p_model,
         std::filesystem::path urdf = p_model;
         if (!std::filesystem::exists(urdf))
         {
-            Result<std::filesystem::path> resolved = assets.resolve(p_model, ".");
-            if (!resolved)
-            {
-                return failure(p_model + ": " + resolved.error());
-            }
-            urdf = resolved.take();
+            ROBOTIK_TRY_LET(resolved,
+                            within(p_model, assets.resolve(p_model, ".")));
+            urdf = std::move(resolved);
         }
         // Absolute mesh paths (asset://, package://...), as a world does.
-        Result<std::filesystem::path> prepared = assets.prepareModel(urdf);
-        if (!prepared)
-        {
-            return failure(prepared.error());
-        }
-        urdf = prepared.take();
+        ROBOTIK_TRY_LET(prepared, assets.prepareModel(urdf));
+        urdf = std::move(prepared);
         StandaloneRobot robot;
         robot.m_runtime = std::make_unique<RobotRuntime>(urdf, p_setup.tool);
         if (p_setup.backend)

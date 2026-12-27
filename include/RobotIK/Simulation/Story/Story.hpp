@@ -43,6 +43,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -189,6 +190,28 @@ class Story
 {
 public:
 
+    //! What the queries and the interfaces see of an event during a step.
+    struct EventView
+    {
+        EventPhase phase = EventPhase::Waiting;
+        std::uint32_t starts = 0U;      //!< Times it started.
+        std::uint32_t completions = 0U; //!< Times it played all its actions.
+        std::uint32_t failures = 0U;    //!< Times an action passed its timeout.
+        //! Times it was cancelled (stop_when, stop, interrupt).
+        std::uint32_t cancellations = 0U;
+    };
+
+    //! What the queries and the interfaces see of an actor during a step.
+    struct ActorView
+    {
+        LinearVelocity speed{ 0.0 };
+        bool shown = true;      //!< It is in the world (see the show action).
+        bool speaking = false;  //!< It says something now.
+        Radians heading{ 0.0 }; //!< About Z.
+        std::string expression; //!< Of its face; empty: none.
+        double expression_weight = 0.0;
+    };
+
     // ------------------------------------------------------------------------
     //! Compiles the conditions of the story.
     //! @param p_spec The story; kept by reference (the cell owns it).
@@ -253,18 +276,10 @@ public:
 
     // --- Answers of the queries ---------------------------------------------
 
-    //! @return Phase of an event; throws std::invalid_argument when unknown.
-    [[nodiscard]] EventPhase requirePhase(std::string_view p_event) const;
-    //! @return Times the event started; throws when unknown.
-    [[nodiscard]] std::uint32_t requireStarts(std::string_view p_event) const;
-    //! @return Times the event played all its actions; throws when unknown.
-    [[nodiscard]] std::uint32_t
-    requireCompletions(std::string_view p_event) const;
-    //! @return Times an action of the event passed its timeout.
-    [[nodiscard]] std::uint32_t requireFailures(std::string_view p_event) const;
-    //! @return Times the event was cancelled (stop_when, stop, interrupt).
-    [[nodiscard]] std::uint32_t
-    requireCancellations(std::string_view p_event) const;
+    //! @return An event now; throws std::invalid_argument when unknown.
+    [[nodiscard]] EventView requireEvent(std::string_view p_event) const;
+    //! @return An actor now; throws std::invalid_argument when it is none.
+    [[nodiscard]] ActorView requireActor(std::string_view p_actor) const;
     //! @return Value of a story variable; throws when unknown.
     [[nodiscard]] double requireVariable(std::string_view p_name) const;
     //! @return True when @p_speaker said the sentence @p_id.
@@ -276,21 +291,10 @@ public:
     //! @return True when @p_speaker said a sentence that asks for @p_slot.
     [[nodiscard]] bool asked(std::string_view p_speaker,
                              std::string_view p_slot) const;
-    //! @return Speed of an actor now (m/s); throws when it is no actor.
-    [[nodiscard]] LinearVelocity requireSpeed(std::string_view p_actor) const;
-    //! @return True while an actor is in the world (see the show action).
-    [[nodiscard]] bool requireShown(std::string_view p_actor) const;
-    //! @return True while an actor speaks.
-    [[nodiscard]] bool requireSpeaking(std::string_view p_actor) const;
-    //! @return Heading of an actor about Z (rad).
-    [[nodiscard]] Radians requireHeading(std::string_view p_actor) const;
     //! @return True when @p_id names an actor.
     [[nodiscard]] bool isActor(std::string_view p_id) const;
     //! @return True when @p_name is a place of the story.
     [[nodiscard]] bool isPlace(std::string_view p_name) const;
-    //! @return Weight of a face expression of an actor, 0 when not shown.
-    [[nodiscard]] double expression(std::string_view p_actor,
-                                    std::string_view p_name) const;
     //! @return Point of a place now (a place may follow an entity of
     //!   @p_world); throws when unknown.
     [[nodiscard]] Vector3 requirePlace(StoryWorld const& p_world,
@@ -346,16 +350,6 @@ private:
         Track track;
     };
 
-    //! What the queries see of an event during a step.
-    struct EventView
-    {
-        EventPhase phase = EventPhase::Waiting;
-        std::uint32_t starts = 0U;
-        std::uint32_t completions = 0U;
-        std::uint32_t failures = 0U;
-        std::uint32_t cancellations = 0U;
-    };
-
     struct ActorState
     {
         std::string id;
@@ -375,17 +369,6 @@ private:
         //! step, so that the other events read the poses of the instant.
         std::optional<Vector3> moved;
         bool taken = false; //!< an event took it in this step
-    };
-
-    //! What the queries see of an actor during a step.
-    struct ActorView
-    {
-        LinearVelocity speed{ 0.0 };
-        bool shown = true;
-        bool speaking = false;
-        Radians heading{ 0.0 };
-        std::string expression;
-        double expression_weight = 0.0;
     };
 
     //! How an event ends, for its counters.
@@ -416,7 +399,9 @@ private:
     void
     place(StoryWorld& p_world, ActorState& p_actor, Vector3 const& p_at) const;
     [[nodiscard]] std::size_t indexOf(EventState const& p_event) const;
-    [[nodiscard]] EventView viewOf(std::size_t p_event) const;
+    [[nodiscard]] static EventView viewOf(EventState const& p_event);
+    //! The sentences that the queries see during a step.
+    [[nodiscard]] std::span<Utterance const> heard() const;
     [[nodiscard]] ActorView viewOf(ActorState const& p_actor) const;
     void freeze();
     void take(EventState& p_event);

@@ -23,7 +23,7 @@ namespace robotik
 // -----------------------------------------------------------------------------
 //! Answers (believed predicate arg ...): what the planner and the role use.
 static std::optional<double> believe(Mission const& p_mission,
-                                     std::vector<std::string> const& p_args)
+                                     QueryArgs const& p_args)
 {
     Args const args(p_args.begin() + 1, p_args.end());
     Truth value = Truth::Unknown;
@@ -60,49 +60,33 @@ static std::optional<double> believe(Mission const& p_mission,
 // -----------------------------------------------------------------------------
 std::vector<ConditionQuery> missionQueries(Mission const& p_mission)
 {
-    using Arguments = std::vector<std::string>;
     std::vector<ConditionQuery> queries;
-
-    auto skill = [&p_mission](Arguments const& p_args,
-                              int p_kind) -> std::optional<double>
+    auto const skill = [&](char const* p_name, auto p_hit)
     {
-        SkillId const id = p_mission.skills().find(p_args[0]);
-        if (id == NO_SKILL && !p_mission.skills().serves(p_args[0]))
-        {
-            throw std::invalid_argument("unknown skill '" + p_args[0] + "'");
-        }
-        for (SkillRun const& run : p_mission.skills().trace())
-        {
-            if (run.skill != id)
+        queries.push_back(makeQuery(
+            p_name,
+            1U,
+            [&p_mission, p_hit](QueryArgs const& p_args)
             {
-                continue;
-            }
-            bool const hit =
-                p_kind == 0 ? run.state != SkillState::Waiting
-                            : run.state == (p_kind == 1 ? SkillState::Succeeded
-                                                        : SkillState::Failed);
-            if (hit)
-            {
-                return 1.0;
-            }
-        }
-        return 0.0;
+                SkillScheduler const& skills = p_mission.skills();
+                SkillId const id = skills.find(p_args[0]);
+                if (id == NO_SKILL && !skills.serves(p_args[0]))
+                {
+                    throw std::invalid_argument("unknown skill '" + p_args[0] +
+                                                "'");
+                }
+                return std::ranges::any_of(
+                    skills.trace(),
+                    [&](SkillRun const& p_run)
+                    { return p_run.skill == id && p_hit(p_run.state); });
+            }));
     };
-    queries.push_back({ "skill_started",
-                        1U,
-                        1U,
-                        [skill](Arguments const& p_args)
-                        { return skill(p_args, 0); } });
-    queries.push_back({ "skill_succeeded",
-                        1U,
-                        1U,
-                        [skill](Arguments const& p_args)
-                        { return skill(p_args, 1); } });
-    queries.push_back({ "skill_failed",
-                        1U,
-                        1U,
-                        [skill](Arguments const& p_args)
-                        { return skill(p_args, 2); } });
+    skill("skill_started",
+          [](SkillState p_state) { return p_state != SkillState::Waiting; });
+    skill("skill_succeeded",
+          [](SkillState p_state) { return p_state == SkillState::Succeeded; });
+    skill("skill_failed",
+          [](SkillState p_state) { return p_state == SkillState::Failed; });
 
     // --- What the robot believes, to compare with the truth ---------------
     // (believed (in red_cube box)): what the planner and the role use; no
@@ -110,7 +94,7 @@ std::vector<ConditionQuery> missionQueries(Mission const& p_mission)
     queries.push_back({ "believed",
                         1U,
                         std::numeric_limits<std::size_t>::max(),
-                        [&p_mission](Arguments const& p_args)
+                        [&p_mission](QueryArgs const& p_args)
                         { return believe(p_mission, p_args); },
                         true });
     queries.push_back(inputQuery(p_mission.getSpec().inputs));

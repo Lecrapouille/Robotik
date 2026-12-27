@@ -162,21 +162,6 @@ private:
 };
 
 // -----------------------------------------------------------------------------
-//! A PDDL name: a letter, then letters, digits, '_' or '-'.
-static bool isPddlName(std::string_view p_name)
-{
-    return !p_name.empty() &&
-           std::isalpha(static_cast<unsigned char>(p_name.front())) != 0 &&
-           std::ranges::all_of(
-               p_name,
-               [](char p_c) noexcept
-               {
-                   return std::isalnum(static_cast<unsigned char>(p_c)) != 0 ||
-                          p_c == '_' || p_c == '-';
-               });
-}
-
-// -----------------------------------------------------------------------------
 //! The names of the objects as the PDDL problem writes them.
 static Atom inLowerCase(Atom p_atom)
 {
@@ -318,8 +303,7 @@ Knowledge::readRules(std::vector<std::filesystem::path> const& p_files)
             given.push_back({ name, predicate.types.size() });
         }
     }
-    std::unique_ptr<InferenceEngine> engine;
-    ROBOTIK_TRY_ASSIGN(engine, openRules(p_files, given));
+    ROBOTIK_TRY_LET(engine, openRules(p_files, given));
     m_rules = std::make_unique<RuleBook>(std::move(engine));
     bool useful = false;
     for (PredicateName const& rule : m_rules->defined)

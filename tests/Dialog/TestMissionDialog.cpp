@@ -272,7 +272,7 @@ TEST(DialogFile, RefusesWrongFiles)
     EXPECT_NE(error("on_busy: queue").find("on_busy"), std::string::npos);
     EXPECT_NE(error("tool: [home]").find("tool"), std::string::npos);
     EXPECT_NE(error("user: Hello").find("list"), std::string::npos);
-    EXPECT_NE(error("defaults: { in: box }").find("defaults.in"),
+    EXPECT_NE(error("defaults: { in: box }").find("defaults: 'in'"),
               std::string::npos);
     // The keys of an older dialog: section say what replaces them.
     EXPECT_NE(error("tools: [home]").find("offered"), std::string::npos);

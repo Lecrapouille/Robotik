@@ -307,12 +307,8 @@ checkConstraints(std::vector<std::string> const& p_constraints,
 [[nodiscard]] inline Result<Scenario> loadScenario(std::filesystem::path const& p_path,
                                                    AssetResolver const& p_assets)
 {
-    Result<ScenarioSource> source = loadScenarioSource(p_path);
-    if (!source)
-    {
-        return failure(source.error());
-    }
-    return readScenario(source.value(), p_assets);
+    ROBOTIK_TRY_LET(source, loadScenarioSource(p_path));
+    return readScenario(source, p_assets);
 }
 
 } // namespace robotik

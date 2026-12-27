@@ -407,4 +407,11 @@ struct DomainSchema
 // ----------------------------------------------------------------------------
 [[nodiscard]] std::string lowerCase(std::string_view p_text);
 
+// ----------------------------------------------------------------------------
+//! @param p_name Name of an object, a predicate, an action.
+//! @return True for a name that PDDL accepts: a letter, then letters, digits,
+//!   '_' or '-'.
+// ----------------------------------------------------------------------------
+[[nodiscard]] bool isPddlName(std::string_view p_name);
+
 } // namespace robotik

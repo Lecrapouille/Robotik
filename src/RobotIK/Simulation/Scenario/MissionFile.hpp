@@ -39,12 +39,28 @@
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Mission/MissionSpec.hpp"
 #include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Faults/Faults.hpp"
 
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace robotik
 {
+
+// ----------------------------------------------------------------------------
+//! Reads one fault of a scenario or of a case of an experiment: at a time
+//! (@c { resource, at, action }) or at random (@c { resource, rate }).
+//! @param p_node The fault.
+//! @param p_where Name of its list, for the messages.
+//! @param p_faults Takes a fault at a time.
+//! @param p_random Takes a fault at random.
+//! @return What is wrong, if any.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<void> readFault(ConfigNode const& p_node,
+                                     std::string const& p_where,
+                                     std::vector<Fault>& p_faults,
+                                     std::vector<RandomFault>& p_random);
 
 // ----------------------------------------------------------------------------
 //! Reads the symbols of a mission: @c domain, @c facts, @c rules.

@@ -230,10 +230,11 @@ static std::optional<Pose> lineFix(CameraFrame const& p_frame,
 //! Read signed grid indices and convert the heading to radians.
 static Result<GridGoal> readGoal(ConfigNode const& p_node)
 {
-    ROBOTIK_TRY(p_node.checkKeys({ "column", "row", "heading_deg" }, "grid"));
-    ROBOTIK_TRY_LET(x, p_node.number("column", 0));
-    ROBOTIK_TRY_LET(y, p_node.number("row", 0));
-    ROBOTIK_TRY_LET(h, p_node.number("heading_deg", 0));
+    double x = 0.0;
+    double y = 0.0;
+    double h = 0.0;
+    ROBOTIK_TRY(p_node.read(
+        "grid", { { "column", x }, { "row", y }, { "heading_deg", h } }));
     if (!std::isfinite(x) || !std::isfinite(y) ||
         std::abs(x) > GridGoal::EXTENT || std::abs(y) > GridGoal::EXTENT ||
         std::abs(x - std::round(x)) > 1e-9 ||

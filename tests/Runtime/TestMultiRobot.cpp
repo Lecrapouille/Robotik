@@ -261,10 +261,15 @@ TEST(Simulation, EveryRobotHasItsEmergencyStop)
     EXPECT_NE(skills.description(stops[0]).robot,
               skills.description(stops[1]).robot);
 
-    robotik::SkillId const home = skills.find("left.Home");
-    skills.request(home);
+    // A skill that never ends holds the first robot.
+    robotik::SkillId const work = skills.add(
+        robotik::SkillSpec{ .name = "Work",
+                            .resources = skills.description(stops[0]).resources,
+                            .robot = skills.description(stops[0]).robot },
+        std::make_unique<IdleSkill>());
+    skills.request(work);
     simulation.step(robotik::Seconds(0.01));
-    ASSERT_EQ(skills.state(home), robotik::SkillState::Running);
+    ASSERT_EQ(skills.state(work), robotik::SkillState::Running);
     for (robotik::SkillId const stop : stops)
     {
         skills.request(stop);
@@ -272,7 +277,7 @@ TEST(Simulation, EveryRobotHasItsEmergencyStop)
     simulation.step(robotik::Seconds(0.01));
     EXPECT_EQ(skills.state(stops[0]), robotik::SkillState::Running);
     EXPECT_EQ(skills.state(stops[1]), robotik::SkillState::Running);
-    EXPECT_NE(skills.state(home), robotik::SkillState::Running);
+    EXPECT_NE(skills.state(work), robotik::SkillState::Running);
 }
 
 // -----------------------------------------------------------------------------

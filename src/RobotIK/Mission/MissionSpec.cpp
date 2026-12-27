@@ -7,6 +7,8 @@
 
 #include "RobotIK/Mission/MissionSpec.hpp"
 
+#include "RobotIK/Common/Text.hpp"
+
 #include <algorithm>
 #include <map>
 #include <optional>
@@ -29,14 +31,13 @@ ConditionQuery inputQuery(InputValues const& p_inputs)
             auto const found = inputs->find(p_args[0]);
             if (found == inputs->end())
             {
-                std::string known;
-                for (auto const& [name, value] : *inputs)
-                {
-                    known += (known.empty() ? "" : ", ") + name;
-                }
+                std::string const known =
+                    joined(*inputs,
+                           ", ",
+                           [](auto const& p_input) { return p_input.first; });
                 throw std::invalid_argument(
-                    "the scenario has no input '" + p_args[0] + "' (known: " +
-                    (known.empty() ? std::string("none") : known) + ")");
+                    "the scenario has no input '" + p_args[0] +
+                    "' (known: " + (known.empty() ? "none" : known) + ")");
             }
             InputValue const& input = found->second;
             if (p_args.size() == 2U)

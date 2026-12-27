@@ -549,11 +549,7 @@ Result<void> check(ParamSpec const& p_spec,
     }
     else
     {
-        auto parsed = parse<T>(p_spec, p_text, p_objects);
-        if (!parsed)
-        {
-            return failure(parsed.error());
-        }
+        ROBOTIK_TRY_LET(parsed, parse<T>(p_spec, p_text, p_objects));
         return success();
     }
 }

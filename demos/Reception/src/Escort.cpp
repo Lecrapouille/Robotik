@@ -278,17 +278,17 @@ readEscortSettings(robotik::ConfigNode const& p_node)
     {
         return robotik::failure("escort: expected a map");
     }
-    ROBOTIK_TRY(p_node.checkKeys({ "routes",
-                                   "return_path",
-                                   "speed",
-                                   "stop_distance",
-                                   "resume_distance",
-                                   "arrival_distance",
-                                   "tolerance",
-                                   "fresh_for",
-                                   "lost_timeout" },
-                                 "escort"));
     EscortSkill::Settings settings;
+    ROBOTIK_TRY(p_node.read("escort",
+                            { "routes",
+                              "return_path",
+                              { "speed", settings.speed },
+                              { "stop_distance", settings.stop_distance },
+                              { "resume_distance", settings.resume_distance },
+                              { "arrival_distance", settings.arrival_distance },
+                              { "tolerance", settings.tolerance },
+                              { "fresh_for", settings.fresh_for },
+                              { "lost_timeout", settings.lost_timeout } }));
     if (!p_node.at("routes").isMap())
     {
         return robotik::failure("escort: routes must be a map");
@@ -299,33 +299,20 @@ readEscortSettings(robotik::ConfigNode const& p_node)
     }
     ROBOTIK_TRY_ASSIGN(settings.return_path,
                        readPath(p_node.at("return_path")));
-    auto positive = [&p_node](char const* p_key,
-                              double p_default) -> robotik::Result<double>
+    for (double const value : { settings.speed.value(),
+                                settings.stop_distance.value(),
+                                settings.resume_distance.value(),
+                                settings.arrival_distance.value(),
+                                settings.tolerance.value(),
+                                settings.fresh_for.value(),
+                                settings.lost_timeout.value() })
     {
-        double value;
-        ROBOTIK_TRY_ASSIGN(value, p_node.number(p_key, p_default));
         if (!std::isfinite(value) || value <= 0.0)
         {
-            return robotik::failure(std::string("escort: '") + p_key +
-                                    "' must be finite and positive");
+            return robotik::failure("escort: the speed, the distances and the "
+                                    "times must be finite and positive");
         }
-        return value;
-    };
-    double value;
-    ROBOTIK_TRY_ASSIGN(value, positive("speed", 0.6));
-    settings.speed = robotik::LinearVelocity(value);
-    ROBOTIK_TRY_ASSIGN(value, positive("stop_distance", 2.2));
-    settings.stop_distance = robotik::Length(value);
-    ROBOTIK_TRY_ASSIGN(value, positive("resume_distance", 1.7));
-    settings.resume_distance = robotik::Length(value);
-    ROBOTIK_TRY_ASSIGN(value, positive("arrival_distance", 1.4));
-    settings.arrival_distance = robotik::Length(value);
-    ROBOTIK_TRY_ASSIGN(value, positive("tolerance", 0.08));
-    settings.tolerance = robotik::Length(value);
-    ROBOTIK_TRY_ASSIGN(value, positive("fresh_for", 0.5));
-    settings.fresh_for = robotik::Seconds(value);
-    ROBOTIK_TRY_ASSIGN(value, positive("lost_timeout", 4.0));
-    settings.lost_timeout = robotik::Seconds(value);
+    }
     if (settings.resume_distance >= settings.stop_distance ||
         settings.tolerance >= settings.arrival_distance)
     {

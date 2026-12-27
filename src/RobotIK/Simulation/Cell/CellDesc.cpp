@@ -6,6 +6,8 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Simulation/Cell/CellDesc.hpp"
+
+#include "RobotIK/Common/Text.hpp"
 #include "RobotIK/Robot/Resources.hpp"
 
 #include <algorithm>
@@ -31,16 +33,12 @@ EntityDesc const& onlyRobot(CellDesc const& p_world)
     std::vector<EntityDesc const*> const robots = robotsOf(p_world);
     if (robots.size() != 1U)
     {
-        std::string ids;
-        for (EntityDesc const* robot : robots)
-        {
-            ids += (ids.empty() ? "" : ", ") + robot->id;
-        }
         // The readers refuse a world without robot; several robots are
         // named by their id.
         throw std::logic_error("World '" + p_world.id + "' has " +
                                std::to_string(robots.size()) + " robots (" +
-                               ids + "): name one");
+                               joined(robots, ", ", &EntityDesc::id) +
+                               "): name one");
     }
     return *robots.front();
 }
@@ -546,14 +544,9 @@ Result<void> validate(CellDesc const& p_world)
             (short_name != actuators.end() && short_name->second.size() == 1U);
         if (!known && short_name != actuators.end())
         {
-            std::string names;
-            for (std::string const& full : short_name->second)
-            {
-                names += (names.empty() ? "" : ", ") + full;
-            }
             return failure("physics.overrides: '" + id +
                            "' is an actuator of several robots: write " +
-                           names);
+                           joined(short_name->second));
         }
         if (!known)
         {

@@ -37,50 +37,50 @@ static bool writes(ConfigNode const& p_node, std::string_view p_key)
 //! would silently drop a scenario, a pack or a library).
 static Result<void> checkManifestKeys(ConfigNode const& p_root)
 {
-    ROBOTIK_TRY(p_root.checkKeys({ "plugin",
-                                   "library",
-                                   "resources",
-                                   "dependencies",
-                                   "host",
-                                   "scenarios",
-                                   "experiments" },
-                                 "plugin.yaml"));
-    ROBOTIK_TRY(p_root.at("plugin").checkKeys(
-        { "id", "name", "category", "description", "version", "api_version" },
-        "plugin"));
-    ROBOTIK_TRY(p_root.at("library").checkKeys({ "entrypoint" }, "library"));
+    ROBOTIK_TRY(p_root.read("plugin.yaml",
+                            { "plugin",
+                              "library",
+                              "resources",
+                              "dependencies",
+                              "host",
+                              "scenarios",
+                              "experiments" }));
+    ROBOTIK_TRY(p_root.at("plugin").read(
+        "plugin",
+        { "id", "name", "category", "description", "version", "api_version" }));
+    ROBOTIK_TRY(p_root.at("library").read("library", { "entrypoint" }));
     ConfigNode const& resources = p_root.at("resources");
-    ROBOTIK_TRY(resources.checkKeys({ "directory", "packs" }, "resources"));
+    ROBOTIK_TRY(resources.read("resources", { "directory", "packs" }));
     for (ConfigNode const& pack : resources.at("packs").items())
     {
-        ROBOTIK_TRY(pack.checkKeys({ "id", "version" }, "resources.packs"));
+        ROBOTIK_TRY(pack.read("resources.packs", { "id", "version" }));
     }
     ConfigNode const& dependencies = p_root.at("dependencies");
-    ROBOTIK_TRY(dependencies.checkKeys({ "plugins", "system", "thirdparties" },
-                                       "dependencies"));
+    ROBOTIK_TRY(dependencies.read("dependencies",
+                                  { "plugins", "system", "thirdparties" }));
     for (char const* list : { "system", "thirdparties" })
     {
         for (ConfigNode const& item : dependencies.at(list).items())
         {
-            ROBOTIK_TRY(item.checkKeys(
-                { "name", "repo", "url", "license", "description" },
-                std::string("dependencies.") + list));
+            ROBOTIK_TRY(
+                item.read(std::string("dependencies.") + list,
+                          { "name", "repo", "url", "license", "description" }));
         }
     }
     ConfigNode const& host = p_root.at("host");
-    ROBOTIK_TRY(host.checkKeys({ "graphics", "clock", "view" }, "host"));
-    ROBOTIK_TRY(host.at("view").checkKeys(
-        { "eye", "target", "distance", "clip", "floor", "background" },
-        "host.view"));
+    ROBOTIK_TRY(host.read("host", { "graphics", "clock", "view" }));
+    ROBOTIK_TRY(host.at("view").read(
+        "host.view",
+        { "eye", "target", "distance", "clip", "floor", "background" }));
     for (char const* section : { "scenarios", "experiments" })
     {
         ConfigNode const& node = p_root.at(section);
-        ROBOTIK_TRY(node.checkKeys({ "directory", "entries" }, section));
+        ROBOTIK_TRY(node.read(section, { "directory", "entries" }));
         for (ConfigNode const& entry : node.at("entries").items())
         {
-            ROBOTIK_TRY(entry.checkKeys(
-                { "id", "name", "file", "menu", "clock" },
-                std::string(section) + " entry '" + entry.text("id") + "'"));
+            ROBOTIK_TRY(entry.read(std::string(section) + " entry '" +
+                                       entry.text("id") + "'",
+                                   { "id", "name", "file", "menu", "clock" }));
         }
     }
     return success();
