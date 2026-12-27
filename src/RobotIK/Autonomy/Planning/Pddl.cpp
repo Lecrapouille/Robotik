@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <span>
 #include <stdexcept>
 
 namespace robotik
@@ -543,13 +544,96 @@ std::string toString(Literal const& p_literal)
 }
 
 // ----------------------------------------------------------------------------
+Result<Goal> parseGoal(std::string_view p_text)
+{
+    std::string const where = "'" + std::string(p_text) + "'";
+    std::string const text = lowerCase(p_text);
+    if (!trim(text).starts_with('('))
+    {
+        // hand_empty, or the older form in(a, b): it says how to write it.
+        ROBOTIK_TRY_LET(literal, parsePattern(text));
+        return Goal{ { std::move(literal) }, {} };
+    }
+    ROBOTIK_TRY_LET(root, within(where, parseSExpression(text, true)));
+    Goal goal;
+    Node const* body = &root;
+    if (headOf(root) == "exists")
+    {
+        if (root.items.size() != 3U || !isList(root.items[1]))
+        {
+            return failure(where +
+                           ": write (exists (?cup - cup) (and ... ...))");
+        }
+        goal.variables = typedList(root.items[1].items, 0U);
+        body = &root.items[2];
+    }
+    std::span<Node const> parts(body, 1U);
+    if (headOf(*body) == "and")
+    {
+        parts = std::span(body->items).subspan(1U);
+    }
+    for (Node const& part : parts)
+    {
+        bool const negated = headOf(part) == "not" && part.items.size() == 2U;
+        Node const& atom = negated ? part.items[1] : part;
+        if (!atomic(atom))
+        {
+            return failure(where +
+                           ": a goal is a list of literals; for another "
+                           "formula, write a :derived rule in the domain and "
+                           "name it here");
+        }
+        ROBOTIK_TRY_LET(read, atomOf(atom, p_text, true));
+        goal.literals.push_back({ std::move(read), !negated });
+    }
+    return isEmpty(goal) ? failure(where + ": nothing to reach")
+                         : Result<Goal>(std::move(goal));
+}
+
+// -----------------------------------------------------------------------------
+Result<Goal> parseGoal(std::span<std::string const> p_literals)
+{
+    if (p_literals.size() == 1U)
+    {
+        return parseGoal(p_literals.front());
+    }
+    Goal goal;
+    for (std::string const& text : p_literals)
+    {
+        ROBOTIK_TRY_LET(literal, parsePattern(text));
+        goal.literals.push_back(std::move(literal));
+    }
+    return goal;
+}
+
+// ----------------------------------------------------------------------------
 std::string toString(Goal const& p_goal)
 {
-    return p_goal.pddl.empty() ? joined(p_goal.literals,
-                                        " and ",
-                                        [](Literal const& p_literal)
-                                        { return toString(p_literal); })
-                               : p_goal.pddl;
+    return joined(p_goal.literals,
+                  " and ",
+                  [](Literal const& p_literal) { return toString(p_literal); });
+}
+
+// ----------------------------------------------------------------------------
+std::string toPddl(Goal const& p_goal)
+{
+    auto const formula = [](Literal const& p_literal)
+    { return toPddl(p_literal); };
+    std::string text = joined(p_goal.literals, " ", formula);
+    if (p_goal.literals.size() != 1U)
+    {
+        text = "(and " + text + ")";
+    }
+    if (p_goal.variables.empty())
+    {
+        return text;
+    }
+    return "(exists (" +
+           joined(p_goal.variables,
+                  " ",
+                  [](Parameter const& p_variable)
+                  { return "?" + p_variable.name + " - " + p_variable.type; }) +
+           ") " + text + ")";
 }
 
 // ----------------------------------------------------------------------------

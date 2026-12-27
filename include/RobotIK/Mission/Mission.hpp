@@ -307,7 +307,8 @@ public:
     [[nodiscard]] Result<GoalId> submit(Goal p_goal,
                                         std::string p_speaker = {});
 
-    //! Same, for one literal as a scenario writes it.
+    //! Same, for a goal written in PDDL (@ref parseGoal): a literal, several
+    //! with @c (and ...), any object with @c (on ?cup table1).
     [[nodiscard]] Result<GoalId> submit(std::string_view p_goal);
 
     // -------------------------------------------------------------------------
@@ -327,11 +328,12 @@ public:
     [[nodiscard]] std::optional<GoalState> getGoalState(GoalId p_goal) const;
 
     // -------------------------------------------------------------------------
-    //! @param p_literal A literal, @c "(tidy red_brick)".
-    //! @return Whether the robot believes it now; why the literal cannot be
-    //!   read (unknown predicate, no domain, not started).
+    //! @param p_goal The same text as for @ref submit: @c "(tidy red_brick)",
+    //!   or @c "(on ?cup table1)", is there a cup on this table?
+    //! @return Whether the robot believes it now; why the text cannot be read
+    //!   (unknown predicate, no domain, not started).
     // -------------------------------------------------------------------------
-    [[nodiscard]] Result<Truth> evaluate(std::string_view p_literal) const;
+    [[nodiscard]] Result<Truth> evaluate(std::string_view p_goal) const;
 
     // -------------------------------------------------------------------------
     //! A person tells something: the robot believes it (@ref Beliefs::learn)

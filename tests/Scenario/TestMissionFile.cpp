@@ -91,6 +91,37 @@ TEST(MissionFile, ReadsTheRoleFromItsFile)
 }
 
 // -----------------------------------------------------------------------------
+TEST(MissionFile, AGoalMayLeaveTheChoiceOfAnObject)
+{
+    auto const goals = [](std::string const& p_goals)
+    {
+        auto const scenario =
+            read("  mission:\n"
+                 "    goals: " +
+                 p_goals +
+                 "\n"
+                 "    planning: { domain: scenarios/cafe.domain.pddl }\n");
+        return scenario ? robotik::toPddl(scenario.value().mission.role.goals)
+                        : scenario.error();
+    };
+    EXPECT_EQ(goals("(on tea table1)"), "(on tea table1)");
+    EXPECT_EQ(goals("[ (on tea table1), (not (at station)) ]"),
+              "(and (on tea table1) (not (at station)))");
+    EXPECT_EQ(goals("(exists (?c - cup) (on ?c table1))"),
+              "(exists (?c - cup) (on ?c table1))");
+    EXPECT_NE(goals("(forall (?c - cup) (on ?c table1))").find(":derived"),
+              std::string::npos);
+
+    // The older key says what replaces it.
+    auto const older = read("  controller: { planner: { domain: "
+                            "scenarios/cafe.domain.pddl, "
+                            "goal_pddl: \"(at station)\" } }\n");
+    ASSERT_FALSE(older);
+    EXPECT_NE(older.error().find("goal_pddl is now goal"), std::string::npos)
+        << older.error();
+}
+
+// -----------------------------------------------------------------------------
 TEST(MissionFile, ReadsWhatTheRobotKeeps)
 {
     auto const scenario =

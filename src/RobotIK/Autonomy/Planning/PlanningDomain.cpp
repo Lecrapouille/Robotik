@@ -6,7 +6,10 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
+#include "RobotIK/Common/SExpression.hpp"
+#include "RobotIK/Common/Text.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <stdexcept>
 
@@ -29,6 +32,98 @@ void PlanningDomain::bind(
 {
     m_bindings[lowerCase(p_action)] = { std::move(p_nodes),
                                         std::move(p_parameters) };
+}
+
+// -----------------------------------------------------------------------------
+//! "Grasp(?t)" becomes "Grasp({0})", as in a binding.
+static std::string numbered(std::string const& p_node,
+                            std::vector<Parameter> const& p_parameters)
+{
+    static constexpr std::string_view LETTERS =
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
+    std::string result;
+    std::size_t begin = 0U;
+    for (std::size_t at = p_node.find('?'); at != std::string::npos;
+         at = p_node.find('?', begin))
+    {
+        std::size_t const end =
+            std::min(p_node.find_first_not_of(LETTERS, at + 1U), p_node.size());
+        std::string const name =
+            lowerCase(std::string_view(p_node).substr(at + 1U, end - at - 1U));
+        auto const found =
+            std::ranges::find(p_parameters, name, &Parameter::name);
+        if (found == p_parameters.end())
+        {
+            throw std::invalid_argument("'" + p_node + "': ?" + name +
+                                        " is not a parameter");
+        }
+        result += p_node.substr(begin, at - begin) + "{" +
+                  std::to_string(found - p_parameters.begin()) + "}";
+        begin = end;
+    }
+    return result + p_node.substr(begin);
+}
+
+// -----------------------------------------------------------------------------
+//! One section of an action; each formula is read alone, so that a missing
+//! parenthesis is found where it is.
+static std::string section(std::string_view p_key,
+                           std::vector<std::string> const& p_formulas)
+{
+    for (std::string const& text : p_formulas)
+    {
+        Result<SExpression> const read = parseSExpression(text);
+        if (!read || read.value().kind != SExpression::Kind::List)
+        {
+            throw std::invalid_argument(
+                "'" + text +
+                "': " + (read ? "write (name ...)" : read.error()));
+        }
+    }
+    return p_formulas.empty() ? ""
+                              : "\n    " + std::string(p_key) + " (and " +
+                                    joined(p_formulas, " ") + ")";
+}
+
+// -----------------------------------------------------------------------------
+void PlanningDomain::action(ActionSpec const& p_action)
+{
+    std::string const name = lowerCase(p_action.name);
+    try
+    {
+        if (!isPddlName(name) || m_actions.contains(name))
+        {
+            throw std::invalid_argument(
+                m_actions.contains(name) ? "added twice" : "not a PDDL name");
+        }
+        if (p_action.effect.empty())
+        {
+            throw std::invalid_argument("no effect: no plan would use it");
+        }
+        std::string const text =
+            "(:action " + name + "\n    :parameters (" + p_action.parameters +
+            ")" + section(":precondition", p_action.precondition) +
+            section(":effect", p_action.effect) + ")";
+        DomainSchema const schema = robotik::require(
+            parseDomain("(define (domain " + name + ") " + text + ")"));
+        std::vector<Parameter> const& parameters =
+            schema.actions.at(name).parameters;
+        if (!p_action.run.empty())
+        {
+            std::vector<std::string> nodes;
+            for (std::string const& node : p_action.run)
+            {
+                nodes.push_back(numbered(node, parameters));
+            }
+            bind(name, std::move(nodes));
+        }
+        m_actions.emplace(name, text);
+    }
+    catch (std::exception const& error)
+    {
+        throw std::invalid_argument("action '" + p_action.name +
+                                    "': " + error.what());
+    }
 }
 
 // -----------------------------------------------------------------------------

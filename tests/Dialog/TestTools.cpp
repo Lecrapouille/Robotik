@@ -56,7 +56,7 @@ static void bindPut(robotik::DialogTools& p_tools)
         [](robotik::Entity<"graspable"> p_object, robotik::Entity<"bin"> p_bin)
         {
             return robotik::Launch::achieve(
-                { robotik::Literal{ { "in", { p_object.id, p_bin.id } } } });
+                robotik::Literal{ { "in", { p_object.id, p_bin.id } } });
         },
         robotik::Param{ .name = "object",
                         .description = "The object to move",

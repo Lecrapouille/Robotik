@@ -246,7 +246,7 @@ std::vector<Literal> checkRole(RoleSpec const& p_role,
          { std::pair{ "mission.goals: ", p_role.goals },
            std::pair{ "mission.rest: ", Goal{ p_role.rest } } })
     {
-        if (Result<void> const fits = planner.check(goal);
+        if (Result<Goal> const fits = planner.check(goal);
             !isEmpty(goal) && !fits)
         {
             throw std::runtime_error(name + fits.error());

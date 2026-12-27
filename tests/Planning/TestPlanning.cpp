@@ -372,6 +372,173 @@ TEST(Planning, AnActionRunsTheSkillOfItsName)
 }
 
 // -----------------------------------------------------------------------------
+//! The blocks without their actions, and a comment with a parenthesis.
+static std::string withoutActions()
+{
+    std::string text = BLOCKS;
+    text.erase(text.find("  (:action pick"));
+    return text + ") ; the end :-)\n";
+}
+
+// -----------------------------------------------------------------------------
+//! The actions of the blocks, written in C++.
+static void addActions(robotik::PlanningDomain& p_domain)
+{
+    p_domain.action({ .name = "pick",
+                      .parameters = "?b - block ?p - place",
+                      .precondition = { "(at ?b ?p)", "(hand_empty)" },
+                      .effect = { "(holding ?b)",
+                                  "(not (at ?b ?p))",
+                                  "(not (hand_empty))" },
+                      .run = { "Hover(?b)", "Pick(?B)" } });
+    p_domain.action(
+        { .name = "place",
+          .parameters = "?b - block ?p - place",
+          .precondition = { "(holding ?b)" },
+          .effect = { "(at ?b ?p)", "(hand_empty)", "(not (holding ?b))" },
+          .run = { "Place(?b, ?p)" } });
+    p_domain.action(
+        { .name = "drop_all",
+          .effect = { "(forall (?b - block) (not (holding ?b)))" } });
+}
+
+// -----------------------------------------------------------------------------
+TEST(Planning, AnActionMayBeWrittenInCxx)
+{
+    std::filesystem::path const file =
+        writeDomain("robotik_blocks_cxx.pddl", withoutActions().c_str());
+    robotik::PlanningDomain domain = complete();
+    domain.clear();
+    for (char const* const name : { "at", "holding", "hand_empty" })
+    {
+        domain.observe(name,
+                       [](robotik::CellContext const&, robotik::Args)
+                       { return false; });
+    }
+    addActions(domain);
+    robotik::Knowledge const knowledge({ .domain = file }, world(), domain);
+
+    // The same schema as the file that has them.
+    robotik::DomainSchema const expected = robotik::parseDomain(BLOCKS).take();
+    ASSERT_EQ(knowledge.getSchema().actions.size(), expected.actions.size());
+    for (auto const& [name, action] : expected.actions)
+    {
+        robotik::ActionSchema const& written =
+            knowledge.getSchema().actions.at(name);
+        EXPECT_EQ(written.parameters, action.parameters) << name;
+        EXPECT_EQ(written.preconditions, action.preconditions) << name;
+        EXPECT_EQ(written.effects, action.effects) << name;
+    }
+
+    // And the same plan.
+    std::unique_ptr<robotik::PlanningEngine> const engine =
+        robotik::makeKairosPlanner();
+    EXPECT_EQ(engine->load(knowledge.getText(), file), "")
+        << knowledge.getText();
+    robotik::PlanningResult const plan =
+        engine->solve(problemOf("(at red_cube table) (hand_empty)"), {});
+    ASSERT_EQ(plan.steps.size(), 2U) << plan.diagnostics;
+
+    // Their skills name the parameters; one without run: has its name.
+    robotik::ResourceManager resources;
+    robotik::SkillScheduler skills(resources);
+    skills.add<Now>({ .name = "DropAll" });
+    bt::NodeFactory factory;
+    robotik::PlanExecutor const executor(
+        {}, knowledge, domain, factory, skills);
+    EXPECT_EQ(
+        executor.nodes({ "pick", { "Red_Cube", "table" } }),
+        (std::vector<std::string>{ "Hover(Red_Cube)", "Pick(Red_Cube)" }));
+    EXPECT_EQ(executor.nodes({ "place", { "Red_Cube", "bin" } }),
+              (std::vector<std::string>{ "Place(Red_Cube, bin)" }));
+    EXPECT_EQ(executor.nodes({ "drop_all", {} }),
+              (std::vector<std::string>{ "DropAll" }));
+}
+
+// -----------------------------------------------------------------------------
+TEST(Planning, AWrongActionInCxxIsRefused)
+{
+    auto const why = [](robotik::ActionSpec const& p_action)
+    {
+        robotik::PlanningDomain domain;
+        try
+        {
+            domain.action(p_action);
+        }
+        catch (std::invalid_argument const& error)
+        {
+            return std::string(error.what());
+        }
+        return std::string();
+    };
+    auto const has = [](std::string const& p_text, char const* p_words)
+    {
+        EXPECT_NE(p_text.find(p_words), std::string::npos)
+            << p_words << " / " << p_text;
+    };
+    has(why({ .name = "pick up", .effect = { "(done)" } }), "PDDL name");
+    has(why({ .name = "pick", .effect = {} }), "no effect");
+    has(why({ .name = "pick", .effect = { "(done", "(more))" } }), "'(done'");
+    has(why({ .name = "pick", .effect = { "done" } }), "(name ...)");
+    has(why({ .name = "pick",
+              .parameters = "?b - block",
+              .effect = { "(holding ?b)" },
+              .run = { "Grasp(?block)" } }),
+        "'Grasp(?block)': ?block is not a parameter");
+
+    robotik::PlanningDomain twice;
+    addActions(twice);
+    EXPECT_THROW(addActions(twice), std::invalid_argument);
+
+    // In the file too: neither one wins without a word.
+    robotik::PlanningDomain both = complete();
+    addActions(both);
+    try
+    {
+        Blocks const blocks(both);
+        ADD_FAILURE() << "two actions with one name";
+    }
+    catch (std::runtime_error const& error)
+    {
+        has(error.what(), "action 'pick' is in this file and in the scenario");
+    }
+
+    // A word that the domain does not have, or a variable that is nobody's.
+    auto const start = [](char const* p_effect)
+    {
+        robotik::PlanningDomain domain = complete();
+        domain.clear();
+        for (char const* const name : { "at", "holding", "hand_empty" })
+        {
+            domain.observe(name,
+                           [](robotik::CellContext const&, robotik::Args)
+                           { return false; });
+        }
+        domain.action({ .name = "pick",
+                        .parameters = "?b - block",
+                        .effect = { p_effect },
+                        .run = { "Pick(?b)" } });
+        std::filesystem::path const file =
+            writeDomain("robotik_blocks_cxx.pddl", withoutActions().c_str());
+        try
+        {
+            robotik::Knowledge const knowledge(
+                { .domain = file }, world(), domain);
+            return robotik::makeKairosPlanner()->load(knowledge.getText(),
+                                                      file);
+        }
+        catch (std::runtime_error const& error)
+        {
+            return std::string(error.what());
+        }
+    };
+    EXPECT_EQ(start("(holding ?b)"), "");
+    has(start("(flying ?b)"), "flying");
+    has(start("(holding ?c)"), "?c");
+    has(start("(holding ?b ?b)"), "holding");
+}
+
+// -----------------------------------------------------------------------------
 //! Ticks @p p_executor until it ends or 200 ticks of 0.1 s go by.
 static robotik::PlanState runToEnd(robotik::PlanExecutor& p_executor)
 {

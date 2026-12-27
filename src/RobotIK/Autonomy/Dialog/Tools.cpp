@@ -48,21 +48,18 @@ Launch Launch::skill(std::string p_name)
 }
 
 // -----------------------------------------------------------------------------
-Launch Launch::achieve(std::vector<Literal> p_goal)
+Launch Launch::achieve(Goal p_goal)
 {
     Launch launch;
     launch.kind = Kind::Achieve;
-    launch.goal.literals = std::move(p_goal);
+    launch.goal = std::move(p_goal);
     return launch;
 }
 
 // -----------------------------------------------------------------------------
-Launch Launch::achievePddl(std::string p_pddl)
+Launch Launch::achieve(Literal p_goal)
 {
-    Launch launch;
-    launch.kind = Kind::Achieve;
-    launch.goal.pddl = std::move(p_pddl);
-    return launch;
+    return achieve(Goal{ { std::move(p_goal) }, {} });
 }
 
 // -----------------------------------------------------------------------------
@@ -343,7 +340,7 @@ void DialogTools::bindGoal(std::string p_name,
             std::span<std::string const> p_waived) -> Result<Launch>
     {
         Atom atom{ predicate, {} };
-        std::string variables;
+        Goal goal;
         for (ParamSpec const& param : p_specs)
         {
             bool const waived =
@@ -355,22 +352,16 @@ void DialogTools::bindGoal(std::string p_name,
             if (!text)
             {
                 // Open: the planner chooses any object of the type.
-                std::string const variable = "?" + param.name;
-                variables += (variables.empty() ? "" : " ") + variable + " - " +
-                             param.kind;
-                atom.args.push_back(variable);
+                goal.variables.push_back({ param.name, param.kind });
+                atom.args.push_back("?" + param.name);
                 continue;
             }
             ROBOTIK_TRY_LET(id,
                             detail::parseEntity(*text, param.kind, p_objects));
             atom.args.push_back(std::move(id));
         }
-        if (variables.empty())
-        {
-            return Launch::achieve({ Literal{ std::move(atom) } });
-        }
-        return Launch::achievePddl("(exists (" + variables + ") " +
-                                   toPddl(atom) + ")");
+        goal.literals.push_back(Literal{ std::move(atom) });
+        return Launch::achieve(std::move(goal));
     };
     add(std::move(spec), std::move(invoker), std::move(checkers));
 }

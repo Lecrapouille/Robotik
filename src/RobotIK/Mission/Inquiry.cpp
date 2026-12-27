@@ -25,7 +25,9 @@ void Inquiry::start(AgendaGoal const& p_goal, CellContext const& p_now)
     std::vector<PlanningObject> concerned;
     for (Literal const& literal : p_goal.goal.literals)
     {
-        if (m_knowledge.evaluate(literal, p_now) == Truth::True)
+        // A variable is nobody: the question is about the objects with a name.
+        Goal const one{ { literal }, p_goal.goal.variables };
+        if (m_knowledge.evaluate(one, p_now) == Truth::True)
         {
             continue;
         }

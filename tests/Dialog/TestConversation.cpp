@@ -40,12 +40,13 @@ static robotik::DialogTools tools()
         [](robotik::Entity<"graspable"> p_object, robotik::Entity<"bin"> p_bin)
         {
             return robotik::Launch::achieve(
-                { robotik::Literal{ { "in", { p_object.id, p_bin.id } } } });
+                robotik::Literal{ { "in", { p_object.id, p_bin.id } } });
         },
         robotik::Param{ .name = "object",
                         .description = "The object to move",
                         .question = "Quel objet ?" },
-        robotik::Param{ .name = "bin", .description = "Where", .fallback = "box" });
+        robotik::Param{
+            .name = "bin", .description = "Where", .fallback = "box" });
     tools.bind("stop", "Stop at once.", [] { return robotik::Launch::skill("Stop"); });
     tools.keywords("stop", { "stop", "arrête" });
     return tools;
@@ -159,7 +160,7 @@ TEST(Conversation, WaivedObjectOfAGoalStaysOpen)
     robotik::Result<robotik::Launch> const launch =
         all.call(call->tool, call->args, objects(), call->waived);
     ASSERT_TRUE(launch) << launch.error();
-    EXPECT_EQ(launch.value().goal.pddl,
+    EXPECT_EQ(robotik::toPddl(launch.value().goal),
               "(exists (?graspable - graspable) (holding ?graspable))");
 }
 
@@ -379,7 +380,7 @@ TEST(DomainTools, GoalsComeFromThePredicates)
     std::vector<std::string> const waived{ "bin" };
     launch = tools.call("achieve_in", { { "graspable", "red_cube" } }, objects, waived);
     ASSERT_TRUE(launch);
-    EXPECT_EQ(launch.value().goal.pddl,
+    EXPECT_EQ(robotik::toPddl(launch.value().goal),
               "(exists (?bin - bin) (in red_cube ?bin))");
 
     std::vector<std::string> const unknown{ "flying" };

@@ -107,9 +107,11 @@ void Supervisor::learnt(ToldFact const& p_fact, bool p_known)
 // -----------------------------------------------------------------------------
 bool Supervisor::isAbout(AgendaGoal const& p_goal, ToldFact const& p_fact) const
 {
-    if (!p_goal.goal.pddl.empty() || p_fact.args.empty())
+    if (!p_goal.goal.variables.empty() || p_fact.args.empty())
     {
-        return true; // Not known: better a plan made twice than a wrong one.
+        // Any object may be the one: better a plan made twice than a wrong
+        // one.
+        return true;
     }
     // The last argument is what is told of the others (belongs ball box):
     // another toy for the same box does not change this plan.
@@ -525,8 +527,10 @@ std::optional<Bindings> Supervisor::match(Recipe const& p_recipe,
                                           Goal const& p_goal) const
 {
     // A goal of several literals is one state to reach: a recipe for one of
-    // them may undo another.
-    if (p_goal.literals.size() != 1U || !p_goal.literals.front().positive)
+    // them may undo another. A recipe does not choose an object: the planner
+    // does.
+    if (p_goal.literals.size() != 1U || !p_goal.literals.front().positive ||
+        !p_goal.variables.empty())
     {
         return std::nullopt;
     }
@@ -559,10 +563,8 @@ std::optional<Bindings> Supervisor::match(Recipe const& p_recipe,
 // -----------------------------------------------------------------------------
 bool Supervisor::isConfirmed(Goal const& p_goal) const
 {
-    return p_goal.pddl.empty() &&
-           std::ranges::all_of(p_goal.literals,
-                               [this](Literal const& p_literal)
-                               { return judge(p_literal) == Truth::True; });
+    return m_mission.getKnowledge()->evaluate(
+               p_goal, m_mission.getCellContext()) == Truth::True;
 }
 
 // -----------------------------------------------------------------------------

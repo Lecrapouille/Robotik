@@ -234,10 +234,12 @@ public:
     Result<void> start(Goal p_goal, Seed p_seed);
 
     // -------------------------------------------------------------------------
-    //! @param p_goal A goal.
-    //! @return Why the domain, the objects or the method refuse it.
+    //! @param p_goal A goal, as a person or a file wrote it.
+    //! @return The goal with the type of its variables
+    //!   (@ref Knowledge::complete), or why the domain, the objects or the
+    //!   method refuse it.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Result<void> check(Goal const& p_goal) const;
+    [[nodiscard]] Result<Goal> check(Goal p_goal) const;
 
     // -------------------------------------------------------------------------
     //! Plans when due, then ticks the plan.

@@ -344,14 +344,16 @@ Result<GoalId> Mission::submit(Goal p_goal, std::string p_speaker)
     {
         return failure(std::string("submit: ") + error.what());
     }
-    ROBOTIK_TRY(within("submit", m_runner->getPlanner()->check(p_goal)));
+    ROBOTIK_TRY_LET(
+        goal,
+        within("submit", m_runner->getPlanner()->check(std::move(p_goal))));
     if (m_status != Status::RUNNING)
     {
         // Another job starts: how the last one ended does not count.
         m_supervisor->forgetFailures();
     }
     std::optional<GoalId> const id = m_supervisor->getAgenda().add(
-        { .goal = std::move(p_goal), .speaker = std::move(p_speaker) });
+        { .goal = std::move(goal), .speaker = std::move(p_speaker) });
     if (!id)
     {
         return failure("submit: too many goals wait");
@@ -364,8 +366,8 @@ Result<GoalId> Mission::submit(Goal p_goal, std::string p_speaker)
 // -----------------------------------------------------------------------------
 Result<GoalId> Mission::submit(std::string_view p_goal)
 {
-    ROBOTIK_TRY_LET(goal, parsePattern(p_goal));
-    return submit(Goal{ { std::move(goal) } });
+    ROBOTIK_TRY_LET(goal, parseGoal(p_goal));
+    return submit(std::move(goal));
 }
 
 // -----------------------------------------------------------------------------
@@ -391,16 +393,17 @@ std::optional<GoalState> Mission::getGoalState(GoalId p_goal) const
 }
 
 // -----------------------------------------------------------------------------
-Result<Truth> Mission::evaluate(std::string_view p_literal) const
+Result<Truth> Mission::evaluate(std::string_view p_goal) const
 {
-    ROBOTIK_TRY_LET(literal, parseLiteral(p_literal));
+    ROBOTIK_TRY_LET(goal, parseGoal(p_goal));
     if (!m_knowledge)
     {
         return failure("evaluate: the mission has no PDDL domain, or has not "
                        "started");
     }
-    ROBOTIK_TRY(within(toString(literal), m_knowledge->check(literal)));
-    return m_knowledge->evaluate(literal, m_cell_context);
+    ROBOTIK_TRY_ASSIGN(
+        goal, within("evaluate", m_knowledge->complete(std::move(goal))));
+    return m_knowledge->evaluate(goal, m_cell_context);
 }
 
 // -----------------------------------------------------------------------------

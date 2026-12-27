@@ -249,7 +249,7 @@ struct ToolSpec
 //! What a tool asks the mission to do. Built by the functions below.
 //!
 //! @code
-//! return robotik::Launch::achieve({ robotik::Literal{ { "in", { p_object.id, "box" } } } });
+//! return robotik::Launch::achieve(robotik::Literal{ { "in", { p_object.id, "box" } } });
 //! @endcode
 // ****************************************************************************
 struct Launch
@@ -271,10 +271,10 @@ struct Launch
 
     //! @param p_name Skill to run (its name in the scheduler).
     [[nodiscard]] static Launch skill(std::string p_name);
-    //! @param p_goal Conjunction for the planner.
-    [[nodiscard]] static Launch achieve(std::vector<Literal> p_goal);
-    //! @param p_pddl A goal in PDDL, for what literals cannot say (exists).
-    [[nodiscard]] static Launch achievePddl(std::string p_pddl);
+    //! @param p_goal What to reach; a variable in it is any object that fits.
+    [[nodiscard]] static Launch achieve(Goal p_goal);
+    //! @param p_goal The usual goal: one fact to make true.
+    [[nodiscard]] static Launch achieve(Literal p_goal);
     //! @param p_fact What a person told the robot.
     [[nodiscard]] static Launch learn(Literal p_fact);
     //! @param p_text Words to say; nothing is run.
@@ -572,7 +572,7 @@ Result<void> check(ParamSpec const& p_spec,
 //! tools.bind("put", "Put an object into a bin.",
 //!     [](robotik::Entity<"graspable"> p_object, robotik::Entity<"bin"> p_bin) {
 //!         return robotik::Launch::achieve(
-//!             { robotik::Literal{ { "in", { p_object.id, p_bin.id } } } });
+//!             robotik::Literal{ { "in", { p_object.id, p_bin.id } } });
 //!     },
 //!     robotik::Param{ .name = "object", .description = "The object to move" },
 //!     robotik::Param{ .name = "bin", .description = "Where to put it", .fallback = "box" });

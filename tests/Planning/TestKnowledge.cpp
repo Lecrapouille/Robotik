@@ -222,6 +222,41 @@ TEST(Knowledge, FindsEveryObjectThatFits)
 }
 
 // -----------------------------------------------------------------------------
+TEST(Knowledge, AGoalIsTrueForOneChoiceOfObjects)
+{
+    Room room;
+    auto const goal = [&room](char const* p_text)
+    {
+        return room.knowledge->complete(robotik::parseGoal(p_text).take())
+            .take();
+    };
+    auto const is = [&](char const* p_text)
+    { return room.knowledge->evaluate(goal(p_text), room.context); };
+
+    // The type of a variable is the narrowest one that its predicates give.
+    robotik::Goal const any = goal("(and (inside ?t Bricks) (tidy ?t))");
+    ASSERT_EQ(any.variables.size(), 1U);
+    EXPECT_EQ(robotik::toString(any), "(inside ?t bricks) and (tidy ?t)");
+    EXPECT_EQ(robotik::toPddl(any),
+              "(exists (?t - " + any.variables[0].type +
+                  ") (and (inside ?t bricks) (tidy ?t)))");
+    EXPECT_EQ(robotik::toPddl(goal("(exists (?b - brick) (inside ?b bricks))")),
+              "(exists (?b - brick) (inside ?b bricks))");
+
+    EXPECT_EQ(is("(inside ?t bricks)"), Truth::False);
+    room.see("(inside Lion bricks)");
+    EXPECT_EQ(is("(inside ?t bricks)"), Truth::True);
+    EXPECT_EQ(is("(exists (?b - brick) (inside ?b bricks))"), Truth::False)
+        << "a lion is not a brick";
+    room.see("(inside red bricks)", Truth::Unknown);
+    EXPECT_EQ(is("(exists (?b - brick) (inside ?b bricks))"), Truth::Unknown);
+    // Each literal is true for somebody, and for nobody together.
+    room.see("(inside red bricks)", Truth::False);
+    room.see("(inside red animals)");
+    EXPECT_EQ(is("(and (inside ?t bricks) (inside ?t animals))"), Truth::False);
+}
+
+// -----------------------------------------------------------------------------
 TEST(Knowledge, ALiteralThatDoesNotFitSaysWhy)
 {
     Room const room;

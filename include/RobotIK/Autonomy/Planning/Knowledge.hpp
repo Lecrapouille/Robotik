@@ -158,6 +158,15 @@ public:
              CellContext const& p_context) const;
 
     // -------------------------------------------------------------------------
+    //! Same for a goal: one value for all its literals together. With
+    //! variables, true when one choice of objects makes them all true.
+    //! @param p_goal A goal that @ref complete accepts.
+    //! @param p_context Beliefs and time.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Truth evaluate(Goal const& p_goal,
+                                 CellContext const& p_context) const;
+
+    // -------------------------------------------------------------------------
     //! Finds every object that fits.
     //! @param p_pattern A literal whose arguments may be variables,
     //!   @c (inside ?toy box).
@@ -192,6 +201,15 @@ public:
     [[nodiscard]] Result<void> check(Literal const& p_literal) const;
 
     // -------------------------------------------------------------------------
+    //! Checks each literal of a goal, and gives a type to each variable: the
+    //! one written, else the narrowest one of the predicates that name it.
+    //! @param p_goal A goal, as a person or a file wrote it.
+    //! @return The goal for the planner, in lower case; fails with every
+    //!   problem, also for a variable that no object of the world fits.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<Goal> complete(Goal p_goal) const;
+
+    // -------------------------------------------------------------------------
     //! @return True when the robot finds the value of this predicate by
     //!   itself: not only from words and facts, which nothing makes false.
     // -------------------------------------------------------------------------
@@ -221,7 +239,7 @@ public:
         m_max_age = p_age;
     }
 
-    //! @return Text of the domain file.
+    //! @return Text of the domain file, with the actions written in C++.
     [[nodiscard]] std::string const& getText() const
     {
         return m_text;
@@ -257,6 +275,8 @@ private:
     //! Object of each variable of a formula, with its @c ?.
     using Bindings = std::map<std::string, std::string, std::less<>>;
 
+    //! Writes the actions of the scenario logic in the text of the domain.
+    void addActions(std::vector<std::string>& p_errors);
     //! Lists the objects of the world, and what is wrong with them.
     void readWorld(std::span<PlanningEntity const> p_entities,
                    std::vector<std::string>& p_errors);
