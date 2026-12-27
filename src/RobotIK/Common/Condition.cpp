@@ -80,26 +80,6 @@ static std::string format(double p_value)
     return error == std::errc{} ? std::string(text.data(), end) : "?";
 }
 
-// -----------------------------------------------------------------------------
-//! Reads a whole word as a number, or nothing.
-static std::optional<double> numberOf(std::string_view p_word)
-{
-    double value = 0.0;
-    std::string_view word = p_word;
-    if (!word.empty() && word.front() == '+')
-    {
-        word.remove_prefix(1U);
-    }
-    auto const [end, error] =
-        std::from_chars(word.data(), word.data() + word.size(), value);
-    if (word.empty() || error != std::errc{} ||
-        end != word.data() + word.size())
-    {
-        return std::nullopt;
-    }
-    return value;
-}
-
 namespace
 {
 
@@ -135,7 +115,7 @@ public:
             return index;
         }
         SExpression const& head = p_node.items.front();
-        if (head.kind != SExpression::Kind::Atom || numberOf(head.text))
+        if (head.kind != SExpression::Kind::Atom || toNumber(head.text))
         {
             return fail(head, "a list starts with an operator or a query name");
         }
@@ -202,7 +182,7 @@ private:
     Result<void> atom(std::uint32_t p_index, SExpression const& p_node)
     {
         ConditionNode& node = m_out.nodes[p_index];
-        if (std::optional<double> const number = numberOf(p_node.text))
+        if (std::optional<double> const number = toNumber(p_node.text))
         {
             node.op = Op::Number;
             node.number = *number;

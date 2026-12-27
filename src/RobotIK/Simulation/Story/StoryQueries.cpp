@@ -7,11 +7,11 @@
 
 #include "RobotIK/Simulation/Story/StoryQueries.hpp"
 
+#include "RobotIK/Common/Text.hpp"
 #include "RobotIK/Simulation/Cell/CellDesc.hpp"
 #include "RobotIK/Simulation/Story/Story.hpp"
 
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <numbers>
 #include <optional>
@@ -183,16 +183,13 @@ storyQueries(StorySpec const& p_spec,
             double tolerance = 0.5;
             if (p_args.size() == 3U)
             {
-                // The whole word must be a number: "0.5m" is refused.
-                std::string const& word = p_args[2];
-                char const* const end = word.data() + word.size();
-                auto const [last, error] =
-                    std::from_chars(word.data(), end, tolerance);
-                if (error != std::errc{} || last != end)
+                std::optional<double> const number = toNumber(p_args[2]);
+                if (!number)
                 {
-                    throw std::invalid_argument("(at a b tolerance): '" + word +
-                                                "' is no number");
+                    throw std::invalid_argument("(at a b tolerance): '" +
+                                                p_args[2] + "' is no number");
                 }
+                tolerance = *number;
             }
             return std::hypot(b.x - a.x, b.y - a.y) <= tolerance;
         }));

@@ -62,20 +62,6 @@ static ConfigNode const& nullNode()
 }
 
 // -----------------------------------------------------------------------------
-//! Parses a sequence index, or nothing when the text is not one.
-static std::optional<std::size_t> index(std::string_view p_text)
-{
-    std::size_t value = 0;
-    auto const [end, error] =
-        std::from_chars(p_text.data(), p_text.data() + p_text.size(), value);
-    if (error != std::errc{} || end != p_text.data() + p_text.size())
-    {
-        return std::nullopt;
-    }
-    return value;
-}
-
-// -----------------------------------------------------------------------------
 Result<ConfigNode> ConfigNode::load(std::filesystem::path const& p_path)
 {
     auto parsed = bt::YamlDocument::parseFile(p_path.string());
@@ -206,7 +192,7 @@ ConfigNode const& ConfigNode::item(std::string_view p_id) const
             return item;
         }
     }
-    if (std::optional<std::size_t> const position = index(p_id);
+    if (std::optional<std::size_t> const position = toNumber<std::size_t>(p_id);
         position && *position < m_items.size())
     {
         return m_items[*position];
@@ -225,21 +211,7 @@ std::string ConfigNode::text(std::string_view p_key,
 // -----------------------------------------------------------------------------
 std::optional<double> ConfigNode::asNumber() const
 {
-    if (!isScalar())
-    {
-        return std::nullopt;
-    }
-    double value = 0.0;
-    char const* const begin = m_scalar.data();
-    char const* const end = begin + m_scalar.size();
-    char const* const start =
-        (begin != end && *begin == '+') ? begin + 1 : begin;
-    auto const [last, error] = std::from_chars(start, end, value);
-    if (error != std::errc{} || last != end)
-    {
-        return std::nullopt;
-    }
-    return value;
+    return isScalar() ? toNumber(m_scalar) : std::nullopt;
 }
 
 // -----------------------------------------------------------------------------
@@ -438,7 +410,8 @@ ConfigNode* ConfigNode::child(std::string_view p_segment)
                 return &item;
             }
         }
-        if (std::optional<std::size_t> const position = index(p_segment);
+        if (std::optional<std::size_t> const position =
+                toNumber<std::size_t>(p_segment);
             position && *position < m_items.size())
         {
             return &m_items[*position];

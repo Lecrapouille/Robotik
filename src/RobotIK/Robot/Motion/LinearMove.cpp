@@ -543,15 +543,14 @@ static Result<TurnPath> turnPath(Vector3 const& p_start,
 }
 
 // ----------------------------------------------------------------------------
-Result<Motion> planLinearMove(Robot const& p_robot,
-                              MotionState const& p_from,
-                              std::string const& p_frame,
-                              Pose const& p_goal,
-                              MotionLimits const& p_limits,
-                              std::optional<Seconds> p_duration)
+//! The start and the limits have one value per joint, the link exists.
+// ----------------------------------------------------------------------------
+static Result<void> checkInputs(Robot const& p_robot,
+                                MotionState const& p_from,
+                                std::string const& p_frame,
+                                MotionLimits const& p_limits)
 {
-    JointSet const& joints = p_robot.getJoints();
-    std::size_t const count = joints.countJoints();
+    std::size_t const count = p_robot.getJoints().countJoints();
     if (p_from.position.size() != count || p_from.velocity.size() != count)
     {
         return failure("the start state has not one value per joint");
@@ -570,58 +569,161 @@ Result<Motion> planLinearMove(Robot const& p_robot,
         return failure("robot '" + p_robot.getId() + "' has no link '" +
                        p_frame + "'");
     }
-    bool const moving = std::ranges::any_of(
-        p_from.velocity, [](double p_v) noexcept { return std::abs(p_v) > AT_REST; });
-    double const scale = p_limits.speed_scale;
+    return success();
+}
 
-    // The geometry: from where the link is to the goal. At rest, a straight
-    // line; moving (a blend), an arc that keeps the direction of the tool,
-    // then a straight line.
+// ****************************************************************************
+//! The path of the link in space, and how fast the link already goes along it
+//! at the start (zero at rest).
+// ****************************************************************************
+struct ToolPath
+{
+    TurnPath way{};
+    Quaternion from{};         //!< Rotation of the link at the start.
+    Quaternion to{};           //!< Rotation at the goal.
+    double length = 0.0;       //!< Of the arc and of the line (m).
+    double turn = 0.0;         //!< Angle between the rotations (rad).
+    double speed = 0.0;        //!< Of the link at the start (m/s).
+    double acceleration = 0.0; //!< Along the path, at the start (m/s²).
+};
+
+// ----------------------------------------------------------------------------
+//! From where the link is to the goal. At rest, a straight line; moving (a
+//! blend), an arc that keeps the direction of the tool, then a straight line.
+// ----------------------------------------------------------------------------
+static Result<ToolPath> toolPath(Robot const& p_robot,
+                                 MotionState const& p_from,
+                                 std::string const& p_frame,
+                                 Pose const& p_goal,
+                                 MotionLimits const& p_limits,
+                                 bool p_moving)
+{
     Pose const from = p_robot.getKinematics().requireFramePose(
         p_frame, toModel(p_robot, p_from.position));
-    TurnPath path;
-    path.corner = from.position;
-    path.goal = p_goal.position;
-    path.straight = distance(from.position, p_goal.position).value();
-    double tool_speed = 0.0;
-    double tool_acceleration = 0.0;
-    if (moving)
+    ToolPath path;
+    path.from = from.rotation;
+    path.to = p_goal.rotation;
+    path.turn = turnAngle(from.rotation, p_goal.rotation);
+    path.way.corner = from.position;
+    path.way.goal = p_goal.position;
+    path.way.straight = distance(from.position, p_goal.position).value();
+    if (p_moving)
     {
+        double const scale = p_limits.speed_scale;
         ToolState const tool = toolState(p_robot, p_frame, p_from);
-        tool_speed = tool.velocity.norm();
-        if (tool_speed < TOOL_STILL)
+        path.speed = tool.velocity.norm();
+        if (path.speed < TOOL_STILL)
         {
             return failure("moving_start: the joints move but the link does "
                            "not: wait for the end of the move before");
         }
-        if (tool_speed > p_limits.tool_speed.value() * scale * TOOL_MARGIN)
+        if (path.speed > p_limits.tool_speed.value() * scale * TOOL_MARGIN)
         {
             return failure("moving_start: the link moves faster than the "
                            "line allows: give the move before it no zone, or "
                            "the same tool speed");
         }
-        Vector3 const direction = tool.velocity / tool_speed;
-        tool_acceleration = compages::vector::dot(tool.acceleration, direction);
+        Vector3 const direction = tool.velocity / path.speed;
+        path.acceleration = compages::vector::dot(tool.acceleration, direction);
         // The tightest turn at this speed under the tool acceleration.
         double const lateral =
             p_limits.tool_acceleration.value() * scale * scale;
-        ROBOTIK_TRY_ASSIGN(path,
+        ROBOTIK_TRY_ASSIGN(path.way,
                            turnPath(from.position,
                                     direction,
-                                    tool_speed * tool_speed / lateral,
+                                    path.speed * path.speed / lateral,
                                     p_goal.position));
     }
-    double const length = path.arc + path.straight;
-    double const turn = turnAngle(from.rotation, p_goal.rotation);
-    auto const count_points =
-        std::max<std::size_t>(1U,
-                              static_cast<std::size_t>(std::max(
-                                  std::ceil(length / LINE_STEP.value()),
-                                  std::ceil(turn / LINE_TURN_STEP.value()))));
-    auto const at = [&](double p_s)
+    path.length = path.way.arc + path.way.straight;
+    return path;
+}
+
+// ----------------------------------------------------------------------------
+//! The joints of the move: those that change along the line, and those
+//! that still move at the start.
+// ----------------------------------------------------------------------------
+static std::vector<JointId> movingJoints(SampledLine const& p_line,
+                                         std::span<double const> p_velocity)
+{
+    std::vector<double> const& start = p_line.points.front();
+    std::vector<JointId> ids;
+    for (JointId id = 0; id < p_velocity.size(); ++id)
     {
-        return Pose{ pointOf(path, p_s * length),
-                     slerp(from.rotation, p_goal.rotation, p_s) };
+        if (std::abs(p_velocity[id]) > AT_REST ||
+            std::ranges::any_of(
+                p_line.points,
+                [&](std::vector<double> const& p_point) noexcept
+                { return std::abs(p_point[id] - start[id]) > STILL; }))
+        {
+            ids.push_back(id);
+        }
+    }
+    return ids;
+}
+
+//! Highest rates of the abscissa s of the line, from 0 to 1.
+struct LineRates
+{
+    double speed = std::numeric_limits<double>::infinity();
+    double acceleration = std::numeric_limits<double>::infinity();
+};
+
+// ----------------------------------------------------------------------------
+//! The rates of s under the limits of the tool, its speed and its turn.
+// ----------------------------------------------------------------------------
+static LineRates ratesOf(ToolPath const& p_path, MotionLimits const& p_limits)
+{
+    double const scale = p_limits.speed_scale;
+    LineRates rates;
+    auto const limit =
+        [&](double p_size, double p_speed, double p_acceleration) noexcept
+    {
+        if (p_size > 0.0)
+        {
+            rates.speed = std::min(rates.speed, p_speed * scale / p_size);
+            rates.acceleration = std::min(
+                rates.acceleration, p_acceleration * scale * scale / p_size);
+        }
+    };
+    limit(p_path.length,
+          p_limits.tool_speed.value(),
+          p_limits.tool_acceleration.value());
+    limit(p_path.turn,
+          p_limits.tool_turn_rate.value(),
+          p_limits.tool_turn_acceleration.value());
+    if (!std::isfinite(rates.speed) || !std::isfinite(rates.acceleration))
+    {
+        // Only joints that do not move the link: a joint move does it.
+        return { 1.0, 1.0 };
+    }
+    return rates;
+}
+
+// ----------------------------------------------------------------------------
+Result<Motion> planLinearMove(Robot const& p_robot,
+                              MotionState const& p_from,
+                              std::string const& p_frame,
+                              Pose const& p_goal,
+                              MotionLimits const& p_limits,
+                              std::optional<Seconds> p_duration)
+{
+    ROBOTIK_TRY(checkInputs(p_robot, p_from, p_frame, p_limits));
+    bool const moving = std::ranges::any_of(
+        p_from.velocity,
+        [](double p_v) noexcept { return std::abs(p_v) > AT_REST; });
+    ROBOTIK_TRY_LET(
+        path, toolPath(p_robot, p_from, p_frame, p_goal, p_limits, moving));
+
+    // The joints at each point of the line.
+    auto const count_points = std::max<std::size_t>(
+        1U,
+        static_cast<std::size_t>(
+            std::max(std::ceil(path.length / LINE_STEP.value()),
+                     std::ceil(path.turn / LINE_TURN_STEP.value()))));
+    auto const at = [&path](double p_s)
+    {
+        return Pose{ pointOf(path.way, p_s * path.length),
+                     slerp(path.from, path.to, p_s) };
     };
     ROBOTIK_TRY_LET(line,
                     sampleLine(p_robot,
@@ -632,25 +734,7 @@ Result<Motion> planLinearMove(Robot const& p_robot,
                                p_limits.min_manipulability));
     deriveLine(line);
 
-    // The joints of the move: those that change along the line, and those
-    // that still move at the start.
-    std::vector<JointId> ids;
-    for (JointId id = 0; id < count; ++id)
-    {
-        if (std::abs(p_from.velocity[id]) > AT_REST)
-        {
-            ids.push_back(id);
-            continue;
-        }
-        for (std::vector<double> const& point : line.points)
-        {
-            if (std::abs(point[id] - line.points.front()[id]) > STILL)
-            {
-                ids.push_back(id);
-                break;
-            }
-        }
-    }
+    std::vector<JointId> const ids = movingJoints(line, p_from.velocity);
     Motion motion;
     motion.kind = Motion::Kind::Linear;
     motion.joints = ids.size();
@@ -660,58 +744,34 @@ Result<Motion> planLinearMove(Robot const& p_robot,
         return motion;
     }
 
-    // The time law of s, from 0 to 1, under the limits of the tool.
-    double s_speed = std::numeric_limits<double>::infinity();
-    double s_acceleration = std::numeric_limits<double>::infinity();
-    if (length > 0.0)
-    {
-        s_speed = p_limits.tool_speed.value() * scale / length;
-        s_acceleration =
-            p_limits.tool_acceleration.value() * scale * scale / length;
-    }
-    if (turn > 0.0)
-    {
-        s_speed =
-            std::min(s_speed, p_limits.tool_turn_rate.value() * scale / turn);
-        s_acceleration = std::min(s_acceleration,
-                                  p_limits.tool_turn_acceleration.value() *
-                                      scale * scale / turn);
-    }
-    if (!std::isfinite(s_speed) || !std::isfinite(s_acceleration))
-    {
-        // Only joints that do not move the link: a joint move does it.
-        s_speed = 1.0;
-        s_acceleration = 1.0;
-    }
-
     // Slow the line down until every joint is within its limits.
-    std::vector<double> velocity(count);
-    std::vector<double> acceleration(count);
-    for (JointId id = 0; id < count; ++id)
+    double const scale = p_limits.speed_scale;
+    std::vector<double> velocity = p_limits.velocity;
+    std::vector<double> acceleration = p_limits.acceleration;
+    for (JointId id = 0; id < velocity.size(); ++id)
     {
-        velocity[id] = p_limits.velocity[id] * scale;
-        acceleration[id] = p_limits.acceleration[id] * scale * scale;
+        velocity[id] *= scale;
+        acceleration[id] *= scale * scale;
     }
     MotionState start;
     start.position = { 0.0 };
     // A blend starts at the speed of the tool along the path.
-    start.velocity = { length > 0.0 ? tool_speed / length : 0.0 };
-    start.acceleration = { length > 0.0 ? tool_acceleration / length : 0.0 };
+    double const inverse = path.length > 0.0 ? 1.0 / path.length : 0.0;
+    start.velocity = { path.speed * inverse };
+    start.acceleration = { path.acceleration * inverse };
     std::vector<double> const goal{ 1.0 };
+    LineRates rates = ratesOf(path, p_limits);
     for (int attempt = 0; attempt < MAX_SLOWDOWNS; ++attempt)
     {
-        double const s_jerk = s_acceleration / DEFAULT_RISE_TIME.value();
         std::unique_ptr<detail::TimeLaw> law = detail::makeRuckigLaw(1U);
-        std::vector<double> const v{ s_speed };
-        std::vector<double> const a{ s_acceleration };
-        std::vector<double> const j{ s_jerk };
-        auto const duration =
-            law->plan(detail::TimeLawInput{ start, goal, v, a, j, p_duration });
-        if (!duration)
-        {
-            return failure("linear move: " + duration.error());
-        }
-        motion.duration = duration.value();
+        std::vector<double> const v{ rates.speed };
+        std::vector<double> const a{ rates.acceleration };
+        std::vector<double> const j{ rates.acceleration /
+                                     DEFAULT_RISE_TIME.value() };
+        ROBOTIK_TRY_ASSIGN(motion.duration,
+                           within("linear move",
+                                  law->plan(detail::TimeLawInput{
+                                      start, goal, v, a, j, p_duration })));
         tabulateLine(*law, line, ids, motion);
         if (moving)
         {
@@ -729,10 +789,10 @@ Result<Motion> planLinearMove(Robot const& p_robot,
         }
         // Slower in time: the speed scales by r, the acceleration by r².
         double const r = std::max(speed, std::sqrt(acc)) * SLOWDOWN;
-        s_speed /= r;
-        s_acceleration /= r * r;
+        rates.speed /= r;
+        rates.acceleration /= r * r;
         // A blend cannot be slower than the speed it starts with.
-        if (s_speed < start.velocity[0])
+        if (rates.speed < start.velocity[0])
         {
             return failure("moving_start: the joints cannot follow the turn "
                            "at the speed of the move before: give it a "

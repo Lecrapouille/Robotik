@@ -1130,6 +1130,50 @@ void Story::stopEvents(EventState& p_event, StoryAction const& p_action)
     }
 }
 
+// -----------------------------------------------------------------------------
+bool Story::starts(EventState& p_event)
+{
+    if (p_event.phase != EventPhase::Waiting)
+    {
+        return p_event.phase == EventPhase::Pending;
+    }
+    bool const now = !p_event.start || holds(*p_event.start);
+    if (now && !p_event.previous)
+    {
+        p_event.armed = true;
+    }
+    p_event.previous = now;
+    return p_event.armed &&
+           (p_event.forced ||
+            std::ranges::all_of(
+                p_event.spec->after,
+                [this](std::string const& p_id)
+                { return m_events[eventIndex(p_id)].completions > 0U; }));
+}
+
+// -----------------------------------------------------------------------------
+bool Story::endDelay(std::size_t p_index, Seconds p_dt)
+{
+    EventState& event = m_events[p_index];
+    event.delay_left -= p_dt;
+    if (event.delay_left.value() > 0.0)
+    {
+        return false;
+    }
+    if (event.actor != NONE && m_actors[event.actor].owner != p_index)
+    {
+        // An interrupt that waited its delay takes its actor now,
+        // unless another event took it in this step.
+        if (m_actors[event.actor].taken)
+        {
+            return false;
+        }
+        take(event);
+    }
+    event.phase = EventPhase::Running;
+    return true;
+}
+
 // ----------------------------------------------------------------------------
 void Story::step(StoryWorld& p_world, Seconds p_dt)
 {
@@ -1160,28 +1204,7 @@ void Story::step(StoryWorld& p_world, Seconds p_dt)
     m_starting.clear();
     for (std::size_t i = 0; i < m_events.size(); ++i)
     {
-        EventState& event = m_events[i];
-        if (event.phase == EventPhase::Pending)
-        {
-            m_starting.push_back(i);
-            continue;
-        }
-        if (event.phase != EventPhase::Waiting)
-        {
-            continue;
-        }
-        bool const now = !event.start || holds(*event.start);
-        if (now && !event.previous)
-        {
-            event.armed = true;
-        }
-        event.previous = now;
-        bool after = true;
-        for (std::string const& id : event.spec->after)
-        {
-            after = after && m_events[eventIndex(id)].completions > 0U;
-        }
-        if (event.armed && (after || event.forced))
+        if (starts(m_events[i]))
         {
             m_starting.push_back(i);
         }
@@ -1203,34 +1226,20 @@ void Story::step(StoryWorld& p_world, Seconds p_dt)
     for (std::size_t i = 0; i < m_events.size(); ++i)
     {
         EventState& event = m_events[i];
-        if (event.phase == EventPhase::Delaying)
+        if (event.phase == EventPhase::Delaying && !endDelay(i, p_dt))
         {
-            event.delay_left -= p_dt;
-            if (event.delay_left.value() > 0.0)
-            {
-                continue;
-            }
-            if (event.actor != NONE && m_actors[event.actor].owner != i)
-            {
-                // An interrupt that waited its delay takes its actor now,
-                // unless another event took it in this step.
-                if (m_actors[event.actor].taken)
-                {
-                    continue;
-                }
-                take(event);
-            }
-            event.phase = EventPhase::Running;
+            continue;
         }
-        if (event.phase == EventPhase::Running)
+        if (event.phase != EventPhase::Running)
         {
-            if (event.stop_when && holds(*event.stop_when))
-            {
-                finish(event, Ending::Cancelled, "cancelled by its stop_when");
-                continue;
-            }
-            advance(p_world, event, p_dt);
+            continue;
         }
+        if (event.stop_when && holds(*event.stop_when))
+        {
+            finish(event, Ending::Cancelled, "cancelled by its stop_when");
+            continue;
+        }
+        advance(p_world, event, p_dt);
     }
 
     // 4. What the step changed becomes visible.

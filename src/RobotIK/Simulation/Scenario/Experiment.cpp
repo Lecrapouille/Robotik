@@ -246,6 +246,148 @@ static std::vector<Row> pairwise(std::vector<Row> const& p_rows)
     }
 }
 
+//! What @c generate varies in a case: the inputs that the case does not fix,
+//! under the constraints of its scenario.
+struct Variation
+{
+    using Values = std::map<std::string, std::string, std::less<>>;
+
+    std::vector<ScenarioInput> declared{}; //!< Every input of the scenario.
+    std::vector<std::string> constraints{};
+    std::vector<ScenarioInput> free{}; //!< The inputs to vary.
+    Values fixed{};                    //!< The values that the case gives.
+
+    // -----------------------------------------------------------------------------
+    //! The values that a row gives to the free inputs.
+    [[nodiscard]] Values varied(Row const& p_row) const
+    {
+        Values values;
+        for (std::size_t i = 0U; i < free.size(); ++i)
+        {
+            values[free[i].name] = p_row[i];
+        }
+        return values;
+    }
+
+    // -----------------------------------------------------------------------------
+    //! The same with the values of the case.
+    [[nodiscard]] Values all(Row const& p_row) const
+    {
+        Values values = varied(p_row);
+        values.insert(fixed.begin(), fixed.end());
+        return values;
+    }
+
+    // -----------------------------------------------------------------------------
+    //! True when a row keeps the constraints; fails for a value that the
+    //! scenario refuses.
+    [[nodiscard]] Result<bool> accepts(Row const& p_row) const
+    {
+        ROBOTIK_TRY_LET(chosen, chooseInputs(declared, all(p_row)));
+        ROBOTIK_TRY_LET(broken, brokenConstraint(constraints, chosen));
+        return broken == constraints.size();
+    }
+};
+
+// -----------------------------------------------------------------------------
+//! Reads what a case leaves to vary in its scenario.
+static Result<Variation> variationOf(ExperimentCase const& p_base)
+{
+    ROBOTIK_TRY_LET(document, ConfigNode::load(p_base.scenario));
+    ConfigNode const& section = document.at("scenario");
+    Variation variation;
+    variation.fixed = p_base.inputs;
+    ROBOTIK_TRY_ASSIGN(variation.declared, readInputDeclarations(section));
+    for (ConfigNode const& item : section.at("constraints").items())
+    {
+        variation.constraints.push_back(item.isScalar() ? item.scalar()
+                                                        : std::string());
+    }
+    for (ScenarioInput const& input : variation.declared)
+    {
+        if (!p_base.inputs.contains(input.name))
+        {
+            variation.free.push_back(input);
+        }
+    }
+    if (variation.free.empty())
+    {
+        return failure("generate: the scenario has no input left to vary");
+    }
+    return variation;
+}
+
+// -----------------------------------------------------------------------------
+//! Strategy @c random: @p p_count different rows, drawn. It gives up after a
+//! hundred draws per row.
+static Result<std::vector<Row>> randomRows(Variation const& p_variation,
+                                           std::size_t p_count,
+                                           Seed p_seed,
+                                           Experiment::Generation& p_summary)
+{
+    std::vector<Row> rows;
+    Random random(p_seed);
+    std::size_t& tries = p_summary.combinations;
+    for (tries = 0U; rows.size() < p_count && tries < 100U * p_count; ++tries)
+    {
+        Row row;
+        for (ScenarioInput const& input : p_variation.free)
+        {
+            row.push_back(drawOf(input, random));
+        }
+        ROBOTIK_TRY_LET(ok, p_variation.accepts(row));
+        p_summary.refused += ok ? 0U : 1U;
+        if (ok && std::ranges::find(rows, row) == rows.end())
+        {
+            rows.push_back(std::move(row));
+        }
+    }
+    return rows;
+}
+
+// -----------------------------------------------------------------------------
+//! Strategies @c all and @c pairwise: every combination of the values
+//! @p p_axes of the inputs that keeps the constraints, the last input
+//! changing first.
+static Result<std::vector<Row>>
+everyRow(Variation const& p_variation,
+         std::vector<std::vector<std::string>> const& p_axes,
+         Experiment::Generation& p_summary)
+{
+    std::size_t product = 1U;
+    for (std::vector<std::string> const& axis : p_axes)
+    {
+        product *= axis.size();
+        if (product > MOST_COMBINATIONS)
+        {
+            return failure("generate: more than " +
+                           std::to_string(MOST_COMBINATIONS) +
+                           " combinations; give fewer values, a step, or "
+                           "strategy random");
+        }
+    }
+    p_summary.combinations = product;
+    std::vector<Row> rows;
+    for (std::size_t n = 0U; n < product; ++n)
+    {
+        // The digits of n, each axis being a base.
+        Row row(p_axes.size());
+        std::size_t rest = n;
+        for (std::size_t i = p_axes.size(); i-- > 0U;)
+        {
+            row[i] = p_axes[i][rest % p_axes[i].size()];
+            rest /= p_axes[i].size();
+        }
+        ROBOTIK_TRY_LET(ok, p_variation.accepts(row));
+        p_summary.refused += ok ? 0U : 1U;
+        if (ok)
+        {
+            rows.push_back(std::move(row));
+        }
+    }
+    return rows;
+}
+
 // -----------------------------------------------------------------------------
 //! The cases that @c generate: makes of @p_base: one per chosen
 //! combination of the values of the inputs that the case does not fix.
@@ -274,113 +416,24 @@ generateCases(ExperimentCase const& p_base,
         return failure("generate: strategy random needs a count");
     }
 
-    ROBOTIK_TRY_LET(document, ConfigNode::load(p_base.scenario));
-    ConfigNode const& section = document.at("scenario");
-    ROBOTIK_TRY_LET(declared, readInputDeclarations(section));
-    std::vector<std::string> constraints;
-    for (ConfigNode const& item : section.at("constraints").items())
-    {
-        constraints.push_back(item.isScalar() ? item.scalar() : std::string());
-    }
-    std::vector<ScenarioInput> free;
-    for (ScenarioInput const& input : declared)
-    {
-        if (!p_base.inputs.contains(input.name))
-        {
-            free.push_back(input);
-        }
-    }
-    if (free.empty())
-    {
-        return failure("generate: the scenario has no input left to vary");
-    }
-
-    // The values of a row with those of the case, checked by the scenario.
-    auto valuesOfRow = [&](Row const& p_row)
-    {
-        std::map<std::string, std::string, std::less<>> values = p_base.inputs;
-        for (std::size_t i = 0U; i < free.size(); ++i)
-        {
-            values[free[i].name] = p_row[i];
-        }
-        return values;
-    };
-    auto accepted = [&](Row const& p_row) -> Result<bool>
-    {
-        ROBOTIK_TRY_LET(chosen, chooseInputs(declared, valuesOfRow(p_row)));
-        ROBOTIK_TRY_LET(broken, brokenConstraint(constraints, chosen));
-        return broken == constraints.size();
-    };
-
-    std::vector<Row> rows;
+    ROBOTIK_TRY_LET(variation, variationOf(p_base));
     Seed const draws = Seed{ seed }.derive("generate").derive(p_base.id);
+    std::vector<Row> rows;
     if (strategy == "random")
     {
-        Random random(draws);
-        std::size_t tries = 0U;
-        while (rows.size() < count && tries < 100U * count)
-        {
-            ++tries;
-            Row row;
-            for (ScenarioInput const& input : free)
-            {
-                row.push_back(drawOf(input, random));
-            }
-            ROBOTIK_TRY_LET(ok, accepted(row));
-            p_summary.refused += ok ? 0U : 1U;
-            if (ok && std::ranges::find(rows, row) == rows.end())
-            {
-                rows.push_back(std::move(row));
-            }
-        }
-        p_summary.combinations = tries;
+        ROBOTIK_TRY_ASSIGN(rows,
+                           randomRows(variation, count, draws, p_summary));
     }
     else
     {
         std::vector<std::vector<std::string>> axes;
-        std::size_t product = 1U;
-        for (ScenarioInput const& input : free)
+        for (ScenarioInput const& input : variation.free)
         {
             ROBOTIK_TRY_LET(values, valuesOf(input, samples, edges, draws));
-            product *= values.size();
-            if (product > MOST_COMBINATIONS)
-            {
-                return failure("generate: more than " +
-                               std::to_string(MOST_COMBINATIONS) +
-                               " combinations; give fewer values, a step, or "
-                               "strategy random");
-            }
             axes.push_back(std::move(values));
         }
-        p_summary.combinations = product;
-        // Every combination, the last input changing first.
-        std::vector<std::size_t> at(axes.size(), 0U);
-        for (std::size_t n = 0U; n < product; ++n)
-        {
-            Row row;
-            for (std::size_t i = 0U; i < axes.size(); ++i)
-            {
-                row.push_back(axes[i][at[i]]);
-            }
-            for (std::size_t i = axes.size(); i-- > 0U;)
-            {
-                if (++at[i] < axes[i].size())
-                {
-                    break;
-                }
-                at[i] = 0U;
-            }
-            ROBOTIK_TRY_LET(ok, accepted(row));
-            p_summary.refused += ok ? 0U : 1U;
-            if (ok)
-            {
-                rows.push_back(std::move(row));
-            }
-        }
-        if (strategy == "pairwise")
-        {
-            rows = pairwise(rows);
-        }
+        ROBOTIK_TRY_ASSIGN(rows, everyRow(variation, axes, p_summary));
+        rows = strategy == "pairwise" ? pairwise(rows) : std::move(rows);
     }
 
     std::vector<ExperimentCase> cases;
@@ -388,13 +441,8 @@ generateCases(ExperimentCase const& p_base,
     {
         ExperimentCase item = p_base;
         item.family = p_base.id;
-        std::map<std::string, std::string, std::less<>> varied;
-        for (std::size_t i = 0U; i < free.size(); ++i)
-        {
-            varied[free[i].name] = row[i];
-        }
-        item.id = generatedId(p_base.id, varied);
-        item.inputs = valuesOfRow(row);
+        item.id = generatedId(p_base.id, variation.varied(row));
+        item.inputs = variation.all(row);
         cases.push_back(std::move(item));
     }
     p_summary.case_id = p_base.id;

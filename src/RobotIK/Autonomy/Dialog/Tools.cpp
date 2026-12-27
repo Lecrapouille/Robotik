@@ -10,7 +10,6 @@
 #include "RobotIK/Common/Text.hpp"
 
 #include <cctype>
-#include <charconv>
 #include <stdexcept>
 
 namespace robotik
@@ -128,28 +127,22 @@ std::string_view trim(std::string_view p_text)
 Result<long long> parseInteger(std::string_view p_text)
 {
     std::string_view const text = trim(p_text);
-    long long value = 0;
-    auto const [end, error] =
-        std::from_chars(text.data(), text.data() + text.size(), value);
-    if (text.empty() || error != std::errc() || end != text.data() + text.size())
+    if (auto const value = toNumber<long long>(text))
     {
-        return failure("'" + std::string(text) + "' is not a whole number");
+        return *value;
     }
-    return value;
+    return failure("'" + std::string(text) + "' is not a whole number");
 }
 
 // -----------------------------------------------------------------------------
 Result<double> parseNumber(std::string_view p_text)
 {
     std::string_view const text = trim(p_text);
-    double value = 0.0;
-    auto const [end, error] =
-        std::from_chars(text.data(), text.data() + text.size(), value);
-    if (text.empty() || error != std::errc() || end != text.data() + text.size())
+    if (auto const value = toNumber(text))
     {
-        return failure("'" + std::string(text) + "' is not a number");
+        return *value;
     }
-    return value;
+    return failure("'" + std::string(text) + "' is not a number");
 }
 
 // -----------------------------------------------------------------------------

@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <map>
+#include <set>
 #include <stdexcept>
 
 namespace robotik
@@ -154,6 +155,18 @@ static Failure fail(std::string const& p_where, std::string const& p_what)
 }
 
 // -----------------------------------------------------------------------------
+//! The sizes and the speeds of an actor make sense.
+static bool isPossible(ActorDesc const& p_actor)
+{
+    bool const positive =
+        p_actor.height.value() > 0.0 && p_actor.walk_speed.value() > 0.0 &&
+        p_actor.run_speed.value() > 0.0 && p_actor.turn_rate.value() > 0.0 &&
+        p_actor.model_scale > 0.0;
+    return positive && p_actor.radius.value() >= 0.0 &&
+           p_actor.turn_radius.value() >= 0.0 && p_actor.fade.value() >= 0.0;
+}
+
+// -----------------------------------------------------------------------------
 //! Rules that hold for one entity alone.
 static Result<void> validateEntity(EntityDesc const& p_spec,
                                    std::string const& p_where)
@@ -195,14 +208,7 @@ static Result<void> validateEntity(EntityDesc const& p_spec,
             {
                 return fail(p_where, "an actor shape must be a box");
             }
-            ActorDesc const& actor = p_spec.actor;
-            if (!(actor.height.value() > 0.0) ||
-                !(actor.radius.value() >= 0.0) ||
-                !(actor.walk_speed.value() > 0.0) ||
-                !(actor.run_speed.value() > 0.0) ||
-                !(actor.turn_rate.value() > 0.0) ||
-                !(actor.turn_radius.value() >= 0.0) ||
-                !(actor.model_scale > 0.0) || !(actor.fade.value() >= 0.0))
+            if (!isPossible(p_spec.actor))
             {
                 return fail(
                     p_where,
@@ -437,50 +443,46 @@ Result<void> validatePhysics(CellDesc const& p_world)
 }
 
 // ----------------------------------------------------------------------------
-Result<void> validate(CellDesc const& p_world)
+//! Every entity has an id of its own, that no device can hide.
+static Result<void> validateIds(CellDesc const& p_world,
+                                std::string const& p_where)
 {
-    std::string const where = p_world.id.empty() ? std::string("world")
-                                                 : "world '" + p_world.id + "'";
-    for (std::size_t i = 0; i < p_world.entities.size(); ++i)
+    std::set<std::string_view> ids;
+    for (EntityDesc const& spec : p_world.entities)
     {
-        EntityDesc const& spec = p_world.entities[i];
         if (spec.id.empty() || spec.id.find('.') != std::string::npos)
         {
-            return fail(where, "every entity needs an id without '.'");
+            return fail(p_where, "every entity needs an id without '.'");
         }
         if (spec.id == CELL_DEVICES)
         {
-            return fail(where,
+            return fail(p_where,
                         "the id 'cell' is the devices of the cell "
                         "(world 'cell:'): give the entity another id");
         }
-        for (std::size_t j = 0; j < i; ++j)
+        if (!ids.insert(spec.id).second)
         {
-            if (p_world.entities[j].id == spec.id)
-            {
-                return fail(where,
-                            "entity '" + spec.id + "' is declared twice");
-            }
+            return fail(p_where, "entity '" + spec.id + "' is declared twice");
         }
-        ROBOTIK_TRY(validateEntity(spec, where + ", entity '" + spec.id + "'"));
+        ROBOTIK_TRY(
+            validateEntity(spec, p_where + ", entity '" + spec.id + "'"));
     }
-    // A cell without robot is a station of sensors (a camera that checks
-    // parts, a test bench): it needs at least one device.
-    if (robotsOf(p_world).empty() && p_world.sensors.empty() &&
-        p_world.actuators.empty())
-    {
-        return fail(where,
-                    "a robot, or a device of the cell (cell:), is required");
-    }
+    return success();
+}
 
+// ----------------------------------------------------------------------------
+//! What an entity names in the world exists: its parent, its workpieces.
+static Result<void> validateLinks(CellDesc const& p_world,
+                                  std::string const& p_where)
+{
     std::map<std::string, int, std::less<>> mounted;
     for (EntityDesc const& spec : p_world.entities)
     {
-        std::string const entity = where + ", entity '" + spec.id + "'";
+        std::string const entity = p_where + ", entity '" + spec.id + "'";
         if (spec.attach)
         {
             ROBOTIK_TRY(
-                validateAttachment(p_world, spec, where, entity, mounted));
+                validateAttachment(p_world, spec, p_where, entity, mounted));
         }
         // What a tool works on is another entity of the world.
         if (!spec.touches.empty() && spec.type != EntityDesc::Type::Tool)
@@ -497,12 +499,25 @@ Result<void> validate(CellDesc const& p_world)
             }
         }
     }
+    return success();
+}
 
-    // Robots share one resource manager: a device is the resource
-    // <robot>.<device>, so its name is unique on its robot (its own devices
-    // and those of its mounted tool).
-    std::map<std::string, std::string, std::less<>> devices;
-    std::map<std::string, std::vector<std::string>, std::less<>> actuators;
+//! The devices of a world: the entity that declares each resource, and the
+//! full names behind each short name of an actuator.
+struct DeviceNames
+{
+    std::map<std::string, std::string, std::less<>> owners{};
+    std::map<std::string, std::vector<std::string>, std::less<>> actuators{};
+};
+
+// ----------------------------------------------------------------------------
+//! Robots share one resource manager: a device is the resource
+//! <robot>.<device>, so its name is unique on its robot (its own devices
+//! and those of its mounted tool).
+static Result<DeviceNames> validateDevices(CellDesc const& p_world,
+                                           std::string const& p_where)
+{
+    DeviceNames devices;
     for (EntityDesc const& spec : p_world.entities)
     {
         std::string const carrier = carrierOf(spec);
@@ -510,51 +525,78 @@ Result<void> validate(CellDesc const& p_world)
         {
             continue; // A tool in storage: its devices are not built.
         }
-        std::vector<std::string> names;
+        auto const add = [&](std::string const& p_name) -> Result<void>
+        {
+            auto const [found, inserted] =
+                devices.owners.emplace(resourceName(carrier, p_name), spec.id);
+            return inserted ? success()
+                            : fail(p_where,
+                                   "device '" + p_name + "' is declared by '" +
+                                       found->second + "' and by '" + spec.id +
+                                       "' on the robot '" + carrier + "'");
+        };
         for (ActuatorDesc const& actuator : spec.actuators)
         {
-            names.push_back(actuator.name);
-            actuators[actuator.name].push_back(
+            ROBOTIK_TRY(add(actuator.name));
+            devices.actuators[actuator.name].push_back(
                 resourceName(carrier, actuator.name));
         }
         for (SensorDesc const& sensor : spec.sensors)
         {
-            names.push_back(sensor.name);
-        }
-        for (std::string const& name : names)
-        {
-            auto const [found, inserted] =
-                devices.emplace(resourceName(carrier, name), spec.id);
-            if (!inserted)
-            {
-                return fail(where,
-                            "device '" + name + "' is declared by '" +
-                                found->second + "' and by '" + spec.id +
-                                "' on the robot '" + carrier + "'");
-            }
+            ROBOTIK_TRY(add(sensor.name));
         }
     }
-    ROBOTIK_TRY(validateCellDevices(p_world, where, devices));
+    ROBOTIK_TRY(validateCellDevices(p_world, p_where, devices.owners));
+    return devices;
+}
+
+// ----------------------------------------------------------------------------
+//! The levels of physics name an entity, a device by its full name, or an
+//! actuator that one robot only has.
+static Result<void> validateOverrides(CellDesc const& p_world,
+                                      DeviceNames const& p_devices)
+{
     for (auto const& [id, level] : p_world.physics.overrides)
     {
-        auto const short_name = actuators.find(id);
-        bool const known =
-            findEntity(p_world, id) != nullptr ||
-            (devices.contains(id) && id.find('.') != std::string::npos) ||
-            (short_name != actuators.end() && short_name->second.size() == 1U);
-        if (!known && short_name != actuators.end())
+        if (findEntity(p_world, id) != nullptr ||
+            (p_devices.owners.contains(id) &&
+             id.find('.') != std::string::npos))
         {
-            return failure("physics.overrides: '" + id +
-                           "' is an actuator of several robots: write " +
-                           joined(short_name->second));
+            continue;
         }
-        if (!known)
+        auto const robots = p_devices.actuators.find(id);
+        if (robots == p_devices.actuators.end())
         {
             return failure("physics.overrides: '" + id +
                            "' is no entity nor actuator of the world");
         }
+        if (robots->second.size() > 1U)
+        {
+            return failure("physics.overrides: '" + id +
+                           "' is an actuator of several robots: write " +
+                           joined(robots->second));
+        }
     }
     return success();
+}
+
+// ----------------------------------------------------------------------------
+Result<void> validate(CellDesc const& p_world)
+{
+    std::string const where = p_world.id.empty() ? std::string("world")
+                                                 : "world '" + p_world.id + "'";
+    ROBOTIK_TRY(validateIds(p_world, where));
+    // A cell without robot is a station of sensors (a camera that checks
+    // parts, a test bench): it needs at least one device.
+    if (robotsOf(p_world).empty() && p_world.sensors.empty() &&
+        p_world.actuators.empty())
+    {
+        return fail(where,
+                    "a robot, or a device of the cell (cell:), is required");
+    }
+    ROBOTIK_TRY(validateLinks(p_world, where));
+    ROBOTIK_TRY_LET(devices, validateDevices(p_world, where));
+    return validateOverrides(p_world, devices);
 }
 
 // -----------------------------------------------------------------------------

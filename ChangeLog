@@ -6,6 +6,8 @@ Next version:
     * mission: domain, facts and rules stand in one place; some of them left in
       mission.planning are a load error, no longer forgotten without a word
     * The tests read every scenario of the demos
+    * robotik-run --seed abc prints the usage, it no longer stops with an
+      exception; an unknown key of plugin.yaml is found section by section
     * EMERGENCY STOP of the simulator stops every robot; the timeline is cut
       in small functions
     * Story: requireEvent and requireActor in place of ten getters

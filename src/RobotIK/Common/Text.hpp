@@ -14,6 +14,7 @@
 //! joined(std::vector{ "left", "right" });         // left, right
 //! choiceOf(std::vector{ "tea", "milk", "cola" }); // tea, milk or cola
 //! jsonText("a \"b\"");                           // "a \"b\""
+//! toNumber("0.5m");                               // nothing: no number
 //! formatNumber(0.1);                             // 0.1
 //! @endcode
 //!
@@ -24,10 +25,13 @@
 
 #pragma once
 
+#include <charconv>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace robotik
@@ -91,6 +95,24 @@ template <typename Items>
 //!   @c \\, the other control characters as @c \\n, @c \\t or @c \\u001f.
 // ----------------------------------------------------------------------------
 [[nodiscard]] std::string jsonText(std::string_view p_text);
+
+// ----------------------------------------------------------------------------
+//! @param p_text A word of a file: "0.5", "+2", "12".
+//! @return The number, when the whole word is one: "0.5m" is refused.
+// ----------------------------------------------------------------------------
+template <typename Number = double>
+[[nodiscard]] std::optional<Number> toNumber(std::string_view p_text)
+{
+    if (p_text.starts_with('+'))
+    {
+        p_text.remove_prefix(1U);
+    }
+    Number value{};
+    char const* const end = p_text.data() + p_text.size();
+    auto const [last, error] = std::from_chars(p_text.data(), end, value);
+    return error == std::errc{} && last == end ? std::optional(value)
+                                               : std::nullopt;
+}
 
 // ----------------------------------------------------------------------------
 //! @param p_value A number.

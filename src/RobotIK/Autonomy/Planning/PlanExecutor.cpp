@@ -331,73 +331,81 @@ TreeClock PlanExecutor::treeClock() const
 }
 
 // -----------------------------------------------------------------------------
+void PlanExecutor::search()
+{
+    std::string cause = m_history.empty() ? std::string("start") : m_failure;
+    if (m_spec.method != PlannerMethod::Backchaining)
+    {
+        plan(std::move(cause));
+        return;
+    }
+    if (m_backchain.conditions.empty())
+    {
+        m_backchain = backchainTree(m_goal.literals);
+    }
+    compileBackchain(std::move(cause));
+}
+
+// -----------------------------------------------------------------------------
+void PlanExecutor::execute()
+{
+    m_check_failure.clear();
+    m_failed.clear();
+    bt::Status const status = m_tree->tick();
+    if (status == bt::Status::SUCCESS)
+    {
+        if (std::string missing = missingGoal(); missing.empty())
+        {
+            m_state = PlanState::Succeeded;
+        }
+        else
+        {
+            retry(std::move(missing));
+        }
+        return;
+    }
+    if (status != bt::Status::FAILURE)
+    {
+        return;
+    }
+    std::string cause =
+        m_check_failure.empty() ? stepFailure() : m_check_failure;
+    std::size_t const failed = failingStep();
+    if (failed < m_steps.size())
+    {
+        m_steps[failed] = StepStatus::Failed;
+    }
+    // The steps still running stop; the skills asked by others go on.
+    m_tree->halt();
+    // PA-BT: a condition no action was put under yet grows the tree.
+    // Else an action failed: try again later.
+    bool const reactive = m_spec.method == PlannerMethod::Backchaining;
+    if (reactive && grow())
+    {
+        compileBackchain(m_failure);
+        return;
+    }
+    bool const stuck =
+        reactive && failed >= m_steps.size() && !m_failure.empty();
+    retry(stuck ? m_failure : std::move(cause));
+}
+
+// -----------------------------------------------------------------------------
 Status PlanExecutor::tick(CellContext const& p_context)
 {
     m_context = &p_context;
     m_now = p_context.time;
-    bool const reactive = m_spec.method == PlannerMethod::Backchaining;
     if (m_state == PlanState::Waiting && p_context.time >= m_resume)
     {
         m_state = PlanState::Planning;
     }
     if (m_state == PlanState::Planning)
     {
-        std::string cause =
-            m_history.empty() ? std::string("start") : m_failure;
-        if (reactive)
-        {
-            if (m_backchain.conditions.empty())
-            {
-                m_backchain = backchainTree(m_goal.literals);
-            }
-            compileBackchain(std::move(cause));
-        }
-        else
-        {
-            plan(std::move(cause));
-        }
+        search();
     }
     if (m_state == PlanState::Executing)
     {
-        m_check_failure.clear();
-        m_failed.clear();
-        bt::Status const status = m_tree->tick();
-        if (status == bt::Status::SUCCESS)
-        {
-            std::string missing = missingGoal();
-            if (missing.empty())
-            {
-                m_state = PlanState::Succeeded;
-            }
-            else
-            {
-                retry(std::move(missing));
-            }
-        }
-        else if (status == bt::Status::FAILURE)
-        {
-            std::string cause =
-                m_check_failure.empty() ? stepFailure() : m_check_failure;
-            std::size_t const failed = failingStep();
-            if (failed < m_steps.size())
-            {
-                m_steps[failed] = StepStatus::Failed;
-            }
-            // The steps still running stop; the skills asked by others go on.
-            m_tree->halt();
-            // PA-BT: a condition no action was put under yet grows the tree.
-            // Else an action failed: try again later.
-            if (reactive && grow())
-            {
-                compileBackchain(m_failure);
-            }
-            else
-            {
-                bool const stuck =
-                    reactive && failed >= m_steps.size() && !m_failure.empty();
-                retry(stuck ? m_failure : std::move(cause));
-            }
-        }
+        execute();
     }
     m_context = nullptr;
     switch (m_state)

@@ -404,6 +404,11 @@ private:
     [[nodiscard]] std::span<Utterance const> heard() const;
     [[nodiscard]] ActorView viewOf(ActorState const& p_actor) const;
     void freeze();
+    //! True when a waiting event starts in this step: its condition became
+    //! true, and the events it comes after are done (or a start forces it).
+    bool starts(EventState& p_event);
+    //! Counts the delay of an event down; true when it runs from now on.
+    bool endDelay(std::size_t p_index, Seconds p_dt);
     void take(EventState& p_event);
     void fire(EventState& p_event);
     void finish(EventState& p_event, Ending p_ending, std::string const& p_how);
