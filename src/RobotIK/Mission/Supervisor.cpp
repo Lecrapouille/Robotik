@@ -241,6 +241,15 @@ Status Supervisor::decide()
 }
 
 // -----------------------------------------------------------------------------
+void Supervisor::stop()
+{
+    m_agenda.stop();
+    (void)close(Attempt::Result::Dropped);
+    m_runner.drop();
+    m_method = Method::None;
+}
+
+// -----------------------------------------------------------------------------
 void Supervisor::work()
 {
     if (!m_agenda.isRunning())

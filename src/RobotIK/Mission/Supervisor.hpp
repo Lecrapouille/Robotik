@@ -88,6 +88,13 @@ public:
     // -------------------------------------------------------------------------
     Status decide();
 
+    // -------------------------------------------------------------------------
+    //! Drops every goal and the method in progress, now: a decision may be far
+    //! away, and the skills move at each step. They end as they must
+    //! (@ref Skill::stopping).
+    // -------------------------------------------------------------------------
+    void stop();
+
     //! The goals that failed until now do not count in the end of the next
     //! ones (@ref decide): a program gives another goal after a failure.
     void forgetFailures()

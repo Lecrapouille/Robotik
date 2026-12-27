@@ -18,6 +18,7 @@
 #include "RobotIK/Autonomy/BeliefQueries.hpp"
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
+#include "RobotIK/Common/Text.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
@@ -407,11 +408,20 @@ void Mission::stop()
 {
     if (m_supervisor)
     {
-        m_supervisor->getAgenda().stop();
+        m_supervisor->stop();
     }
     else
     {
         m_runner->pause();
+    }
+    // Those that a program asked for too. One that must go on, to keep the
+    // balance of a walking robot, is not cancellable.
+    for (SkillId id = 0; id < m_scheduler->size(); ++id)
+    {
+        if (m_scheduler->description(id).cancellable)
+        {
+            m_scheduler->cancelAll(id);
+        }
     }
 }
 
@@ -445,6 +455,8 @@ GrafcetController* Mission::grafcet()
 // -----------------------------------------------------------------------------
 void Mission::learn(ToldFact p_fact)
 {
+    // Before: the start forgets what the robot believed.
+    start();
     bool const known = m_supervisor && m_supervisor->isKnown(p_fact);
     for (AskRule const& rule : m_planning.getAsked())
     {
@@ -492,6 +504,35 @@ SkillState Mission::run(SkillId p_skill, Seconds p_limit, Seconds p_dt)
         }
         step(p_dt);
     }
+}
+
+// -----------------------------------------------------------------------------
+Result<void>
+Mission::run(std::string_view p_goal, Seconds p_limit, Seconds p_dt)
+{
+    checkRun(p_limit, p_dt);
+    ROBOTIK_TRY_LET(goal, submit(p_goal));
+    auto const isRunning = [&]
+    { return !isOver(getGoalState(goal).value_or(GoalState::Cancelled)); };
+    Seconds const end = m_team.time() + p_limit;
+    while (isRunning() && m_team.time() < end)
+    {
+        step(p_dt);
+    }
+    if (getGoalState(goal) == GoalState::Reached)
+    {
+        return success();
+    }
+    std::string const text(p_goal);
+    if (isRunning())
+    {
+        cancel(goal);
+        return failure(text + ": not reached in " +
+                       formatNumber(p_limit.value()) + " s");
+    }
+    std::vector<Attempt> const& attempts = m_supervisor->getAttempts();
+    return failure(text + ": " +
+                   (attempts.empty() ? "cancelled" : attempts.back().why));
 }
 
 // -----------------------------------------------------------------------------

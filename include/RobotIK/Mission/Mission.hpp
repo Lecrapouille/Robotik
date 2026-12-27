@@ -256,6 +256,26 @@ public:
     run(SkillId p_skill, Seconds p_limit, Seconds p_dt = Seconds(0.01));
 
     // -------------------------------------------------------------------------
+    //! Reaches one goal, and waits for it: a script, a test, a tutorial. A
+    //! robot that serves several persons uses @ref submit and @ref step.
+    //!
+    //! @code
+    //! if (auto const done = mission.run("(sorted apple)", 60.0_s); !done)
+    //!     std::cerr << done.error() << '\n';
+    //! // Any clean cup, whichever: the planner chooses it.
+    //! mission.run("(exists (?c - cup) (and (clean ?c) (on ?c table1)))", 60.0_s);
+    //! @endcode
+    //!
+    //! @param p_goal The goal, as for @ref submit.
+    //! @param p_limit Time allowed on the clock of the team, from now; the
+    //!   goal is cancelled after it.
+    //! @param p_dt Step.
+    //! @return Nothing once the goal is reached, else why it is not.
+    // -------------------------------------------------------------------------
+    Result<void>
+    run(std::string_view p_goal, Seconds p_limit, Seconds p_dt = Seconds(0.01));
+
+    // -------------------------------------------------------------------------
     //! Steps until the controller ends (behavior tree, plan, or the status of
     //! the scenario logic), or until the limit.
     //! @param p_limit Time allowed on the clock of the team, from now.
@@ -318,8 +338,10 @@ public:
     //! and revises what it contradicts (@ref PlanningDomain::ask). The plan in
     //! progress is made again when the fact is new and is about one of its
     //! objects; a goal that waited for this answer starts
-    //! again. Any other fact changes nothing to what the robot does.
+    //! again. Any other fact changes nothing to what the robot does. The first
+    //! fact starts the mission, as the first goal does.
     //! @param p_fact What was said, its arguments as entity ids.
+    //! @throws std::runtime_error what @ref start refuses.
     // -------------------------------------------------------------------------
     void learn(ToldFact p_fact);
 
@@ -334,11 +356,14 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! A person said stop: the skills in progress are cancelled, the goals are
+    //! A person said stop: every skill in progress is cancelled, the goals are
     //! dropped, and the robot stays where it is until the next one. A behavior
-    //! tree or a GRAFCET waits for @ref resume. The robots, the sensors and the
-    //! dialog go on. This is not a safety function: a robot needs an emergency
-    //! stop that cuts the power without this code.
+    //! tree or a GRAFCET waits for @ref resume. It holds from the next step,
+    //! whatever the decision period, and also for a skill that a program asked
+    //! for. A skill has the time to end well (@ref Skill::stopping); one that
+    //! must never stop has @ref SkillSpec::cancellable false. The robots, the
+    //! sensors and the dialog go on. This is not a safety function: a robot
+    //! needs an emergency stop that cuts the power without this code.
     // -------------------------------------------------------------------------
     void stop();
 
