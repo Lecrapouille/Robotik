@@ -437,6 +437,16 @@ Each plan is kept in `history()` with its time, its cause, the atoms it read, th
 
 A search runs inside one tick, on the thread of the mission. It can take milliseconds or seconds, and it allocates memory. The planner is therefore not part of the control period of a robot: on hardware, keep it on a computer or a thread that is not the one of the motors ([The real-time core](../architecture/14-the-real-time-core.md)). In a simulation the clock stops during the search, so the result does not change.
 
+How long is a search? It depends first on the number of objects, because the planner prepares every action for every object. A cafe with 20 places, one goal, an optimized build, two cores of a server:
+
+| Cups in the world | Plan for `(on c5 p1)` | Plan for "a clean cup on p1" | Start of the mission |
+|-------------------|-----------------------|------------------------------|----------------------|
+| 10 | 8 ms | 3 ms | 2 ms |
+| 100 | 23 ms | 16 ms | under 1 ms |
+| 1,000 | 0.29 s | 0.26 s | under 1 ms |
+
+The other steps of the run do not change: they read the few facts of the plan. The memory of the program grows by about 100 MB at the first search with 1,000 cups, then stays there. So a home with 1,000 objects is possible, with `background: true`: 0.3 s is too long for a step of the robot. The measurement is `tests/Mission/BenchManyObjects.cpp`, run by hand; a debug build is two to ten times slower.
+
 The `timeout` of the search is the only wall-clock time of a run. When a search stops on its timeout, the trace says "the result depends on the machine": a CI must not rely on it.
 
 ## 🚧 Limits

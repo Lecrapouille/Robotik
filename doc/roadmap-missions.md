@@ -65,6 +65,7 @@ Size: S is one session, M is two or three, L is more.
 | A program gives a goal and waits for it, with the reason of a failure | `Mission::run(goal, limit)` |
 | The name of a skill has one spelling, whatever its spaces | `parseSkillCall`, `toString` |
 | A recipe is checked for every object with one read of its file, and makes no skill | `checkTreeFile`, `SkillScheduler::canObtain` |
+| What 1,000 objects cost is measured: the search, and nothing else | `tests/Mission/BenchManyObjects.cpp`, [concept 08](concepts/08-pddl-planner.md#-real-time-and-the-clock) |
 
 ## 🔜 Next, in this order
 
@@ -234,6 +235,8 @@ Each one proves one step above. They reuse the worlds that exist.
 | The planner gets the value of now of a rule in C++ or in Prolog | it cannot plan to make it true: write a `:derived` rule or a recipe |
 | A recipe reads its tree file again at each goal | about a millisecond per goal; read it once, make a new instance each time |
 | `AboveSkill` moves without a look at the obstacles | an arm that comes from the side may push an object: hover first, or plan the path |
+| The planner prepares every action for every object: 0.3 s for 1,000 objects | give it only the objects near the goal, and all of them when it finds no plan |
+| The language model reads the names of all the objects of a type | too long with 1,000 objects: choose first the ones that the sentence names, or that the robot saw last |
 | `exclusive: true` is the only choice of a recipe | `fallback: planner`, `recipes_only` or `none` would say more |
 | `move_cup` of the cafe does the work of `move_object` | the cafe has its own places for the cups (`surface`) |
 | The base of `tidy_room` slides around the objects, without a path | a closed corner stops it (`no_way`) |
