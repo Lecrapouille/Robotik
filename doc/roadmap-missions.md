@@ -73,6 +73,7 @@ Size: S is one session, M is two or three, L is more.
 |------|-------|
 | A goal says which object it is about by what is true now: `(and (now (on ?c table2)) (on ?c table1))`. The object stays the same until the end | `Goal::now`, `Supervisor::chooseObjects` |
 | The names of the variables change nothing; an object that only helps to describe is never asked for; without an object to choose, `now` is a condition to start | `findSubject`, `Knowledge::findDescribed`, `PlanFailure::NotNow` |
+| The robot looks before it asks, and asks before it gives up, when it does not know which object fits | `PlanningDomain::look`, `resolve` (Resolution.hpp), `Supervisor::look` |
 | `run(goal, limit)` always returns: while an operator holds the robot, and whatever others cancel meanwhile | `SkillScheduler::getStopping` |
 | Several objects fit: the robot asks a person which one; "I do not mind" takes the first; without anybody the goal fails and names them | `MissionDialog::askWhich`, `Mission::choose`, `PlanFailure::NoObject` |
 | The objects that fit a description, for a program | `Mission::query`, `Knowledge::query(Goal)` |
@@ -132,7 +133,8 @@ Done when: a panel lists the goals that wait, the goal in progress and the last 
 - A goal without a name gets no question: "a clean cup" fails when the robot knows no clean cup, and it could ask "is the red cup clean?".
 - A question has several sources: look, ask a person, read a register. Today only the person is asked (`PlanningDomain::ask`). Each source has a cost, a delay and a confidence; the cheapest one that may change the plan comes first (`Inquiry` already supposes the answers). A vision model that answers "is this cup clean?" is one more source, with a confidence, never a truth.
 
-- `Goal::now` knows the difference between "no object fits" and "I do not know which one fits", and both end the goal. The second one must look or ask first, then choose again. Take this work out of `Supervisor` at that time: a part that receives a goal and the knowledge, and answers with an object, several, none, or the facts that are missing. It is then tested without a robot.
+- Done for an object that `Goal::now` describes: the robot looks (`PlanningDomain::look`), then asks. No demo uses it yet; `find_object` is the first candidate. The places come in the order of the world: the nearest one first would walk less (`PlanningDomain::estimate`).
+- A fact of a `:derived` rule or of a file of rules has no goal to look at by itself: write `look` for its predicate, or find the observed facts below it.
 
 Done when: the robot finds a toy behind a box without help from the truth.
 

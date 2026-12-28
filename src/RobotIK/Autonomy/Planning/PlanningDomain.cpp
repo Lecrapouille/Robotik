@@ -160,6 +160,18 @@ void PlanningDomain::ask(std::string p_predicate,
 }
 
 // -----------------------------------------------------------------------------
+void PlanningDomain::look(std::string_view p_predicate, std::string p_goal)
+{
+    std::string name = lowerCase(p_predicate);
+    if (std::ranges::find(m_looks, name, &LookRule::predicate) != m_looks.end())
+    {
+        throw std::logic_error("PlanningDomain::look: '" + name +
+                               "' has a goal already");
+    }
+    m_looks.push_back({ std::move(name), std::move(p_goal) });
+}
+
+// -----------------------------------------------------------------------------
 void PlanningDomain::estimate(std::string_view p_predicate, Estimate p_estimate)
 {
     m_estimates[lowerCase(p_predicate)] = std::move(p_estimate);

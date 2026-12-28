@@ -218,6 +218,7 @@ Knowledge::Knowledge(KnowledgeSpec const& p_spec,
         }
         m_facts.push_back({ inLowerCase(fact.atom), fact.positive });
     }
+    checkLooks(errors);
     checkSources(errors);
     if (!errors.empty())
     {
@@ -267,6 +268,70 @@ void Knowledge::checkWords(std::vector<std::string>& p_errors) const
             {
                 p_errors.push_back("C++ says that a " + type + " is a " +
                                    parent + ", and this domain does not");
+            }
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Knowledge::checkLooks(std::vector<std::string>& p_errors) const
+{
+    for (LookRule const& rule : m_domain.getLooks())
+    {
+        std::string const where = "look '" + rule.predicate + "': ";
+        auto const predicate = m_schema.predicates.find(rule.predicate);
+        if (predicate == m_schema.predicates.end())
+        {
+            p_errors.push_back(where + "unknown predicate");
+            continue;
+        }
+        std::vector<std::string> const& types = predicate->second.types;
+        std::vector<std::string> args;
+        for (std::size_t i = 0U; i < types.size(); ++i)
+        {
+            args.push_back("?a" + std::to_string(i));
+        }
+        std::string text;
+        try
+        {
+            text = expand(rule.goal, args);
+        }
+        catch (std::out_of_range const& error)
+        {
+            p_errors.push_back(where + error.what());
+            continue;
+        }
+        Result<Goal> const goal = parseGoal(text);
+        if (!goal || !goal.value().now.empty())
+        {
+            p_errors.push_back(
+                where + (goal ? "a goal without (now ...)" : goal.error()));
+            continue;
+        }
+        for (Literal const& literal : goal.value().literals)
+        {
+            if (Result<void> const fits = check(literal); !fits)
+            {
+                p_errors.push_back(where + toString(literal) + ": " +
+                                   fits.error());
+                continue;
+            }
+            std::vector<std::string> const& wanted =
+                m_schema.predicates.at(literal.atom.predicate).types;
+            for (std::size_t i = 0U; i < wanted.size(); ++i)
+            {
+                auto const from = std::ranges::find(args, literal.atom.args[i]);
+                if (from == args.end())
+                {
+                    continue;
+                }
+                auto const n = static_cast<std::size_t>(from - args.begin());
+                if (!isA(m_schema, types[n], wanted[i]))
+                {
+                    p_errors.push_back(where + "{" + std::to_string(n) +
+                                       "} is a " + types[n] + ", not a " +
+                                       wanted[i]);
+                }
             }
         }
     }
@@ -490,6 +555,21 @@ std::vector<Truth> Knowledge::evaluate(std::span<Literal const> p_literals,
 }
 
 // -----------------------------------------------------------------------------
+//! Replaces the variables of an atom by their objects.
+template <class Bindings>
+static Atom ground(Atom p_atom, Bindings const& p_bindings)
+{
+    for (std::string& arg : p_atom.args)
+    {
+        if (auto const value = p_bindings.find(arg); value != p_bindings.end())
+        {
+            arg = value->second;
+        }
+    }
+    return p_atom;
+}
+
+// -----------------------------------------------------------------------------
 Truth Knowledge::evaluate(Goal const& p_goal,
                           CellContext const& p_context) const
 {
@@ -557,6 +637,42 @@ std::vector<Match> Knowledge::findDescribed(Goal const& p_goal,
             found.push_back({ { { p_variable.name, idOf(name) } }, value });
         }
     }
+    return found;
+}
+
+// -----------------------------------------------------------------------------
+std::vector<Atom> Knowledge::findUnknown(Goal const& p_goal,
+                                         CellContext const& p_context) const
+{
+    std::vector<Atom> found;
+    std::set<Atom> seen;
+    Evaluation evaluation{ p_context };
+    forEachChoice(
+        p_goal,
+        {},
+        evaluation,
+        [&](Bindings const& p_bindings, Truth p_value)
+        {
+            if (p_value != Truth::Unknown)
+            {
+                return true;
+            }
+            for (std::vector<Literal> const* const literals :
+                 { &p_goal.now, &p_goal.literals })
+            {
+                for (Literal const& literal : *literals)
+                {
+                    Atom atom = ground(inLowerCase(literal.atom), p_bindings);
+                    if (evaluate(atom, evaluation) == Truth::Unknown &&
+                        seen.insert(atom).second)
+                    {
+                        atom.args = ids(atom.args);
+                        found.push_back(std::move(atom));
+                    }
+                }
+            }
+            return true;
+        });
     return found;
 }
 
@@ -667,21 +783,6 @@ Truth Knowledge::evaluate(Atom const& p_atom, Evaluation& p_evaluation) const
     }
     p_evaluation.loop = Evaluation::NO_LOOP;
     return keep(result);
-}
-
-// -----------------------------------------------------------------------------
-//! Replaces the variables of an atom by their objects.
-template <class Bindings>
-static Atom ground(Atom p_atom, Bindings const& p_bindings)
-{
-    for (std::string& arg : p_atom.args)
-    {
-        if (auto const value = p_bindings.find(arg); value != p_bindings.end())
-        {
-            arg = value->second;
-        }
-    }
-    return p_atom;
 }
 
 // -----------------------------------------------------------------------------

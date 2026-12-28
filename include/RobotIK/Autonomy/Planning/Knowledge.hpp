@@ -235,6 +235,18 @@ public:
                   CellContext const& p_context) const;
 
     // -------------------------------------------------------------------------
+    //! Finds what the robot must learn to know whether a goal holds.
+    //! @param p_goal A goal that @ref complete accepts; all its literals are
+    //!   read together, those of @ref Goal::now included.
+    //! @param p_context Beliefs and time.
+    //! @return The unknown facts, each one once, as entity ids. A fact is left
+    //!   out when another literal is false for the same objects: to know it
+    //!   would change nothing.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<Atom>
+    findUnknown(Goal const& p_goal, CellContext const& p_context) const;
+
+    // -------------------------------------------------------------------------
     //! @param p_context Beliefs and time.
     //! @return Every atom the robot computes by itself, with its value:
     //!   observed, or given by a C++ rule or a file of rules. Not those of the
@@ -336,6 +348,8 @@ private:
     void addActions(std::vector<std::string>& p_errors);
     //! Compares the predicates that C++ names with those of the domain.
     void checkWords(std::vector<std::string>& p_errors) const;
+    //! Checks the goals that make the robot see (@ref PlanningDomain::look).
+    void checkLooks(std::vector<std::string>& p_errors) const;
     //! Lists the objects of the world, and what is wrong with them.
     void readWorld(std::span<PlanningEntity const> p_entities,
                    std::vector<std::string>& p_errors);

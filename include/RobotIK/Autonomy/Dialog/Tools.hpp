@@ -648,17 +648,18 @@ public:
 
     // -------------------------------------------------------------------------
     //! Binds the answer to "which one?" (@ref Launch::choose). The model sees
-    //! this tool only while the robot asks; a person who does not mind gives
-    //! any of the objects.
+    //! this tool only while the robot asks.
     //! @param p_name Name the model calls.
     //! @param p_description What the answer is, for the model.
     //! @param p_param The object; its @c kind is the key of the objects to
     //!   choose from in @ref ObjectsByType.
+    //! @param p_any True: a person who does not mind gives any of the objects.
     //! @throws std::logic_error as @ref bindGoal.
     // -------------------------------------------------------------------------
     void bindChoice(std::string p_name,
                     std::string p_description,
-                    ParamSpec p_param);
+                    ParamSpec p_param,
+                    bool p_any);
 
     // -------------------------------------------------------------------------
     //! Gives an argument a value used when nobody says one: the robot never

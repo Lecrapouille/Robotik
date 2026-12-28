@@ -153,11 +153,22 @@ What is in `(now ...)` is not to reach. The robot reads it once, from its belief
 | One | It works on this object, without a word |
 | Several, and somebody to ask (`dialog:`) | It asks "Which cup: red_cup or blue_cup?", and waits as for any other question. The person may answer "I do not mind": it takes the first one |
 | Several, and nobody to ask | The goal fails, and the reason names them: `?c may be red_cup or blue_cup: say which one` |
-| None | The goal fails: `no object fits`. Unknown is not true here either: `the robot does not know which object fits` |
+| None is known to fit, and one may | It looks, then it asks "I cannot tell which cup you mean. Is it red_cup or blue_cup?". Without anybody to ask, the goal fails and names them |
+| None | The goal fails: `no object fits` |
 
 Only an object that the end names too is a choice. In `(and (now (near ?c ?b)) (on ?c table1))`, the cup is to choose and `?b` only helps to describe it: a cup near two books is still one cup, and the robot asks about cups, never about books. The names of the variables and their order change nothing.
 
 Without such an object, `now` is a condition to start. `(and (now (on tea kitchen)) (on tea table))` takes the tea to the table if it is in the kitchen when the robot turns to this goal. If the robot believes that it is not there, or does not know, the goal fails at once with the reason `(on tea kitchen): not true now`, and nothing moves.
+
+The robot looks when the scenario logic says how. An observer that answers `Truth::Unknown` says "I have not seen it"; one line gives the goal that makes it visible:
+
+```cpp
+domain.look("on", "(at {1})");   // is it on table2? go to table2 and see
+```
+
+The planner reaches `(at table2)` as any other goal, then the robot reads the description again. It looks once at each place for one goal, in the order of the objects in the world, and stops as soon as one object fits. When nothing is left to look at, only a person can tell: "I do not know" then ends the goal, since the robot does not take an object that may be wrong. The line is checked when the mission starts.
+
+The reasoning alone is a function, `resolve(goal, knowledge, context)`: it answers `Found`, `Several`, `Unknown` with the facts that are missing, or `None`. It moves nothing, so a program or an interface may call it, and its tests need no robot.
 
 An interface with buttons answers with `Mission::choose("red_cup")`. A program that wants to decide alone asks for the list, `mission.query("(on ?c table2)")`, then gives a goal with the name of the object.
 

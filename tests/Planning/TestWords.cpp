@@ -15,6 +15,7 @@
 #include "RobotIK/Autonomy/Dialog/Tools.hpp"
 #include "RobotIK/Autonomy/Planning/Knowledge.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
+#include "RobotIK/Autonomy/Planning/Resolution.hpp"
 #include "RobotIK/Autonomy/Planning/Words.hpp"
 
 #include <filesystem>
@@ -279,4 +280,60 @@ TEST(Words, FindsEachObjectOnceWhateverHelpsToDescribeIt)
     EXPECT_EQ(find("(and (now (clean ?c)) (on ?c ?place))"),
               (Names{ "Red", "Green" }));
     EXPECT_EQ(find("(and (now (clean ?c)) (on red table2))"), Names{});
+}
+
+// -----------------------------------------------------------------------------
+TEST(Resolution, GivesOneOfFourAnswersWithoutARobot)
+{
+    using Outcome = robotik::Resolution::Outcome;
+    Cafe cafe;
+    // Table2 is out of sight; the red and the blue cups are on table1.
+    cafe.domain.clear();
+    cafe.domain.observe("on",
+                        [](robotik::CellContext const&, robotik::Args p_args)
+                        {
+                            return p_args[1] == "Table2"
+                                       ? robotik::Truth::Unknown
+                                       : robotik::truth(p_args[0] == "Red" ||
+                                                        p_args[0] == "Blue");
+                        });
+    cafe.domain.observe("clean",
+                        [](robotik::CellContext const&, robotik::Args p_args)
+                        { return p_args[0] != "Blue"; });
+    for (char const* const name : { "near", "open" })
+    {
+        cafe.domain.observe(name,
+                            [](robotik::CellContext const&, robotik::Args)
+                            { return false; });
+    }
+    robotik::Knowledge const knowledge = cafe.open();
+    auto const find = [&](char const* p_goal)
+    {
+        return robotik::resolve(
+            knowledge.complete(robotik::parseGoal(p_goal).take()).take(),
+            knowledge,
+            cafe.now);
+    };
+    using Names = std::vector<std::string>;
+
+    robotik::Resolution found =
+        find("(and (now (on ?c table1) (clean ?c)) (on ?c table2))");
+    EXPECT_EQ(found.outcome, Outcome::Found);
+    EXPECT_EQ(robotik::toString(found.goal), "(on Red table2)");
+
+    found = find("(and (now (on ?c table1)) (on ?c table2))");
+    EXPECT_EQ(found.outcome, Outcome::Several);
+    EXPECT_EQ(found.objects, (Names{ "Red", "Blue" }));
+
+    // Not the blue one: it is not clean, wherever it is.
+    found = find("(and (now (clean ?c) (on ?c table2)) (on ?c table1))");
+    EXPECT_EQ(found.outcome, Outcome::Unknown);
+    EXPECT_EQ(found.objects, (Names{ "Red", "Green" }));
+    ASSERT_EQ(found.missing.size(), 2U);
+    EXPECT_EQ(robotik::toString(found.missing.front()), "(on Red Table2)");
+
+    found = find("(and (now (near ?c book)) (on ?c table1))");
+    EXPECT_EQ(found.outcome, Outcome::None);
+    EXPECT_EQ(find("(and (now (open)) (on red table1))").outcome,
+              Outcome::None);
 }

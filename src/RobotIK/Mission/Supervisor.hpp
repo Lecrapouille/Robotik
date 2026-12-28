@@ -169,6 +169,7 @@ private:
     {
         None,        //!< Nothing yet.
         Recipe,      //!< A recipe.
+        Look,        //!< The planner, to see an object of the goal.
         Plan,        //!< The planner.
         Investigate, //!< Nothing moves: is there a question worth asking?
     };
@@ -200,6 +201,8 @@ private:
     [[nodiscard]] Kept* findKept(AgendaGoal const& p_goal);
     //! Starts the next goal of the agenda.
     void nextGoal();
+    //! Finds the objects of the goal in progress, then starts a method.
+    void begin();
     //! Starts the next method of the goal in progress, or gives up.
     void nextMethod();
     //! Starts a recipe if it may start now.
@@ -212,14 +215,21 @@ private:
     //! No plan: looks for a question worth asking, then gives up.
     void investigate();
     //! Finds the objects that the goal in progress describes
-    //! (@ref Goal::now), one variable after the other.
-    //! @return False when the goal ends or waits: no object fits, or several
-    //!   and a person must say which one.
+    //! (@ref resolve), and acts when the beliefs do not tell: looks first,
+    //! then asks a person, then gives up.
+    //! @return False when the goal ends or waits.
     bool chooseObjects();
-    //! Asks a person which of these objects the goal is about, when there is
-    //! somebody to ask.
+    //! Starts to look for the first of these facts that has a goal to see it
+    //! (@ref PlanningDomain::look), not tried yet.
+    //! @return False when there is none.
+    bool look(std::vector<Atom> const& p_missing);
+    //! The robot looked, or could not: reads the description again.
+    void endLook();
+    //! Asks a person which of these objects the goal is about.
+    //! @param p_sure False when the robot does not know whether they fit.
     void askWhich(Parameter const& p_variable,
-                  std::vector<std::string> p_objects);
+                  std::vector<std::string> p_objects,
+                  bool p_sure);
     //! Ends the goal in progress, whose objects are not found.
     void failToChoose(PlanFailure p_failure, std::string p_why);
     //! Ends the method of a goal that nobody wants any more.
@@ -254,6 +264,8 @@ private:
     //! The variable that @ref m_asked_for waits for, and what it may be.
     std::string m_variable;
     std::vector<std::string> m_candidates;
+    bool m_unsure = false; //!< The robot does not know whether they fit.
+    std::string m_looking; //!< The goal of @ref Method::Look.
     std::vector<Attempt> m_attempts;
     std::uint32_t m_forgotten = 0U; //!< See @ref forgetFailures.
     std::uint32_t m_replans = 0U; //!< Of the plans that ended.
