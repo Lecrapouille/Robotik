@@ -58,6 +58,7 @@ public:
                 { "cafe", robotik::logic<WalkLogic>() },
                 { "serve_coffee_vision", robotik::logic<WalkLogic>() },
                 { "find_object", robotik::logic<WalkLogic>() },
+                { "clear_table", robotik::logic<WalkLogic>() },
                 { "find_missing", robotik::logic<WalkLogic>() },
                 { "find_moved", robotik::logic<WalkLogic>() } })
     {

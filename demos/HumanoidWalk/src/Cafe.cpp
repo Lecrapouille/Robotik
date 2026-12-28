@@ -45,6 +45,10 @@ static constexpr double INSPECT_S = 4.0;
 //! A fresh sighting farther than this from the surface inspected: the cup
 //! is elsewhere, the inspection ends at once (m).
 static constexpr double ELSEWHERE_M = 0.5;
+//! Time the robot looks at a surface to see what is on it, whatever it is, and
+//! time this look stays fresh (s).
+static constexpr double WATCH_S = 3.0;
+static constexpr double WATCHED_S = 5.0;
 //! Where a cup taken away by a person goes: out of the house, out of view.
 static robotik::Vector3 const AWAY{ 30.0, 30.0, 0.05 };
 
@@ -452,6 +456,54 @@ private:
     Seconds m_start{ -1.0 };
 };
 
+// ****************************************************************************
+//! Stand at a stop and look at its surface for a moment, without a cup in
+//! mind: the camera then tells which cups are there. It answers "which cup is
+//! on table2?", where Inspect answers "is the espresso on table2?".
+// ****************************************************************************
+class Cafe::Watch final: public robotik::Skill
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    Watch(Cafe& p_cafe, Stop const& p_stop) : m_cafe(p_cafe), m_stop(p_stop) {}
+
+    // -----------------------------------------------------------------------------
+    void reset() override
+    {
+        m_elapsed = 0.0;
+    }
+
+    // -----------------------------------------------------------------------------
+    robotik::Status tick(robotik::RobotContext& p_context,
+                         robotik::Seconds p_dt) override
+    {
+        m_cafe.drive(p_context, p_dt);
+        if (m_cafe.hasFault())
+        {
+            return fail("balance_lost", "The robot cannot balance");
+        }
+        if (!at(p_context.robot.getBase().pose, m_stop))
+        {
+            return fail("out_of_reach", "The robot left the stop");
+        }
+        m_elapsed += p_dt.value();
+        if (m_elapsed < WATCH_S)
+        {
+            return robotik::Status::RUNNING;
+        }
+        p_context.beliefs.remember("watched_" + m_stop.name,
+                                   p_context.time.value());
+        return robotik::Status::SUCCESS;
+    }
+
+private:
+
+    Cafe& m_cafe;
+    Stop const& m_stop;
+    double m_elapsed = 0.0;
+};
+
 // -----------------------------------------------------------------------------
 void Cafe::setup(robotik::SimulatedMission& p_mission,
                  robotik::SkillSpec p_spec,
@@ -533,6 +585,14 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
                            : std::make_unique<Inspect>(*this, *stop, *cup);
             });
     }
+
+    add("Watch(?place)",
+        [this](Args p_args) -> std::unique_ptr<Skill>
+        {
+            Stop const* const stop = findSurface(p_args[0]);
+            return stop == nullptr ? nullptr
+                                   : std::make_unique<Watch>(*this, *stop);
+        });
 
     // The look of a cup: a mesh of a pack hung on its prop, as data of the
     // world (any view draws it; headless, nothing is read but the URDF).
@@ -620,6 +680,16 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
                            return p_context.beliefs.recall("doubt_" + p_args[0])
                                       .value_or(0.0) > 0.0;
                        });
+        domain.observe("watched",
+                       [](CellContext const& p_context, Args p_args)
+                       {
+                           std::optional<double> const when =
+                               p_context.beliefs.recall("watched_" + p_args[0]);
+                           return when &&
+                                  p_context.time.value() - *when < WATCHED_S;
+                       });
+        // "The cup of table2": go and see which one it is.
+        domain.look("on", "(watched {1})");
         // A person may tell where a cup is. The robot then trusts this place
         // again, even when it looked there before.
         domain.ask("expected",

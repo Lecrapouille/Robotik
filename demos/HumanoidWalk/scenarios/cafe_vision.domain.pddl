@@ -4,7 +4,8 @@
 ; cup there (verify: observed). A cup that is not there fails the step, and
 ; the robot remembers it: (looked ?c ?p) and (doubt ?c). With a doubt, search
 ; looks on a surface not looked at yet; each failure leads to a new plan,
-; until the camera sees the cup or no surface is left.
+; until the camera sees the cup or no surface is left. watch looks at a surface
+; without a cup in mind, to answer "which cup is on table2?".
 (define (domain cafe_vision)
   (:requirements :strips :typing :negative-preconditions)
   (:types place cup)
@@ -15,6 +16,7 @@
     (surface ?p - place)
     (expected ?c - cup ?p - place)  ; the cup should be there: somebody said so
     (looked ?c - cup ?p - place)
+    (watched ?p - place)            ; the robot has just looked at what is there
     (doubt ?c - cup)
     (on ?c - cup ?p - place)        ; the cup stands on this table or counter
     (holding ?c - cup)
@@ -35,6 +37,11 @@
     :precondition (and (ready) (at ?p) (surface ?p) (expected ?c ?p)
                        (not (looked ?c ?p)))
     :effect (on ?c ?p))
+
+  (:action watch
+    :parameters (?p - place)
+    :precondition (and (ready) (at ?p) (surface ?p))
+    :effect (watched ?p))
 
   (:action search
     :parameters (?c - cup ?p - place)

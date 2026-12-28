@@ -133,7 +133,7 @@ Done when: a panel lists the goals that wait, the goal in progress and the last 
 - A goal without a name gets no question: "a clean cup" fails when the robot knows no clean cup, and it could ask "is the red cup clean?".
 - A question has several sources: look, ask a person, read a register. Today only the person is asked (`PlanningDomain::ask`). Each source has a cost, a delay and a confidence; the cheapest one that may change the plan comes first (`Inquiry` already supposes the answers). A vision model that answers "is this cup clean?" is one more source, with a confidence, never a truth.
 
-- Done for an object that `Goal::now` describes: the robot looks (`PlanningDomain::look`), then asks. No demo uses it yet; `find_object` is the first candidate. The places come in the order of the world: the nearest one first would walk less (`PlanningDomain::estimate`).
+- Done for an object that `Goal::now` describes: the robot looks (`PlanningDomain::look`), then asks. `clear_table` plays it with the head camera of the humanoid. The places come in the order of the world: the nearest one first would walk less (`PlanningDomain::estimate`).
 - A fact of a `:derived` rule or of a file of rules has no goal to look at by itself: write `look` for its predicate, or find the observed facts below it.
 
 Done when: the robot finds a toy behind a box without help from the truth.

@@ -397,6 +397,23 @@ The place in `(expected ?c ?p)` is a hint. When `Inspect` does not see the cup t
 | [find_moved](../../demos/HumanoidWalk/scenarios/find_moved.scenario.yaml) | A person moves the espresso from the counter to table2 at 3 s (story action `move_cup`). The robot looks at the counter, then table1, then finds it on table2 and serves it. | success, `(> planner.replans 0)`, `(memory doubt_espresso)`, `(confirmed espresso)`, `(located espresso)` |
 | [find_missing](../../demos/HumanoidWalk/scenarios/find_missing.scenario.yaml) | A person takes the espresso away (`to: away`). The robot looks on the three surfaces, then no plan is left. | failure, the three `looked_*` memories, `(confirmed espresso)` and `(located espresso)` stay 0 |
 
+### Which cup is on this table?
+
+In the scenarios above, the goal names the cup and the robot looks for its place. [clear_table](../../demos/HumanoidWalk/scenarios/clear_table.scenario.yaml) asks the opposite question. The goal gives the place, and the robot must find the cup:
+
+```yaml
+goal: (and (now (on ?c table2)) (on ?c table1))
+```
+
+The robot saw no cup yet, so `(on espresso table2)` and `(on coffee table2)` are unknown. One line of [Cafe.cpp](../../demos/HumanoidWalk/src/Cafe.cpp) says how to know: `domain.look("on", "(watched {1})")`. The planner finds the way to `(watched table2)`: walk there, then `watch`, which looks at the surface for 3 s without a cup in mind. The camera sees the espresso, and the goal is about this cup from then on ([Which object](../concepts/08-pddl-planner.md#-the-cup-that-is-on-table-2-which-object)):
+
+```text
+  goal (now (on ?c table2)) and (on ?c table1) at 0 s: look: (watched table2) reached (9.623 s)
+  goal (on espresso table1) at 9.623 s: plan reached (11.638 s)
+```
+
+Why not `(at table2)`? The robot is there as soon as it stops, before the camera had the time to see. The goal of `look` must be true once the robot has seen, not when it can see.
+
 The planner does not replan when a belief changes during a step: the skill that watches the surface ends its step (`cup_elsewhere`), and the planner replans on that failure. This keeps one place for the decision, the skill that looks. The story action `move_cup: { cup, to }` belongs to the café logic (`SimulatedMission::addStoryAction`): it moves the truth only, and the robot learns it with its camera.
 
 The pictures need a GPU: run these scenarios with `robotik-sim` (`--headless` draws offscreen). `robotik-run` refuses them with an explicit message.
