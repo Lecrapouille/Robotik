@@ -39,14 +39,15 @@ using Bindings = std::map<std::string, std::string, std::less<>>;
 
 // ----------------------------------------------------------------------------
 //! Checks the goals, what is served, what is kept and the recipes.
-//! @param p_role The role.
+//! @param p_role The role; its goals get the types of their variables, as a
+//!   goal of @ref Mission::submit does.
 //! @param p_domain Offered goals.
 //! @param p_runner Its planner and its knowledge; it makes the trees and the
 //!   GRAFCETs of the recipes.
 //! @return What the role keeps true, one literal per object.
 //! @throws std::runtime_error that names what is wrong.
 // ----------------------------------------------------------------------------
-[[nodiscard]] std::vector<Literal> checkRole(RoleSpec const& p_role,
+[[nodiscard]] std::vector<Literal> checkRole(RoleSpec& p_role,
                                              PlanningDomain const& p_domain,
                                              MethodRunner& p_runner);
 

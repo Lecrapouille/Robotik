@@ -95,6 +95,16 @@ public:
     // -------------------------------------------------------------------------
     void stop();
 
+    // -------------------------------------------------------------------------
+    //! Drops one goal, and its method now when it is in progress.
+    //! @return False when it is over already, or unknown.
+    // -------------------------------------------------------------------------
+    bool cancel(GoalId p_goal);
+
+    //! Drops every goal and the method in progress, now. The robot goes on with
+    //! what it keeps, and rests.
+    void cancel();
+
     //! The goals that failed until now do not count in the end of the next
     //! ones (@ref decide): a program gives another goal after a failure.
     void forgetFailures()
@@ -194,6 +204,8 @@ private:
     void endPlan();
     //! No plan: looks for a question worth asking, then gives up.
     void investigate();
+    //! Ends the method of a goal that nobody wants any more.
+    void drop();
     //! Counts the goal in progress and tells how it ended.
     void conclude(PlanFailure p_failure);
     //! Objects of a recipe for a goal; nothing when it achieves another one.
@@ -211,7 +223,7 @@ private:
 
     Mission& m_mission;
     MethodRunner& m_runner;
-    RoleSpec const& m_role;
+    RoleSpec m_role; //!< Its goals are completed by @ref prepare.
     Agenda m_agenda;
     std::optional<Inquiry> m_inquiry; //!< Made by @ref prepare.
     Method m_method = Method::None;

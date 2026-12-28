@@ -380,7 +380,8 @@ sources. At run time the hosts find the built packages with
 - One way to give a goal: `Mission::submit` (a dialog, a scenario, a program; `run(goal, limit)` submits and waits). No other path to the planner.
 - A `Goal` is literals; a variable `?cup` is any object, one in the whole goal, chosen by the planner. No PDDL text in it: `parseGoal` reads one, `toPddl` writes one. Another formula is a `:derived` rule.
 - An action is in the domain file (+ `bind`), or whole in C++ (`PlanningDomain::action`), never in both. The language model calls neither: it gets goals (`offer`), facts (`ask`), skills with a description and dialog tools.
-- `Mission::stop` cancels every `cancellable` skill from the next step, whoever asked for it; it never waits for a decision.
+- `Mission::stop` cancels every `cancellable` skill from the next step, whoever asked for it; it never waits for a decision. The rights to end a run are in the scheduler alone (`cancel` of the author, preemption, `stopAll`, `cancelAll`): doc/architecture/09-skill-runs.md. `Mission::cancel` and the end of `run(goal, limit)` do not wait for a decision either.
+- Every goal enters the agenda completed by `PlanExecutor::check` (types of its variables): `Mission::submit` for a person or a program, `checkRole` for `mission.goals` and `mission.rest`. No third way in.
 - The name of a skill has one spelling, `Take(tea, kitchen)`: `toString(parseSkillCall(name))` before a comparison.
 - One `Knowledge` per mission, made in `start()`; it does not need a planner (`controller.knowledge`).
 - Value of a predicate: `Knowledge` alone computes it (`Mission::getKnowledge`):

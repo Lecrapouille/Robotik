@@ -57,7 +57,8 @@ Header: `RobotIK/Autonomy/Skills/SkillScheduler.hpp`.
 | `obtain(name)` | The same, and makes the skill when one with `?` serves this name |
 | `serves(name)`, `getTemplates()` | Whether such a skill exists or may be made; the skills with `?` |
 | `request(id)`, `request(name)` | Ask for a run and return its `RunId`; by name, the skill is made when needed, and `NO_RUN` says that no skill has this name |
-| `cancel(id)`, `cancelAll()` | Cancel at the next update |
+| `cancel(run)`, `cancelAll(id)`, `cancelAll()` | Cancel at the next update: one run, every run of a skill, everything at once |
+| `stopAll()`, `isStopping()` | A person said stop: cancels every skill but those with `cancellable = false`. Then, does something still move to a safe state? |
 | `update(context)` | Admit, preempt, tick (the simulation calls it) |
 | `state(id)`, `reason(id)`, `blocker(id)` | `SkillState`, `SkillReason`, the resource behind it |
 | `precondition(id)` | The false precondition, if blocked by one |

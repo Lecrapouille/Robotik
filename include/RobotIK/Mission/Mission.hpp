@@ -268,7 +268,8 @@ public:
     //!
     //! @param p_goal The goal, as for @ref submit.
     //! @param p_limit Time allowed on the clock of the team, from now; the
-    //!   goal is cancelled after it.
+    //!   goal is cancelled after it, and the call waits until the skills it
+    //!   cancelled have stopped (@ref SkillSpec::stop_timeout at most).
     //! @param p_dt Step.
     //! @return Nothing once the goal is reached, else why it is not.
     // -------------------------------------------------------------------------
@@ -312,8 +313,8 @@ public:
     [[nodiscard]] Result<GoalId> submit(std::string_view p_goal);
 
     // -------------------------------------------------------------------------
-    //! Drops a goal: its skills end at the next decision, the other goals
-    //! stay.
+    //! Drops a goal: its skills are cancelled now and end as they must
+    //! (@ref Skill::stopping), the other goals stay.
     //! @return False when it is over already, or unknown.
     // -------------------------------------------------------------------------
     bool cancel(GoalId p_goal);

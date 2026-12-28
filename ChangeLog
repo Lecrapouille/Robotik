@@ -1,4 +1,11 @@
 Next version:
+    * mission.goals: (on ?cup table1) without exists is confirmed by the
+      beliefs, as the same goal of Mission::submit; the robot said that it could
+      not see the end
+    * SkillSpec::cancellable = false holds in Mission::stop also for a skill that
+      a tree, a GRAFCET or a plan asked for (SkillScheduler::stopAll)
+    * Mission::cancel ends the skills of a goal at once, not at the next
+      decision; Mission::run(goal, limit) returns once they have stopped
     * A goal may name no object: (on ?cup table1), or (exists (?c - cup) (and
       (clean ?c) (on ?c table1))). The planner chooses the object from the
       beliefs, and again when it plans again. The end is read in the beliefs.

@@ -337,6 +337,37 @@ TEST_F(SchedulerTest, NonCancellableIsNotPreempted)
 }
 
 // -----------------------------------------------------------------------------
+TEST_F(SchedulerTest, StopSparesTheSkillsThatMustGoOn)
+{
+    auto const wave = skills.add<SlowStopSkill>(describe("Wave", {}, 0), 3);
+    auto description = describe("Balance", {}, 0);
+    description.cancellable = false;
+    auto const balance = skills.add<SlowStopSkill>(std::move(description), 3);
+    skills.request(wave);
+    robotik::RunId const run = skills.request(balance);
+    update();
+    EXPECT_FALSE(skills.isStopping());
+
+    // The tree that asked for the balance is dropped by the same stop.
+    skills.stopAll();
+    skills.cancel(run);
+    EXPECT_TRUE(skills.isStopping());
+    update();
+    EXPECT_EQ(skills.state(wave), SkillState::Stopping);
+    EXPECT_EQ(skills.state(balance), SkillState::Running);
+    while (skills.isStopping())
+    {
+        update();
+    }
+    EXPECT_EQ(skills.state(wave), SkillState::Cancelled);
+
+    // Later, the one that asked for it may end it.
+    skills.cancel(run);
+    update();
+    EXPECT_EQ(skills.state(balance), SkillState::Stopping);
+}
+
+// -----------------------------------------------------------------------------
 TEST_F(SchedulerTest, PreemptionIsAllOrNothing)
 {
     // Wave holds the arm and may be preempted; Hold keeps the gripper and

@@ -1010,8 +1010,8 @@ TEST(Recipe, StopEndsItAndANewFactDoesNot)
 }
 
 // -----------------------------------------------------------------------------
-//! A GRAFCET that goes to the kitchen, then ends in step 1.
-static robotik::GrafcetSpec grafcetToTheKitchen()
+//! A GRAFCET that runs one skill, then ends in step 1.
+static robotik::GrafcetSpec grafcetOf(std::string const& p_skill)
 {
     robotik::GrafcetSpec spec;
     spec.file = std::filesystem::path(testing::TempDir()) / "go.grafcet.json";
@@ -1023,12 +1023,21 @@ static robotik::GrafcetSpec grafcetToTheKitchen()
       { "id": 0, "caption": "Go", "tokens": 1, "x": 0, "y": 0 },
       { "id": 1, "caption": "End", "tokens": 0, "x": 0, "y": 100 }],
     "transitions": [
-      { "id": 0, "caption": "done(Go(kitchen))", "x": 0, "y": 50 }],
+      { "id": 0, "caption": "done()json"
+                             << p_skill << R"json()", "x": 0, "y": 50 }],
     "arcs": [{ "from": "P0", "to": "T0" }, { "from": "T0", "to": "P1" }],
-    "actions": [{ "place_id": 0, "qualifier": "N", "name": "Go(kitchen)" }]
+    "actions": [{ "place_id": 0, "qualifier": "N", "name": ")json"
+                             << p_skill << R"json(" }]
   }]
 })json";
     return spec;
+}
+
+// -----------------------------------------------------------------------------
+//! The one that goes to the kitchen.
+static robotik::GrafcetSpec grafcetToTheKitchen()
+{
+    return grafcetOf("Go(kitchen)");
 }
 
 // -----------------------------------------------------------------------------
@@ -1856,6 +1865,181 @@ TEST(Mission, StopDoesNotWaitForTheNextDecision)
 
     // It works again for the next goal.
     EXPECT_TRUE(mission.run("(on tea table)", 20.0_s));
+}
+
+// ****************************************************************************
+//! A skill that lasts until somebody ends it, then needs some time to be safe.
+// ****************************************************************************
+class Lasting final: public robotik::Skill
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    robotik::Status tick(robotik::RobotContext&, robotik::Seconds) override
+    {
+        return robotik::Status::RUNNING;
+    }
+
+    // -----------------------------------------------------------------------------
+    void cancel(robotik::RobotContext&) override
+    {
+        m_left = 20;
+    }
+
+    // -----------------------------------------------------------------------------
+    robotik::Status stopping(robotik::RobotContext&, robotik::Seconds) override
+    {
+        return --m_left > 0 ? robotik::Status::RUNNING
+                            : robotik::Status::SUCCESS;
+    }
+
+private:
+
+    int m_left = 0;
+};
+
+// -----------------------------------------------------------------------------
+TEST(Mission, StopSparesASkillThatMustGoOnWhoeverAskedForIt)
+{
+    // A tree, a GRAFCET, then a plan keeps the robot on its feet.
+    enum class By
+    {
+        Tree,
+        Grafcet,
+        Plan
+    };
+    for (By const by : { By::Tree, By::Grafcet, By::Plan })
+    {
+        for (bool const cancellable : { false, true })
+        {
+            SCOPED_TRACE(std::to_string(static_cast<int>(by)) +
+                         (cancellable ? " cancellable" : ""));
+            robotik::RoleSpec role;
+            if (by != By::Plan)
+            {
+                robotik::Recipe recipe{
+                    .achieves = literals({ "(at kitchen)" }).front()
+                };
+                if (by == By::Tree)
+                {
+                    recipe.behavior_tree =
+                        tree("balance.bt.yaml", { "Balance" });
+                }
+                else
+                {
+                    recipe.grafcet = grafcetOf("Balance");
+                }
+                role.recipes = { recipe };
+            }
+            Shop shop(role, {}, {}, false);
+            robotik::Mission& mission = shop.mission();
+            robotik::SkillScheduler& skills = mission.skills();
+            robotik::SkillId const balance = skills.add<Lasting>(
+                { .name = "Balance", .cancellable = cancellable });
+            if (by == By::Plan)
+            {
+                mission.planning().bind("go", { "Balance" });
+            }
+
+            ASSERT_TRUE(mission.submit("(at kitchen)"));
+            shop.run(0.2_s);
+            ASSERT_EQ(skills.state(balance), robotik::SkillState::Running);
+            mission.stop();
+            EXPECT_EQ(skills.isStopping(), cancellable);
+            shop.run(1.0_s);
+            EXPECT_EQ(skills.state(balance),
+                      cancellable ? robotik::SkillState::Cancelled
+                                  : robotik::SkillState::Running);
+
+            // Its author still can: here the program.
+            skills.cancelAll(balance);
+            shop.run(1.0_s);
+            EXPECT_EQ(skills.state(balance), robotik::SkillState::Cancelled);
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+TEST(Mission, NothingMovesOnceARunIsOver)
+{
+    Shop shop(
+        {},
+        {},
+        [](robotik::MissionSpec& p_spec)
+        { p_spec.controller.decision_period = 1.0_s; },
+        false);
+    robotik::Mission& mission = shop.mission();
+    robotik::SkillScheduler& skills = mission.skills();
+    robotik::SkillId const walk = skills.add<Lasting>({ .name = "Walk" });
+    robotik::SkillId const wave = skills.add<Lasting>({ .name = "Wave" });
+    mission.planning().bind("go", { "Walk" });
+    mission.start();
+    skills.request(wave);
+
+    // Far from the next decision, and the skill needs time to stop.
+    robotik::Result<void> const done = mission.run("(at kitchen)", 1.5_s);
+    ASSERT_FALSE(done);
+    EXPECT_NE(done.error().find("not reached in 1.5 s"), std::string::npos)
+        << done.error();
+    EXPECT_EQ(skills.state(walk), robotik::SkillState::Cancelled);
+    EXPECT_FALSE(skills.isStopping());
+    EXPECT_EQ(skills.state(wave), robotik::SkillState::Running)
+        << "another program asked for it";
+
+    // The same for a goal dropped by hand.
+    robotik::GoalId const again = mission.submit("(at kitchen)").take();
+    shop.run(1.5_s);
+    ASSERT_EQ(skills.state(walk), robotik::SkillState::Running);
+    EXPECT_TRUE(mission.cancel(again));
+    EXPECT_TRUE(skills.isStopping());
+    shop.run(0.3_s);
+    EXPECT_EQ(skills.state(walk), robotik::SkillState::Cancelled);
+}
+
+// -----------------------------------------------------------------------------
+TEST(Role, AGoalIsTheSameFromARoleAndFromAProgram)
+{
+    auto const facts = [](robotik::MissionSpec& p_spec)
+    { p_spec.knowledge.facts = literals({ "(told tea kitchen)" }); };
+    for (char const* const text : { "(on ?item table)",
+                                    "(on ?Item Table)",
+                                    "(exists (?i - item) (on ?i table))" })
+    {
+        SCOPED_TRACE(text);
+        // Written in the role, as a scenario does.
+        robotik::RoleSpec role;
+        role.goals = robotik::parseGoal(text).take();
+        Shop duty(role, {}, facts);
+        EXPECT_EQ(duty.mission().run(20.0_s), robotik::Status::SUCCESS);
+
+        // Given by a program.
+        Shop asked({}, {}, facts);
+        EXPECT_TRUE(asked.mission().run(text, 20.0_s));
+
+        for (Shop* const shop : { &duty, &asked })
+        {
+            EXPECT_EQ(shop->items["tea"], "table");
+            ASSERT_EQ(attempts(shop->mission()).size(), 1U);
+            robotik::Attempt const last = attempts(shop->mission()).back();
+            EXPECT_EQ(last.result, robotik::Attempt::Result::Reached);
+            EXPECT_EQ(last.why, "") << "the beliefs show it";
+        }
+    }
+
+    // The rest is one place, not any place.
+    robotik::RoleSpec role = waiter();
+    role.rest = literals({ "(at ?p)" });
+    try
+    {
+        Shop const shop(role);
+        ADD_FAILURE() << "a rest without a place";
+    }
+    catch (std::runtime_error const& error)
+    {
+        EXPECT_NE(std::string(error.what()).find("mission.rest"),
+                  std::string::npos)
+            << error.what();
+    }
 }
 
 // -----------------------------------------------------------------------------

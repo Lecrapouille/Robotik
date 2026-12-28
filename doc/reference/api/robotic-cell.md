@@ -47,11 +47,11 @@ See [Four small programs, one per layer](../../tutorials/02-four-small-programs.
 
 | Method | Does |
 |--------|------|
-| `run("(in red_cube box)", 60.0_s)` | Gives a goal and steps until its end: `Result<void>`, with the reason of a failure. For a test or a program with one thing to do |
+| `run("(in red_cube box)", 60.0_s)` | Gives a goal and steps until its end: `Result<void>`, with the reason of a failure. After the limit it drops the goal, and returns once its skills have stopped. For a test or a program with one thing to do |
 | `submit("(in red_cube box)")`, `submit(Goal, speaker)` | Gives a goal to the agenda and does not wait; returns a `Result<GoalId>`. A variable is [any object that fits](../../concepts/08-pddl-planner.md#-a-goal-that-names-no-object): `"(in ?cube box)"`. Starts the mission if needed. Refused, with the reason, when the goal does not fit the domain, when a tree or a GRAFCET is in charge, or when too many goals wait |
 | `getGoalState(id)` | `Waiting`, `Running`, `Asking`, `Reached`, `Failed` or `Cancelled` |
-| `cancel(id)`, `cancel()` | Drops one goal or all of them, and ends their skills |
-| `stop()` | A person said stop: drops every goal and cancels every skill from the next step, also those that a program asked for. Only a skill with `cancellable = false` goes on (the balance of a walking robot). A safety stop is another circuit |
+| `cancel(id)`, `cancel()` | Drops one goal or all of them, and cancels their skills at once, without waiting for the next decision |
+| `stop()` | A person said stop: drops every goal and cancels every skill from the next step, also those that a program asked for. Only a skill with `cancellable = false` goes on, whoever asked for it ([Who may end a skill](../../architecture/09-skill-runs.md#-who-may-end-a-skill)). A safety stop is another circuit |
 | `evaluate("(tidy red_brick)")` | `Result<Truth>`: what the robot believes now. It reads the same text as `submit`: `"(on ?cup table1)"` asks if a cup is there |
 | `learn({ "belongs", { "apple", "fruit_box" }, "Ada" })` | A person told a fact: it goes in the beliefs, and a goal that waited for it starts again. It may come before the first goal |
 | `replan(cause)` | Drops the plan in progress and makes another one |

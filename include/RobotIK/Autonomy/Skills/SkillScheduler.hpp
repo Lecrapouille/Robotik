@@ -359,6 +359,18 @@ public:
     // -------------------------------------------------------------------------
     void cancelAll(SkillId p_id);
 
+    // -------------------------------------------------------------------------
+    //! A person said stop: cancels every run of the skills that are
+    //! @ref SkillSpec::cancellable. The others go on: until the next
+    //! @ref update, @ref cancel has no effect on them, so that the tree or the
+    //! GRAFCET that asked for them can be dropped.
+    // -------------------------------------------------------------------------
+    void stopAll();
+
+    //! @return True while a cancelled run has not ended: the robot still moves
+    //!   to a safe state.
+    [[nodiscard]] bool isStopping() const;
+
     //! Cancels every run of every skill at the next @ref update, at once:
     //! the running skills get @ref Skill::cancel but no @c Stopping phase
     //! (a new plan, an emergency).
@@ -531,6 +543,8 @@ private:
         //! Index of the false precondition of a waiting run.
         std::size_t precondition = 0U;
         Cancel cancel = Cancel::None;
+        //! @ref stopAll leaves it alone, until the next @ref update.
+        bool spared = false;
         //! End state of a stopping run.
         SkillState stop_state = SkillState::Cancelled;
         //! End reason of a stopping run.

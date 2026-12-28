@@ -382,7 +382,7 @@ void SkillScheduler::cancel(RunId p_run)
         return;
     }
     if (p_run.generation == entry.run.generation && isActive(entry.run.state) &&
-        entry.run.state != SkillState::Stopping)
+        entry.run.state != SkillState::Stopping && !entry.run.spared)
     {
         entry.run.cancel = Cancel::Safely;
     }
@@ -402,6 +402,34 @@ void SkillScheduler::cancelAll(SkillId p_id)
     {
         entry.run.cancel = std::max(entry.run.cancel, Cancel::Safely);
     }
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::stopAll()
+{
+    for (SkillId id = 0; id < m_entries.size(); ++id)
+    {
+        if (m_entries[id].spec.cancellable)
+        {
+            cancelAll(id);
+        }
+        else
+        {
+            m_entries[id].run.spared = true;
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+bool SkillScheduler::isStopping() const
+{
+    return std::ranges::any_of(m_entries,
+                               [](Entry const& p_entry)
+                               {
+                                   return p_entry.run.cancel != Cancel::None ||
+                                          p_entry.run.state ==
+                                              SkillState::Stopping;
+                               });
 }
 
 // -----------------------------------------------------------------------------
@@ -843,6 +871,7 @@ void SkillScheduler::update(CellContext& p_cell,
     // Explicit cancellations.
     for (SkillId id = 0; id < m_entries.size(); ++id)
     {
+        m_entries[id].run.spared = false;
         Cancel const asked =
             std::exchange(m_entries[id].run.cancel, Cancel::None);
         if (asked != Cancel::None)
