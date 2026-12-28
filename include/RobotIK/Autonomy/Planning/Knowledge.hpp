@@ -106,6 +106,7 @@ struct PlanningObject
 //! @code
 //! for (robotik::Match const& match : knowledge.query(goal, context))
 //!     std::cout << match.objects.at("cup") << '\n';   // "red_cup"
+//! Cup const red = match.of(cup);                      // with Words.hpp
 //! @endcode
 // ****************************************************************************
 struct Match
@@ -114,6 +115,15 @@ struct Match
     std::map<std::string, std::string, std::less<>> objects{};
     //! True, or unknown when the robot does not know it for these objects.
     Truth value = Truth::True;
+
+    //! @param p_variable An @ref Entity made with @ref any.
+    //! @return The object it is here, with the same C++ type.
+    //! @throws std::out_of_range for a variable that the goal does not have.
+    template <typename ENTITY>
+    [[nodiscard]] ENTITY of(ENTITY const& p_variable) const
+    {
+        return { objects.at(p_variable.id.substr(1U)) };
+    }
 };
 
 // ****************************************************************************
@@ -308,6 +318,8 @@ private:
 
     //! Writes the actions of the scenario logic in the text of the domain.
     void addActions(std::vector<std::string>& p_errors);
+    //! Compares the predicates that C++ names with those of the domain.
+    void checkWords(std::vector<std::string>& p_errors) const;
     //! Lists the objects of the world, and what is wrong with them.
     void readWorld(std::span<PlanningEntity const> p_entities,
                    std::vector<std::string>& p_errors);

@@ -195,6 +195,7 @@ Knowledge::Knowledge(KnowledgeSpec const& p_spec,
 
     std::vector<std::string> errors;
     addActions(errors);
+    checkWords(errors);
     readWorld(p_entities, errors);
     if (!p_spec.rules.empty())
     {
@@ -227,6 +228,47 @@ Knowledge::Knowledge(KnowledgeSpec const& p_spec,
             all += "\n  - " + error;
         }
         throw std::runtime_error(all);
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Knowledge::checkWords(std::vector<std::string>& p_errors) const
+{
+    auto const written =
+        [](std::string const& p_name, std::vector<std::string> const& p_types)
+    { return toPddl(Atom{ p_name, p_types }); };
+    for (ExpectedPredicate const& word : m_domain.getExpected())
+    {
+        std::string const name = lowerCase(word.name);
+        auto const found = m_schema.predicates.find(name);
+        if (found == m_schema.predicates.end())
+        {
+            std::vector<std::string_view> known;
+            for (auto const& [predicate, schema] : m_schema.predicates)
+            {
+                known.push_back(predicate);
+            }
+            std::string const close = closestWord(name, known);
+            p_errors.push_back(
+                "C++ names the predicate " + written(name, word.types) +
+                ", and this domain does not have it" +
+                (close.empty() ? "" : ": did you mean '" + close + "'?"));
+            continue;
+        }
+        if (found->second.types != word.types)
+        {
+            p_errors.push_back("C++ says " + written(name, word.types) +
+                               " with these types, and this domain " +
+                               written(name, found->second.types));
+        }
+        for (auto const& [type, parent] : word.parents)
+        {
+            if (!isA(m_schema, type, parent))
+            {
+                p_errors.push_back("C++ says that a " + type + " is a " +
+                                   parent + ", and this domain does not");
+            }
+        }
     }
 }
 

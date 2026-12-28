@@ -32,6 +32,7 @@
 #pragma once
 
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
+#include "RobotIK/Autonomy/Planning/Words.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Hal/Clock.hpp"
@@ -72,55 +73,6 @@ struct TimeOfDay
 {
     //! Time since midnight.
     Seconds since_midnight{};
-};
-
-// ****************************************************************************
-//! Compile-time text, to write a PDDL type as a template argument of
-//! @ref Entity.
-// ****************************************************************************
-template <std::size_t N>
-struct FixedString
-{
-    //! The characters and the final zero.
-    std::array<char, N> chars{};
-
-    //! @param p_text A string literal.
-    constexpr FixedString(char const (&p_text)[N]) // NOLINT: implicit on purpose
-    {
-        std::copy_n(p_text, N, chars.begin());
-    }
-
-    //! @return The text without the final zero.
-    [[nodiscard]] constexpr std::string_view view() const
-    {
-        return { chars.data(), N - 1U };
-    }
-};
-
-// ****************************************************************************
-//! An object of the world of a given PDDL type, as an argument of a tool.
-//!
-//! The model chooses among the entities of this type (or of a type that
-//! derives from it); a value that is not one of them is refused and the
-//! robot asks again, naming the choices.
-//!
-//! @code
-//! tools.bind("take", "Take an object.",
-//!     [](robotik::Entity<"graspable"> p_object) { ... },
-//!     robotik::Param{ .name = "object", .description = "The object to take" });
-//! @endcode
-// ****************************************************************************
-template <FixedString TYPE>
-struct Entity
-{
-    //! Id of the entity, as written in the world file.
-    std::string id;
-
-    //! @return The PDDL type of the argument.
-    [[nodiscard]] static constexpr std::string_view type()
-    {
-        return TYPE.view();
-    }
 };
 
 // ****************************************************************************
@@ -349,8 +301,8 @@ template <typename T>
 struct IsEntity: std::false_type
 {
 };
-template <FixedString TYPE>
-struct IsEntity<Entity<TYPE>>: std::true_type
+template <FixedString TYPE, typename PARENT>
+struct IsEntity<Entity<TYPE, PARENT>>: std::true_type
 {
 };
 

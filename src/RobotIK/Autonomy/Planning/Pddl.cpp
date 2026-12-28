@@ -6,12 +6,14 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
+#include "RobotIK/Autonomy/Planning/Words.hpp"
 
 #include "RobotIK/Common/SExpression.hpp"
 #include "RobotIK/Common/Text.hpp"
 
 #include <algorithm>
 #include <cctype>
+#include <iterator>
 #include <span>
 #include <stdexcept>
 
@@ -659,6 +661,33 @@ Goal choose(Goal p_goal,
                           { return p_arg.starts_with('?'); });
                   });
     return p_goal;
+}
+
+// -----------------------------------------------------------------------------
+Goal operator&&(Goal p_left, Goal const& p_right)
+{
+    p_left.literals.insert(p_left.literals.end(),
+                           p_right.literals.begin(),
+                           p_right.literals.end());
+    p_left.now.insert(p_left.now.end(), p_right.now.begin(), p_right.now.end());
+    for (Parameter const& variable : p_right.variables)
+    {
+        if (std::ranges::find(p_left.variables, variable) ==
+            p_left.variables.end())
+        {
+            p_left.variables.push_back(variable);
+        }
+    }
+    return p_left;
+}
+
+// -----------------------------------------------------------------------------
+Goal now(Goal p_description)
+{
+    std::ranges::move(p_description.literals,
+                      std::back_inserter(p_description.now));
+    p_description.literals.clear();
+    return p_description;
 }
 
 // -----------------------------------------------------------------------------
