@@ -145,6 +145,8 @@ enum class PlanFailure : std::uint8_t
     Unstable, //!< The world changed faster than the planner.
     NoObject, //!< No object, or more than one, fits what @ref Goal::now says,
               //!< and nobody said which one.
+    NotNow,   //!< What @ref Goal::now asks before the start is not true, or the
+              //!< robot does not know it.
 };
 
 // ----------------------------------------------------------------------------

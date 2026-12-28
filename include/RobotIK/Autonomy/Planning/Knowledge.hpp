@@ -219,6 +219,22 @@ public:
                                            CellContext const& p_context) const;
 
     // -------------------------------------------------------------------------
+    //! Finds the objects that one variable may be, from what
+    //! @ref Goal::now says. Each object comes once, whatever the number of
+    //! other objects that make the description true: a cup near two books is
+    //! one cup.
+    //! @param p_goal A goal that @ref complete accepts.
+    //! @param p_variable One of its variables (@ref findSubject).
+    //! @param p_context Beliefs and time.
+    //! @return Each object that fits or may fit, in the order of the world;
+    //!   @ref Match::objects has this variable alone.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<Match>
+    findDescribed(Goal const& p_goal,
+                  Parameter const& p_variable,
+                  CellContext const& p_context) const;
+
+    // -------------------------------------------------------------------------
     //! @param p_context Beliefs and time.
     //! @return Every atom the robot computes by itself, with its value:
     //!   observed, or given by a C++ rule or a file of rules. Not those of the
@@ -335,6 +351,12 @@ private:
                                  Evaluation& p_evaluation) const;
     //! A goal, and the objects chosen until now.
     struct Search;
+    //! Same as the public one, with objects chosen already.
+    [[nodiscard]] Truth evaluate(Goal const& p_goal,
+                                 Bindings p_chosen,
+                                 Evaluation& p_evaluation) const;
+    //! @return The entity id of a name of the PDDL problem.
+    [[nodiscard]] std::string const& idOf(std::string const& p_name) const;
     //! Gives an object to the variables of a goal from number @p p_index.
     //! @return False when the visitor has seen enough.
     bool search(Search& p_search, std::size_t p_index, Truth p_value) const;
@@ -342,7 +364,8 @@ private:
     //! it answers false.
     void
     forEachChoice(Goal const& p_goal,
-                  CellContext const& p_context,
+                  Bindings p_chosen,
+                  Evaluation& p_evaluation,
                   std::function<bool(Bindings const&, Truth)> p_visit) const;
     //! A quantifier, from its variable number @p p_index.
     [[nodiscard]] Truth quantify(Formula const& p_formula,

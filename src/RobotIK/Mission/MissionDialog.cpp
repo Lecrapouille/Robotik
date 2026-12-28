@@ -781,6 +781,8 @@ static char const* excuse(PlanFailure p_failure)
             return "I cannot do it: there is a mistake in my program.";
         case PlanFailure::NoObject:
             return "I cannot do it: I do not know which object you mean.";
+        case PlanFailure::NotNow:
+            return "I cannot do it: I do not see things as you said.";
         case PlanFailure::Unstable:
             return "I could not do it: things change too fast around me.";
         case PlanFailure::None:

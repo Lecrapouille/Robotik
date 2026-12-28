@@ -221,7 +221,7 @@ private:
     void askWhich(Parameter const& p_variable,
                   std::vector<std::string> p_objects);
     //! Ends the goal in progress, whose objects are not found.
-    void failToChoose(std::string p_why);
+    void failToChoose(PlanFailure p_failure, std::string p_why);
     //! Ends the method of a goal that nobody wants any more.
     void drop();
     //! Counts the goal in progress and tells how it ended.
