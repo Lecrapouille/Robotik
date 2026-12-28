@@ -279,7 +279,7 @@ mission.learn({ "belongs", { "pear", "fruit_box" }, "me" });
 mission.run("(sorted pear)", 60.0_s);
 ```
 
-`run` gives one goal and waits. A program that does something else meanwhile calls `submit`, then `step` at each control period, and reads `getGoalState`.
+A goal may also be written without a string, `mission.run(sorted(any<Fruit>("fruit")), 60.0_s)`: the compiler then refuses a wrong word ([Goals that the compiler checks](../concepts/08-pddl-planner.md#-goals-that-the-compiler-checks)). `run` gives one goal and waits. A program that does something else meanwhile calls `submit`, then `step` at each control period, and reads `getGoalState`.
 
 `sorter` is the body of `setup` of step 3. On a real robot, a `Mission` on a `RobotTeam` takes the place of the `StandaloneMission`, with the same skills, observers, domain and rules ([Run a mission without the simulator](../guides/run-a-mission-without-the-simulator.md)).
 

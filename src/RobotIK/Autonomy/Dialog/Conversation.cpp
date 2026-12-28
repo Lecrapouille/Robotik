@@ -28,7 +28,8 @@ static constexpr char const* EXTRACTION_RULES =
     "The robot then asks the person for it: never ask yourself, never refuse "
     "because a value is missing.\n"
     "- For an argument with a list of values, use only these values: map the "
-    "words of the person to them (\"the red one\" is red_cube).\n"
+    "words of the person to them (\"the red one\" is red_cube). When several "
+    "of them fit the words, give \"unknown\": the robot asks which one.\n"
     "- Write an hour as HH:MM, from the hour given below when the person "
     "says \"now\" or \"in ten minutes\".\n"
     "- When the person only talks or asks a question, answer in words from "
@@ -247,9 +248,14 @@ void Conversation::said(std::string const& p_text)
 // -----------------------------------------------------------------------------
 bool Conversation::isOffered(std::string_view p_tool) const
 {
-    if (m_tools.findSpec(p_tool) == nullptr)
+    ToolSpec const* const spec = m_tools.findSpec(p_tool);
+    if (spec == nullptr)
     {
         return false;
+    }
+    if (spec->answers_only)
+    {
+        return m_tool == p_tool; // The robot asks for it now.
     }
     return m_settings.tools.empty() ||
            std::find(m_settings.tools.begin(), m_settings.tools.end(), p_tool) !=

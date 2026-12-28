@@ -83,6 +83,7 @@ When the model answers with words and calls no dialog tool, the robot says these
 | `Launch` | The mission does |
 |----------|------------------|
 | `Launch::skill("Home")` | asks the skill scheduler to run the skill; with a behavior tree, it writes `(memory tool_Home)` and the tree decides |
+| `Launch::achieve(on(cup, table1))` | the same, with the [words of the domain](08-pddl-planner.md#-goals-that-the-compiler-checks): an `Entity<"cup">` is at once the argument of the tool and that of the predicate |
 | `Launch::achieve(goal)` | gives a goal to the mission, as `Mission::submit`: the planner finds the steps and runs them. A `Literal`, or a `Goal` with several literals or with [variables](08-pddl-planner.md#-a-goal-that-names-no-object) |
 | `Launch::say("...")` | says the words; nothing runs |
 | `Launch::refuse("...")` | says why the robot does not do it |

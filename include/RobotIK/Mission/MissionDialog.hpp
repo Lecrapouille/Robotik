@@ -252,6 +252,13 @@ private:
     void step(Mission& p_mission);
     //! Forgets the exchange (a new run).
     void reset();
+    //! Asks a person which object a goal is about.
+    //! @param p_type PDDL type of the objects: "Which cup: ...".
+    //! @param p_objects Entity ids.
+    //! @param p_speaker Who is asked; empty: the last person who spoke.
+    void askWhich(std::string const& p_type,
+                  std::vector<std::string> p_objects,
+                  std::string const& p_speaker);
     //! Asks a person for a fact.
     //! @param p_rule What is asked.
     //! @param p_known Its arguments but the last one, as entity ids.
@@ -317,8 +324,11 @@ private:
     std::size_t m_heard = 0U;
     //! Who asked the request in progress.
     std::string m_speaker;
-    //! Tool of the question of @ref ask that is open, or empty.
+    //! Tool of the question of @ref ask or @ref askWhich that is open, or
+    //! empty.
     std::string m_asked_tool;
+    //! The objects of @ref askWhich.
+    std::vector<std::string> m_candidates;
     //! When the robot asked its last question, whoever it asked.
     Seconds m_waiting_since{};
     //! The skill Reply, added at the start.

@@ -67,11 +67,23 @@ Size: S is one session, M is two or three, L is more.
 | A recipe is checked for every object with one read of its file, and makes no skill | `checkTreeFile`, `SkillScheduler::canObtain` |
 | What 1,000 objects cost is measured: the search, and nothing else | `tests/Mission/BenchManyObjects.cpp`, [concept 08](concepts/08-pddl-planner.md#-real-time-and-the-clock) |
 
+## ✅ Done (which object, and goals that the compiler checks)
+
+| What | Where |
+|------|-------|
+| A goal says which object it is about by what is true now: `(and (now (on ?c table2)) (on ?c table1))`. The object stays the same until the end | `Goal::now`, `Supervisor::chooseObjects` |
+| Several objects fit: the robot asks a person which one; "I do not mind" takes the first; without anybody the goal fails and names them | `MissionDialog::askWhich`, `Mission::choose`, `PlanFailure::NoObject` |
+| The objects that fit a description, for a program | `Mission::query`, `Knowledge::query(Goal)` |
+| Goals and questions in C++ without a string: one line per type and per predicate, compared with the domain file when the mission starts | `Words.hpp`, `PlanningDomain::expect` |
+| A goal of a role with a variable is confirmed as the others; a skill that must go on survives `Mission::stop`, whoever asked for it; nothing moves when `run(goal, limit)` returns | `checkRole`, `SkillScheduler::stopAll` |
+
 ## 🔜 Next, in this order
 
 ### 1. Try it with a real model and in the simulator (S)
 
 Nothing of this work was tried with a real language model. The scripted model of the tests always gives the right tool. The simulator was used with a mouse in `tidy_room` only: the emergency button, the timeline.
+
+By voice, the model still gives the name of an object, or `unknown` when several fit the words ("the red one" and three are red): the robot then asks among all the objects of the type, not among the three. Give the goal tools a way to pass what the person said of the object, as `Goal::now` does. First look at what a real model does with three red cups.
 
 The CI does not play the humanoid: `cafe` takes two minutes and a half in a debug build. It was broken on master for a day, and no check saw it. Play the slow demos once a day, in a job of their own (`make check-demos DEMOS="HumanoidWalk MicroDuck Reception"`).
 
@@ -238,7 +250,8 @@ Each one proves one step above. They reuse the worlds that exist.
 | The planner prepares every action for every object: 0.3 s for 1,000 objects | give it only the objects near the goal, and all of them when it finds no plan |
 | The language model reads the names of all the objects of a type | too long with 1,000 objects: choose first the ones that the sentence names, or that the robot saw last |
 | A recipe with three variables is checked for every triple of objects | 100 objects of each type give a million checks at the load: check the names and the types at the load, and the objects when the recipe is chosen |
-| An `exists` over several variables tries every group of objects | two variables over 1,000 objects are a million reads: start from the rarest predicate |
+| A goal over several variables tries many groups of objects | an object is left at the first false literal, so the order of the literals matters; the rarest predicate should come first by itself |
+| The words of a domain check the goals of a program only | observers, bindings and `offer` still name their predicates by strings; `Predicate` could give an observer its typed arguments, in place of `p_args[0]`, when a second project asks for it |
 | `exclusive: true` is the only choice of a recipe | `fallback: planner`, `recipes_only` or `none` would say more |
 | `move_cup` of the cafe does the work of `move_object` | the cafe has its own places for the cups (`surface`) |
 | The base of `tidy_room` slides around the objects, without a path | a closed corner stops it (`no_way`) |

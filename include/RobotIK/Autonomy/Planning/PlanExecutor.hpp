@@ -143,6 +143,8 @@ enum class PlanFailure : std::uint8_t
     BadSetup, //!< The planner refused the problem: a mistake in the domain.
     Step, //!< A plan existed, but a skill failed or its effect was not seen.
     Unstable, //!< The world changed faster than the planner.
+    NoObject, //!< No object, or more than one, fits what @ref Goal::now says,
+              //!< and nobody said which one.
 };
 
 // ----------------------------------------------------------------------------

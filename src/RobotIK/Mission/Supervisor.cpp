@@ -10,6 +10,7 @@
 #include "MethodRunner.hpp"
 
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
+#include "RobotIK/Common/Text.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Mission/MissionDialog.hpp"
 
@@ -54,6 +55,7 @@ void Supervisor::reset()
     m_method = Method::None;
     m_judged.reset();
     m_asked_for = 0U;
+    m_candidates.clear();
     m_attempts.clear();
     m_forgotten = 0U;
     m_replans = 0U;
@@ -326,6 +328,10 @@ void Supervisor::nextGoal()
         // Whatever ends this goal, the robot turns to the others first.
         kept->blocked_until = m_mission.getCellContext().time + m_role.retry;
     }
+    if (!chooseObjects())
+    {
+        return;
+    }
     m_next_recipe = 0U;
     m_exclusive = false;
     m_tried = false;
@@ -346,6 +352,109 @@ void Supervisor::nextGoal()
         }
     }
     nextMethod();
+}
+
+// -----------------------------------------------------------------------------
+bool Supervisor::chooseObjects()
+{
+    Goal const& goal = m_agenda.getCurrent()->goal;
+    while (!goal.now.empty())
+    {
+        // Only what it says of now: the rest is to reach.
+        Goal const described{ .variables = goal.variables, .now = goal.now };
+        std::vector<Match> found = m_mission.getKnowledge()->query(
+            described, m_mission.getCellContext());
+        bool const unsure = !found.empty();
+        std::erase_if(found,
+                      [](Match const& p_match)
+                      { return p_match.value != Truth::True; });
+        if (found.empty())
+        {
+            failToChoose(unsure ? "the robot does not know which object fits"
+                                : "no object fits");
+            return false;
+        }
+        // The first variable that the description names; the query comes again
+        // for the next one, with this object.
+        Parameter const variable = *std::ranges::find_if(
+            goal.variables,
+            [&goal](Parameter const& p_variable)
+            { return isDescribed(goal, p_variable.name); });
+        std::vector<std::string> objects;
+        for (Match const& match : found)
+        {
+            std::string const& object = match.objects.at(variable.name);
+            if (std::ranges::find(objects, object) == objects.end())
+            {
+                objects.push_back(object);
+            }
+        }
+        // An object that the goal does not name again only helps to find the
+        // others: "near a book", whichever.
+        bool const wanted = std::ranges::any_of(
+            goal.literals,
+            [name = "?" + variable.name](Literal const& p_literal)
+            {
+                return std::ranges::find(p_literal.atom.args, name) !=
+                       p_literal.atom.args.end();
+            });
+        if (wanted && objects.size() > 1U)
+        {
+            askWhich(variable, std::move(objects));
+            return false;
+        }
+        m_agenda.choose(variable.name, objects.front());
+    }
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+void Supervisor::askWhich(Parameter const& p_variable,
+                          std::vector<std::string> p_objects)
+{
+    AgendaGoal const& goal = *m_agenda.getCurrent();
+    if (findDialog() == nullptr)
+    {
+        failToChoose("?" + p_variable.name + " may be " + choiceOf(p_objects) +
+                     ": say which one");
+        return;
+    }
+    findDialog()->askWhich(p_variable.type, p_objects, goal.speaker);
+    m_variable = p_variable.name;
+    m_candidates = std::move(p_objects);
+    m_asked_for = goal.id;
+    m_asked_at = m_mission.team().time();
+    m_agenda.park("which " + p_variable.name);
+    m_runner.drop();
+    m_method = Method::None;
+}
+
+// -----------------------------------------------------------------------------
+void Supervisor::failToChoose(std::string p_why)
+{
+    m_runner.drop();
+    record("choose", Attempt::Result::Failed, std::move(p_why));
+    conclude(PlanFailure::NoObject);
+}
+
+// -----------------------------------------------------------------------------
+bool Supervisor::choose(std::string_view p_object)
+{
+    if (m_candidates.empty() || !m_agenda.isParked() ||
+        m_agenda.getCurrent()->id != m_asked_for)
+    {
+        return false;
+    }
+    std::string const object =
+        p_object.empty() ? m_candidates.front() : std::string(p_object);
+    if (std::ranges::find(m_candidates, object) == m_candidates.end())
+    {
+        return false;
+    }
+    m_agenda.choose(m_variable, object);
+    m_candidates.clear();
+    m_agenda.resume();
+    return true;
 }
 
 // -----------------------------------------------------------------------------
@@ -502,6 +611,7 @@ void Supervisor::watchQuestion()
         // nobody needs it any more.
         dialog.withdrawQuestion();
         m_asked_for = 0U;
+        m_candidates.clear();
     }
     if (!waits)
     {
@@ -518,7 +628,10 @@ void Supervisor::watchQuestion()
         AgendaGoal const goal = *m_agenda.getCurrent();
         dialog.dropQuestion();
         m_agenda.end(false);
-        dialog.concluded(goal, PlanFailure::NoPlan, false);
+        dialog.concluded(goal,
+                         m_candidates.empty() ? PlanFailure::NoPlan
+                                              : PlanFailure::NoObject,
+                         false);
     }
 }
 

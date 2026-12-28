@@ -70,6 +70,8 @@ char const* toString(PlanFailure p_failure)
             return "step failed";
         case PlanFailure::Unstable:
             return "unstable world";
+        case PlanFailure::NoObject:
+            return "no object";
     }
     return "?";
 }
@@ -229,7 +231,12 @@ void PlanExecutor::bindActions(PlanningDomain const& p_domain)
 Result<Goal> PlanExecutor::check(Goal p_goal) const
 {
     ROBOTIK_TRY_LET(goal, m_knowledge.complete(std::move(p_goal)));
-    if (m_spec.method == PlannerMethod::Backchaining && !goal.variables.empty())
+    // One that the description gives has an object before the plan.
+    bool const open =
+        std::ranges::any_of(goal.variables,
+                            [&goal](Parameter const& p_variable)
+                            { return !isDescribed(goal, p_variable.name); });
+    if (m_spec.method == PlannerMethod::Backchaining && open)
     {
         return robotik::failure(
             "planner.method pabt grows its tree from the goal: name the "
@@ -242,6 +249,11 @@ Result<Goal> PlanExecutor::check(Goal p_goal) const
 Result<void> PlanExecutor::start(Goal p_goal, Seed p_seed)
 {
     ROBOTIK_TRY_LET(goal, check(std::move(p_goal)));
+    if (!goal.now.empty())
+    {
+        return robotik::failure(toString(goal) +
+                                ": choose its objects before the plan");
+    }
     cancel();
     m_goal = std::move(goal);
     m_seed = p_seed.value;

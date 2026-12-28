@@ -54,6 +54,7 @@
 
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
+#include "RobotIK/Autonomy/Planning/Words.hpp"
 
 #include <functional>
 #include <map>
@@ -320,6 +321,20 @@ public:
     void action(ActionSpec const& p_action);
 
     // -------------------------------------------------------------------------
+    //! Says which predicates this program names in C++. When the mission
+    //! starts, the domain must have them, with these types and these parents.
+    //! @code
+    //! p_mission.planning().expect(cafe::on, cafe::clean);
+    //! @endcode
+    //! @param p_predicates Each one a @ref Predicate.
+    // -------------------------------------------------------------------------
+    template <typename... PREDICATES>
+    void expect(PREDICATES const&... p_predicates)
+    {
+        (m_expected.push_back(p_predicates.getSchema()), ...);
+    }
+
+    // -------------------------------------------------------------------------
     //! Offers a predicate as a goal a person may ask for in words: the
     //! dialog makes the tool @c achieve_<predicate>, described by the
     //! comment after the predicate in the domain file. A predicate not
@@ -415,6 +430,12 @@ public:
         return m_offered;
     }
 
+    //! @return The predicates that C++ names, in the order declared.
+    [[nodiscard]] std::vector<ExpectedPredicate> const& getExpected() const
+    {
+        return m_expected;
+    }
+
     // -------------------------------------------------------------------------
     //! @return What a person may tell the robot, in the order declared.
     // -------------------------------------------------------------------------
@@ -431,6 +452,7 @@ public:
         m_observers.clear();
         m_bindings.clear();
         m_actions.clear();
+        m_expected.clear();
         m_offered.clear();
         m_asked.clear();
         m_estimates.clear();
@@ -445,6 +467,8 @@ private:
     std::map<std::string, ActionBinding, std::less<>> m_bindings;
     //! PDDL of the actions written in C++, by name.
     std::map<std::string, std::string> m_actions;
+    //! Predicates that C++ names.
+    std::vector<ExpectedPredicate> m_expected;
     //! Predicates offered to a person as goals.
     std::vector<std::string> m_offered;
     //! Predicates a person may tell.

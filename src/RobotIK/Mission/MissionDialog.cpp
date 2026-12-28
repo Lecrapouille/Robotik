@@ -9,12 +9,14 @@
 
 #include "RobotIK/Autonomy/Dialog/Describe.hpp"
 #include "RobotIK/Autonomy/Dialog/DomainTools.hpp"
+#include "RobotIK/Common/Text.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
 
 #include <algorithm>
 #include <cctype>
+#include <functional>
 #include <iterator>
 #include <stdexcept>
 #include <utility>
@@ -151,6 +153,13 @@ void MissionDialog::bindRobot(RobotTeam& p_team)
     }
 }
 
+//! The tool of the answer to "which one?".
+static constexpr std::string_view CHOICE_TOOL = "choose";
+
+//! The objects of this question, among those by type. No type has this name:
+//! PDDL has no space in a name.
+static constexpr std::string_view CANDIDATE = "object asked about";
+
 // -----------------------------------------------------------------------------
 void MissionDialog::bindDomain(Mission const& p_mission)
 {
@@ -176,6 +185,13 @@ void MissionDialog::bindDomain(Mission const& p_mission)
         require(bindGoals(m_tools, domain, goals), "dialog: ");
         require(bindFacts(m_tools, domain, p_mission.planning().getAsked()),
                 "dialog: ");
+        m_tools.bindChoice(
+            std::string(CHOICE_TOOL),
+            "The person says which object the robot must take, among those it "
+            "asked about.",
+            { .name = "object",
+              .description = "The object the person means",
+              .kind = std::string(CANDIDATE) });
     }
 }
 
@@ -384,6 +400,7 @@ void MissionDialog::reset()
     m_heard = 0U;
     m_speaker.clear();
     m_asked_tool.clear();
+    m_candidates.clear();
     m_thinking = false;
     m_model_error.clear();
     if (m_conversation)
@@ -415,7 +432,10 @@ ObjectsByType MissionDialog::objects(Mission const& p_mission) const
 {
     if (Knowledge const* const knowledge = p_mission.getKnowledge())
     {
-        return objectsByType(knowledge->getSchema(), p_mission.getEntities());
+        ObjectsByType result =
+            objectsByType(knowledge->getSchema(), p_mission.getEntities());
+        result[std::string(CANDIDATE)] = m_candidates;
+        return result;
     }
     // No domain: each kind is its own type.
     ObjectsByType result;
@@ -433,7 +453,9 @@ ObjectsByType MissionDialog::objects(Mission const& p_mission) const
 std::vector<ToolSpec>
 MissionDialog::getOfferedTools(Mission const& p_mission) const
 {
-    return m_tools.getSpecs(objects(p_mission));
+    std::vector<ToolSpec> specs = m_tools.getSpecs(objects(p_mission));
+    std::erase_if(specs, std::mem_fn(&ToolSpec::answers_only));
+    return specs;
 }
 
 // -----------------------------------------------------------------------------
@@ -593,6 +615,13 @@ void MissionDialog::launch(Mission& p_mission, Launch const& p_launch)
         case Launch::Kind::Skill:
             launchSkill(p_mission, p_launch.name);
             break;
+        case Launch::Kind::Choose:
+            say(p_mission,
+                "acknowledge",
+                p_mission.choose(p_launch.name)
+                    ? m_spec.acknowledge
+                    : "I do not need to know it any more.");
+            break;
         case Launch::Kind::Learn:
             for (Literal const& fact : p_launch.goal.literals)
             {
@@ -705,6 +734,24 @@ void MissionDialog::ask(AskRule const& p_rule,
 }
 
 // -----------------------------------------------------------------------------
+void MissionDialog::askWhich(std::string const& p_type,
+                             std::vector<std::string> p_objects,
+                             std::string const& p_speaker)
+{
+    m_candidates = std::move(p_objects);
+    m_asked_tool = CHOICE_TOOL;
+    if (!p_speaker.empty())
+    {
+        m_speaker = p_speaker;
+    }
+    m_conversation->ask(m_asked_tool,
+                        {},
+                        m_tools.findSpec(CHOICE_TOOL)->params.front().name,
+                        "Which " + p_type + ": " + choiceOf(m_candidates) + "?",
+                        m_speaker);
+}
+
+// -----------------------------------------------------------------------------
 void MissionDialog::withdrawQuestion()
 {
     if (m_conversation->withdraw(std::exchange(m_asked_tool, {})))
@@ -732,6 +779,8 @@ static char const* excuse(PlanFailure p_failure)
             return "I could not do it: I did not find how in time.";
         case PlanFailure::BadSetup:
             return "I cannot do it: there is a mistake in my program.";
+        case PlanFailure::NoObject:
+            return "I cannot do it: I do not know which object you mean.";
         case PlanFailure::Unstable:
             return "I could not do it: things change too fast around me.";
         case PlanFailure::None:

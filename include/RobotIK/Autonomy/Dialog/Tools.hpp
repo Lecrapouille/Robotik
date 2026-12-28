@@ -32,6 +32,7 @@
 #pragma once
 
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
+#include "RobotIK/Autonomy/Planning/Words.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Hal/Clock.hpp"
@@ -72,55 +73,6 @@ struct TimeOfDay
 {
     //! Time since midnight.
     Seconds since_midnight{};
-};
-
-// ****************************************************************************
-//! Compile-time text, to write a PDDL type as a template argument of
-//! @ref Entity.
-// ****************************************************************************
-template <std::size_t N>
-struct FixedString
-{
-    //! The characters and the final zero.
-    std::array<char, N> chars{};
-
-    //! @param p_text A string literal.
-    constexpr FixedString(char const (&p_text)[N]) // NOLINT: implicit on purpose
-    {
-        std::copy_n(p_text, N, chars.begin());
-    }
-
-    //! @return The text without the final zero.
-    [[nodiscard]] constexpr std::string_view view() const
-    {
-        return { chars.data(), N - 1U };
-    }
-};
-
-// ****************************************************************************
-//! An object of the world of a given PDDL type, as an argument of a tool.
-//!
-//! The model chooses among the entities of this type (or of a type that
-//! derives from it); a value that is not one of them is refused and the
-//! robot asks again, naming the choices.
-//!
-//! @code
-//! tools.bind("take", "Take an object.",
-//!     [](robotik::Entity<"graspable"> p_object) { ... },
-//!     robotik::Param{ .name = "object", .description = "The object to take" });
-//! @endcode
-// ****************************************************************************
-template <FixedString TYPE>
-struct Entity
-{
-    //! Id of the entity, as written in the world file.
-    std::string id;
-
-    //! @return The PDDL type of the argument.
-    [[nodiscard]] static constexpr std::string_view type()
-    {
-        return TYPE.view();
-    }
 };
 
 // ****************************************************************************
@@ -243,6 +195,9 @@ struct ToolSpec
     //! open (a goal generated from the domain: "any cube"); false: the
     //! robot says it cannot do it.
     bool accepts_waived = false;
+    //! True for a tool that answers a question of the robot: the model sees it
+    //! only while the robot waits for this answer.
+    bool answers_only = false;
 };
 
 // ****************************************************************************
@@ -262,10 +217,11 @@ struct Launch
         Learn,   //!< Believe the literals of @ref goal: a person told them.
         Say,     //!< Say @ref text: an answer, no action.
         Refuse,  //!< Say why the robot does not do it (@ref text).
+        Choose,  //!< The goal that waits is about the object @ref name.
     };
 
     Kind kind = Kind::Say;            //!< What to do.
-    std::string name{};               //!< Skill to run.
+    std::string name{};               //!< Skill to run, or object chosen.
     Goal goal{};                      //!< What to reach, or facts told.
     std::string text{};               //!< Sentence to say.
 
@@ -277,6 +233,8 @@ struct Launch
     [[nodiscard]] static Launch achieve(Literal p_goal);
     //! @param p_fact What a person told the robot.
     [[nodiscard]] static Launch learn(Literal p_fact);
+    //! @param p_object The answer to "which one?"; empty: any of them.
+    [[nodiscard]] static Launch choose(std::string p_object);
     //! @param p_text Words to say; nothing is run.
     [[nodiscard]] static Launch say(std::string p_text);
     //! @param p_why Why the robot does not do it.
@@ -343,8 +301,8 @@ template <typename T>
 struct IsEntity: std::false_type
 {
 };
-template <FixedString TYPE>
-struct IsEntity<Entity<TYPE>>: std::true_type
+template <FixedString TYPE, typename PARENT>
+struct IsEntity<Entity<TYPE, PARENT>>: std::true_type
 {
 };
 
@@ -687,6 +645,20 @@ public:
                   std::string p_description,
                   std::string p_predicate,
                   std::vector<ParamSpec> p_params);
+
+    // -------------------------------------------------------------------------
+    //! Binds the answer to "which one?" (@ref Launch::choose). The model sees
+    //! this tool only while the robot asks; a person who does not mind gives
+    //! any of the objects.
+    //! @param p_name Name the model calls.
+    //! @param p_description What the answer is, for the model.
+    //! @param p_param The object; its @c kind is the key of the objects to
+    //!   choose from in @ref ObjectsByType.
+    //! @throws std::logic_error as @ref bindGoal.
+    // -------------------------------------------------------------------------
+    void bindChoice(std::string p_name,
+                    std::string p_description,
+                    ParamSpec p_param);
 
     // -------------------------------------------------------------------------
     //! Gives an argument a value used when nobody says one: the robot never

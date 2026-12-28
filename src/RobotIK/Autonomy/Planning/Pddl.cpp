@@ -6,12 +6,14 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
+#include "RobotIK/Autonomy/Planning/Words.hpp"
 
 #include "RobotIK/Common/SExpression.hpp"
 #include "RobotIK/Common/Text.hpp"
 
 #include <algorithm>
 #include <cctype>
+#include <iterator>
 #include <span>
 #include <stdexcept>
 
@@ -544,16 +546,46 @@ std::string toString(Literal const& p_literal)
 }
 
 // ----------------------------------------------------------------------------
+//! Reads one part of a goal: a literal, or @c (now ...) of literals.
+static Result<void>
+readPart(Goal& p_goal, Node const& p_part, std::string_view p_text, bool p_now)
+{
+    std::string_view const head = headOf(p_part);
+    bool const now = head == "now" && p_part.items.size() > 1U &&
+                     std::ranges::all_of(
+                         p_part.items.begin() + 1, p_part.items.end(), isList);
+    if ((now && !p_now) || (head == "and" && p_now))
+    {
+        for (Node const& part : std::span(p_part.items).subspan(1U))
+        {
+            ROBOTIK_TRY(readPart(p_goal, part, p_text, true));
+        }
+        return success();
+    }
+    bool const negated = head == "not" && p_part.items.size() == 2U;
+    Node const& atom = negated ? p_part.items[1] : p_part;
+    if (!atomic(atom))
+    {
+        return failure("a goal is a list of literals; for another formula, "
+                       "write a :derived rule in the domain and name it here");
+    }
+    ROBOTIK_TRY_LET(read, atomOf(atom, p_text, true));
+    (p_now ? p_goal.now : p_goal.literals)
+        .push_back({ std::move(read), !negated });
+    return success();
+}
+
+// -----------------------------------------------------------------------------
 Result<Goal> parseGoal(std::string_view p_text)
 {
-    std::string const where = "'" + std::string(p_text) + "'";
     std::string const text = lowerCase(p_text);
     if (!trim(text).starts_with('('))
     {
         // hand_empty, or the older form in(a, b): it says how to write it.
         ROBOTIK_TRY_LET(literal, parsePattern(text));
-        return Goal{ { std::move(literal) }, {} };
+        return Goal{ .literals = { std::move(literal) } };
     }
+    std::string const where = "'" + std::string(p_text) + "'";
     ROBOTIK_TRY_LET(root, within(where, parseSExpression(text, true)));
     Goal goal;
     Node const* body = &root;
@@ -574,17 +606,7 @@ Result<Goal> parseGoal(std::string_view p_text)
     }
     for (Node const& part : parts)
     {
-        bool const negated = headOf(part) == "not" && part.items.size() == 2U;
-        Node const& atom = negated ? part.items[1] : part;
-        if (!atomic(atom))
-        {
-            return failure(where +
-                           ": a goal is a list of literals; for another "
-                           "formula, write a :derived rule in the domain and "
-                           "name it here");
-        }
-        ROBOTIK_TRY_LET(read, atomOf(atom, p_text, true));
-        goal.literals.push_back({ std::move(read), !negated });
+        ROBOTIK_TRY(within(where, readPart(goal, part, p_text, false)));
     }
     return isEmpty(goal) ? failure(where + ": nothing to reach")
                          : Result<Goal>(std::move(goal));
@@ -600,18 +622,99 @@ Result<Goal> parseGoal(std::span<std::string const> p_literals)
     Goal goal;
     for (std::string const& text : p_literals)
     {
+        if (lowerCase(text).starts_with("(now "))
+        {
+            ROBOTIK_TRY_LET(node, parseSExpression(lowerCase(text), true));
+            ROBOTIK_TRY(
+                within("'" + text + "'", readPart(goal, node, text, false)));
+            continue;
+        }
         ROBOTIK_TRY_LET(literal, parsePattern(text));
         goal.literals.push_back(std::move(literal));
     }
     return goal;
 }
 
-// ----------------------------------------------------------------------------
+// -----------------------------------------------------------------------------
+Goal choose(Goal p_goal,
+            std::string_view p_variable,
+            std::string const& p_object)
+{
+    std::string const variable = "?" + std::string(p_variable);
+    for (std::vector<Literal>* const literals :
+         { &p_goal.literals, &p_goal.now })
+    {
+        for (Literal& literal : *literals)
+        {
+            std::ranges::replace(literal.atom.args, variable, p_object);
+        }
+    }
+    std::erase_if(p_goal.variables,
+                  [p_variable](Parameter const& p_parameter)
+                  { return p_parameter.name == p_variable; });
+    std::erase_if(p_goal.now,
+                  [](Literal const& p_literal)
+                  {
+                      return std::ranges::none_of(
+                          p_literal.atom.args,
+                          [](std::string const& p_arg)
+                          { return p_arg.starts_with('?'); });
+                  });
+    return p_goal;
+}
+
+// -----------------------------------------------------------------------------
+Goal operator&&(Goal p_left, Goal const& p_right)
+{
+    p_left.literals.insert(p_left.literals.end(),
+                           p_right.literals.begin(),
+                           p_right.literals.end());
+    p_left.now.insert(p_left.now.end(), p_right.now.begin(), p_right.now.end());
+    for (Parameter const& variable : p_right.variables)
+    {
+        if (std::ranges::find(p_left.variables, variable) ==
+            p_left.variables.end())
+        {
+            p_left.variables.push_back(variable);
+        }
+    }
+    return p_left;
+}
+
+// -----------------------------------------------------------------------------
+Goal now(Goal p_description)
+{
+    std::ranges::move(p_description.literals,
+                      std::back_inserter(p_description.now));
+    p_description.literals.clear();
+    return p_description;
+}
+
+// -----------------------------------------------------------------------------
+bool isDescribed(Goal const& p_goal, std::string_view p_variable)
+{
+    std::string const variable = "?" + std::string(p_variable);
+    return std::ranges::any_of(p_goal.now,
+                               [&variable](Literal const& p_literal)
+                               {
+                                   return std::ranges::find(p_literal.atom.args,
+                                                            variable) !=
+                                          p_literal.atom.args.end();
+                               });
+}
+
+// -----------------------------------------------------------------------------
 std::string toString(Goal const& p_goal)
 {
-    return joined(p_goal.literals,
-                  " and ",
-                  [](Literal const& p_literal) { return toString(p_literal); });
+    std::string text =
+        joined(p_goal.now,
+               "",
+               [](Literal const& p_literal)
+               { return "(now " + toPddl(p_literal) + ") and "; });
+    return text + joined(p_goal.literals,
+                         " and ",
+                         [](Literal const& p_literal)
+                         { return toString(p_literal); });
 }
 
 // ----------------------------------------------------------------------------

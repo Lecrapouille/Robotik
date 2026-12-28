@@ -133,22 +133,79 @@ The first form is enough when the predicate gives the type: `on` takes a cup. Th
 
 **Unknown is not clean.** The robot takes a cup only when it knows that the cup is clean: seen by an observer, told by a person, or deduced by a rule. If an action of the domain washes a cup, the plan may wash one. The same goal gives another behavior when the domain has one more action.
 
-**The goal is what must be true at the end.** `(exists (?c - cup) (and (on ?c table2) (on ?c table1)))` does not mean "take the cup of table2 to table1": no cup is on both tables at the end, so no plan exists. When a description is true now and not at the end, ask for the objects first, then give the goal:
-
-```cpp
-auto const there = robotik::parsePattern("(on ?cup table2)").take();
-for (auto const& [cup, value] : mission.getKnowledge()->query(there, mission.getCellContext()))
-{
-    if (value == robotik::Truth::True)
-    {
-        (void)mission.submit("(on " + cup.args[0] + " table1)");
-    }
-}
-```
-
 **No question yet.** When no plan is found, the robot asks a person about the objects of the goal ([When the robot asks](13-roles.md#-when-the-robot-asks)). A variable gives it nobody to ask about: for `(on tea ?place)` it asks where the tea is, and for `(on ?cup table1)` it says that it cannot do it.
 
 A goal is a list of literals, with or without variables. For `forall`, `or` or a goal inside another one, write a `:derived` rule in the domain and name it in the goal: `(all_tidy)`.
+
+### 👆 "The cup that is on table 2": which object
+
+A goal says what is true **at the end**. `(exists (?c - cup) (and (on ?c table2) (on ?c table1)))` does not mean "take the cup of table2 to table1": no cup is on both tables at the end, so no plan exists. The person describes a cup by what is true **now**, and wants something else later. These are two different things, and a goal keeps them apart:
+
+```yaml
+    goals: (and (now (on ?c table2)) (on ?c table1))
+    goals: (and (now (red ?c) (on ?c table2)) (on ?c table1))     # the red one
+```
+
+What is in `(now ...)` is not to reach. The robot reads it once, from its beliefs, when it turns to this goal. The object that fits takes the place of the variable, and it stays the same until the end of the goal: the cup is no longer on table2 when the robot carries it, and a new plan is still about this cup.
+
+| How many objects fit | What the robot does |
+|----------------------|---------------------|
+| One | It works on this object, without a word |
+| Several, and somebody to ask (`dialog:`) | It asks "Which cup: red_cup or blue_cup?", and waits as for any other question. The person may answer "I do not mind": it takes the first one |
+| Several, and nobody to ask | The goal fails, and the reason names them: `?c may be red_cup or blue_cup: say which one` |
+| None | The goal fails: `no object fits`. Unknown is not true here either: `the robot does not know which object fits` |
+
+An interface with buttons answers with `Mission::choose("red_cup")`. A program that wants to decide alone asks for the list, `mission.query("(on ?c table2)")`, then gives a goal with the name of the object.
+
+Why not choose the cheapest one? The robot does it for `mission.keep`, where every object must be put right in the end and only the order is free. Here the person has one cup in mind, and the robot cannot know it: a wrong cup costs more than a question.
+
+### 🔤 Goals that the compiler checks
+
+A goal in a string is read when the program gives it: a wrong word is an error of `submit`, not of the compiler. This is the right place for a goal of a scenario or of a language model, which are texts anyway. A C++ program that builds its goals may ask more. It writes once the words that it uses, one line for each type and each predicate:
+
+```cpp
+// The words of sorter.domain.pddl that this program uses.
+namespace sorting
+{
+using Thing = robotik::Entity<"thing">;
+using Fruit = robotik::Entity<"fruit", Thing>;                  // fruit - thing
+using Box = robotik::Entity<"box">;
+inline constexpr robotik::Predicate<Thing, Box> in{ "in" };
+inline constexpr robotik::Predicate<Thing> sorted{ "sorted" };
+} // namespace sorting
+```
+
+Then its goals and its questions are expressions:
+
+```cpp
+p_mission.planning().expect(in, sorted);                       // in setup
+
+auto const fruit = robotik::any<Fruit>("fruit");
+Box const fruit_box{ "fruit_box" };
+Box const brick_box{ "brick_box" };
+
+mission.run(sorted(fruit), 60.0_s);                            // any fruit
+mission.run(now(in(fruit, fruit_box)) && in(fruit, brick_box), 60.0_s);
+mission.evaluate(!in(Fruit{ "apple" }, fruit_box));
+for (robotik::Match const& match : mission.query(in(fruit, fruit_box)).take())
+{
+    Fruit const found = match.of(fruit);
+}
+
+mission.run(in(fruit_box, fruit), 60.0_s);                     // does not compile
+```
+
+| Mistake | Who finds it | When |
+|---------|--------------|------|
+| arguments in the wrong order, a box in place of a thing, one argument too few | the compiler | at each build |
+| a name or a type that the domain file does not have, or no longer has | `expect` | when the mission starts, with the word to correct |
+| `apple` is not in this world | `submit`, `evaluate`, `query` | when the goal is given: the compiler does not know the world |
+
+The domain file stays the source. The rules in Prolog, the scenarios and the language model read the same predicates there, so they need no C++ twin. The two lines of C++ for a predicate and its use cannot drift apart from the file, because `expect` compares them. One set of words serves several domains, as long as the predicates that it names are the same.
+
+**Why not a generator?** A tool could write these lines from the domain file. It is one more step of the build, and two domains that share a plugin (`cafe` and `cafe_vision`) would give two different types for the same cup. With ten lines per domain, copying costs less than the tool.
+
+**Why not the interface of Kairos?** Its public interface takes texts: `parse_domain(text)` and `parse_problem(text)`. The library also installs its syntax tree, without a promise of stability, and an atom there is a name and a list of names, as here: it would not refuse a table on a cup. Reading the text costs nothing that matters: 1.5 ms for 1,000 objects, against 0.3 s for the search.
 
 ### 🔭 The scenario logic: observers and bindings
 

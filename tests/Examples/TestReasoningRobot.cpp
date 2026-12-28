@@ -131,6 +131,57 @@ TEST(ReasoningRobot, AnActionMayBeWrittenWithItsSkills)
     EXPECT_EQ(mission.requireQuery("inside", { "apple", "fruit_box" }), 1.0);
 }
 
+//! The words of sorter.domain.pddl that a program uses.
+namespace sorting
+{
+using Thing = robotik::Entity<"thing">;
+using Fruit = robotik::Entity<"fruit", Thing>;
+using Box = robotik::Entity<"box">;
+inline constexpr robotik::Predicate<Thing, Box> in{ "in" };
+inline constexpr robotik::Predicate<Thing> sorted{ "sorted" };
+} // namespace sorting
+
+// -----------------------------------------------------------------------------
+//! The skills of the tutorial, and the words above.
+static void sorterWithWords(robotik::SimulatedMission& p_mission)
+{
+    sorter(p_mission);
+    p_mission.planning().expect(sorting::in, sorting::sorted);
+}
+
+// -----------------------------------------------------------------------------
+TEST(ReasoningRobot, AProgramMayWriteItsGoalsWithTypes)
+{
+    using namespace sorting;
+    robotik::StandaloneMission opened = table({}, sorterWithWords);
+    robotik::SimulatedMission& mission = opened.mission();
+
+    // Any fruit: only the apple has a known place.
+    auto const fruit = robotik::any<Fruit>("fruit");
+    robotik::Result<void> done = mission.run(sorted(fruit), 60.0_s);
+    ASSERT_TRUE(done) << done.error();
+
+    // Which one was it?
+    Box const fruit_box{ "fruit_box" };
+    std::vector<std::string> found;
+    for (robotik::Match const& match :
+         mission.query(in(fruit, fruit_box)).take())
+    {
+        found.push_back(match.of(fruit).id);
+    }
+    EXPECT_EQ(found, (std::vector<std::string>{ "apple" }));
+    EXPECT_EQ(mission.evaluate(!in(Fruit{ "apple" }, fruit_box)).take(),
+              robotik::Truth::False);
+
+    // The fruit of this box, in the other one: it is chosen by where it is
+    // now, and it is no longer there at the end.
+    Box const brick_box{ "brick_box" };
+    done =
+        mission.run(now(in(fruit, fruit_box)) && in(fruit, brick_box), 60.0_s);
+    EXPECT_TRUE(done) << done.error();
+    EXPECT_EQ(mission.requireQuery("inside", { "apple", "brick_box" }), 1.0);
+}
+
 // -----------------------------------------------------------------------------
 TEST(Observers, ReadWhatIsHeldAndWhereThingsAre)
 {

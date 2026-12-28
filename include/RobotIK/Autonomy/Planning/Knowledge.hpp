@@ -100,6 +100,33 @@ struct PlanningObject
 };
 
 // ****************************************************************************
+//! One way to give an object to each variable of a goal
+//! (@ref Knowledge::query).
+//!
+//! @code
+//! for (robotik::Match const& match : knowledge.query(goal, context))
+//!     std::cout << match.objects.at("cup") << '\n';   // "red_cup"
+//! Cup const red = match.of(cup);                      // with Words.hpp
+//! @endcode
+// ****************************************************************************
+struct Match
+{
+    //! Entity id of each variable, without its @c ?.
+    std::map<std::string, std::string, std::less<>> objects{};
+    //! True, or unknown when the robot does not know it for these objects.
+    Truth value = Truth::True;
+
+    //! @param p_variable An @ref Entity made with @ref any.
+    //! @return The object it is here, with the same C++ type.
+    //! @throws std::out_of_range for a variable that the goal does not have.
+    template <typename ENTITY>
+    [[nodiscard]] ENTITY of(ENTITY const& p_variable) const
+    {
+        return { objects.at(p_variable.id.substr(1U)) };
+    }
+};
+
+// ****************************************************************************
 //! What the robot believes, as facts of the PDDL domain (see the file
 //! comment). Owned by the mission (@c Mission::getKnowledge); the planner, the
 //! role, the dialog and the assertions share it.
@@ -158,8 +185,9 @@ public:
              CellContext const& p_context) const;
 
     // -------------------------------------------------------------------------
-    //! Same for a goal: one value for all its literals together. With
-    //! variables, true when one choice of objects makes them all true.
+    //! Same for a goal: one value for all its literals together, those of
+    //! @ref Goal::now included. With variables, true when one choice of objects
+    //! makes them all true.
     //! @param p_goal A goal that @ref complete accepts.
     //! @param p_context Beliefs and time.
     // -------------------------------------------------------------------------
@@ -176,6 +204,19 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] std::vector<ObservedAtom>
     query(Literal const& p_pattern, CellContext const& p_context) const;
+
+    // -------------------------------------------------------------------------
+    //! Finds every group of objects that fits a description of several
+    //! literals: the red cups that are on table2. An object is left as soon as
+    //! one literal is false, so write the rarest one first.
+    //! @param p_goal A goal that @ref complete accepts; all its literals are
+    //!   read together, those of @ref Goal::now included.
+    //! @param p_context Beliefs and time.
+    //! @return Each choice that makes them true or unknown, in the order of the
+    //!   world.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<Match> query(Goal const& p_goal,
+                                           CellContext const& p_context) const;
 
     // -------------------------------------------------------------------------
     //! @param p_context Beliefs and time.
@@ -277,6 +318,8 @@ private:
 
     //! Writes the actions of the scenario logic in the text of the domain.
     void addActions(std::vector<std::string>& p_errors);
+    //! Compares the predicates that C++ names with those of the domain.
+    void checkWords(std::vector<std::string>& p_errors) const;
     //! Lists the objects of the world, and what is wrong with them.
     void readWorld(std::span<PlanningEntity const> p_entities,
                    std::vector<std::string>& p_errors);
@@ -290,6 +333,17 @@ private:
     [[nodiscard]] Truth evaluate(Formula const& p_formula,
                                  Bindings& p_bindings,
                                  Evaluation& p_evaluation) const;
+    //! A goal, and the objects chosen until now.
+    struct Search;
+    //! Gives an object to the variables of a goal from number @p p_index.
+    //! @return False when the visitor has seen enough.
+    bool search(Search& p_search, std::size_t p_index, Truth p_value) const;
+    //! Calls @p p_visit with each choice of objects that is not false, until
+    //! it answers false.
+    void
+    forEachChoice(Goal const& p_goal,
+                  CellContext const& p_context,
+                  std::function<bool(Bindings const&, Truth)> p_visit) const;
     //! A quantifier, from its variable number @p p_index.
     [[nodiscard]] Truth quantify(Formula const& p_formula,
                                  std::size_t p_index,

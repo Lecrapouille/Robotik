@@ -168,6 +168,16 @@ struct Parameter
 //! cup.variables[0].type;   // "cup"
 //! @endcode
 //!
+//! A goal says what is true at the end. To say which object, by what is true
+//! before, write it in @c (now ...): the cup that is on table2 now, on table1.
+//!
+//! @code
+//! auto moved = robotik::parseGoal(
+//!     "(and (now (on ?c table2)) (on ?c table1))").take();
+//! moved.now.size();        // 1: read once, to choose the cup
+//! moved.literals.size();   // 1: to reach
+//! @endcode
+//!
 //! For another shape (@c forall, @c or), write a @c :derived rule in the
 //! domain and name it here: @c (all_tidy).
 // ****************************************************************************
@@ -178,8 +188,12 @@ struct Goal
     //! Type of the variables. One that is not here takes the type that its
     //! predicate gives it (@ref Knowledge::complete).
     std::vector<Parameter> variables{};
+    //! What is true of the objects when the robot turns to this goal. It
+    //! chooses them, once: they stay the same in the whole goal, whatever
+    //! moves and whatever is planned again.
+    std::vector<Literal> now{};
 
-    //! Compares the literals, then the variables.
+    //! Compares the literals, the variables, then the description.
     bool operator==(Goal const&) const = default;
 };
 
@@ -189,6 +203,19 @@ struct Goal
     return p_goal.literals.empty();
 }
 
+// ----------------------------------------------------------------------------
+//! @param p_goal A goal with a variable.
+//! @param p_variable Its name, without @c ?.
+//! @param p_object The object it is.
+//! @return The goal for this object. What @ref Goal::now said of it alone is
+//!   left out: it chose the object, and may be false later.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Goal
+choose(Goal p_goal, std::string_view p_variable, std::string const& p_object);
+
+//! @return True when @ref Goal::now names this variable (without @c ?).
+[[nodiscard]] bool isDescribed(Goal const& p_goal, std::string_view p_variable);
+
 //! @return @c "(in red_cube box) and (at station)", as a person reads it.
 [[nodiscard]] std::string toString(Goal const& p_goal);
 //! @return The formula for the planner, @c "(exists (?c - cup) (and ...))".
@@ -197,7 +224,8 @@ struct Goal
 // ----------------------------------------------------------------------------
 //! Reads a goal in the PDDL notation: a literal, @c (and ...) of literals, or
 //! @c (exists (?c - cup) ...) of them. The variables may also stand alone,
-//! @c (on ?cup table1).
+//! @c (on ?cup table1). A literal in @c (now ...) is not to reach: it is true
+//! before, and says which object.
 //! @param p_text The goal.
 //! @return The goal; fails for another formula, with what to write instead.
 // ----------------------------------------------------------------------------
