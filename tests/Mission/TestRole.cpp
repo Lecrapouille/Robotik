@@ -1344,6 +1344,87 @@ TEST(Choice, AProgramGetsTheCandidates)
 }
 
 // -----------------------------------------------------------------------------
+TEST(Choice, ADescriptionWithoutVariableIsACondition)
+{
+    Shop shop({});
+    shop.known["tea"] = "kitchen";
+    robotik::Mission& mission = shop.mission();
+    robotik::Result<void> done =
+        mission.run("(and (now (on tea kitchen)) (on tea table))", 5.0_s);
+    EXPECT_TRUE(done) << done.error();
+    EXPECT_EQ(shop.items["tea"], "table");
+
+    // The tea is no longer there: the goal has no reason to start.
+    done = mission.run("(and (now (on tea kitchen)) (on tea door))", 5.0_s);
+    ASSERT_FALSE(done);
+    EXPECT_NE(done.error().find("(on tea kitchen): not true now"),
+              std::string::npos)
+        << done.error();
+    EXPECT_EQ(shop.items["tea"], "table");
+
+    // Unknown is not true.
+    shop.blind_at = "kitchen";
+    done = mission.run("(and (now (on Milk kitchen)) (on tea door))", 5.0_s);
+    ASSERT_FALSE(done);
+    EXPECT_NE(done.error().find("does not know whether it is true now"),
+              std::string::npos)
+        << done.error();
+
+    // A variable that the end does not name: one object is enough.
+    done = mission.run("(and (now (on ?any table)) (on tea door))", 5.0_s);
+    EXPECT_TRUE(done) << done.error();
+    EXPECT_EQ(shop.items["tea"], "door");
+}
+
+// -----------------------------------------------------------------------------
+TEST(Choice, TheNameOfAVariableChangesNothing)
+{
+    // Each item is somewhere else, so a place chosen first would choose the
+    // item too.
+    for (char const* const where : { "?from", "?where", "?a", "?z" })
+    {
+        SCOPED_TRACE(where);
+        Shop shop({});
+        shop.items = { { "tea", "kitchen" }, { "Milk", "table" } };
+        shop.known = shop.items;
+        robotik::Result<void> const done = shop.mission().run(
+            "(and (now (on ?item " + std::string(where) + ")) (on ?item door))",
+            5.0_s);
+        ASSERT_FALSE(done);
+        EXPECT_NE(done.error().find("?item may be tea or Milk"),
+                  std::string::npos)
+            << done.error();
+        EXPECT_TRUE(shop.trips.empty());
+    }
+}
+
+// -----------------------------------------------------------------------------
+TEST(Choice, TheObjectStaysTheSameWhileThePersonThinks)
+{
+    Shop shop(waiter(), chooser());
+    shop.items = { { "tea", "kitchen" }, { "Milk", "table" } };
+    shop.known = shop.items;
+    robotik::Mission& mission = shop.mission();
+    robotik::GoalId const id =
+        mission
+            .submit(robotik::parseGoal(
+                        "(and (now (on ?item ?from)) (on ?item door))")
+                        .take(),
+                    "visitor")
+            .take();
+    shop.run(0.5_s);
+    ASSERT_EQ(mission.getGoalState(id), robotik::GoalState::Asking);
+    // Somebody moves the milk; the robot sees it.
+    shop.items["Milk"] = "kitchen";
+    shop.known["Milk"] = "kitchen";
+    shop.say("The white one");
+    shop.run(3.0_s);
+    EXPECT_EQ(mission.getGoalState(id), robotik::GoalState::Reached);
+    EXPECT_EQ(shop.items["Milk"], "door");
+    EXPECT_EQ(shop.items["tea"], "kitchen");
+}
+
+// -----------------------------------------------------------------------------
 TEST(Choice, ARecipeServesTheObjectChosen)
 {
     robotik::RoleSpec role;
@@ -2174,6 +2255,55 @@ TEST(Mission, NothingMovesOnceARunIsOver)
     EXPECT_TRUE(skills.isStopping());
     shop.run(0.3_s);
     EXPECT_EQ(skills.state(walk), robotik::SkillState::Cancelled);
+}
+
+// -----------------------------------------------------------------------------
+TEST(Mission, ARunEndsAlthoughTheMissionIsSuspended)
+{
+    Shop shop({}, {}, {}, false);
+    robotik::Mission& mission = shop.mission();
+    robotik::SkillScheduler& skills = mission.skills();
+    robotik::SkillId const walk = skills.add<Lasting>({ .name = "Walk" });
+    mission.planning().bind("go", { "Walk" });
+    ASSERT_TRUE(mission.submit("(at kitchen)"));
+    shop.run(0.5_s);
+    ASSERT_EQ(skills.state(walk), robotik::SkillState::Running);
+
+    // An operator holds the robot: no skill can end, and the call must.
+    mission.cancel();
+    ASSERT_TRUE(skills.isStopping());
+    mission.suspend(true);
+    EXPECT_FALSE(mission.run("(at kitchen)", 0.5_s));
+    EXPECT_TRUE(skills.isStopping()) << "it ends when the operator is done";
+    mission.suspend(false);
+    shop.run(0.5_s);
+    EXPECT_FALSE(skills.isStopping());
+    EXPECT_EQ(skills.state(walk), robotik::SkillState::Cancelled);
+}
+
+// -----------------------------------------------------------------------------
+TEST(Mission, ARunDoesNotWaitForWhatOthersCancelLater)
+{
+    Shop shop({}, {}, {}, false);
+    robotik::Mission& mission = shop.mission();
+    robotik::SkillScheduler& skills = mission.skills();
+    robotik::SkillId const walk = skills.add<Lasting>({ .name = "Walk" });
+    robotik::SkillId const wave = skills.add<Lasting>({ .name = "Wave" });
+    mission.planning().bind("go", { "Walk" });
+    mission.start();
+    skills.request(wave);
+    // Another program cancels its own skill while this one ends.
+    skills.changed.connect(
+        [&](robotik::SkillId p_skill, robotik::SkillState p_state)
+        {
+            if (p_skill == walk && p_state == robotik::SkillState::Cancelled)
+            {
+                skills.cancelAll(wave);
+            }
+        });
+    EXPECT_FALSE(mission.run("(at kitchen)", 0.5_s));
+    EXPECT_EQ(skills.state(walk), robotik::SkillState::Cancelled);
+    EXPECT_TRUE(skills.isStopping()) << "the other one still ends";
 }
 
 // -----------------------------------------------------------------------------

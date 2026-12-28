@@ -72,6 +72,8 @@ Size: S is one session, M is two or three, L is more.
 | What | Where |
 |------|-------|
 | A goal says which object it is about by what is true now: `(and (now (on ?c table2)) (on ?c table1))`. The object stays the same until the end | `Goal::now`, `Supervisor::chooseObjects` |
+| The names of the variables change nothing; an object that only helps to describe is never asked for; without an object to choose, `now` is a condition to start | `findSubject`, `Knowledge::findDescribed`, `PlanFailure::NotNow` |
+| `run(goal, limit)` always returns: while an operator holds the robot, and whatever others cancel meanwhile | `SkillScheduler::getStopping` |
 | Several objects fit: the robot asks a person which one; "I do not mind" takes the first; without anybody the goal fails and names them | `MissionDialog::askWhich`, `Mission::choose`, `PlanFailure::NoObject` |
 | The objects that fit a description, for a program | `Mission::query`, `Knowledge::query(Goal)` |
 | Goals and questions in C++ without a string: one line per type and per predicate, compared with the domain file when the mission starts | `Words.hpp`, `PlanningDomain::expect` |
@@ -129,6 +131,8 @@ Done when: a panel lists the goals that wait, the goal in progress and the last 
 
 - A goal without a name gets no question: "a clean cup" fails when the robot knows no clean cup, and it could ask "is the red cup clean?".
 - A question has several sources: look, ask a person, read a register. Today only the person is asked (`PlanningDomain::ask`). Each source has a cost, a delay and a confidence; the cheapest one that may change the plan comes first (`Inquiry` already supposes the answers). A vision model that answers "is this cup clean?" is one more source, with a confidence, never a truth.
+
+- `Goal::now` knows the difference between "no object fits" and "I do not know which one fits", and both end the goal. The second one must look or ask first, then choose again. Take this work out of `Supervisor` at that time: a part that receives a goal and the knowledge, and answers with an object, several, none, or the facts that are missing. It is then tested without a robot.
 
 Done when: the robot finds a toy behind a box without help from the truth.
 
@@ -251,6 +255,7 @@ Each one proves one step above. They reuse the worlds that exist.
 | The language model reads the names of all the objects of a type | too long with 1,000 objects: choose first the ones that the sentence names, or that the robot saw last |
 | A recipe with three variables is checked for every triple of objects | 100 objects of each type give a million checks at the load: check the names and the types at the load, and the objects when the recipe is chosen |
 | A goal over several variables tries many groups of objects | an object is left at the first false literal, so the order of the literals matters; the rarest predicate should come first by itself |
+| An object described by another one (`near ?c ?b`) tries every pair | 1,000 cups and 1,000 books give up to a million reads; start from the facts that the robot believes, not from the names of the world |
 | The words of a domain check the goals of a program only | observers, bindings and `offer` still name their predicates by strings; `Predicate` could give an observer its typed arguments, in place of `p_args[0]`, when a second project asks for it |
 | `exclusive: true` is the only choice of a recipe | `fallback: planner`, `recipes_only` or `none` would say more |
 | `move_cup` of the cafe does the work of `move_object` | the cafe has its own places for the cups (`surface`) |

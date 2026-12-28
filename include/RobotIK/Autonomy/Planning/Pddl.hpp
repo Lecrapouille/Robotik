@@ -27,6 +27,7 @@
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -178,6 +179,9 @@ struct Parameter
 //! moved.literals.size();   // 1: to reach
 //! @endcode
 //!
+//! Without a variable, @c now is a condition to start: the goal fails at once
+//! when the robot does not believe it.
+//!
 //! For another shape (@c forall, @c or), write a @c :derived rule in the
 //! domain and name it here: @c (all_tidy).
 // ****************************************************************************
@@ -208,10 +212,26 @@ struct Goal
 //! @param p_variable Its name, without @c ?.
 //! @param p_object The object it is.
 //! @return The goal for this object. What @ref Goal::now said of it alone is
-//!   left out: it chose the object, and may be false later.
+//!   left out: it chose the object, and may be false later. All of it is left
+//!   out once no object remains to choose.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Goal
 choose(Goal p_goal, std::string_view p_variable, std::string const& p_object);
+
+// ----------------------------------------------------------------------------
+//! The next object to choose before a plan: a variable that @ref Goal::now
+//! describes, and that the end names too. A variable of @ref Goal::now alone
+//! only helps to describe the others ("near a book", whichever): nobody has to
+//! choose it.
+//! @return The first one, or nothing.
+// ----------------------------------------------------------------------------
+[[nodiscard]] std::optional<Parameter> findSubject(Goal const& p_goal);
+
+//! @return What @ref Goal::now says, with its variables and nothing of the end.
+[[nodiscard]] Goal getDescription(Goal const& p_goal);
+
+//! @return The end to reach, without @ref Goal::now: it was read.
+[[nodiscard]] Goal endDescription(Goal p_goal);
 
 //! @return True when @ref Goal::now names this variable (without @c ?).
 [[nodiscard]] bool isDescribed(Goal const& p_goal, std::string_view p_variable);

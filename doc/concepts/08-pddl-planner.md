@@ -155,6 +155,10 @@ What is in `(now ...)` is not to reach. The robot reads it once, from its belief
 | Several, and nobody to ask | The goal fails, and the reason names them: `?c may be red_cup or blue_cup: say which one` |
 | None | The goal fails: `no object fits`. Unknown is not true here either: `the robot does not know which object fits` |
 
+Only an object that the end names too is a choice. In `(and (now (near ?c ?b)) (on ?c table1))`, the cup is to choose and `?b` only helps to describe it: a cup near two books is still one cup, and the robot asks about cups, never about books. The names of the variables and their order change nothing.
+
+Without such an object, `now` is a condition to start. `(and (now (on tea kitchen)) (on tea table))` takes the tea to the table if it is in the kitchen when the robot turns to this goal. If the robot believes that it is not there, or does not know, the goal fails at once with the reason `(on tea kitchen): not true now`, and nothing moves.
+
 An interface with buttons answers with `Mission::choose("red_cup")`. A program that wants to decide alone asks for the list, `mission.query("(on ?c table2)")`, then gives a goal with the name of the object.
 
 Why not choose the cheapest one? The robot does it for `mission.keep`, where every object must be put right in the end and only the order is free. Here the person has one cup in mind, and the robot cannot know it: a wrong cup costs more than a question.

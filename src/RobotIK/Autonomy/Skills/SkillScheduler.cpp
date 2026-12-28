@@ -423,13 +423,22 @@ void SkillScheduler::stopAll()
 // -----------------------------------------------------------------------------
 bool SkillScheduler::isStopping() const
 {
-    return std::ranges::any_of(m_entries,
-                               [](Entry const& p_entry)
-                               {
-                                   return p_entry.run.cancel != Cancel::None ||
-                                          p_entry.run.state ==
-                                              SkillState::Stopping;
-                               });
+    return std::ranges::any_of(
+        m_entries, [](Entry const& p_entry) { return p_entry.isStopping(); });
+}
+
+// -----------------------------------------------------------------------------
+std::vector<RunId> SkillScheduler::getStopping() const
+{
+    std::vector<RunId> runs;
+    for (SkillId id = 0; id < m_entries.size(); ++id)
+    {
+        if (m_entries[id].isStopping())
+        {
+            runs.push_back({ id, m_entries[id].run.generation });
+        }
+    }
+    return runs;
 }
 
 // -----------------------------------------------------------------------------

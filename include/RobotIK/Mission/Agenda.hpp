@@ -227,6 +227,10 @@ public:
     // -------------------------------------------------------------------------
     void choose(std::string_view p_variable, std::string const& p_object);
 
+    //! What the goal in progress says of now was read: only the end is left
+    //! (@ref robotik::endDescription).
+    void endDescription();
+
     // -------------------------------------------------------------------------
     //! The robot learnt something: the goal parked, or in progress, starts
     //! again first. No effect on the rest.

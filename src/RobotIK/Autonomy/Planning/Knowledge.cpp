@@ -493,9 +493,19 @@ std::vector<Truth> Knowledge::evaluate(std::span<Literal const> p_literals,
 Truth Knowledge::evaluate(Goal const& p_goal,
                           CellContext const& p_context) const
 {
+    Evaluation evaluation{ p_context };
+    return evaluate(p_goal, {}, evaluation);
+}
+
+// -----------------------------------------------------------------------------
+Truth Knowledge::evaluate(Goal const& p_goal,
+                          Bindings p_chosen,
+                          Evaluation& p_evaluation) const
+{
     Truth result = Truth::False;
     forEachChoice(p_goal,
-                  p_context,
+                  std::move(p_chosen),
+                  p_evaluation,
                   [&result](Bindings const&, Truth p_value)
                   {
                       result = p_value;
@@ -509,20 +519,44 @@ std::vector<Match> Knowledge::query(Goal const& p_goal,
                                     CellContext const& p_context) const
 {
     std::vector<Match> found;
+    Evaluation evaluation{ p_context };
     forEachChoice(p_goal,
-                  p_context,
+                  {},
+                  evaluation,
                   [&](Bindings const& p_bindings, Truth p_value)
                   {
                       Match& match = found.emplace_back();
                       match.value = p_value;
                       for (auto const& [variable, name] : p_bindings)
                       {
-                          auto const id = m_ids.find(name);
-                          match.objects[variable.substr(1U)] =
-                              id == m_ids.end() ? name : id->second;
+                          match.objects[variable.substr(1U)] = idOf(name);
                       }
                       return true;
                   });
+    return found;
+}
+
+// -----------------------------------------------------------------------------
+std::vector<Match> Knowledge::findDescribed(Goal const& p_goal,
+                                            Parameter const& p_variable,
+                                            CellContext const& p_context) const
+{
+    Goal description = getDescription(p_goal);
+    std::erase_if(description.variables,
+                  [&p_variable](Parameter const& p_other)
+                  { return p_other.name == p_variable.name; });
+    std::vector<Match> found;
+    Evaluation evaluation{ p_context };
+    for (std::string const& name : getNames(p_variable.type))
+    {
+        // One way to be true is enough: the others say nothing more of it.
+        Truth const value = evaluate(
+            description, { { "?" + p_variable.name, name } }, evaluation);
+        if (value != Truth::False)
+        {
+            found.push_back({ { { p_variable.name, idOf(name) } }, value });
+        }
+    }
     return found;
 }
 
@@ -697,7 +731,8 @@ bool Knowledge::search(Search& p_search,
 // -----------------------------------------------------------------------------
 void Knowledge::forEachChoice(
     Goal const& p_goal,
-    CellContext const& p_context,
+    Bindings p_chosen,
+    Evaluation& p_evaluation,
     std::function<bool(Bindings const&, Truth)> p_visit) const
 {
     std::vector<Parameter> const& variables = p_goal.variables;
@@ -719,8 +754,9 @@ void Knowledge::forEachChoice(
             steps[step].push_back({ std::move(atom), literal.positive });
         }
     }
-    Evaluation evaluation{ p_context };
-    Search all{ variables, std::move(steps), evaluation, p_visit };
+    Search all{
+        variables, std::move(steps), p_evaluation, p_visit, std::move(p_chosen)
+    };
     (void)search(all, 0U, Truth::True);
 }
 
@@ -1091,7 +1127,8 @@ Result<Goal> Knowledge::complete(Goal p_goal) const
             errors.push_back("?" + name + " is a " + known + " and a " + type);
         }
     }
-    std::set<std::string, std::less<>> used;
+    // In the order of the goal: the name of a variable must change nothing.
+    std::vector<std::string> used;
     auto const read = [&](Literal& literal)
     {
         if (Result<void> const fits = check(literal); !fits)
@@ -1110,7 +1147,10 @@ Result<Goal> Knowledge::complete(Goal p_goal) const
             {
                 continue;
             }
-            used.insert(name);
+            if (std::ranges::find(used, name) == used.end())
+            {
+                used.push_back(name);
+            }
             std::string& type =
                 types.try_emplace(name, wanted[i]).first->second;
             if (isA(m_schema, wanted[i], type))
@@ -1156,6 +1196,13 @@ bool Knowledge::isOpaque(std::string_view p_predicate) const
            (m_domain.findDerivation(p_predicate) != nullptr ||
             (m_rules && m_rules->defines(p_predicate) &&
              m_schema.predicates.contains(p_predicate)));
+}
+
+// -----------------------------------------------------------------------------
+std::string const& Knowledge::idOf(std::string const& p_name) const
+{
+    auto const id = m_ids.find(p_name);
+    return id == m_ids.end() ? p_name : id->second;
 }
 
 // -----------------------------------------------------------------------------

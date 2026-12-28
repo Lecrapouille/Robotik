@@ -636,6 +636,56 @@ Result<Goal> parseGoal(std::span<std::string const> p_literals)
 }
 
 // -----------------------------------------------------------------------------
+//! @return True when a literal has this variable (without @c ?).
+static bool isNamed(std::vector<Literal> const& p_literals,
+                    std::string_view p_variable)
+{
+    std::string const variable = "?" + std::string(p_variable);
+    return std::ranges::any_of(p_literals,
+                               [&variable](Literal const& p_literal)
+                               {
+                                   return std::ranges::find(p_literal.atom.args,
+                                                            variable) !=
+                                          p_literal.atom.args.end();
+                               });
+}
+
+// -----------------------------------------------------------------------------
+std::optional<Parameter> findSubject(Goal const& p_goal)
+{
+    auto const subject = std::ranges::find_if(
+        p_goal.variables,
+        [&p_goal](Parameter const& p_variable)
+        {
+            return isNamed(p_goal.now, p_variable.name) &&
+                   isNamed(p_goal.literals, p_variable.name);
+        });
+    return subject == p_goal.variables.end() ? std::nullopt
+                                             : std::optional(*subject);
+}
+
+// -----------------------------------------------------------------------------
+Goal getDescription(Goal const& p_goal)
+{
+    Goal description{ .now = p_goal.now };
+    std::ranges::copy_if(p_goal.variables,
+                         std::back_inserter(description.variables),
+                         [&p_goal](Parameter const& p_variable)
+                         { return isNamed(p_goal.now, p_variable.name); });
+    return description;
+}
+
+// -----------------------------------------------------------------------------
+Goal endDescription(Goal p_goal)
+{
+    p_goal.now.clear();
+    std::erase_if(p_goal.variables,
+                  [&p_goal](Parameter const& p_variable)
+                  { return !isNamed(p_goal.literals, p_variable.name); });
+    return p_goal;
+}
+
+// -----------------------------------------------------------------------------
 Goal choose(Goal p_goal,
             std::string_view p_variable,
             std::string const& p_object)
@@ -652,6 +702,10 @@ Goal choose(Goal p_goal,
     std::erase_if(p_goal.variables,
                   [p_variable](Parameter const& p_parameter)
                   { return p_parameter.name == p_variable; });
+    if (!findSubject(p_goal))
+    {
+        return endDescription(std::move(p_goal));
+    }
     std::erase_if(p_goal.now,
                   [](Literal const& p_literal)
                   {
@@ -693,14 +747,7 @@ Goal now(Goal p_description)
 // -----------------------------------------------------------------------------
 bool isDescribed(Goal const& p_goal, std::string_view p_variable)
 {
-    std::string const variable = "?" + std::string(p_variable);
-    return std::ranges::any_of(p_goal.now,
-                               [&variable](Literal const& p_literal)
-                               {
-                                   return std::ranges::find(p_literal.atom.args,
-                                                            variable) !=
-                                          p_literal.atom.args.end();
-                               });
+    return isNamed(p_goal.now, p_variable);
 }
 
 // -----------------------------------------------------------------------------

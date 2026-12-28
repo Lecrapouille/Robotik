@@ -72,6 +72,8 @@ char const* toString(PlanFailure p_failure)
             return "unstable world";
         case PlanFailure::NoObject:
             return "no object";
+        case PlanFailure::NotNow:
+            return "not true now";
     }
     return "?";
 }

@@ -35,7 +35,7 @@ Four callers want to end a run, and they do not have the same right. The schedul
 | A person who says stop | `Mission::stop`, which calls `stopAll()` | goes on, even when the tree that asked for it is dropped by the same stop |
 | A new episode, or the emergency button of the simulator | `reset()`, `cancelAll()` | ends at once |
 
-So a robot that walks keeps its balance when somebody says "stop", whether a tree, a plan, a GRAFCET or a program started it. `isStopping()` tells whether a cancelled run still moves to a safe state: `Mission::run(goal, limit)` waits for it before it returns.
+So a robot that walks keeps its balance when somebody says "stop", whether a tree, a plan, a GRAFCET or a program started it. `isStopping()` tells whether a cancelled run still moves to a safe state: `Mission::run(goal, limit)` waits before it returns, for the runs that stop at that moment (`getStopping()`) and not for those that somebody cancels later. Each run has its own limit, `SkillSpec::stop_timeout`. While an operator holds the robot (`Mission::suspend`), no skill advances: `run` returns without this wait, and the skills end when the operator is done.
 
 ## 🥇 Preemption: all or nothing
 

@@ -358,53 +358,57 @@ void Supervisor::nextGoal()
 bool Supervisor::chooseObjects()
 {
     Goal const& goal = m_agenda.getCurrent()->goal;
-    while (!goal.now.empty())
+    Knowledge const& knowledge = *m_mission.getKnowledge();
+    CellContext const& context = m_mission.getCellContext();
+    while (std::optional<Parameter> const variable = findSubject(goal))
     {
-        // Only what it says of now: the rest is to reach.
-        Goal const described{ .variables = goal.variables, .now = goal.now };
-        std::vector<Match> found = m_mission.getKnowledge()->query(
-            described, m_mission.getCellContext());
-        bool const unsure = !found.empty();
-        std::erase_if(found,
-                      [](Match const& p_match)
-                      { return p_match.value != Truth::True; });
-        if (found.empty())
+        std::vector<std::string> objects;
+        bool unsure = false;
+        for (Match const& match :
+             knowledge.findDescribed(goal, *variable, context))
         {
-            failToChoose(unsure ? "the robot does not know which object fits"
+            if (match.value == Truth::True)
+            {
+                objects.push_back(match.objects.at(variable->name));
+            }
+            unsure = unsure || match.value == Truth::Unknown;
+        }
+        if (objects.empty())
+        {
+            failToChoose(PlanFailure::NoObject,
+                         unsure ? "the robot does not know which object fits"
                                 : "no object fits");
             return false;
         }
-        // The first variable that the description names; the query comes again
-        // for the next one, with this object.
-        Parameter const variable = *std::ranges::find_if(
-            goal.variables,
-            [&goal](Parameter const& p_variable)
-            { return isDescribed(goal, p_variable.name); });
-        std::vector<std::string> objects;
-        for (Match const& match : found)
+        if (objects.size() > 1U)
         {
-            std::string const& object = match.objects.at(variable.name);
-            if (std::ranges::find(objects, object) == objects.end())
-            {
-                objects.push_back(object);
-            }
-        }
-        // An object that the goal does not name again only helps to find the
-        // others: "near a book", whichever.
-        bool const wanted = std::ranges::any_of(
-            goal.literals,
-            [name = "?" + variable.name](Literal const& p_literal)
-            {
-                return std::ranges::find(p_literal.atom.args, name) !=
-                       p_literal.atom.args.end();
-            });
-        if (wanted && objects.size() > 1U)
-        {
-            askWhich(variable, std::move(objects));
+            askWhich(*variable, std::move(objects));
             return false;
         }
-        m_agenda.choose(variable.name, objects.front());
+        // The description comes again for the next one, with this object.
+        m_agenda.choose(variable->name, objects.front());
     }
+    if (goal.now.empty())
+    {
+        return true;
+    }
+    // Nothing to choose: a condition to start.
+    Goal const condition = getDescription(goal);
+    Truth const value = knowledge.evaluate(condition, context);
+    if (value != Truth::True)
+    {
+        failToChoose(PlanFailure::NotNow,
+                     joined(condition.now,
+                            " and ",
+                            [](Literal const& p_literal)
+                            { return toString(p_literal); }) +
+                         (value == Truth::False
+                              ? ": not true now"
+                              : ": the robot does not know whether it is true "
+                                "now"));
+        return false;
+    }
+    m_agenda.endDescription();
     return true;
 }
 
@@ -415,8 +419,9 @@ void Supervisor::askWhich(Parameter const& p_variable,
     AgendaGoal const& goal = *m_agenda.getCurrent();
     if (findDialog() == nullptr)
     {
-        failToChoose("?" + p_variable.name + " may be " + choiceOf(p_objects) +
-                     ": say which one");
+        failToChoose(PlanFailure::NoObject,
+                     "?" + p_variable.name + " may be " + choiceOf(p_objects) +
+                         ": say which one");
         return;
     }
     findDialog()->askWhich(p_variable.type, p_objects, goal.speaker);
@@ -430,11 +435,11 @@ void Supervisor::askWhich(Parameter const& p_variable,
 }
 
 // -----------------------------------------------------------------------------
-void Supervisor::failToChoose(std::string p_why)
+void Supervisor::failToChoose(PlanFailure p_failure, std::string p_why)
 {
     m_runner.drop();
     record("choose", Attempt::Result::Failed, std::move(p_why));
-    conclude(PlanFailure::NoObject);
+    conclude(p_failure);
 }
 
 // -----------------------------------------------------------------------------

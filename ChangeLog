@@ -1,4 +1,11 @@
 Next version:
+    * (now ...) without an object to choose is a condition to start: the goal
+      fails at once when it is not true (PlanFailure::NotNow). It crashed
+    * The names of the variables of a goal change nothing: with (now (on ?item
+      ?from)), the robot chose an item without a question. It asks now only
+      about the objects that the end names, each one once
+    * Mission::run(goal, limit) returns also while the mission is suspended, and
+      does not wait for the skills that others cancel after the limit
     * A goal may say which object it is about by what is true now: (and (now (on
       ?c table2)) (on ?c table1)). One fits: it stays the same until the end.
       Several: the robot asks a person which one, or the goal fails and names

@@ -242,3 +242,41 @@ TEST(Words, FindsEveryObjectThatFitsADescription)
               std::string::npos)
         << knowledge.complete(mixed).error();
 }
+
+// -----------------------------------------------------------------------------
+TEST(Words, FindsEachObjectOnceWhateverHelpsToDescribeIt)
+{
+    Cafe const cafe({ "(on red table1)",
+                      "(on blue table2)",
+                      "(clean red)",
+                      "(clean green)",
+                      "(near green book)",
+                      "(near green dish)" });
+    robotik::Knowledge const knowledge = cafe.open();
+    auto const find = [&](char const* p_goal)
+    {
+        robotik::Goal const goal =
+            knowledge.complete(robotik::parseGoal(p_goal).take()).take();
+        std::optional<robotik::Parameter> const subject =
+            robotik::findSubject(goal);
+        std::vector<std::string> found;
+        if (subject)
+        {
+            for (robotik::Match const& match :
+                 knowledge.findDescribed(goal, *subject, cafe.now))
+            {
+                EXPECT_EQ(match.objects.size(), 1U);
+                found.push_back(match.objects.at(subject->name));
+            }
+        }
+        return found;
+    };
+    using Names = std::vector<std::string>;
+    // Near two things, and there once.
+    EXPECT_EQ(find("(and (now (near ?c ?thing)) (on ?c table1))"),
+              (Names{ "Green" }));
+    // The place to reach is not a part of the description.
+    EXPECT_EQ(find("(and (now (clean ?c)) (on ?c ?place))"),
+              (Names{ "Red", "Green" }));
+    EXPECT_EQ(find("(and (now (clean ?c)) (on red table2))"), Names{});
+}
