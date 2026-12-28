@@ -102,6 +102,8 @@ The robot does this only when the planner searched everything and found nothing.
 | `Unstable` | the beliefs changed faster than the search | things change too fast around it |
 | `BadSetup` | the domain or a binding has a mistake | there is a mistake in its program |
 
+The robot asks one more question, before any plan: **which one?** When a goal describes its object by what is true now, `(and (now (on ?c table2)) (on ?c table1))`, and two cups are there, no search can tell which one the person means ([Which object](08-pddl-planner.md#-the-cup-that-is-on-table-2-which-object)). It waits for the answer during `patience`, as for the others. The failure of this choice is `NoObject`: the robot says that it does not know which object you mean.
+
 ### 👂 What a person says is a belief
 
 An answer goes in the [beliefs](../architecture/10-truth-and-belief.md) of the robot with its author and its time (`Beliefs::getTold`), beside what the sensors give. The planner reads both in the same place. A told fact replaces the older one about the same object, and it replaces the fact that the scenario supposed. The robot does not take from words what it observes itself: if somebody says that the cup is on the table, the robot goes there and looks.
@@ -151,11 +153,12 @@ mission.cancel();           // every goal
 mission.evaluate("(on espresso table1)"); // what the robot believes now
 
 mission.submit("(on ?cup table1)");       // any cup: the planner chooses it
+mission.submit("(and (now (on ?c table2)) (on ?c table1))");  // the cup of table2
 mission.run("(on tea table2)", 60.0_s);   // a goal, and wait for its end
 mission.stop();                           // drop everything, from the next step
 ```
 
-[A goal that names no object](08-pddl-planner.md#-a-goal-that-names-no-object) says when the cup is chosen, and how to ask for a clean one.
+[A goal that names no object](08-pddl-planner.md#-a-goal-that-names-no-object) says when the cup is chosen, how to ask for a clean one, and how a program writes its goals [with types](08-pddl-planner.md#-goals-that-the-compiler-checks).
 
 The sentences are not fixed either. The C++ gives the meaning in plain words. A real language model says it in the role and in the language of the person. The scripted model of the tests keeps the plain words, and so does the robot when the server of the model does not answer.
 

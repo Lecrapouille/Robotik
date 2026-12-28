@@ -197,7 +197,8 @@ action changes it (planner and robot read the same rule), else a file
 `Mission::evaluate("(p a)")` / `getKnowledge()->query(...)`. Give a goal from C++:
 `Mission::submit("(on tea table)")` → `Result<GoalId>`, `getGoalState`, `cancel(id)`,
 `cancel()`; any object: `"(on ?cup table)"`, `"(exists (?c - cup) (and (clean ?c) (on ?c table)))"`;
-`run(goal, limit)` waits for the end: the only way to give a goal (needs a domain, and no tree nor GRAFCET in
+the one that is there now: `"(and (now (on ?c table2)) (on ?c table))"` (asks when several fit);
+with types (`Words.hpp`): `on(any<Cup>("c"), table)`; `run(goal, limit)` waits for the end: the only way to give a goal (needs a domain, and no tree nor GRAFCET in
 charge). A tree or a GRAFCET reads facts with `controller.knowledge: { domain, facts, rules }`.
 Metrics `planner.plans|replans|steps|done`. Details: doc/concepts/08-pddl-planner.md.
 `method: pabt` (PA-BT): no search, a reactive tree grows from the goal with

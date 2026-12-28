@@ -1,4 +1,14 @@
 Next version:
+    * A goal may say which object it is about by what is true now: (and (now (on
+      ?c table2)) (on ?c table1)). One fits: it stays the same until the end.
+      Several: the robot asks a person which one, or the goal fails and names
+      them. Mission::choose answers from an interface
+    * Goals and questions checked by the compiler: Entity<"cup", Item>,
+      Predicate<Item, Place> on{ "on" }, then on(cup, table1), &&, !, any, now
+      (Words.hpp). PlanningDomain::expect compares these words with the domain
+      file when the mission starts
+    * Mission::query: every object that fits a description now. Mission::run,
+      evaluate and query also take a Goal
     * mission.goals: (on ?cup table1) without exists is confirmed by the
       beliefs, as the same goal of Mission::submit; the robot said that it could
       not see the end
