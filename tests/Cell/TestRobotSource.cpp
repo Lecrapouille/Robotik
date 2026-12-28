@@ -43,12 +43,13 @@ public:
     // -----------------------------------------------------------------------------
     Twins(char const* p_file,
           std::string const& p_id,
+          char const* p_urdf,
           robotik::Result<void> (*p_configure)(robotik::RobotRuntime&))
         : m_cell(robotik::require(
               robotik::StandaloneCell::open(alone(p_file, p_id))))
     {
         robotik::RobotRuntime& robot =
-            m_team.addRobot(p_id, alone(p_file, p_id).entities.front().model);
+            m_team.addRobot(p_id, robotik::Urdf{ p_urdf });
         robotik::require(p_configure(robot));
         compiled = &robot.robot();
         read = &m_cell.cell().requireRobot(p_id);
@@ -94,6 +95,23 @@ static void expectSame(Twins& p_twins)
             EXPECT_EQ(left.acceleration.value(), right.acceleration.value());
             EXPECT_EQ(left.jerk.value(), right.jerk.value());
         }
+    }
+    // The links are at the same place, and there are as many.
+    robotik::Kinematics const& left = p_twins.read->getKinematics();
+    robotik::Kinematics const& right = p_twins.compiled->getKinematics();
+    std::vector<std::string> const links = left.getLinkFrames();
+    EXPECT_EQ(links, right.getLinkFrames());
+    EXPECT_EQ(p_twins.read->getTool(), p_twins.compiled->getTool());
+    for (std::string const& link : links)
+    {
+        SCOPED_TRACE(link);
+        robotik::Pose const a = left.requireFramePose(link);
+        robotik::Pose const b = right.requireFramePose(link);
+        EXPECT_EQ(robotik::norm(a.position - b.position), 0.0);
+        EXPECT_EQ(a.rotation.w, b.rotation.w);
+        EXPECT_EQ(a.rotation.x, b.rotation.x);
+        EXPECT_EQ(a.rotation.y, b.rotation.y);
+        EXPECT_EQ(a.rotation.z, b.rotation.z);
     }
     auto const& devices = p_twins.read->getActuators();
     auto const& others = p_twins.compiled->getActuators();
@@ -149,7 +167,7 @@ static void expectSameWheels(Twins& p_twins)
 // -----------------------------------------------------------------------------
 TEST(RobotSource, AMecanumBaseIsTheSameCompiledOrRead)
 {
-    Twins twins(MECANUM, "base", robots::base::configure);
+    Twins twins(MECANUM, "base", robots::base::URDF, robots::base::configure);
     expectSame(twins);
     expectSameWheels(twins);
 }
@@ -157,7 +175,8 @@ TEST(RobotSource, AMecanumBaseIsTheSameCompiledOrRead)
 // -----------------------------------------------------------------------------
 TEST(RobotSource, AReversedWheelAndTheLimitsToo)
 {
-    Twins twins(GENERATED, "cart-2", robots::cart_2::configure);
+    Twins twins(
+        GENERATED, "cart-2", robots::cart_2::URDF, robots::cart_2::configure);
     expectSame(twins);
     expectSameWheels(twins);
     EXPECT_EQ(twins.compiled->requireActuator<robotik::MobileBase>("drive")
@@ -169,7 +188,7 @@ TEST(RobotSource, AReversedWheelAndTheLimitsToo)
 // -----------------------------------------------------------------------------
 TEST(RobotSource, AnArmWithItsPostureItsLimitsAndItsDevices)
 {
-    Twins twins(GENERATED, "arm", robots::arm::configure);
+    Twins twins(GENERATED, "arm", robots::arm::URDF, robots::arm::configure);
     expectSame(twins);
     robotik::JointSet const& joints = twins.compiled->getJoints();
     EXPECT_EQ(joints.getHome(joints.requireRevolute("joint3")).value(),
@@ -188,6 +207,8 @@ TEST(RobotSource, SaysWhatIsMissing)
     EXPECT_NE(source.text.find("Not in this file, add it yourself: "
                                "sensor wrist_camera."),
               std::string::npos);
+    EXPECT_EQ(source.text.find("<visual"), std::string::npos);
+    EXPECT_NE(source.text.find("<inertial"), std::string::npos);
     // The same text each time: make does not build again for nothing.
     EXPECT_EQ(source.text,
               robotik::writeRobotSource(both, "arm", "x").take().text);

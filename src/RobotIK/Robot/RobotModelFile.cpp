@@ -27,7 +27,9 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <fstream>
 #include <limits>
+#include <sstream>
 #include <stdexcept>
 
 namespace robotik
@@ -55,16 +57,36 @@ struct UrdfRobot
 };
 
 // -----------------------------------------------------------------------------
+Result<Urdf> loadUrdf(std::filesystem::path const& p_file)
+{
+    std::ifstream file(p_file, std::ios::binary);
+    std::ostringstream text;
+    text << file.rdbuf();
+    if (!file)
+    {
+        return failure("Failed to read URDF '" + p_file.string() + "'");
+    }
+    return Urdf{ text.str(), p_file };
+}
+
+// -----------------------------------------------------------------------------
+std::string nameOf(Urdf const& p_urdf)
+{
+    return p_urdf.file.empty() ? "the URDF of the program"
+                               : "URDF '" + p_urdf.file.string() + "'";
+}
+
+// -----------------------------------------------------------------------------
 //! Read the robot name, joints and links from its model file.
-static Result<UrdfRobot> parseUrdf(std::filesystem::path const& p_urdf)
+static Result<UrdfRobot> parseUrdf(Urdf const& p_urdf)
 {
     pugi::xml_document document;
     pugi::xml_parse_result const parsed =
-        document.load_file(p_urdf.string().c_str());
+        document.load_buffer(p_urdf.text.data(), p_urdf.text.size());
     if (!parsed)
     {
-        return failure("Failed to parse URDF '" + p_urdf.string() +
-                       "': " + parsed.description());
+        return failure("Failed to parse " + nameOf(p_urdf) + ": " +
+                       parsed.description());
     }
     pugi::xml_node const robot = document.child("robot");
     UrdfRobot result{ robot.attribute("name").as_string(), {}, {} };
@@ -84,9 +106,11 @@ static Result<UrdfRobot> parseUrdf(std::filesystem::path const& p_urdf)
                                    [](unsigned char c) { return char(std::tolower(c)); });
             if (extension == ".dae")
             {
-                return failure("URDF '" + p_urdf.string() + "': link '" +
-                               result.links.back() + "': the physics cannot "
-                               "read the COLLADA collision mesh '" + mesh +
+                return failure(nameOf(p_urdf) + ": link '" +
+                               result.links.back() +
+                               "': the physics cannot "
+                               "read the COLLADA collision mesh '" +
+                               mesh +
                                "': give an STL or OBJ file (a .dae file is "
                                "fine as a visual mesh)");
             }
@@ -107,15 +131,15 @@ static Result<UrdfRobot> parseUrdf(std::filesystem::path const& p_urdf)
             joint.type == "revolute" || joint.type == "prismatic";
         if (needs_limit && !limit)
         {
-            return failure("URDF '" + p_urdf.string() + "': joint '" +
-                           joint.name + "' (" + joint.type +
+            return failure(nameOf(p_urdf) + ": joint '" + joint.name + "' (" +
+                           joint.type +
                            ") has no <limit>: give lower, upper, velocity "
                            "and effort");
         }
         if (limit && (!limit.attribute("velocity") || !limit.attribute("effort")))
         {
-            return failure("URDF '" + p_urdf.string() + "': joint '" +
-                           joint.name + "': <limit> needs the attributes "
+            return failure(nameOf(p_urdf) + ": joint '" + joint.name +
+                           "': <limit> needs the attributes "
                            "velocity and effort (the speed and the force or "
                            "torque of the motor)");
         }
@@ -137,19 +161,6 @@ static Result<UrdfRobot> parseUrdf(std::filesystem::path const& p_urdf)
 }
 
 // -----------------------------------------------------------------------------
-//! Same as @ref parseUrdf, for the constructor: a file that cannot be read
-//! throws.
-static UrdfRobot readUrdf(std::filesystem::path const& p_urdf)
-{
-    Result<UrdfRobot> parsed = parseUrdf(p_urdf);
-    if (!parsed)
-    {
-        throw std::runtime_error(parsed.error());
-    }
-    return std::move(parsed.value());
-}
-
-// -----------------------------------------------------------------------------
 //! True for a revolute, continuous or prismatic joint.
 static bool moving(std::string_view p_type)
 {
@@ -162,7 +173,8 @@ Result<std::unordered_map<std::string, JointType>>
 readJointTypes(std::filesystem::path const& p_urdf)
 {
     using Types = std::unordered_map<std::string, JointType>;
-    ROBOTIK_TRY_LET(urdf, parseUrdf(p_urdf));
+    ROBOTIK_TRY_LET(source, loadUrdf(p_urdf));
+    ROBOTIK_TRY_LET(urdf, parseUrdf(source));
     Types types;
     for (UrdfJoint const& joint : urdf.joints)
     {
@@ -227,12 +239,21 @@ static bool hasLink(UrdfRobot const& p_urdf, std::string_view p_name)
 RobotRuntime::RobotRuntime(std::filesystem::path const& p_urdf,
                            ToolMount const& p_tool,
                            std::shared_ptr<ResourceManager> p_resources)
+    : RobotRuntime(require(loadUrdf(p_urdf)), p_tool, std::move(p_resources))
+{
+}
+
+// -----------------------------------------------------------------------------
+RobotRuntime::RobotRuntime(Urdf const& p_urdf,
+                           ToolMount const& p_tool,
+                           std::shared_ptr<ResourceManager> p_resources)
     : m_robot(p_urdf, p_tool, std::move(p_resources)), m_tool(p_tool)
 {
-    UrdfRobot const urdf = readUrdf(p_urdf);
+    UrdfRobot const urdf = require(parseUrdf(p_urdf));
     Robot::Model model;
     model.name = urdf.name;
-    model.urdf = p_urdf;
+    model.urdf = p_urdf.file;
+    model.urdf_text = p_urdf.text;
     model.tool_urdf = p_tool.urdf;
     m_robot.m_id = model.name;
 
@@ -297,7 +318,8 @@ RobotRuntime::RobotRuntime(std::filesystem::path const& p_urdf,
     }
     if (hasTool(p_tool))
     {
-        UrdfRobot const tool = readUrdf(p_tool.urdf);
+        UrdfRobot const tool =
+            require(parseUrdf(require(loadUrdf(p_tool.urdf))));
         if (hasLink(urdf, "tcp") || hasLink(tool, "tcp"))
         {
             model.tool = "tcp";

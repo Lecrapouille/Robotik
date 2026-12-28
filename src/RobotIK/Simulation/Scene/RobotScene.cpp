@@ -6,6 +6,7 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
+#include "ModelFile.hpp"
 
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
@@ -152,16 +153,15 @@ hit(Box const& p_box, Vector3 const& p_origin, Vector3 const& p_dir)
 }
 
 // -----------------------------------------------------------------------------
-RobotScene::RobotScene(compages::world::World& p_world,
-                       RobotRuntime& p_runtime)
+RobotScene::RobotScene(compages::world::World& p_world, RobotRuntime& p_runtime)
     : m_world(p_world),
       m_runtime(p_runtime),
-      m_root(loadModel(p_world, p_runtime.robot().getModel().urdf)),
+      m_root(loadModel(p_world, modelFile(p_runtime.robot().getModel()))),
       m_world_from_urdf(m_root.rotation())
 {
     Robot::Model const& model = p_runtime.robot().getModel();
     m_root.add<ecs::RobotTag>();
-    m_root.set(ecs::RobotIdentity{ model.name, model.urdf });
+    m_root.set(ecs::RobotIdentity{ model.name, modelFile(model) });
     if (hasTool(p_runtime.getToolMount()))
     {
         mountTool(p_world, m_root, p_runtime.getToolMount());

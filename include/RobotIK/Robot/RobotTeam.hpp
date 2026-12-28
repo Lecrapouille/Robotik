@@ -117,17 +117,22 @@ public:
                            std::filesystem::path const& p_urdf,
                            ToolMount const& p_tool = {})
     {
-        if (m_active)
-        {
-            raise<std::logic_error>("RobotTeam::addRobot: robot '" + p_id +
-                                    "' added once the team is active");
-        }
-        if (findRuntime(p_id) != nullptr)
-        {
-            raise<std::invalid_argument>("RobotTeam::addRobot: robot '" +
-                                         p_id + "' is already in the team");
-        }
-        return createRobot(p_id, p_urdf, p_tool);
+        checkNew(p_id);
+        return createRobot(
+            p_id, std::make_unique<RobotRuntime>(p_urdf, p_tool, m_resources));
+    }
+
+    // -------------------------------------------------------------------------
+    //! Same, for a model that the program holds (@ref Urdf): the program of a
+    //! robot in service reads no file.
+    // -------------------------------------------------------------------------
+    RobotRuntime& addRobot(std::string const& p_id,
+                           Urdf const& p_urdf,
+                           ToolMount const& p_tool = {})
+    {
+        checkNew(p_id);
+        return createRobot(
+            p_id, std::make_unique<RobotRuntime>(p_urdf, p_tool, m_resources));
     }
 
     // -------------------------------------------------------------------------
@@ -522,10 +527,25 @@ private:
         return *m_robots.front();
     }
 
-    //! Loads a robot whose id is new, while the team is not active.
+    //! Raises when a robot cannot be added: the team is active, or the id is
+    //! taken.
+    void checkNew(std::string const& p_id) const
+    {
+        if (m_active)
+        {
+            raise<std::logic_error>("RobotTeam::addRobot: robot '" + p_id +
+                                    "' added once the team is active");
+        }
+        if (findRuntime(p_id) != nullptr)
+        {
+            raise<std::invalid_argument>("RobotTeam::addRobot: robot '" + p_id +
+                                         "' is already in the team");
+        }
+    }
+
+    //! Takes a robot whose id is new, while the team is not active.
     RobotRuntime& createRobot(std::string const& p_id,
-                              std::filesystem::path const& p_urdf,
-                              ToolMount const& p_tool);
+                              std::unique_ptr<RobotRuntime> p_runtime);
 
     //! Moves the simulated clock to the time of the host robot; does nothing
     //! with a clock given by @ref useClock.

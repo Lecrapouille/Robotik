@@ -29,7 +29,7 @@ static std::uint64_t nextSerial()
 }
 
 // -----------------------------------------------------------------------------
-Robot::Robot(std::filesystem::path const& p_urdf,
+Robot::Robot(Urdf const& p_urdf,
              ToolMount const& p_tool,
              std::shared_ptr<ResourceManager> p_resources)
     : m_kinematics(p_urdf, p_tool),

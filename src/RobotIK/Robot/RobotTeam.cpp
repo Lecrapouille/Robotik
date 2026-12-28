@@ -10,50 +10,24 @@
 #include "RobotIK/Hal/PhysicsWorld.hpp"
 
 #include <cmath>
-#include <fstream>
 #include <stdexcept>
 #include <string>
-
-#include <unistd.h>
 
 namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-//! The model of the devices fixed to the area: one link, no joint. Written
-//! once per process in the folder of temporary files, since the runtime
-//! reads a model from a file.
-static std::filesystem::path const& devicesModel()
-{
-    static std::filesystem::path const path = []
-    {
-        std::filesystem::path const folder =
-            std::filesystem::temp_directory_path();
-        std::filesystem::path const file = folder / "robotik-cell-1.urdf";
-        if (!std::filesystem::exists(file))
-        {
-            // Another process may write it too: same text, atomic rename.
-            std::filesystem::path const draft =
-                folder /
-                ("robotik-cell-1." + std::to_string(::getpid()) + ".urdf");
-            {
-                std::ofstream out(draft);
-                out << "<?xml version=\"1.0\"?>\n"
-                       "<robot name=\"cell\">\n"
-                       "  <link name=\"cell_base\"/>\n"
-                       "</robot>\n";
-            }
-            std::filesystem::rename(draft, file);
-        }
-        return file;
-    }();
-    return path;
-}
+//! The model of the devices fixed to the area: one link, no joint.
+static constexpr char const* DEVICES_MODEL = R"(<?xml version="1.0"?>
+<robot name="cell">
+  <link name="cell_base"/>
+</robot>
+)";
 
 // -----------------------------------------------------------------------------
 RobotTeam::RobotTeam()
     : m_resources(std::make_shared<ResourceManager>()),
-      m_devices(std::make_unique<RobotRuntime>(devicesModel(),
+      m_devices(std::make_unique<RobotRuntime>(Urdf{ DEVICES_MODEL },
                                                ToolMount{},
                                                m_resources))
 {
@@ -65,14 +39,12 @@ RobotTeam::~RobotTeam() = default;
 
 // -----------------------------------------------------------------------------
 RobotRuntime& RobotTeam::createRobot(std::string const& p_id,
-                                     std::filesystem::path const& p_urdf,
-                                     ToolMount const& p_tool)
+                                     std::unique_ptr<RobotRuntime> p_runtime)
 {
-    auto runtime = std::make_unique<RobotRuntime>(p_urdf, p_tool, m_resources);
-    runtime->setId(p_id);
-    m_runtime_views.push_back(runtime.get());
-    m_robot_views.push_back(&runtime->robot());
-    m_robots.push_back(std::move(runtime));
+    p_runtime->setId(p_id);
+    m_runtime_views.push_back(p_runtime.get());
+    m_robot_views.push_back(&p_runtime->robot());
+    m_robots.push_back(std::move(p_runtime));
     return *m_robots.back();
 }
 

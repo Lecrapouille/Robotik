@@ -12,7 +12,7 @@
 //! the world file of the simulation, during the build. The program links
 //! librobotik-rt alone: no YAML, no simulator.
 //!
-//! Usage: robotik-example-compiled-robot <mecanum.urdf>
+//! It reads no file.
 // ****************************************************************************
 
 #include "robots/MecanumBase.hpp"
@@ -44,15 +44,11 @@ public:
 };
 
 // -----------------------------------------------------------------------------
-int main(int argc, char** argv)
+int main()
 {
-    if (argc != 2)
-    {
-        std::fprintf(stderr, "Usage: %s <mecanum.urdf>\n", argv[0]);
-        return 1;
-    }
     robotik::RobotTeam team;
-    robotik::RobotRuntime& robot = team.addRobot(robots::base::ID, argv[1]);
+    robotik::RobotRuntime& robot = team.addRobot(
+        robots::base::ID, robotik::Urdf{ robots::base::URDF });
     if (auto const done = robots::base::configure(robot); !done)
     {
         std::fprintf(stderr, "%s\n", done.error().c_str());

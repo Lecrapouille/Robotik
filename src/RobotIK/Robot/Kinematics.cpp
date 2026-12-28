@@ -115,15 +115,21 @@ static pinocchio::SE3 tcpInMount(ToolMount const& p_tool)
 // -----------------------------------------------------------------------------
 Kinematics::Kinematics(std::filesystem::path const& p_urdf,
                        ToolMount const& p_tool)
+    : Kinematics(require(loadUrdf(p_urdf)), p_tool)
+{
+}
+
+// -----------------------------------------------------------------------------
+Kinematics::Kinematics(Urdf const& p_urdf, ToolMount const& p_tool)
     : m_impl(std::make_unique<Impl>())
 {
-    pinocchio::urdf::buildModel(p_urdf.string(), m_impl->model);
+    pinocchio::urdf::buildModelFromXML(p_urdf.text, m_impl->model);
     if (hasTool(p_tool))
     {
         if (!m_impl->model.existFrame(p_tool.flange))
         {
-            throw std::runtime_error("Robot '" + p_urdf.string() +
-                                     "' has no frame " + p_tool.flange);
+            throw std::runtime_error(nameOf(p_urdf) + " has no frame " +
+                                     p_tool.flange);
         }
         pinocchio::SE3 const tcp = tcpInMount(p_tool);
         pinocchio::FrameIndex const flange_id =

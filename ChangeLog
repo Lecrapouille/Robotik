@@ -1,6 +1,8 @@
 Next version:
+    * RobotTeam::addRobot, RobotRuntime and Kinematics take a Urdf, the text of
+      a model, beside a file. A team writes no temporary file any more
     * robotik-gen x.world.yaml --robot id --output X.hpp: writes the C++ that
-      sets up a robot (posture, joint limits, actuators, wheels), for a program
+      sets up a robot (links and joints, posture, joint limits, actuators, wheels), for a program
       that links librobotik-rt alone. ROBOTIK_GENERATE does it in make
       (doc/guides/compile-a-robot.md)
     * PlanningDomain::look("on", "(at {1})"): when (now ...) describes an object

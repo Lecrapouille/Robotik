@@ -29,6 +29,7 @@
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Raise.hpp"
 #include "RobotIK/Hal/ToolMount.hpp"
+#include "RobotIK/Robot/Urdf.hpp"
 
 #include "Compages/Core/NotCopiable.hpp"
 
@@ -102,12 +103,15 @@ class Kinematics: private compages::NotCopiable
 public:
 
     // -------------------------------------------------------------------------
-    //! Builds the Pinocchio model from a URDF file.
-    //! @param p_urdf Path to the URDF file.
+    //! Builds the Pinocchio model from a URDF.
+    //! @param p_urdf The model of the robot (@ref loadUrdf reads a file).
     //! @param p_tool Tool mounted on the robot, or none: adds the frame
     //!   @c tcp of the tool on the flange.
-    //! @throws std::runtime_error if Pinocchio cannot read the file.
+    //! @throws std::runtime_error if Pinocchio cannot read the model.
     // -------------------------------------------------------------------------
+    explicit Kinematics(Urdf const& p_urdf, ToolMount const& p_tool = {});
+
+    //! Same, for a URDF file.
     explicit Kinematics(std::filesystem::path const& p_urdf,
                         ToolMount const& p_tool = {});
 

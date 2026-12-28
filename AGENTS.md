@@ -93,7 +93,7 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             own thread), RobotTeam (robots, resources,
             devices `getDevices()`, clock, order of a step: the cell of real
             robots; `mount`: a robot on a link of another, world `attach:`),
-            JointSet (SoA), LinkRef,
+            JointSet (SoA), LinkRef, Urdf (a model as a text: a file read, or one the program holds),
             Devices, Resources, Actuators, TeachPendant, Trajectory (waypoints), TrajectoryPlayer, Sensors/,
             Mobility/ (MobileBase: the wheels of a mobile base as one actuator,
             `type: mobile_base`, drive(velocity) over Common/Mobility/WheelLayout;
@@ -163,7 +163,7 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
 src/sim/  robotik-sim (ImGui host over librobotik-viewer; --headless = robotik-run)  src/run/  robotik-run (CLI host)
 src/host/  robotik-host, shared by the hosts: command line and printing of the headless run (its loops: Package/Play.hpp),
              TCP socket of another simulator (--external)
-src/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`) from its world file, during the build;
+src/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`, and `URDF`, the model as a text without shapes for `Urdf`) from its world file, during the build;
              the text is `writeRobotSource` (Simulation/Cell/RobotSource.hpp), make rule `ROBOTIK_GENERATE` (gen.mk). No second YAML reader:
              it starts from `loadWorld`. What `RoboticCell::buildDevices` adds, it writes: change both (tests/Cell/TestRobotSource.cpp compares)
 src/llm/  robotik-llm-http (shared, desktop): language models over HTTP, `addHttpLanguageModels()` in the

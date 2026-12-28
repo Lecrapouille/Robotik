@@ -4,7 +4,7 @@
 
 In a simulation, you change the world file and you run again: the YAML is read at each start. A robot in service is different. Its wheels, its motors and its joints are those of one machine. A reader of files on that robot is code to maintain, and a file on its disk is a thing that somebody may change or lose.
 
-This guide keeps the YAML on your computer. The command `robotik-gen` reads the world file **during the build** and writes a C++ header. The program of the robot includes this header and links `librobotik-rt` alone: no YAML, no simulator. The simulation continues to read the same file, so the robot is described once.
+This guide keeps the YAML on your computer. The command `robotik-gen` reads the world file **during the build** and writes a C++ header. The program of the robot includes this header and links `librobotik-rt` alone: no YAML, no simulator, no file to read. The simulation continues to read the same file, so the robot is described once.
 
 You need a built RobotIK ([Getting started](../tutorials/01-getting-started.md)) and a world file with your robot ([The world file](../reference/02-world-file.md)). The example is the Mecanum base of the LineFollower plugin.
 
@@ -21,7 +21,7 @@ grid_mecanum.world.yaml: sensor floor_camera is not generated, add it in the pro
 
 `--robot` is not needed when the world has one robot. If your robot uses an asset pack of a plugin, add its folder with `--assets`. The world file must be in a package, a folder with a `plugin.yaml`, as for a simulation.
 
-The header holds one function, `robots::base::configure`. It makes the same calls as the simulator:
+The header holds the model of the robot, `robots::base::URDF`, and one function, `robots::base::configure`. The model is the URDF without its visual and collision shapes: the program computes where the links are, it draws nothing. The function makes the same calls as the simulator:
 
 ```cpp
         ROBOTIK_TRY_LET(layout, robotik::WheelLayout::create(wheels));
@@ -37,7 +37,8 @@ The header holds one function, `robots::base::configure`. It makes the same call
 
 ```cpp
     robotik::RobotTeam team;
-    robotik::RobotRuntime& robot = team.addRobot(robots::base::ID, argv[1]);
+    robotik::RobotRuntime& robot = team.addRobot(
+        robots::base::ID, robotik::Urdf{ robots::base::URDF });
     if (auto const done = robots::base::configure(robot); !done)
     {
         std::fprintf(stderr, "%s\n", done.error().c_str());
@@ -50,8 +51,7 @@ The header holds one function, `robots::base::configure`. It makes the same call
 Replace `NoMotor` by your driver ([Run a mission without the simulator](run-a-mission-without-the-simulator.md)). The program asks for 0.3 m/s forward and 0.1 m/s to the left, and prints the speed of each wheel:
 
 ```bash
-./build/linux-gcc-debug/bin/robotik-example-compiled-robot \
-    data/packs/robotik.robots.generic.holonomic/mecanum.urdf
+./build/linux-gcc-debug/bin/robotik-example-compiled-robot
 ```
 
 ```text
@@ -84,9 +84,9 @@ robotik-gen: world 'generated', entity 'cart-2', actuator 'drive': unknown key '
 | `actuators`: `joint_group`, `motor`, `vacuum`, `speaker`, `mobile_base` | Yes. A mobile base gives one line of numbers per wheel, `reversed` already applied |
 | `sensors`, a mounted tool | No: `robotik-gen` names them on the console and at the top of the header. A real camera has a driver, not a field of view |
 | `pose`, `casters`, `physics`, other entities | No: only a simulation uses them |
-| The URDF of the robot | No: the header has its name, and the program reads the file at the start |
+| The URDF of the robot | Yes, as a text without its shapes. The program reads this text at the start, with the same code as a file |
 
-The numbers are the same as those of the simulation to the last bit. `tests/Cell/TestRobotSource.cpp` sets up three robots twice, from the YAML and from the generated C++, and compares the joints, the devices and the wheel speeds.
+The numbers are the same as those of the simulation to the last bit. `tests/Cell/TestRobotSource.cpp` sets up three robots twice, from the YAML and from the generated C++, and compares the joints, the poses of the links, the devices and the wheel speeds.
 
 ## 🚧 Limits
 

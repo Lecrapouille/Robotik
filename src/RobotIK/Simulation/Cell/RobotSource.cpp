@@ -7,11 +7,15 @@
 
 #include "RobotIK/Simulation/Cell/RobotSource.hpp"
 #include "RobotIK/Common/Text.hpp"
+#include "RobotIK/Robot/Urdf.hpp"
+
+#include <pugixml.hpp>
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <map>
+#include <sstream>
 
 namespace robotik
 {
@@ -191,6 +195,39 @@ static std::string actuator(ActuatorDesc const& p_actuator)
 }
 
 // -----------------------------------------------------------------------------
+//! The URDF of a robot without what it looks like: the program computes where
+//! the links are, it draws nothing and touches nothing.
+static Result<std::string> bareUrdf(std::filesystem::path const& p_file)
+{
+    pugi::xml_document document;
+    if (pugi::xml_parse_result const parsed =
+            document.load_file(p_file.string().c_str());
+        !parsed)
+    {
+        return failure("'" + p_file.string() + "': " + parsed.description());
+    }
+    pugi::xml_node robot = document.child("robot");
+    for (char const* const unused : { "material", "gazebo", "transmission" })
+    {
+        while (robot.remove_child(unused))
+        {
+        }
+    }
+    for (pugi::xml_node link : robot.children("link"))
+    {
+        for (char const* const shape : { "visual", "collision" })
+        {
+            while (link.remove_child(shape))
+            {
+            }
+        }
+    }
+    std::ostringstream text;
+    robot.print(text, "  ");
+    return text.str();
+}
+
+// -----------------------------------------------------------------------------
 Result<RobotSource> writeRobotSource(CellDesc const& p_world,
                                      std::string_view p_robot,
                                      std::string_view p_origin)
@@ -215,6 +252,7 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
                                  ": " + choiceOf(known) + "?");
     }
 
+    ROBOTIK_TRY_LET(urdf, bareUrdf(robot->model));
     RobotSource source;
     for (SensorDesc const& sensor : robot->sensors)
     {
@@ -251,11 +289,14 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
             "inline constexpr char const* ID = " +
             jsonText(robot->id) +
             ";\n"
-            "//! Its robot model, as the world names it. The program reads the "
-            "URDF.\n"
+            "//! Its robot model, as the world names it.\n"
             "inline constexpr char const* MODEL = " +
             jsonText(robot->model_ref) +
-            ";\n\n"
+            ";\n"
+            "//! The links and the joints of this model, without its shapes.\n"
+            "inline constexpr char const* URDF = R\"urdf(" +
+            urdf +
+            ")urdf\";\n\n"
             "//! Gives the robot its posture at the start and its actuators.\n"
             "//! Call it before RobotTeam::activate. A joint that the model\n"
             "//! does not have is a mistake in the program, as everywhere.\n"
