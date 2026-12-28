@@ -279,6 +279,10 @@ struct EntityDesc
     std::filesystem::path model_folder;
     //! Primitive geometry, when there is no model.
     std::optional<ShapeDesc> shape;
+    //! Color as the file writes it, red, green, blue in [0, 1]: what the
+    //! planner knows of it, @c (red ?x). Nothing when the file gives none:
+    //! @ref ShapeDesc::color is then only what a view draws.
+    std::optional<std::array<double, 3>> color;
     //! World pose; ignored when @ref attach is set.
     Pose pose{ Vector3::ZERO, Quaternion{} };
     //! Where it hangs from, or nothing (placed by @ref pose).

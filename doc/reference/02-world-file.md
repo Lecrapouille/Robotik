@@ -69,7 +69,7 @@ A joint not named, or a value not given, keeps a cautious estimate: the accelera
 
 Use a `prop` when you want a simple, exact scene. Use a `body` when physics matters: "does the easel slide when the brush pushes it?".
 
-Any entity may also have a `kind`: its type for the PDDL planner (`kind: cube`). Only entities with a `kind` are objects of the planning problem ([The PDDL planner](../concepts/08-pddl-planner.md#-what-goes-where)).
+Any entity may also have a `kind`: its type for the PDDL planner (`kind: cube`). Only entities with a `kind` are objects of the planning problem ([The PDDL planner](../concepts/08-pddl-planner.md#-what-goes-where)). Its `color: [0.9, 0.1, 0.1]` (red, green, blue in [0, 1]) is what a view draws, and also what the planner knows: a goal may name `(red ?x)` ([What the world file says](06-pddl-planner.md#-what-the-world-file-says)).
 
 ## 🏷 Models are asset ids
 

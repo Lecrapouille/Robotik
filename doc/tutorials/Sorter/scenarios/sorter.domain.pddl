@@ -11,6 +11,7 @@
     (in ?t - thing ?b - box)       ; the thing is in this box
     (belongs ?t - thing ?b - box)  ; the thing goes in this box
     (sorted ?t - thing)            ; the thing is in the box where it goes
+    (red ?t - thing)               ; its color, from the world file
     (holding ?t - thing)           ; the cup holds the thing
     (hand_empty))                  ; the cup holds nothing
 

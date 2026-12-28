@@ -6,6 +6,7 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Autonomy/Planning/Knowledge.hpp"
+#include "WorldFacts.hpp"
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
@@ -218,6 +219,7 @@ Knowledge::Knowledge(KnowledgeSpec const& p_spec,
         }
         m_facts.push_back({ inLowerCase(fact.atom), fact.positive });
     }
+    readWorldFacts(p_entities);
     checkLooks(errors);
     checkSources(errors);
     if (!errors.empty())
@@ -469,6 +471,53 @@ Knowledge::readRules(std::vector<std::filesystem::path> const& p_files)
 }
 
 // -----------------------------------------------------------------------------
+void Knowledge::readWorldFacts(std::span<PlanningEntity const> p_entities)
+{
+    // Anything else that gives the predicate wins: a robot that sees the colors
+    // has an observer, a scenario may write its own facts, an action may paint.
+    auto const isGiven = [this](std::string const& p_name)
+    {
+        return m_domain.observer(p_name) != nullptr || isOpaque(p_name) ||
+               m_schema.predicates.at(p_name).derived ||
+               std::ranges::any_of(
+                   m_facts,
+                   [&p_name](Literal const& p_fact)
+                   { return p_fact.atom.predicate == p_name; }) ||
+               std::ranges::any_of(m_domain.getAsked(),
+                                   [&p_name](AskRule const& p_rule)
+                                   { return p_rule.predicate == p_name; }) ||
+               std::ranges::any_of(
+                   m_schema.actions,
+                   [&p_name](auto const& p_action)
+                   {
+                       auto const changes = [&p_name](auto const& p_end)
+                       {
+                           return std::ranges::any_of(
+                               p_end.writes,
+                               [&p_name](Atom const& p_atom)
+                               { return p_atom.predicate == p_name; });
+                       };
+                       return changes(p_action.second.start) ||
+                              changes(p_action.second.end);
+                   });
+    };
+    for (auto const& [name, predicate] : m_schema.predicates)
+    {
+        if (WorldFacts::isWord(name, predicate.types.size()) && !isGiven(name))
+        {
+            m_from_world.insert(name);
+        }
+    }
+    m_world = std::make_unique<WorldFacts>(p_entities);
+}
+
+// -----------------------------------------------------------------------------
+bool Knowledge::isFromWorld(std::string_view p_predicate) const
+{
+    return m_from_world.contains(p_predicate);
+}
+
+// -----------------------------------------------------------------------------
 void Knowledge::checkSources(std::vector<std::string>& p_errors) const
 {
     // What a person may tell is false until they tell it: no fact needed.
@@ -491,7 +540,7 @@ void Knowledge::checkSources(std::vector<std::string>& p_errors) const
                                "another one in C++ or in a file of rules: "
                                "keep one");
         }
-        if (!predicate.derived && !computed &&
+        if (!predicate.derived && !computed && !isFromWorld(name) &&
             m_domain.observer(name) == nullptr && !given.contains(name))
         {
             p_errors.push_back("predicate '" + name +
@@ -706,6 +755,10 @@ Truth Knowledge::evaluate(Atom const& p_atom, Evaluation& p_evaluation) const
     CellContext const& context = p_evaluation.context;
     auto keep = [&](Truth p_value)
     { return p_evaluation.known.emplace(p_atom, p_value).first->second; };
+    if (isFromWorld(p_atom.predicate))
+    {
+        return keep(m_world->read(p_atom));
+    }
     if (Observer const* observer = m_domain.observer(p_atom.predicate))
     {
         return keep(see(*observer, p_atom, context));
@@ -974,7 +1027,17 @@ std::vector<ObservedAtom>
 Knowledge::getGiven(CellContext const& p_context) const
 {
     std::vector<ObservedAtom> facts;
+    // What the robot sees, then what the world file says of its objects.
+    std::vector<std::pair<std::string, Observer const*>> sources;
     for (auto const& [name, observer] : m_domain.observers())
+    {
+        sources.emplace_back(name, &observer);
+    }
+    for (std::string const& name : m_from_world)
+    {
+        sources.emplace_back(name, nullptr);
+    }
+    for (auto const& [name, observer] : sources)
     {
         auto const predicate = m_schema.predicates.find(name);
         if (predicate == m_schema.predicates.end())
@@ -989,7 +1052,9 @@ Knowledge::getGiven(CellContext const& p_context) const
                     [&](Atom const& p_found)
                     {
                         if (Truth const value =
-                                see(observer, p_found, p_context);
+                                observer == nullptr
+                                    ? m_world->read(p_found)
+                                    : see(*observer, p_found, p_context);
                             value != Truth::False)
                         {
                             facts.emplace_back(p_found, value);
@@ -1102,7 +1167,8 @@ std::vector<ObservedAtom> Knowledge::observe(CellContext const& p_context) const
     Evaluation evaluation{ p_context };
     for (auto const& [name, predicate] : m_schema.predicates)
     {
-        if (m_domain.observer(name) == nullptr && !isOpaque(name))
+        if (m_domain.observer(name) == nullptr && !isOpaque(name) &&
+            !isFromWorld(name))
         {
             continue;
         }
@@ -1130,7 +1196,8 @@ std::vector<Atom> Knowledge::getFacts(Beliefs const& p_beliefs) const
         if (predicate == m_schema.predicates.end() ||
             predicate->second.derived ||
             predicate->second.types.size() != fact.args.size() ||
-            m_domain.observer(fact.predicate) != nullptr)
+            m_domain.observer(fact.predicate) != nullptr ||
+            isFromWorld(fact.predicate))
         {
             continue;
         }
@@ -1286,6 +1353,7 @@ bool Knowledge::canTell(std::string_view p_predicate) const
 {
     auto const predicate = m_schema.predicates.find(p_predicate);
     return m_domain.observer(p_predicate) != nullptr || isOpaque(p_predicate) ||
+           isFromWorld(p_predicate) ||
            (predicate != m_schema.predicates.end() &&
             !predicate->second.rules.empty());
 }

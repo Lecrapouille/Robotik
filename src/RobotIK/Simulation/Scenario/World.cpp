@@ -666,6 +666,11 @@ static Result<void> readEntity(EntityDesc& p_spec,
     {
         ROBOTIK_TRY(readModel(spec, p_directory, p_assets));
     }
+    if (p_node.has("color"))
+    {
+        ROBOTIK_TRY_LET(color, p_node.vector3("color", Vector3::ZERO));
+        spec.color = { color.x, color.y, color.z };
+    }
     if (p_node.has("shape"))
     {
         ROBOTIK_TRY_ASSIGN(spec.shape, shape(where, p_node));

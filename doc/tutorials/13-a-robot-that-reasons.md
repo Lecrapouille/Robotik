@@ -243,6 +243,13 @@ Work on the copies in `build/`, in the folder where you are.
 
 It takes the apple: the fact says where it goes, and nobody said it for the pear. The assertion about the brick fails, because nobody asked for the brick any more.
 
+**The red one.** Play `the_red_one.scenario.yaml`. Its goal names no object, only a color: `(and (now (red ?t)) (in ?t fruit_box))`. The domain declares `(red ?t - thing)`, and the value comes from the `color` of the world file. No line of C++ speaks of colors ([What the world file says](../reference/06-pddl-planner.md#-what-the-world-file-says)):
+
+```text
+  goal (in red_brick fruit_box) at 0 s: plan reached (4.68 s)
+  plan 0 at 0 s (start): solved (pick red_brick) (place red_brick fruit_box)
+```
+
 **Something to keep.** Keep the orange. In the first scenario, replace the line `goals:` by `keep: (sorted ?thing)`, and add `timeout: 40` beside `world:`. The robot now sorts every object, one at a time, and would start again if somebody moved one ([What must stay true](../concepts/13-roles.md#-what-must-stay-true)):
 
 ```text

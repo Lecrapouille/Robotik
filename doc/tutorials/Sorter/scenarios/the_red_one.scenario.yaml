@@ -1,0 +1,19 @@
+# "Put the red one in the box of fruits." Nobody says which thing is red: the
+# color comes from the world file, and no C++ reads it.
+scenario:
+  id: the_red_one
+  description: Put away the red thing, whatever its name.
+  world: worlds/table.world.yaml
+  seed: 1
+
+  mission:
+    domain: scenarios/sorter.domain.pddl
+    facts: [ (belongs apple fruit_box) ]
+    goals: (and (now (red ?t)) (in ?t fruit_box))
+
+  perception: { fidelity: truth }
+
+  assertions:
+    - (inside red_brick fruit_box)
+    - (== (inside apple fruit_box) 0)
+    - (< time 60)

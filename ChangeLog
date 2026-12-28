@@ -1,6 +1,9 @@
 Next version:
     * RobotTeam::addRobot, RobotRuntime and Kinematics take a Urdf, the text of
       a model, beside a file. A team writes no temporary file any more
+    * A domain may declare (red ?x), ten other colors and (bigger ?x ?y): the
+      world file gives their value, without an observer. An entity without a
+      color is unknown. An observer, a rule, a fact or an action wins
     * robotik-gen x.world.yaml --robot id --output X.hpp: writes the C++ that
       sets up a robot (links and joints, posture, joint limits, actuators, wheels), for a program
       that links librobotik-rt alone. ROBOTIK_GENERATE does it in make

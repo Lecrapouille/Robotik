@@ -74,6 +74,7 @@ Size: S is one session, M is two or three, L is more.
 | A goal says which object it is about by what is true now: `(and (now (on ?c table2)) (on ?c table1))`. The object stays the same until the end | `Goal::now`, `Supervisor::chooseObjects` |
 | The names of the variables change nothing; an object that only helps to describe is never asked for; without an object to choose, `now` is a condition to start | `findSubject`, `Knowledge::findDescribed`, `PlanFailure::NotNow` |
 | The robot looks before it asks, and asks before it gives up, when it does not know which object fits | `PlanningDomain::look`, `resolve` (Resolution.hpp), `Supervisor::look` |
+| A goal names a color or compares two sizes: the world file gives them, unknown when it says nothing | `WorldFacts`, [reference](reference/06-pddl-planner.md#-what-the-world-file-says) |
 | `run(goal, limit)` always returns: while an operator holds the robot, and whatever others cancel meanwhile | `SkillScheduler::getStopping` |
 | Several objects fit: the robot asks a person which one; "I do not mind" takes the first; without anybody the goal fails and names them | `MissionDialog::askWhich`, `Mission::choose`, `PlanFailure::NoObject` |
 | The objects that fit a description, for a program | `Mission::query`, `Knowledge::query(Goal)` |
@@ -98,7 +99,7 @@ A planner reasons well about what somebody described: the types, the facts, the 
 
 Four sources can write the description, from the surest to the least sure:
 
-1. **What the files already say.** The rules get `kind(Thing, Kind)` and `is_a(Kind, Parent)` from the world. The color, the size, the mass and what lies on what are in the world too, and nobody can name them in a goal. Add `color/2`, `heavier_than/2` and the others as facts that no observer writes: `(red ?c)` then needs no line of C++.
+1. **What the files already say.** The rules get `kind(Thing, Kind)` and `is_a(Kind, Parent)` from the world. The planner also gets the colors, `(red ?c)`, and `(bigger ?a ?b)`, without a line of C++ (done, `WorldFacts`). The mass and what lies on what at the start are in the world too, and nobody can name them in a goal yet.
 2. **An ontology, read once.** A tool in `scripts/` takes the classes that a world names from an OWL file, for example [SOMA](https://github.com/ease-crc/soma), the ontology used with KnowRob, and their parents. It writes a `:types` section and a file of facts in Prolog: a cup contains, a knife cuts. The result is text in the repository, which an engineer reads. The robot does not need the ontology when it runs.
 3. **A language model, offline.** It proposes the types, the comments, the words of each object in three languages, and the facts of common sense. The load of the scenario already lists every mistake of form, and the planner says whether each goal has a plan. An engineer reads the difference and accepts it. A model that writes a domain alone makes mistakes that look right: it proposes, it does not decide. [Guan and others](https://arxiv.org/abs/2305.14909) work this way: the model writes the PDDL, and corrects it from the messages of a validator and of a person.
 4. **The robot itself.** What it sees (`observe`) and what it is told (`ask`). Today the answers are forgotten at each start. Keep them in a file with their speaker and their date, and load them as facts.
