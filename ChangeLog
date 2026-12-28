@@ -1,4 +1,22 @@
 Next version:
+    * A goal may name no object: (on ?cup table1), or (exists (?c - cup) (and
+      (clean ?c) (on ?c table1))). The planner chooses the object from the
+      beliefs, and again when it plans again. The end is read in the beliefs.
+      Goal has literals and variables; its PDDL text, goal_pddl and
+      Launch::achievePddl are removed: write the same text in goal
+    * PlanningDomain::action: an action of the domain and its skills in one C++
+      declaration, in place of (:action ...) and bind
+    * Mission::run(goal, limit): give a goal, wait for it, get the reason of a
+      failure
+    * Mission::stop holds from the next step whatever controller.decision_period,
+      and cancels the skills that a program asked for; it waited for the next
+      decision. SkillSpec::cancellable = false: neither preempted nor stopped
+    * Mission::learn before the first goal starts the mission; it was
+      forgotten
+    * "Take(tea,kitchen)" and "Take(tea, kitchen)" are the same skill, everywhere;
+      the spaces inside an argument are kept
+    * A recipe is checked with one read of its tree and makes no skill for the
+      objects nobody asks for
     * ConfigNode::read names each key of a file once, with the variable that
       gets it, in place of checkKeys and one test per key; within(where, result)
       says where an error comes from. A wrong word of a list says the words:

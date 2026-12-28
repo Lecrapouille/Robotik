@@ -10,6 +10,8 @@
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Planning/InferenceEngine.hpp"
+#include "RobotIK/Common/SExpression.hpp"
+#include "RobotIK/Common/Text.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -192,6 +194,7 @@ Knowledge::Knowledge(KnowledgeSpec const& p_spec,
     m_schema = schema.take();
 
     std::vector<std::string> errors;
+    addActions(errors);
     readWorld(p_entities, errors);
     if (!p_spec.rules.empty())
     {
@@ -225,6 +228,31 @@ Knowledge::Knowledge(KnowledgeSpec const& p_spec,
         }
         throw std::runtime_error(all);
     }
+}
+
+// -----------------------------------------------------------------------------
+void Knowledge::addActions(std::vector<std::string>& p_errors)
+{
+    std::string added;
+    for (auto const& [name, text] : m_domain.getActions())
+    {
+        if (m_schema.actions.contains(name))
+        {
+            p_errors.push_back("action '" + name +
+                               "' is in this file and in the scenario logic "
+                               "(PlanningDomain::action): keep one");
+        }
+        added += "\n  " + text;
+    }
+    if (added.empty() || !p_errors.empty())
+    {
+        return;
+    }
+    // Before the last parenthesis of the domain, not one of a comment.
+    SExpression const domain =
+        robotik::require(parseSExpression(lowerCase(m_text), true));
+    m_text.insert(domain.end - 1U, added + "\n");
+    m_schema = robotik::require(parseDomain(m_text));
 }
 
 // -----------------------------------------------------------------------------
@@ -417,6 +445,29 @@ std::vector<Truth> Knowledge::evaluate(std::span<Literal const> p_literals,
         values.push_back(literal.positive ? value : negation(value));
     }
     return values;
+}
+
+// -----------------------------------------------------------------------------
+Truth Knowledge::evaluate(Goal const& p_goal,
+                          CellContext const& p_context) const
+{
+    // The planner gets the same formula (toPddl).
+    Formula all{ .kind = Formula::Kind::And };
+    for (Literal const& literal : p_goal.literals)
+    {
+        Formula atom{ .kind = Formula::Kind::Atom,
+                      .atom = inLowerCase(literal.atom) };
+        all.parts.push_back(literal.positive
+                                ? std::move(atom)
+                                : Formula{ .kind = Formula::Kind::Not,
+                                           .parts = { std::move(atom) } });
+    }
+    Formula const some{ .kind = Formula::Kind::Exists,
+                        .variables = p_goal.variables,
+                        .parts = { std::move(all) } };
+    Evaluation evaluation{ p_context };
+    Bindings bindings;
+    return evaluate(some, bindings, evaluation);
 }
 
 // -----------------------------------------------------------------------------
@@ -882,6 +933,69 @@ Result<void> Knowledge::check(Literal const& p_literal) const
         }
     }
     return success();
+}
+
+// -----------------------------------------------------------------------------
+Result<Goal> Knowledge::complete(Goal p_goal) const
+{
+    if (isEmpty(p_goal))
+    {
+        return failure("no goal");
+    }
+    std::vector<std::string> errors;
+    std::map<std::string, std::string, std::less<>> types;
+    for (Parameter const& variable : p_goal.variables)
+    {
+        if (variable.type != "object")
+        {
+            types["?" + variable.name] = variable.type;
+        }
+    }
+    std::set<std::string, std::less<>> used;
+    for (Literal& literal : p_goal.literals)
+    {
+        if (Result<void> const fits = check(literal); !fits)
+        {
+            errors.push_back(toString(literal) + ": " + fits.error());
+            continue;
+        }
+        // PDDL does not tell case apart: a goal may name an entity by its id.
+        literal.atom = inLowerCase(std::move(literal.atom));
+        std::vector<std::string> const& wanted =
+            m_schema.predicates.at(literal.atom.predicate).types;
+        for (std::size_t i = 0U; i < wanted.size(); ++i)
+        {
+            std::string const& name = literal.atom.args[i];
+            if (!name.starts_with('?'))
+            {
+                continue;
+            }
+            used.insert(name);
+            std::string& type =
+                types.try_emplace(name, wanted[i]).first->second;
+            if (isA(m_schema, wanted[i], type))
+            {
+                type = wanted[i];
+            }
+            else if (!isA(m_schema, type, wanted[i]))
+            {
+                errors.push_back(toString(literal) + ": " + name + " is a " +
+                                 type + ", not a " + wanted[i]);
+            }
+        }
+    }
+    p_goal.variables.clear();
+    for (std::string const& name : used)
+    {
+        std::string const& type = types.at(name);
+        if (findNames(type).empty())
+        {
+            errors.push_back(name + ": the world has no " + type);
+        }
+        p_goal.variables.push_back({ name.substr(1U), type });
+    }
+    return errors.empty() ? Result<Goal>(std::move(p_goal))
+                          : failure(joined(errors, "; "));
 }
 
 // -----------------------------------------------------------------------------

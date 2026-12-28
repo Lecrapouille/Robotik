@@ -149,7 +149,13 @@ mission.getGoalState(goal); // Waiting, Running, Asking, Reached, Failed or Canc
 mission.cancel(goal);       // its skills end; the other goals stay
 mission.cancel();           // every goal
 mission.evaluate("(on espresso table1)"); // what the robot believes now
+
+mission.submit("(on ?cup table1)");       // any cup: the planner chooses it
+mission.run("(on tea table2)", 60.0_s);   // a goal, and wait for its end
+mission.stop();                           // drop everything, from the next step
 ```
+
+[A goal that names no object](08-pddl-planner.md#-a-goal-that-names-no-object) says when the cup is chosen, and how to ask for a clean one.
 
 The sentences are not fixed either. The C++ gives the meaning in plain words. A real language model says it in the role and in the language of the person. The scripted model of the tests keeps the plain words, and so does the robot when the server of the model does not answer.
 

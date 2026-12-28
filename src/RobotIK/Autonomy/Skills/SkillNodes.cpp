@@ -348,9 +348,10 @@ Result<void> registerSkills(bt::NodeFactory& p_factory,
             continue;
         }
         bool found = p_scheduler.serves(text);
+        std::string const pattern = toString(parseSkillCall(text));
         for (SkillId id = 0; id < p_scheduler.size() && !found; ++id)
         {
-            found = fits(text, p_scheduler.name(id));
+            found = fits(pattern, p_scheduler.name(id));
         }
         if (!found)
         {

@@ -116,10 +116,12 @@ public:
     //! @param p_role Role of the robot.
     //! @param p_script What the language model understands; empty: nobody
     //!   talks to the robot.
+    //! @param p_start False: the first goal or the first fact starts it.
     explicit Shop(
         robotik::RoleSpec p_role,
         std::vector<robotik::ScriptedLanguageModel::Exchange> p_script = {},
-        std::function<void(robotik::MissionSpec&)> const& p_change = {})
+        std::function<void(robotik::MissionSpec&)> const& p_change = {},
+        bool p_start = true)
     {
         std::filesystem::path const domain =
             std::filesystem::path(testing::TempDir()) /
@@ -158,7 +160,10 @@ public:
                                                   { "Milk", "item" } });
         addSkills();
         addDomain();
-        m_mission->start();
+        if (p_start)
+        {
+            m_mission->start();
+        }
     }
 
     // -----------------------------------------------------------------------------
@@ -438,6 +443,37 @@ TEST(Role, TheRobotAsksWhatItMissesThenServesAndGoesBack)
     EXPECT_EQ(agenda.countDone(), 1U);
     EXPECT_EQ(agenda.countFailed(), 0U);
     EXPECT_EQ(agenda.countQuestions(), 1U);
+}
+
+// -----------------------------------------------------------------------------
+TEST(Role, AQuestionIsAboutTheObjectsWithAName)
+{
+    // "Find the tea": the place is any place, and the tea has a name.
+    Shop shop(waiter(), visitor());
+    robotik::Mission& mission = shop.mission();
+    robotik::Goal const found = robotik::parseGoal("(on tea ?place)").take();
+    robotik::GoalId const tea = mission.submit(found, "visitor").take();
+    shop.run(1.0_s);
+    EXPECT_NE(std::ranges::find(shop.words, "Where is the tea?"),
+              shop.words.end());
+    shop.say("In the kitchen");
+    shop.run(3.0_s);
+    EXPECT_EQ(mission.getGoalState(tea), robotik::GoalState::Reached);
+    EXPECT_EQ(mission.evaluate("(on tea ?place)").take(), robotik::Truth::True);
+    EXPECT_EQ(mission.evaluate("(on milk ?place)").take(),
+              robotik::Truth::False);
+    EXPECT_FALSE(mission.evaluate("(on table ?place)"));
+
+    // Any item, here: no name, nobody to ask about.
+    shop.said.clear();
+    robotik::GoalId const any =
+        mission.submit(robotik::parseGoal("(on ?item door)").take(), "visitor")
+            .take();
+    shop.items["tea"] = "nowhere";
+    shop.known.clear();
+    shop.run(2.0_s);
+    EXPECT_EQ(mission.getGoalState(any), robotik::GoalState::Failed);
+    EXPECT_FALSE(shop.hasSaid("ask_place"));
 }
 
 // -----------------------------------------------------------------------------
@@ -1133,6 +1169,22 @@ TEST(Tree, WrongNamesAreFoundBeforeTheRun)
 }
 
 // -----------------------------------------------------------------------------
+TEST(Recipe, ItsCheckMakesNoSkill)
+{
+    robotik::RoleSpec role = waiter();
+    role.recipes = { fromTheKitchen() };
+    Shop shop(role, visitor());
+    // Six couples of an item and a place are checked, nobody asked for one.
+    robotik::SkillScheduler const& skills = shop.mission().skills();
+    for (char const* const name :
+         { "Look(tea, kitchen)", "Take(tea, kitchen)", "Put(tea, table)" })
+    {
+        EXPECT_TRUE(skills.serves(name)) << name;
+        EXPECT_EQ(skills.find(name), robotik::NO_SKILL) << name;
+    }
+}
+
+// -----------------------------------------------------------------------------
 TEST(Recipe, AWrongOneIsRefusedBeforeTheRun)
 {
     auto error = [](std::function<void(robotik::Recipe&)> const& p_change)
@@ -1505,7 +1557,9 @@ TEST(Role, AProgramGivesGoalsAndFollowsThem)
 
     EXPECT_NE(mission.submit("(on table tea)").error().find("not a item"),
               std::string::npos);
-    EXPECT_NE(mission.submit("(on ?item table)").error().find("variable"),
+    EXPECT_NE(mission.submit("(or (at door) (at table))")
+                  .error()
+                  .find("write a :derived rule"),
               std::string::npos);
     EXPECT_FALSE(mission.evaluate("(flies tea)"));
     for (std::size_t i = 0U; i < robotik::Agenda::MAX_WAITING; ++i)
@@ -1755,6 +1809,159 @@ TEST(Mission, AGoalNeedsNoRole)
     EXPECT_NE(mission.skills().find("Take(tea, kitchen)"), robotik::NO_SKILL);
     EXPECT_EQ(mission.skills().find("Take(Milk, kitchen)"), robotik::NO_SKILL);
     EXPECT_TRUE(mission.skills().serves("Take(Milk, kitchen)"));
+}
+
+// -----------------------------------------------------------------------------
+TEST(Mission, StopDoesNotWaitForTheNextDecision)
+{
+    Shop shop({},
+              {},
+              [](robotik::MissionSpec& p_spec)
+              {
+                  p_spec.controller.decision_period = 1.0_s;
+                  p_spec.knowledge.facts = literals({ "(told tea kitchen)" });
+              });
+    robotik::Mission& mission = shop.mission();
+    robotik::SkillScheduler& skills = mission.skills();
+    // One that keeps the robot on its feet, and one that a program asked for.
+    static bool const FOR_EVER = true;
+    auto const add = [&skills](char const* p_name, bool p_cancellable)
+    {
+        return skills.add({ .name = p_name, .cancellable = p_cancellable },
+                          std::make_unique<Act>([](robotik::RobotContext&)
+                                                { return true; },
+                                                &FOR_EVER));
+    };
+    robotik::SkillId const balance = add("Balance", false);
+    robotik::SkillId const wave = add("Wave", true);
+    ASSERT_NE(skills.request(balance), robotik::NO_RUN);
+    ASSERT_NE(skills.request(wave), robotik::NO_RUN);
+
+    shop.slow = true;
+    robotik::GoalId const tea = mission.submit("(on tea table)").take();
+    shop.run(1.5_s);
+    robotik::SkillId const go = skills.find("Go(kitchen)");
+    ASSERT_NE(go, robotik::NO_SKILL);
+    ASSERT_EQ(skills.state(go), robotik::SkillState::Running);
+
+    mission.stop();
+    EXPECT_EQ(mission.getGoalState(tea), robotik::GoalState::Cancelled);
+    shop.run(0.05_s); // Far from the next decision.
+    EXPECT_NE(skills.state(go), robotik::SkillState::Running);
+    EXPECT_NE(skills.state(wave), robotik::SkillState::Running);
+    EXPECT_EQ(skills.state(balance), robotik::SkillState::Running);
+    shop.slow = false;
+    shop.run(3.0_s);
+    EXPECT_TRUE(shop.trips.empty());
+
+    // It works again for the next goal.
+    EXPECT_TRUE(mission.run("(on tea table)", 20.0_s));
+}
+
+// -----------------------------------------------------------------------------
+TEST(Mission, AFactMayComeBeforeTheFirstGoal)
+{
+    Shop shop({}, {}, {}, false);
+    robotik::Mission& mission = shop.mission();
+    mission.learn({ "told", { "tea", "kitchen" }, "bob" });
+    EXPECT_EQ(mission.evaluate("(told tea kitchen)").take(),
+              robotik::Truth::True);
+    EXPECT_TRUE(mission.run("(on tea table)", 5.0_s));
+    EXPECT_EQ(shop.items["tea"], "table");
+}
+
+// -----------------------------------------------------------------------------
+TEST(Mission, OneCallReachesAGoalOrSaysWhy)
+{
+    Shop shop({},
+              {},
+              [](robotik::MissionSpec& p_spec)
+              { p_spec.knowledge.facts = literals({ "(told tea kitchen)" }); });
+    robotik::Mission& mission = shop.mission();
+    robotik::Result<void> done = mission.run("(on tea table)", 5.0_s);
+    EXPECT_TRUE(done) << done.error();
+    EXPECT_NE(mission.run("(on tea sofa)", 5.0_s).error().find("sofa"),
+              std::string::npos);
+
+    // Nobody told where the milk is: no plan.
+    done = mission.run("(on Milk table)", 5.0_s);
+    ASSERT_FALSE(done);
+    EXPECT_TRUE(done.error().starts_with("(on Milk table): ")) << done.error();
+
+    // Too long: the goal is dropped, not left behind.
+    shop.slow = true;
+    done = mission.run("(on tea door)", 0.5_s);
+    ASSERT_FALSE(done);
+    EXPECT_NE(done.error().find("not reached in 0.5 s"), std::string::npos)
+        << done.error();
+    EXPECT_FALSE(shop.agenda().isBusy());
+}
+
+// -----------------------------------------------------------------------------
+TEST(Mission, AGoalMayNameNoObject)
+{
+    Shop shop({},
+              {},
+              [](robotik::MissionSpec& p_spec)
+              {
+                  p_spec.knowledge.facts =
+                      literals({ "(told tea kitchen)", "(told milk kitchen)" });
+              });
+    robotik::Mission& mission = shop.mission();
+
+    // Nobody knows that the tea is gone. The robot sees it, plans again, and
+    // takes the milk: the goal never said which item.
+    shop.items["tea"] = "nowhere";
+    robotik::Result<void> const done = mission.run("(on ?item table)", 20.0_s);
+    EXPECT_TRUE(done) << done.error();
+    EXPECT_EQ(shop.items["Milk"], "table");
+    EXPECT_EQ(mission.evaluate("(on Milk table)").take(), robotik::Truth::True);
+
+    // "The items of the table, to the door": who they are, then where they go.
+    auto const there = robotik::parsePattern("(on ?item table)").take();
+    std::vector<std::string> moved;
+    for (auto const& [item, value] :
+         mission.getKnowledge()->query(there, mission.getCellContext()))
+    {
+        ASSERT_EQ(value, robotik::Truth::True);
+        moved.push_back(item.args[0]);
+        EXPECT_TRUE(mission.submit("(on " + item.args[0] + " door)"));
+    }
+    EXPECT_EQ(moved, (std::vector<std::string>{ "milk" }));
+    EXPECT_EQ(mission.run(20.0_s), robotik::Status::SUCCESS);
+    EXPECT_EQ(shop.items["Milk"], "door");
+
+    // What does not fit is said before the run.
+    auto const why = [&mission](char const* p_goal)
+    { return mission.submit(p_goal).error(); };
+    EXPECT_NE(why("(exists (?x - place) (on ?x table))").find("not a item"),
+              std::string::npos)
+        << why("(exists (?x - place) (on ?x table))");
+    EXPECT_NE(why("(exists (?x - ghost) (on ?x table))").find("ghost"),
+              std::string::npos)
+        << why("(exists (?x - ghost) (on ?x table))");
+    EXPECT_NE(why("(and (on ?x table) (at ?x))").find("?x"), std::string::npos);
+}
+
+// -----------------------------------------------------------------------------
+TEST(Mission, AVariableIsOneObjectInTheWholeGoal)
+{
+    // "An item that comes from the kitchen, on the table": the tea is already
+    // on the table, and it does not come from the kitchen.
+    Shop shop({},
+              {},
+              [](robotik::MissionSpec& p_spec)
+              {
+                  p_spec.knowledge.facts =
+                      literals({ "(told tea door)", "(told milk kitchen)" });
+              });
+    shop.items["tea"] = "table";
+    shop.known["tea"] = "table";
+    robotik::Mission& mission = shop.mission();
+    robotik::Result<void> const done = mission.run(
+        "(exists (?i - item) (and (told ?i kitchen) (on ?i table)))", 20.0_s);
+    EXPECT_TRUE(done) << done.error();
+    EXPECT_EQ(shop.items["Milk"], "table");
 }
 
 // -----------------------------------------------------------------------------

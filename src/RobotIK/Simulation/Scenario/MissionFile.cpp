@@ -75,6 +75,19 @@ static Result<std::vector<Literal>> literalsOf(ConfigNode const& p_node)
 }
 
 // -----------------------------------------------------------------------------
+//! Reads a goal: a list of literals, or one alone. A variable, or an
+//! @c exists, leaves the choice of an object to the planner.
+static Result<Goal> goalOf(ConfigNode const& p_node)
+{
+    std::vector<std::string> texts;
+    for (ConfigNode const& item : itemsOf(p_node))
+    {
+        texts.push_back(item.scalar());
+    }
+    return parseGoal(texts);
+}
+
+// -----------------------------------------------------------------------------
 Result<KnowledgeSpec> readKnowledge(std::filesystem::path const& p_root,
                                     ConfigNode const& p_node,
                                     std::string const& p_section)
@@ -108,6 +121,12 @@ Result<KnowledgeSpec> readKnowledge(std::filesystem::path const& p_root,
 //! may stand beside, in the same section.
 static Result<PlannerSpec> readSearch(ConfigNode const& p_node)
 {
+    if (p_node.has("goal_pddl"))
+    {
+        return failure("goal_pddl is now goal: it also reads (exists (?c - "
+                       "cup) ...); for another formula, write a :derived rule "
+                       "in the domain and name it in goal");
+    }
     PlannerSpec spec;
     spec.observed = p_node.text("verify") == "observed";
     ROBOTIK_TRY(p_node.read("planner",
@@ -119,7 +138,6 @@ static Result<PlannerSpec> readSearch(ConfigNode const& p_node)
                               "facts",
                               "rules",
                               "goal",
-                              "goal_pddl",
                               "replan",
                               "verify",
                               { "parallel", spec.parallel },
@@ -154,19 +172,11 @@ Result<void> readPlanner(MissionSpec& p_spec,
     ROBOTIK_TRY_ASSIGN(p_spec.knowledge,
                        readKnowledge(p_root, p_node, "planner"));
     Goal& goal = p_spec.role.goals;
-    ROBOTIK_TRY(within(
-        "planner",
-        p_node.get({ "goal", goal.literals, literalsOf<parseLiteral> })));
-    goal.pddl = p_node.text("goal_pddl");
-    if (!goal.literals.empty() && !goal.pddl.empty())
-    {
-        return failure(
-            "planner: give a goal (list of literals) or a goal_pddl");
-    }
+    ROBOTIK_TRY(within("planner", p_node.get({ "goal", goal, goalOf })));
     if (isEmpty(goal) && !p_spec.dialog)
     {
-        return failure("planner: give a goal (list of literals) or a "
-                       "goal_pddl, or a dialog: that asks for goals");
+        return failure("planner: give a goal, or a dialog: that asks for "
+                       "goals");
     }
     return success();
 }
@@ -287,23 +297,22 @@ Result<void> readMission(MissionSpec& p_spec,
 {
     ROBOTIK_TRY_LET(node, missionNode(p_root, p_node));
     RoleSpec role;
-    ROBOTIK_TRY(
-        node.read("mission",
-                  { "role",
-                    "domain",
-                    "facts",
-                    "rules",
-                    { "goals", role.goals.literals, literalsOf<parseLiteral> },
-                    { "serve", role.serve, literalsOf<parsePattern> },
-                    { "keep", role.keep, literalsOf<parsePattern> },
-                    { "retry", role.retry },
-                    { "rest", role.rest, literalsOf<parseLiteral> },
-                    { "recipes",
-                      role.recipes,
-                      each([&](ConfigNode const& p_recipe)
-                           { return readRecipe(p_root, p_recipe); }) },
-                    { "patience", role.patience },
-                    "planning" }));
+    ROBOTIK_TRY(node.read("mission",
+                          { "role",
+                            "domain",
+                            "facts",
+                            "rules",
+                            { "goals", role.goals, goalOf },
+                            { "serve", role.serve, literalsOf<parsePattern> },
+                            { "keep", role.keep, literalsOf<parsePattern> },
+                            { "retry", role.retry },
+                            { "rest", role.rest, literalsOf<parseLiteral> },
+                            { "recipes",
+                              role.recipes,
+                              each([&](ConfigNode const& p_recipe)
+                                   { return readRecipe(p_root, p_recipe); }) },
+                            { "patience", role.patience },
+                            "planning" }));
     if (!(role.retry.value() >= 0.0))
     {
         return failure("mission.retry must be zero or a positive time (s)");
@@ -331,7 +340,7 @@ Result<void> readMission(MissionSpec& p_spec,
                            ? readKnowledge(p_root, planning, "mission.planning")
                            : readKnowledge(p_root, node, "mission"));
     ROBOTIK_TRY_ASSIGN(p_spec.planner, readSearch(planning));
-    if (planning.has("goal") || planning.has("goal_pddl"))
+    if (planning.has("goal"))
     {
         return failure("mission.planning takes no goal: write it in "
                        "mission.goals, serve or rest");

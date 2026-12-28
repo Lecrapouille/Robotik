@@ -185,7 +185,10 @@ robotik::observers::isHolding)` per predicate; ready to use in `Observers.hpp`:
 `bind("pick", {"Approach({0})", "Grasp({0})"}, {{"color", "{0}"}})` per
 action (BT node names; parameters go to the step blackboard). No `bind` when
 the action runs the skill of the same name and number of arguments
-(`pick_up` -> `PickUp(?cup, ?place)`). Missing observer/binding/kind → scenario refused with the list. Examples:
+(`pick_up` -> `PickUp(?cup, ?place)`). An action and its skills in one place, not in
+the file: `planning().action({ .name = "pick", .parameters = "?t - toy", .precondition =
+{ "(hand_empty)" }, .effect = { "(holding ?t)", "(not (hand_empty))" }, .run = { "Grasp(?t)" } })`
+(types, predicates and rules stay in the file). Missing observer/binding/kind → scenario refused with the list. Examples:
 `demos/PickAndPlace/src/PickPlacePlanning.cpp`, Painter `registerPlanning`.
 A predicate that follows from others: a `:derived` rule in the domain when an
 action changes it (planner and robot read the same rule), else a file
@@ -193,7 +196,8 @@ action changes it (planner and robot read the same rule), else a file
 [](Facts const& f, Args a){...})` (value of now only). Read a fact with
 `Mission::evaluate("(p a)")` / `getKnowledge()->query(...)`. Give a goal from C++:
 `Mission::submit("(on tea table)")` → `Result<GoalId>`, `getGoalState`, `cancel(id)`,
-`cancel()`: the only way to give a goal (needs a domain, and no tree nor GRAFCET in
+`cancel()`; any object: `"(on ?cup table)"`, `"(exists (?c - cup) (and (clean ?c) (on ?c table)))"`;
+`run(goal, limit)` waits for the end: the only way to give a goal (needs a domain, and no tree nor GRAFCET in
 charge). A tree or a GRAFCET reads facts with `controller.knowledge: { domain, facts, rules }`.
 Metrics `planner.plans|replans|steps|done`. Details: doc/concepts/08-pddl-planner.md.
 `method: pabt` (PA-BT): no search, a reactive tree grows from the goal with

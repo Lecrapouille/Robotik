@@ -310,7 +310,9 @@ RK_API char const* rk_simulation_evaluate(rk_simulation* p_sim,
 
 //! Asks the planner of the scenario to reach goals, with the domain and the
 //! facts of its @c planner: section.
-//! @param p_goals PDDL literals, one per line.
+//! @param p_goals PDDL literals, one per line, or one formula
+//!   "(exists (?c - cup) (and (clean ?c) (on ?c table1)))": any object that
+//!   fits.
 //! @return @ref RK_OK, or @ref RK_ERROR when the scenario has no planner or
 //!   a literal does not parse.
 RK_API int rk_simulation_achieve(rk_simulation* p_sim, char const* p_goals);

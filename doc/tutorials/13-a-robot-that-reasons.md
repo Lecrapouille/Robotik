@@ -122,6 +122,8 @@ Read it with the domain beside it. Each predicate has one line that says where i
 
 If you forget a line, the scenario does not start, and the message names what is missing.
 
+The action is in the domain file and its skills are here. When you prefer to write both in one place, `domain.action` replaces the `(:action ...)` and the `bind` ([An action written in C++](../concepts/08-pddl-planner.md#-an-action-written-in-c-with-its-skills)).
+
 ## 💬 4. Let a visitor ask
 
 The second scenario has the same C++. It adds a person, a language model and a rule. It needs SWI-Prolog when RobotIK is built: `apt install swi-prolog-nox`, then `make`.
@@ -230,6 +232,17 @@ Work on the copies in `build/`, in the folder where you are.
   plan 0 at 0 s (start): solved (pick apple) (place apple fruit_box) (pick orange) (place orange fruit_box) (pick red_brick) (place red_brick brick_box)
 ```
 
+**Any fruit.** In the first scenario, replace the line `goals:` by `goals: (exists (?f - fruit) (sorted ?f))`. You do not say which fruit, and the planner chooses ([A goal that names no object](../concepts/08-pddl-planner.md#-a-goal-that-names-no-object)):
+
+```text
+  goal (sorted ?f) at 0 s: plan reached (4.49 s)
+  plan 0 at 0 s (start): solved (pick apple) (place apple fruit_box)
+[FAIL] (inside red_brick brick_box)  ((inside red_brick brick_box) = 0)
+[PASS] (inside apple fruit_box)  ((inside apple fruit_box) = 1)
+```
+
+It takes the apple: the fact says where it goes, and nobody said it for the pear. The assertion about the brick fails, because nobody asked for the brick any more.
+
 **Something to keep.** Keep the orange. In the first scenario, replace the line `goals:` by `keep: (sorted ?thing)`, and add `timeout: 40` beside `world:`. The robot now sorts every object, one at a time, and would start again if somebody moved one ([What must stay true](../concepts/13-roles.md#-what-must-stay-true)):
 
 ```text
@@ -258,14 +271,15 @@ robotik::StandaloneMission opened = robotik::require(
     robotik::StandaloneMission::open(std::move(cell), std::move(spec), sorter));
 robotik::SimulatedMission& mission = opened.mission();
 
-robotik::GoalId const apple = mission.submit("(sorted apple)").take();
-mission.run(60.0_s);                                  // Status::SUCCESS
-mission.getGoalState(apple);                          // GoalState::Reached
-
+if (auto const done = mission.run("(sorted apple)", 60.0_s); !done)
+{
+    std::cerr << done.error() << '\n';   // why it is not reached
+}
 mission.learn({ "belongs", { "pear", "fruit_box" }, "me" });
-mission.submit("(sorted pear)");
-mission.run(60.0_s);
+mission.run("(sorted pear)", 60.0_s);
 ```
+
+`run` gives one goal and waits. A program that does something else meanwhile calls `submit`, then `step` at each control period, and reads `getGoalState`.
 
 `sorter` is the body of `setup` of step 3. On a real robot, a `Mission` on a `RobotTeam` takes the place of the `StandaloneMission`, with the same skills, observers, domain and rules ([Run a mission without the simulator](../guides/run-a-mission-without-the-simulator.md)).
 

@@ -226,48 +226,24 @@ void PlanExecutor::bindActions(PlanningDomain const& p_domain)
 }
 
 // -----------------------------------------------------------------------------
-Result<void> PlanExecutor::check(Goal const& p_goal) const
+Result<Goal> PlanExecutor::check(Goal p_goal) const
 {
-    if (isEmpty(p_goal))
-    {
-        return robotik::failure("no goal");
-    }
-    if (m_spec.method == PlannerMethod::Backchaining && p_goal.literals.empty())
+    ROBOTIK_TRY_LET(goal, m_knowledge.complete(std::move(p_goal)));
+    if (m_spec.method == PlannerMethod::Backchaining && !goal.variables.empty())
     {
         return robotik::failure(
-            "planner.method pabt grows its tree from a goal list: "
-            "goal_pddl is for the search only");
+            "planner.method pabt grows its tree from the goal: name the "
+            "objects, not a variable");
     }
-    std::vector<std::string> errors;
-    for (Literal const& literal : p_goal.literals)
-    {
-        if (Result<void> const fits = m_knowledge.check(literal); !fits)
-        {
-            errors.push_back(toString(literal) + ": " + fits.error());
-        }
-        else if (std::ranges::any_of(literal.atom.args,
-                                     [](std::string const& p_arg)
-                                     { return p_arg.starts_with('?'); }))
-        {
-            errors.push_back(toString(literal) +
-                             ": name the objects, not a variable");
-        }
-    }
-    return errors.empty() ? success() : robotik::failure(joined(errors, "; "));
+    return std::move(goal);
 }
 
 // -----------------------------------------------------------------------------
 Result<void> PlanExecutor::start(Goal p_goal, Seed p_seed)
 {
-    ROBOTIK_TRY(check(p_goal));
+    ROBOTIK_TRY_LET(goal, check(std::move(p_goal)));
     cancel();
-    m_goal = std::move(p_goal);
-    for (Literal& literal : m_goal.literals)
-    {
-        // PDDL does not tell case apart: a goal may name an entity by its id.
-        std::ranges::transform(
-            literal.atom.args, literal.atom.args.begin(), lowerCase);
-    }
+    m_goal = std::move(goal);
     m_seed = p_seed.value;
     m_state = PlanState::Planning;
     m_stale = 0U;
@@ -1048,20 +1024,35 @@ bool PlanExecutor::seenSince(Literal const& p_literal, Seconds p_since) const
 // -----------------------------------------------------------------------------
 std::string PlanExecutor::missingGoal() const
 {
-    for (Literal const& goal : m_goal.literals)
+    // verify: observed is strict: a goal the beliefs cannot tell is not
+    // confirmed, so not reached.
+    auto const missing = [this](Truth p_value)
     {
-        // verify: observed is strict: a goal the beliefs cannot tell is
-        // not confirmed, so not reached.
-        Truth const value = now(goal);
-        if (value == Truth::False ||
-            (value == Truth::Unknown && m_spec.observed))
+        return p_value == Truth::False ||
+               (p_value == Truth::Unknown && m_spec.observed);
+    };
+    Truth value = m_knowledge.evaluate(m_goal, *m_context);
+    if (!missing(value))
+    {
+        return {};
+    }
+    std::string what = toString(m_goal);
+    if (m_goal.variables.empty())
+    {
+        // Objects with a name: say which literal.
+        for (Literal const& literal : m_goal.literals)
         {
-            return "plan done but goal " + toString(goal) +
-                   (value == Truth::False ? " not reached"
-                                          : " not confirmed by the beliefs");
+            if (Truth const one = now(literal); missing(one))
+            {
+                what = toString(literal);
+                value = one;
+                break;
+            }
         }
     }
-    return {};
+    return "plan done but goal " + what +
+           (value == Truth::False ? " not reached"
+                                  : " not confirmed by the beliefs");
 }
 
 // -----------------------------------------------------------------------------
@@ -1168,19 +1159,7 @@ std::string PlanExecutor::problemOf(std::vector<ObservedAtom> const& p_observed,
         }
     }
     text << "  )\n";
-    if (!m_goal.pddl.empty())
-    {
-        text << "  (:goal " << m_goal.pddl << ")\n";
-    }
-    else
-    {
-        text << "  (:goal (and\n";
-        for (Literal const& goal : m_goal.literals)
-        {
-            text << "    " << toPddl(goal) << "\n";
-        }
-        text << "  ))\n";
-    }
+    text << "  (:goal " << toPddl(m_goal) << ")\n";
     text << ")\n";
     return text.str();
 }

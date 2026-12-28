@@ -43,9 +43,9 @@ In RobotIK, planning is split across **four places**: the domain file, the world
 | Vocabulary: types, predicate names, symbolic actions | `scenarios/<name>.domain.pddl` | `(:predicates (holding ?o - graspable))`, `(:action pick ...)` |
 | Problem objects (which things planner can name) | World YAML: `kind` on an entity | `kind: cube` on `red_cube` |
 | Facts that never change: true for the whole run | Scenario: `mission.facts` | `(before red black)` for the painter robot. |
-| Goal (what must become true) | Scenario: `mission.goals` | `(in red_cube box)` for the pick-and-place robot |
+| Goal (what must become true) | Scenario: `mission.goals` | `(in red_cube box)` for the pick-and-place robot, `(in ?cube box)` for any cube |
 | Current value of each predicate (from belief) | ScenarioLogic: one **observer** per predicate | `holding` reads the vacuum sensor and the label the grasp skill wrote |
-| Real execution of each PDDL action | ScenarioLogic: the skill of the same name, or a **binding** | `detect` → `Detect`; `pick` → `Approach`, `Reach`, `Grasp`, `Approach` |
+| Real execution of each PDDL action | ScenarioLogic: the skill of the same name, a **binding**, or [the whole action in C++](#-an-action-written-in-c-with-its-skills) | `detect` → `Detect`; `pick` → `Approach`, `Reach`, `Grasp`, `Approach` |
 
 RobotIK builds `problem.pddl` from the world, scenario, and observers before each search. Bindings are used only at execution time ([how a plan runs](#-how-a-plan-runs)).
 
@@ -118,6 +118,38 @@ Only entities with a `kind` are objects of the problem. Their PDDL name is their
 
 A scenario with one goal and nothing else may use the short form `controller.planner`, as `pick_and_place_pddl.scenario.yaml` does: the same planner reads it ([The two forms](../reference/06-pddl-planner.md#-where-to-write-it)). A [mission](13-roles.md) can do more: serve people, keep something true, use a recipe.
 
+### 🔎 A goal that names no object
+
+"Bring me a clean cup": the person does not know which cup, and does not care. A goal may say the same. An argument that starts with `?` is a variable, any object that fits, and the planner chooses it:
+
+```yaml
+    goals: (on ?cup table1)                                        # any cup, on this table
+    goals: (exists (?c - cup) (and (clean ?c) (on ?c table1)))     # a clean one
+```
+
+The first form is enough when the predicate gives the type: `on` takes a cup. The second one is PDDL, and it says the type. Both work in `mission.goals`, in `controller.planner.goal` and in C++ with `Mission::submit`. A variable is the same object in the whole goal: a clean cup in the kitchen and a dirty one on the table do not reach the second goal together.
+
+**When is the object chosen?** When the planner searches, from what the robot believes at this moment, and again at each new plan. If the first cup is not where the robot thought, the step fails, the robot remembers it, and the next plan takes another cup. You write no loop over the cups.
+
+**Unknown is not clean.** The robot takes a cup only when it knows that the cup is clean: seen by an observer, told by a person, or deduced by a rule. If an action of the domain washes a cup, the plan may wash one. The same goal gives another behavior when the domain has one more action.
+
+**The goal is what must be true at the end.** `(exists (?c - cup) (and (on ?c table2) (on ?c table1)))` does not mean "take the cup of table2 to table1": no cup is on both tables at the end, so no plan exists. When a description is true now and not at the end, ask for the objects first, then give the goal:
+
+```cpp
+auto const there = robotik::parsePattern("(on ?cup table2)").take();
+for (auto const& [cup, value] : mission.getKnowledge()->query(there, mission.getCellContext()))
+{
+    if (value == robotik::Truth::True)
+    {
+        (void)mission.submit("(on " + cup.args[0] + " table1)");
+    }
+}
+```
+
+**No question yet.** When no plan is found, the robot asks a person about the objects of the goal ([When the robot asks](13-roles.md#-when-the-robot-asks)). A variable gives it nobody to ask about: for `(on tea ?place)` it asks where the tea is, and for `(on ?cup table1)` it says that it cannot do it.
+
+A goal is a list of literals, with or without variables. For `forall`, `or` or a goal inside another one, write a `:derived` rule in the domain and name it in the goal: `(all_tidy)`.
+
 ### 🔭 The scenario logic: observers and bindings
 
 `demos/PickAndPlace/src/PickPlacePlanning.cpp` (shortened):
@@ -165,6 +197,30 @@ A behavior tree node may read a value on its blackboard instead of its name. The
 domain.bind("dip", { "Dip", "Home" }, { { "color", "{0}" } });
 ```
 
+### ✍ An action written in C++, with its skills
+
+An action is in two places: what it means in the domain file, what it runs in C++. A new parameter changes both. When an action exists only with its skills, write it in one place:
+
+```cpp
+domain.action({ .name = "pick",
+                .parameters = "?t - thing",
+                .precondition = { "(hand_empty)" },
+                .effect = { "(holding ?t)", "(not (hand_empty))",
+                            "(forall (?b - box) (not (in ?t ?b)))" },
+                .run = { "Hover(?t)", "Reach(?t)", "Grasp(?t)", "Hover(?t)" } });
+```
+
+RobotIK writes the `(:action ...)` in the text of the domain, before the planner reads it, and makes the binding: `?t` in `run` is the parameter `?t`. The formulas are PDDL, and `(not ...)` removes a fact. Without `run`, the action runs the skill of its name. An action with the same name in the file is an error: neither one wins without a word. The test `ReasoningRobot.AnActionMayBeWrittenWithItsSkills` runs the Sorter this way.
+
+Which place to choose?
+
+| Write the action | When |
+|------------------|------|
+| in the domain file, with `bind` when one skill is not enough | the usual choice: a person reads and changes the job without a compiler, two plugins share a domain, or you check it with another PDDL tool |
+| in C++, with `action` | the action has no meaning without these skills, or the program makes the actions (one per tool of the arm) |
+
+The types, the predicates and the `:derived` rules stay in the file in both cases. They are the words that the scenario, the rules in Prolog and the language model use too. A durative action, or a value for the blackboard of a step, also needs the file and `bind`.
+
 ### 🧮 Rules: what follows from what the robot knows
 
 Some predicates are not seen, they follow from others. A toy is tidy when it is in the box where it goes. Nobody should write this in an observer: the planner would not know it, and would need the same sentence again in the effects of each action. A **rule** says it once. Unknown stays unknown: if the robot does not know where a toy is, it does not know whether this toy is tidy.
@@ -201,6 +257,8 @@ A person does not write PDDL. With a [dialog](09-talking-to-the-robot.md), the p
 ```
 
 For each argument, the model gets the list of the entities of the world of this type: a `cube` is also a `graspable`, as the domain says. A value that is not in the list is refused, and the robot asks again. An argument that the person does not give stays open: the goal becomes `(exists (?b - bin) (in red_cube ?b))`, and the planner chooses the bin.
+
+**The model never calls an action nor a binding.** `bind` and `action` say how a step of a plan moves this robot. Only the planner uses them, and only when the preconditions hold. If a person must be able to ask "take the cup", offer the effect of the action, `p_domain.offer("holding")`: the planner then finds the steps before it, such as putting down what the robot holds. Everything the model needs is in three places: the comment of a predicate, the `kind` and the `words` of an object, and `SkillSpec::description` for a skill that a person may start by its name (`Home`). `robotik-run <scenario> --tools` prints the result.
 
 The same comments describe the facts. At each request, the model gets the facts that the observers find true, in words: `(in red_cube box): resting inside the bin`. A predicate that is not offered (`seen`, `hand_empty`) stays a step inside the plan: the model reads it as a fact, but a person cannot ask for it. Write the comment of a predicate for a person, not for a programmer: the model reads it, not your C++.
 
@@ -378,6 +436,16 @@ Each plan is kept in `history()` with its time, its cause, the atoms it read, th
 ### ⏱ Real time and the clock
 
 A search runs inside one tick, on the thread of the mission. It can take milliseconds or seconds, and it allocates memory. The planner is therefore not part of the control period of a robot: on hardware, keep it on a computer or a thread that is not the one of the motors ([The real-time core](../architecture/14-the-real-time-core.md)). In a simulation the clock stops during the search, so the result does not change.
+
+How long is a search? It depends first on the number of objects, because the planner prepares every action for every object. A cafe with 20 places, one goal, an optimized build, two cores of a server:
+
+| Cups in the world | Plan for `(on c5 p1)` | Plan for "a clean cup on p1" | Start of the mission |
+|-------------------|-----------------------|------------------------------|----------------------|
+| 10 | 8 ms | 3 ms | 2 ms |
+| 100 | 23 ms | 16 ms | under 1 ms |
+| 1,000 | 0.29 s | 0.26 s | under 1 ms |
+
+The other steps of the run do not change: they read the few facts of the plan. The memory of the program grows by about 100 MB at the first search with 1,000 cups, then stays there. So a home with 1,000 objects is possible, with `background: true`: 0.3 s is too long for a step of the robot. The measurement is `tests/Mission/BenchManyObjects.cpp`, run by hand; a debug build is two to ten times slower.
 
 The `timeout` of the search is the only wall-clock time of a run. When a search stops on its timeout, the trace says "the result depends on the machine": a CI must not rely on it.
 

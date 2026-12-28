@@ -27,6 +27,7 @@
 
 #include <cstdint>
 #include <map>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -130,35 +131,81 @@ struct Literal
 using ObservedAtom = std::pair<Atom, Truth>;
 
 // ****************************************************************************
-//! What to reach: literals that must be true together, or a formula when a
-//! list of literals cannot say it (@c exists, @c forall). The goal of a role,
-//! of a person, of a program and of a plan is this one type.
+//! A typed parameter of a predicate or an action (name without @c ?).
 //!
 //! @code
-//! robotik::Goal const box{ { robotik::parseLiteral("(in red_cube box)").take() } };
-//! robotik::Goal const any{ .pddl = "(exists (?c - cube) (in ?c box))" };
+//! // (:action pick :parameters (?o - block) ...)
+//! robotik::Parameter const p{ "o", "block" };
 //! @endcode
+// ****************************************************************************
+struct Parameter
+{
+    //! Name without @c ?.
+    std::string name;
+    //! PDDL type (@c object when not given).
+    std::string type;
+
+    //! Compares the name, then the type.
+    bool operator==(Parameter const&) const = default;
+};
+
+// ****************************************************************************
+//! What to reach: literals that must be true together. The goal of a role, of
+//! a person, of a program and of a plan is this one type.
+//!
+//! An argument may be a variable, @c ?cup: any object that fits, the same one
+//! in every literal. Nobody has to know its name: the planner chooses it from
+//! what the robot believes when it plans, and may choose another one when it
+//! plans again. What the planner reached is what the beliefs are asked at the
+//! end: there is one goal, not a text for one and a list for the other.
+//!
+//! @code
+//! // This cube in the box, then: a clean cup, whichever, on this table.
+//! auto box = robotik::parseGoal("(in red_cube box)").take();
+//! auto cup = robotik::parseGoal(
+//!     "(exists (?c - cup) (and (clean ?c) (on ?c table1)))").take();
+//! cup.literals.size();     // 2
+//! cup.variables[0].type;   // "cup"
+//! @endcode
+//!
+//! For another shape (@c forall, @c or), write a @c :derived rule in the
+//! domain and name it here: @c (all_tidy).
 // ****************************************************************************
 struct Goal
 {
-    //! Conjunction to reach.
+    //! Conjunction to reach; an argument is an entity id or a variable.
     std::vector<Literal> literals{};
-    //! Goal in PDDL; it replaces @ref literals and is not checked against the
-    //! beliefs.
-    std::string pddl{};
+    //! Type of the variables. One that is not here takes the type that its
+    //! predicate gives it (@ref Knowledge::complete).
+    std::vector<Parameter> variables{};
 
-    //! Compares the literals, then the formula.
+    //! Compares the literals, then the variables.
     bool operator==(Goal const&) const = default;
 };
 
 //! @return True when there is nothing to reach.
 [[nodiscard]] inline bool isEmpty(Goal const& p_goal)
 {
-    return p_goal.literals.empty() && p_goal.pddl.empty();
+    return p_goal.literals.empty();
 }
 
-//! @return @c "(in red_cube box) and (at station)", or the formula.
+//! @return @c "(in red_cube box) and (at station)", as a person reads it.
 [[nodiscard]] std::string toString(Goal const& p_goal);
+//! @return The formula for the planner, @c "(exists (?c - cup) (and ...))".
+[[nodiscard]] std::string toPddl(Goal const& p_goal);
+
+// ----------------------------------------------------------------------------
+//! Reads a goal in the PDDL notation: a literal, @c (and ...) of literals, or
+//! @c (exists (?c - cup) ...) of them. The variables may also stand alone,
+//! @c (on ?cup table1).
+//! @param p_text The goal.
+//! @return The goal; fails for another formula, with what to write instead.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<Goal> parseGoal(std::string_view p_text);
+
+//! Same for a list of literals, as a scenario writes it: all of them together.
+//! A variable is the same object in all of them.
+[[nodiscard]] Result<Goal> parseGoal(std::span<std::string const> p_literals);
 
 // ----------------------------------------------------------------------------
 //! Reads a literal of a scenario, in the PDDL notation. Names are
@@ -172,8 +219,7 @@ struct Goal
 
 // ----------------------------------------------------------------------------
 //! Reads a literal whose arguments may be variables: what a role serves,
-//! @c (on ?cup table1) ("any cup, on this table"). A goal for the planner is
-//! never a pattern: @ref parseLiteral refuses a variable.
+//! @c (on ?cup table1) ("any cup, on this table").
 //! @param p_text As for @ref parseLiteral, an argument may start with @c ?.
 //! @return The literal, its variables with their @c ?.
 // ----------------------------------------------------------------------------
@@ -213,22 +259,6 @@ struct GroundAction
 
 //! @return @c "(pick red_cube)".
 [[nodiscard]] std::string toPddl(GroundAction const& p_action);
-
-// ****************************************************************************
-//! A typed parameter of a predicate or an action (name without @c ?).
-//!
-//! @code
-//! // (:action pick :parameters (?o - block) ...)
-//! robotik::Parameter const p{ "o", "block" };
-//! @endcode
-// ****************************************************************************
-struct Parameter
-{
-    //! Name without @c ?.
-    std::string name;
-    //! PDDL type (@c object when not given).
-    std::string type;
-};
 
 // ****************************************************************************
 //! A condition of the domain on other predicates: the body of a @c :derived

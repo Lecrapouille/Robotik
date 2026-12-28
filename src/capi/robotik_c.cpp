@@ -1030,11 +1030,7 @@ RK_API int rk_simulation_achieve(rk_simulation* p_sim, char const* p_goals)
         [&]() -> int
         {
             robotik::Mission& mission = need(p_sim).simulation().mission();
-            robotik::Goal goal;
-            for (std::string const& line : split(p_goals))
-            {
-                goal.literals.push_back(take(robotik::parseLiteral(line)));
-            }
+            robotik::Goal goal = take(robotik::parseGoal(split(p_goals)));
             if (robotik::PlanExecutor const* const planner =
                     mission.getDiagnostics().planner;
                 planner != nullptr && planner->check(goal))

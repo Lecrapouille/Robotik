@@ -192,11 +192,8 @@ static void checkRecipe(Recipe const& p_recipe,
     }
     // The tree with each object: a skill that one of them does not have is
     // found here, not when a person asks for it.
-    for (Bindings const& bindings :
-         bindingsOf(p_knowledge, p_recipe.achieves, types))
-    {
-        (void)p_runner.makeTree(p_recipe.behavior_tree, bindings);
-    }
+    p_runner.checkTree(p_recipe.behavior_tree,
+                       bindingsOf(p_knowledge, p_recipe.achieves, types));
 }
 
 // -----------------------------------------------------------------------------
@@ -249,7 +246,7 @@ std::vector<Literal> checkRole(RoleSpec const& p_role,
          { std::pair{ "mission.goals: ", p_role.goals },
            std::pair{ "mission.rest: ", Goal{ p_role.rest } } })
     {
-        if (Result<void> const fits = planner.check(goal);
+        if (Result<Goal> const fits = planner.check(goal);
             !isEmpty(goal) && !fits)
         {
             throw std::runtime_error(name + fits.error());

@@ -40,11 +40,14 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
 namespace robotik
 {
+
+struct TreeNames;
 
 // ****************************************************************************
 //! Makes and runs the methods of a mission (see the file comment).
@@ -82,6 +85,13 @@ public:
     //! @throws std::runtime_error that lists the actions nothing runs.
     // -------------------------------------------------------------------------
     void prepare(Knowledge const* p_knowledge);
+
+    // -------------------------------------------------------------------------
+    //! Checks a tree for several objects, without making it for each one.
+    //! @throws std::runtime_error that names what one of them misses.
+    // -------------------------------------------------------------------------
+    void checkTree(std::filesystem::path const& p_file,
+                   std::span<Arguments const> p_arguments);
 
     //! @param p_strict Refuses an argument that the tree does not use.
     [[nodiscard]] std::unique_ptr<bt::Tree>
@@ -151,6 +161,9 @@ public:
     [[nodiscard]] bt::Tree const* getTree() const;
 
 private:
+
+    //! @return What a tree file may name, now.
+    [[nodiscard]] TreeNames getTreeNames() const;
 
     Parts m_parts;
     Knowledge const* m_knowledge = nullptr; //!< See @ref prepare.

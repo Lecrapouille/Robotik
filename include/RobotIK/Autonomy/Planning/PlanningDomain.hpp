@@ -27,13 +27,20 @@
 //!     // Action -> behavior tree nodes; {0} is the first argument. Without
 //!     // this line, (pick ?c) runs the skill Pick(?c).
 //!     domain.bind("pick", { "Approach({0})", "Reach({0})", "Grasp({0})" });
+//!     // Or the whole action here, and nothing about it in the file.
+//!     domain.action({ .name = "drop",
+//!                     .parameters = "?c - cube",
+//!                     .precondition = { "(holding ?c)" },
+//!                     .effect = { "(not (holding ?c))", "(hand_empty)" },
+//!                     .run = { "Release(?c)" } });
 //!     // A node reading a blackboard value: parameters set it per step.
 //!     domain.bind("dip", { "Dip" }, { { "color", "{0}" } });
 //! }
 //! @endcode
 //!
-//! Arguments are entity ids as written in the world file. Every predicate
-//! needs an observer, a rule, a fact of the scenario or a @c :derived rule, and
+//! Arguments are entity ids as written in the world file. The types, the
+//! predicates and the rules stay in the file: a scenario, a rule and a
+//! language model name them too. Every predicate needs an observer, a rule, a fact of the scenario or a @c :derived rule, and
 //! every action a skill of its name or a binding: the scenario is refused
 //! otherwise.
 //!
@@ -146,6 +153,43 @@ struct ActionBinding
 };
 
 // ****************************************************************************
+//! An action written in C++: what it needs, what it changes, and the skills
+//! that do it, together. The planner reads the same PDDL as from a file.
+//!
+//! The usual place of an action is the domain file, which a person who does
+//! not write C++ may change, and another planner may read; its skills are then
+//! named by @ref PlanningDomain::bind. Write the action here when it exists
+//! only with its skills: a rename is then done in one place.
+//!
+//! @code
+//! // Takes a toy, wherever it is.
+//! p_domain.action({ .name = "pick",
+//!                   .parameters = "?t - toy",
+//!                   .precondition = { "(hand_empty)" },
+//!                   .effect = { "(holding ?t)", "(not (hand_empty))" },
+//!                   .run = { "Hover(?t)", "Reach(?t)", "Grasp(?t)" } });
+//! @endcode
+//!
+//! Limits: a durative action, or a blackboard value for a step, needs the file
+//! and @ref PlanningDomain::bind.
+// ****************************************************************************
+struct ActionSpec
+{
+    //! PDDL name; no action of the file has it.
+    std::string name;
+    //! Typed parameters, as in PDDL: @c "?t - toy ?b - box". Empty: none.
+    std::string parameters{};
+    //! PDDL formulas that are all true before the action.
+    std::vector<std::string> precondition{};
+    //! PDDL formulas that the action makes true together; @c (not ...) removes
+    //! a fact.
+    std::vector<std::string> effect;
+    //! Behavior tree nodes, run in order, which name the parameters. Empty:
+    //! the skill of the same name, @c Pick(?t) for @c pick.
+    std::vector<std::string> run{};
+};
+
+// ****************************************************************************
 //! A fact the robot cannot find by itself, and that a person may tell it.
 //!
 //! The last argument of the predicate is the unknown one: for
@@ -182,9 +226,9 @@ struct AskRule
 //! say how to read a fact on this robot, nor which skills move it. This
 //! class holds the two answers that only the scenario logic knows. Filled by the
 //! scenario logic in @ref ScenarioLogic::setup (see the file comment), then read by the
-//! @ref PlanExecutor. It holds no effect and no ordering: the domain file is
-//! the only place for them, so a plan never depends on C++ written apart
-//! from the domain.
+//! @ref PlanExecutor. It computes no effect and no ordering: an action written
+//! here (@ref action) becomes PDDL as those of the file, so a plan depends on
+//! one text, that of the domain.
 // ****************************************************************************
 class PlanningDomain
 {
@@ -263,6 +307,17 @@ public:
     bind(std::string_view p_action,
          std::vector<std::string> p_nodes,
          std::vector<std::pair<std::string, std::string>> p_parameters = {});
+
+    // -------------------------------------------------------------------------
+    //! Adds an action to the domain, with the skills that do it (see
+    //! @ref ActionSpec).
+    //! @param p_action What it needs, what it changes, what it runs.
+    //! @throws std::invalid_argument for a text that is not PDDL, a skill that
+    //!   names an unknown parameter, or a name taken here. An unknown
+    //!   predicate, or a name taken in the file, is found when the mission
+    //!   starts, with the errors of the file.
+    // -------------------------------------------------------------------------
+    void action(ActionSpec const& p_action);
 
     // -------------------------------------------------------------------------
     //! Offers a predicate as a goal a person may ask for in words: the
@@ -345,6 +400,14 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! @return The PDDL of the actions written in C++, by name.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::map<std::string, std::string> const& getActions() const
+    {
+        return m_actions;
+    }
+
+    // -------------------------------------------------------------------------
     //! @return The predicates offered to a person, in the order offered.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::vector<std::string> const& getOffered() const
@@ -361,12 +424,13 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Forgets every observer, binding, offered goal and question.
+    //! Forgets every observer, action, offered goal and question.
     // -------------------------------------------------------------------------
     void clear()
     {
         m_observers.clear();
         m_bindings.clear();
+        m_actions.clear();
         m_offered.clear();
         m_asked.clear();
         m_estimates.clear();
@@ -379,6 +443,8 @@ private:
     std::map<std::string, Observer, std::less<>> m_observers;
     //! Bindings by action name.
     std::map<std::string, ActionBinding, std::less<>> m_bindings;
+    //! PDDL of the actions written in C++, by name.
+    std::map<std::string, std::string> m_actions;
     //! Predicates offered to a person as goals.
     std::vector<std::string> m_offered;
     //! Predicates a person may tell.

@@ -278,7 +278,8 @@ public:
 
     // -------------------------------------------------------------------------
     //! Finds a skill by name, among those that exist.
-    //! @param p_name Skill name.
+    //! @param p_name Skill name; the spaces after the commas do not matter,
+    //!   here as everywhere: @c Take(tea,kitchen) is @c Take(tea, kitchen).
     //! @return Its id, or @ref NO_SKILL.
     // -------------------------------------------------------------------------
     [[nodiscard]] SkillId find(std::string_view p_name) const;
@@ -290,6 +291,13 @@ public:
     //! @return Its id, or @ref NO_SKILL.
     // -------------------------------------------------------------------------
     SkillId obtain(std::string_view p_name);
+
+    // -------------------------------------------------------------------------
+    //! Tells whether @ref obtain would give a skill, and keeps nothing: the
+    //! check, before the run, of a tree for each object of a world.
+    //! @param p_name @c "PickUp(espresso, table1)".
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool canObtain(std::string_view p_name) const;
 
     // -------------------------------------------------------------------------
     //! @return The skills that serve every object, as they were added:
@@ -660,8 +668,11 @@ struct SkillCall
 
 // ----------------------------------------------------------------------------
 //! @param p_text Name of a skill, @c "Home" or @c "Pick(cup, box)".
-//! @return Its parts.
+//! @return Its parts; @c "Home()" has no argument.
 // ----------------------------------------------------------------------------
 [[nodiscard]] SkillCall parseSkillCall(std::string_view p_text);
+
+//! @return The one way to write a call: @c "Pick(cup, box)".
+[[nodiscard]] std::string toString(SkillCall const& p_call);
 
 } // namespace robotik
