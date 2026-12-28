@@ -121,8 +121,10 @@ struct SkillSpec
     //! and starts again from @ref Skill::reset; false: it ends
     //! @c Cancelled (reason @c Preempted).
     bool wait = true;
-    //! False forbids preemption by a higher priority skill, and
-    //! @c Mission::stop: the balance of a walking robot.
+    //! False for a skill that only its author may end, such as the balance
+    //! of a walking robot: neither a skill of higher priority nor
+    //! @c Mission::stop ends it, whoever asked for it. The tree, the GRAFCET
+    //! or the program that asked for it still can.
     bool cancellable = true;
     //! True for an emergency skill (Stop): the skills it preempts end at
     //! once, without their @ref Skill::stopping phase, so it never waits.

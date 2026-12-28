@@ -237,6 +237,8 @@ Each one proves one step above. They reuse the worlds that exist.
 | `AboveSkill` moves without a look at the obstacles | an arm that comes from the side may push an object: hover first, or plan the path |
 | The planner prepares every action for every object: 0.3 s for 1,000 objects | give it only the objects near the goal, and all of them when it finds no plan |
 | The language model reads the names of all the objects of a type | too long with 1,000 objects: choose first the ones that the sentence names, or that the robot saw last |
+| A recipe with three variables is checked for every triple of objects | 100 objects of each type give a million checks at the load: check the names and the types at the load, and the objects when the recipe is chosen |
+| An `exists` over several variables tries every group of objects | two variables over 1,000 objects are a million reads: start from the rarest predicate |
 | `exclusive: true` is the only choice of a recipe | `fallback: planner`, `recipes_only` or `none` would say more |
 | `move_cup` of the cafe does the work of `move_object` | the cafe has its own places for the cups (`surface`) |
 | The base of `tidy_room` slides around the objects, without a path | a closed corner stops it (`no_way`) |

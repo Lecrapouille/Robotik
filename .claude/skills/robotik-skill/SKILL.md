@@ -86,7 +86,7 @@ d.resources = { p_sim.robot().getResources().require("arm"),
                 p_sim.robot().getResources().require("cam", robotik::Access::Shared) };
 d.priority = 100;          // higher admitted first, may preempt (Stop = highest)
 d.wait = true;             // wait when busy/precondition false (else fail at once)
-d.cancellable = true;      // false: cannot be preempted
+d.cancellable = true;      // false: neither preempted nor stopped by Mission::stop, only by its author
 d.urgent = false;          // true: victims end at once, no stopping phase (built-in Stop)
 d.stop_timeout = Seconds(1.0); // longest stopping phase, then forced
 d.preconditions = { { "gripper empty", [](robotik::RobotContext const& c) { return ...; } } };

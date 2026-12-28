@@ -373,7 +373,7 @@ Result<GoalId> Mission::submit(std::string_view p_goal)
 // -----------------------------------------------------------------------------
 bool Mission::cancel(GoalId p_goal)
 {
-    return m_supervisor && m_supervisor->getAgenda().cancel(p_goal);
+    return m_supervisor && m_supervisor->cancel(p_goal);
 }
 
 // -----------------------------------------------------------------------------
@@ -381,7 +381,7 @@ void Mission::cancel()
 {
     if (m_supervisor)
     {
-        m_supervisor->getAgenda().clear();
+        m_supervisor->cancel();
     }
 }
 
@@ -409,6 +409,9 @@ Result<Truth> Mission::evaluate(std::string_view p_goal) const
 // -----------------------------------------------------------------------------
 void Mission::stop()
 {
+    // Before the rest: a skill that must go on does not end with the tree that
+    // asked for it. After it: what a program asked for ends too.
+    m_scheduler->stopAll();
     if (m_supervisor)
     {
         m_supervisor->stop();
@@ -416,15 +419,6 @@ void Mission::stop()
     else
     {
         m_runner->pause();
-    }
-    // Those that a program asked for too. One that must go on, to keep the
-    // balance of a walking robot, is not cancellable.
-    for (SkillId id = 0; id < m_scheduler->size(); ++id)
-    {
-        if (m_scheduler->description(id).cancellable)
-        {
-            m_scheduler->cancelAll(id);
-        }
     }
 }
 
@@ -530,6 +524,10 @@ Mission::run(std::string_view p_goal, Seconds p_limit, Seconds p_dt)
     if (isRunning())
     {
         cancel(goal);
+        while (m_scheduler->isStopping())
+        {
+            step(p_dt);
+        }
         return failure(text + ": not reached in " +
                        formatNumber(p_limit.value()) + " s");
     }

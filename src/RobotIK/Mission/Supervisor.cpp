@@ -43,6 +43,7 @@ Supervisor::Supervisor(Mission& p_mission, MethodRunner& p_runner)
 void Supervisor::prepare()
 {
     m_keep = checkRole(m_role, m_mission.planning(), m_runner);
+    m_agenda = Agenda(m_role);
     m_kept.assign(m_keep.size(), {});
     m_inquiry.emplace(m_mission.planning(), *m_runner.getPlanner());
 }
@@ -246,6 +247,35 @@ Status Supervisor::decide()
 void Supervisor::stop()
 {
     m_agenda.stop();
+    drop();
+}
+
+// -----------------------------------------------------------------------------
+bool Supervisor::cancel(GoalId p_goal)
+{
+    AgendaGoal const* const current = m_agenda.getCurrent();
+    bool const in_progress = current != nullptr && current->id == p_goal;
+    if (!m_agenda.cancel(p_goal))
+    {
+        return false;
+    }
+    if (in_progress)
+    {
+        drop();
+    }
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+void Supervisor::cancel()
+{
+    m_agenda.clear();
+    drop();
+}
+
+// -----------------------------------------------------------------------------
+void Supervisor::drop()
+{
     (void)close(Attempt::Result::Dropped);
     m_runner.drop();
     m_method = Method::None;

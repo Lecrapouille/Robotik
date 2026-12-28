@@ -236,22 +236,30 @@ static void checkKept(Literal const& p_kept,
 }
 
 // -----------------------------------------------------------------------------
-std::vector<Literal> checkRole(RoleSpec const& p_role,
+std::vector<Literal> checkRole(RoleSpec& p_role,
                                PlanningDomain const& p_domain,
                                MethodRunner& p_runner)
 {
     PlanExecutor const& planner = *p_runner.getPlanner();
     Knowledge const& knowledge = planner.getKnowledge();
-    for (auto const& [name, goal] :
-         { std::pair{ "mission.goals: ", p_role.goals },
-           std::pair{ "mission.rest: ", Goal{ p_role.rest } } })
+    auto const complete = [&planner](char const* p_name, Goal p_goal)
     {
-        if (Result<Goal> const fits = planner.check(goal);
-            !isEmpty(goal) && !fits)
+        if (isEmpty(p_goal))
         {
-            throw std::runtime_error(name + fits.error());
+            return p_goal;
         }
+        return robotik::require(
+            within(p_name, planner.check(std::move(p_goal))));
+    };
+    p_role.goals = complete("mission.goals", std::move(p_role.goals));
+    Goal rest = complete("mission.rest", { p_role.rest });
+    if (!rest.variables.empty())
+    {
+        throw std::runtime_error("mission.rest: name the place, ?" +
+                                 rest.variables.front().name +
+                                 " is any object");
     }
+    p_role.rest = std::move(rest.literals);
     checkServed(p_role, knowledge, p_domain.getOffered());
     for (Recipe const& recipe : p_role.recipes)
     {

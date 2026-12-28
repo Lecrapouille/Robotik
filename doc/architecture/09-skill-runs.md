@@ -24,6 +24,19 @@ Three cases end a run at once, without this phase:
 | `reset()` and `cancelAll()` | A new episode, a new plan or an emergency must not wait. |
 | A preemption by an urgent skill (`SkillSpec::urgent`) | The built-in `Stop` must never wait for a slow stop. |
 
+## ✋ Who may end a skill
+
+Four callers want to end a run, and they do not have the same right. The scheduler decides, not the caller:
+
+| Who | Call | A skill with `cancellable = false` |
+|-----|------|------------------------------------|
+| Its author: the tree leaves the node, the GRAFCET leaves the step, the program cancels its ticket | `cancel(run)` | ends |
+| A skill of higher priority that needs its resources | preemption | goes on, the other one waits |
+| A person who says stop | `Mission::stop`, which calls `stopAll()` | goes on, even when the tree that asked for it is dropped by the same stop |
+| A new episode, or the emergency button of the simulator | `reset()`, `cancelAll()` | ends at once |
+
+So a robot that walks keeps its balance when somebody says "stop", whether a tree, a plan, a GRAFCET or a program started it. `isStopping()` tells whether a cancelled run still moves to a safe state: `Mission::run(goal, limit)` waits for it before it returns.
+
 ## 🥇 Preemption: all or nothing
 
 A request of higher priority may take the resources of a lower one, if that one is `cancellable`. This is preemption. The scheduler first finds every holder of every resource in conflict: exclusive owners and shared users. Only when all of them may be preempted does it stop them. If one may not, nobody is stopped, and the request waits. A lease taken outside the scheduler is never preempted.
