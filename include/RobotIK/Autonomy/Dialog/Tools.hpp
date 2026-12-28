@@ -243,6 +243,9 @@ struct ToolSpec
     //! open (a goal generated from the domain: "any cube"); false: the
     //! robot says it cannot do it.
     bool accepts_waived = false;
+    //! True for a tool that answers a question of the robot: the model sees it
+    //! only while the robot waits for this answer.
+    bool answers_only = false;
 };
 
 // ****************************************************************************
@@ -262,10 +265,11 @@ struct Launch
         Learn,   //!< Believe the literals of @ref goal: a person told them.
         Say,     //!< Say @ref text: an answer, no action.
         Refuse,  //!< Say why the robot does not do it (@ref text).
+        Choose,  //!< The goal that waits is about the object @ref name.
     };
 
     Kind kind = Kind::Say;            //!< What to do.
-    std::string name{};               //!< Skill to run.
+    std::string name{};               //!< Skill to run, or object chosen.
     Goal goal{};                      //!< What to reach, or facts told.
     std::string text{};               //!< Sentence to say.
 
@@ -277,6 +281,8 @@ struct Launch
     [[nodiscard]] static Launch achieve(Literal p_goal);
     //! @param p_fact What a person told the robot.
     [[nodiscard]] static Launch learn(Literal p_fact);
+    //! @param p_object The answer to "which one?"; empty: any of them.
+    [[nodiscard]] static Launch choose(std::string p_object);
     //! @param p_text Words to say; nothing is run.
     [[nodiscard]] static Launch say(std::string p_text);
     //! @param p_why Why the robot does not do it.
@@ -687,6 +693,20 @@ public:
                   std::string p_description,
                   std::string p_predicate,
                   std::vector<ParamSpec> p_params);
+
+    // -------------------------------------------------------------------------
+    //! Binds the answer to "which one?" (@ref Launch::choose). The model sees
+    //! this tool only while the robot asks; a person who does not mind gives
+    //! any of the objects.
+    //! @param p_name Name the model calls.
+    //! @param p_description What the answer is, for the model.
+    //! @param p_param The object; its @c kind is the key of the objects to
+    //!   choose from in @ref ObjectsByType.
+    //! @throws std::logic_error as @ref bindGoal.
+    // -------------------------------------------------------------------------
+    void bindChoice(std::string p_name,
+                    std::string p_description,
+                    ParamSpec p_param);
 
     // -------------------------------------------------------------------------
     //! Gives an argument a value used when nobody says one: the robot never

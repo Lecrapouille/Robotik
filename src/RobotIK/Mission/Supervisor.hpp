@@ -101,6 +101,13 @@ public:
     // -------------------------------------------------------------------------
     bool cancel(GoalId p_goal);
 
+    // -------------------------------------------------------------------------
+    //! The answer to "which one?": the goal that waits takes this object.
+    //! @param p_object One of the objects asked about; empty: any of them.
+    //! @return False when no goal waits for it, or for another object.
+    // -------------------------------------------------------------------------
+    bool choose(std::string_view p_object);
+
     //! Drops every goal and the method in progress, now. The robot goes on with
     //! what it keeps, and rests.
     void cancel();
@@ -204,6 +211,17 @@ private:
     void endPlan();
     //! No plan: looks for a question worth asking, then gives up.
     void investigate();
+    //! Finds the objects that the goal in progress describes
+    //! (@ref Goal::now), one variable after the other.
+    //! @return False when the goal ends or waits: no object fits, or several
+    //!   and a person must say which one.
+    bool chooseObjects();
+    //! Asks a person which of these objects the goal is about, when there is
+    //! somebody to ask.
+    void askWhich(Parameter const& p_variable,
+                  std::vector<std::string> p_objects);
+    //! Ends the goal in progress, whose objects are not found.
+    void failToChoose(std::string p_why);
     //! Ends the method of a goal that nobody wants any more.
     void drop();
     //! Counts the goal in progress and tells how it ended.
@@ -233,6 +251,9 @@ private:
     Seconds m_deadline{};           //!< End of the time of the recipe.
     GoalId m_asked_for = 0U;        //!< Goal that needs an answer, or 0.
     Seconds m_asked_at{};           //!< When the robot asked for it.
+    //! The variable that @ref m_asked_for waits for, and what it may be.
+    std::string m_variable;
+    std::vector<std::string> m_candidates;
     std::vector<Attempt> m_attempts;
     std::uint32_t m_forgotten = 0U; //!< See @ref forgetFailures.
     std::uint32_t m_replans = 0U; //!< Of the plans that ended.

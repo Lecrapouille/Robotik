@@ -72,6 +72,15 @@ Launch Launch::learn(Literal p_fact)
 }
 
 // -----------------------------------------------------------------------------
+Launch Launch::choose(std::string p_object)
+{
+    Launch launch;
+    launch.kind = Kind::Choose;
+    launch.name = std::move(p_object);
+    return launch;
+}
+
+// -----------------------------------------------------------------------------
 Launch Launch::say(std::string p_text)
 {
     Launch launch;
@@ -362,6 +371,36 @@ void DialogTools::bindGoal(std::string p_name,
         }
         goal.literals.push_back(Literal{ std::move(atom) });
         return Launch::achieve(std::move(goal));
+    };
+    add(std::move(spec), std::move(invoker), std::move(checkers));
+}
+
+// -----------------------------------------------------------------------------
+void DialogTools::bindChoice(std::string p_name,
+                             std::string p_description,
+                             ParamSpec p_param)
+{
+    std::vector<ParamSpec> params{ std::move(p_param) };
+    std::vector<Checker> checkers = entityCheckers(params, p_name);
+    ToolSpec spec{ .name = std::move(p_name),
+                   .description = std::move(p_description),
+                   .params = std::move(params),
+                   .accepts_waived = true,
+                   .answers_only = true };
+    Invoker invoker = [](std::span<ParamSpec const> p_specs,
+                         ToolArgs const& p_args,
+                         ObjectsByType const& p_objects,
+                         std::span<std::string const>) -> Result<Launch>
+    {
+        std::optional<std::string_view> const text =
+            detail::textOf(p_specs.front(), p_args);
+        if (!text)
+        {
+            return Launch::choose({});
+        }
+        ROBOTIK_TRY_LET(
+            id, detail::parseEntity(*text, p_specs.front().kind, p_objects));
+        return Launch::choose(std::move(id));
     };
     add(std::move(spec), std::move(invoker), std::move(checkers));
 }

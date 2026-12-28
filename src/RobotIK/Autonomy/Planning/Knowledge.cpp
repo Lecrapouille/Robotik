@@ -451,23 +451,37 @@ std::vector<Truth> Knowledge::evaluate(std::span<Literal const> p_literals,
 Truth Knowledge::evaluate(Goal const& p_goal,
                           CellContext const& p_context) const
 {
-    // The planner gets the same formula (toPddl).
-    Formula all{ .kind = Formula::Kind::And };
-    for (Literal const& literal : p_goal.literals)
-    {
-        Formula atom{ .kind = Formula::Kind::Atom,
-                      .atom = inLowerCase(literal.atom) };
-        all.parts.push_back(literal.positive
-                                ? std::move(atom)
-                                : Formula{ .kind = Formula::Kind::Not,
-                                           .parts = { std::move(atom) } });
-    }
-    Formula const some{ .kind = Formula::Kind::Exists,
-                        .variables = p_goal.variables,
-                        .parts = { std::move(all) } };
-    Evaluation evaluation{ p_context };
-    Bindings bindings;
-    return evaluate(some, bindings, evaluation);
+    Truth result = Truth::False;
+    forEachChoice(p_goal,
+                  p_context,
+                  [&result](Bindings const&, Truth p_value)
+                  {
+                      result = p_value;
+                      return p_value != Truth::True;
+                  });
+    return result;
+}
+
+// -----------------------------------------------------------------------------
+std::vector<Match> Knowledge::query(Goal const& p_goal,
+                                    CellContext const& p_context) const
+{
+    std::vector<Match> found;
+    forEachChoice(p_goal,
+                  p_context,
+                  [&](Bindings const& p_bindings, Truth p_value)
+                  {
+                      Match& match = found.emplace_back();
+                      match.value = p_value;
+                      for (auto const& [variable, name] : p_bindings)
+                      {
+                          auto const id = m_ids.find(name);
+                          match.objects[variable.substr(1U)] =
+                              id == m_ids.end() ? name : id->second;
+                      }
+                      return true;
+                  });
+    return found;
 }
 
 // -----------------------------------------------------------------------------
@@ -592,6 +606,80 @@ static Atom ground(Atom p_atom, Bindings const& p_bindings)
         }
     }
     return p_atom;
+}
+
+// -----------------------------------------------------------------------------
+struct Knowledge::Search
+{
+    std::vector<Parameter> const& variables;
+    //! The literals to read once this number of variables has an object.
+    std::vector<std::vector<Literal>> literals;
+    Evaluation& evaluation;
+    std::function<bool(Bindings const&, Truth)> const& visit;
+    Bindings bindings{};
+};
+
+// -----------------------------------------------------------------------------
+bool Knowledge::search(Search& p_search,
+                       std::size_t p_index,
+                       Truth p_value) const
+{
+    for (Literal const& literal : p_search.literals[p_index])
+    {
+        Truth const atom = evaluate(ground(literal.atom, p_search.bindings),
+                                    p_search.evaluation);
+        Truth const value = literal.positive ? atom : negation(atom);
+        if (value == Truth::False)
+        {
+            return true; // Another object may fit.
+        }
+        p_value = value == Truth::Unknown ? value : p_value;
+    }
+    if (p_index == p_search.variables.size())
+    {
+        return p_search.visit(p_search.bindings, p_value);
+    }
+    Parameter const& variable = p_search.variables[p_index];
+    for (std::string const& name : getNames(variable.type))
+    {
+        p_search.bindings["?" + variable.name] = name;
+        if (!search(p_search, p_index + 1U, p_value))
+        {
+            return false;
+        }
+    }
+    p_search.bindings.erase("?" + variable.name);
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+void Knowledge::forEachChoice(
+    Goal const& p_goal,
+    CellContext const& p_context,
+    std::function<bool(Bindings const&, Truth)> p_visit) const
+{
+    std::vector<Parameter> const& variables = p_goal.variables;
+    std::vector<std::vector<Literal>> steps(variables.size() + 1U);
+    for (std::vector<Literal> const* const literals :
+         { &p_goal.now, &p_goal.literals })
+    {
+        for (Literal const& literal : *literals)
+        {
+            Atom atom = inLowerCase(literal.atom);
+            std::size_t step = 0U;
+            for (std::size_t i = 0U; i < variables.size(); ++i)
+            {
+                bool const named =
+                    std::ranges::find(atom.args, "?" + variables[i].name) !=
+                    atom.args.end();
+                step = named ? i + 1U : step;
+            }
+            steps[step].push_back({ std::move(atom), literal.positive });
+        }
+    }
+    Evaluation evaluation{ p_context };
+    Search all{ variables, std::move(steps), evaluation, p_visit };
+    (void)search(all, 0U, Truth::True);
 }
 
 // -----------------------------------------------------------------------------
@@ -944,20 +1032,30 @@ Result<Goal> Knowledge::complete(Goal p_goal) const
     }
     std::vector<std::string> errors;
     std::map<std::string, std::string, std::less<>> types;
-    for (Parameter const& variable : p_goal.variables)
+    for (auto const& [name, type] : p_goal.variables)
     {
-        if (variable.type != "object")
+        if (type == "object")
         {
-            types["?" + variable.name] = variable.type;
+            continue;
+        }
+        std::string& known =
+            types.try_emplace("?" + lowerCase(name), type).first->second;
+        if (isA(m_schema, type, known))
+        {
+            known = type;
+        }
+        else if (!isA(m_schema, known, type))
+        {
+            errors.push_back("?" + name + " is a " + known + " and a " + type);
         }
     }
     std::set<std::string, std::less<>> used;
-    for (Literal& literal : p_goal.literals)
+    auto const read = [&](Literal& literal)
     {
         if (Result<void> const fits = check(literal); !fits)
         {
             errors.push_back(toString(literal) + ": " + fits.error());
-            continue;
+            return;
         }
         // PDDL does not tell case apart: a goal may name an entity by its id.
         literal.atom = inLowerCase(std::move(literal.atom));
@@ -983,7 +1081,9 @@ Result<Goal> Knowledge::complete(Goal p_goal) const
                                  type + ", not a " + wanted[i]);
             }
         }
-    }
+    };
+    std::ranges::for_each(p_goal.now, read);
+    std::ranges::for_each(p_goal.literals, read);
     p_goal.variables.clear();
     for (std::string const& name : used)
     {

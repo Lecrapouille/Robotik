@@ -30,6 +30,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace robotik
@@ -217,6 +218,14 @@ public:
     //! @param p_question Its key, kept in @ref AgendaGoal::asked.
     // -------------------------------------------------------------------------
     void park(std::string p_question);
+
+    // -------------------------------------------------------------------------
+    //! The goal in progress is about this object from now on
+    //! (@ref robotik::choose).
+    //! @param p_variable A variable of the goal, without @c ?.
+    //! @param p_object Entity id.
+    // -------------------------------------------------------------------------
+    void choose(std::string_view p_variable, std::string const& p_object);
 
     // -------------------------------------------------------------------------
     //! The robot learnt something: the goal parked, or in progress, starts

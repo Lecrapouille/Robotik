@@ -275,6 +275,9 @@ public:
     // -------------------------------------------------------------------------
     Result<void>
     run(std::string_view p_goal, Seconds p_limit, Seconds p_dt = Seconds(0.01));
+    //! Same, for a goal made in C++.
+    Result<void>
+    run(Goal p_goal, Seconds p_limit, Seconds p_dt = Seconds(0.01));
 
     // -------------------------------------------------------------------------
     //! Steps until the controller ends (behavior tree, plan, or the status of
@@ -309,7 +312,8 @@ public:
                                         std::string p_speaker = {});
 
     //! Same, for a goal written in PDDL (@ref parseGoal): a literal, several
-    //! with @c (and ...), any object with @c (on ?cup table1).
+    //! with @c (and ...), any object with @c (on ?cup table1), the one of table2
+    //! with @c (and (now (on ?c table2)) (on ?c table1)).
     [[nodiscard]] Result<GoalId> submit(std::string_view p_goal);
 
     // -------------------------------------------------------------------------
@@ -324,6 +328,16 @@ public:
     void cancel();
 
     // -------------------------------------------------------------------------
+    //! The answer to "which one?", for an interface with buttons: with a
+    //! dialog, several objects may fit what @ref Goal::now says, the robot asks
+    //! a person, and the words of the person come here too. Without a dialog
+    //! the goal fails and names them.
+    //! @param p_object One of the objects asked about; empty: any of them.
+    //! @return False when no goal waits for it.
+    // -------------------------------------------------------------------------
+    bool choose(std::string_view p_object);
+
+    // -------------------------------------------------------------------------
     //! @return Where a goal is, or nothing (@ref Agenda::getState).
     // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<GoalState> getGoalState(GoalId p_goal) const;
@@ -335,6 +349,25 @@ public:
     //!   (unknown predicate, no domain, not started).
     // -------------------------------------------------------------------------
     [[nodiscard]] Result<Truth> evaluate(std::string_view p_goal) const;
+    //! Same, for a goal made in C++.
+    [[nodiscard]] Result<Truth> evaluate(Goal p_goal) const;
+
+    // -------------------------------------------------------------------------
+    //! Finds the objects that fit a description, now.
+    //! @code
+    //! // The red cups of this table.
+    //! auto const found = mission.query("(and (red ?c) (on ?c table2))");
+    //! for (robotik::Match const& match : robotik::require(found))
+    //!     std::cout << match.objects.at("c") << '\n';
+    //! @endcode
+    //! @param p_goal The same text as for @ref submit.
+    //! @return Each choice of objects (@ref Knowledge::query), true or unknown;
+    //!   why the text cannot be read.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<std::vector<Match>>
+    query(std::string_view p_goal) const;
+    //! Same, for a goal made in C++.
+    [[nodiscard]] Result<std::vector<Match>> query(Goal p_goal) const;
 
     // -------------------------------------------------------------------------
     //! A person tells something: the robot believes it (@ref Beliefs::learn)
@@ -729,6 +762,9 @@ private:
     //! Clock of the behavior trees: the clock of the team, as the time point
     //! BlackThorn reads.
     [[nodiscard]] TreeClock treeClock() const;
+    //! Checks a goal that a person or a program reads or asks for now.
+    [[nodiscard]] Result<Goal> complete(std::string_view p_where,
+                                        Goal p_goal) const;
     //! One decision: the goals, the tree or the GRAFCET.
     void decide();
 

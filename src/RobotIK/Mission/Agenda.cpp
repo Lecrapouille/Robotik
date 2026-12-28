@@ -253,6 +253,16 @@ void Agenda::park(std::string p_question)
 }
 
 // -----------------------------------------------------------------------------
+void Agenda::choose(std::string_view p_variable, std::string const& p_object)
+{
+    if (m_state != State::Idle)
+    {
+        m_current.goal =
+            robotik::choose(std::move(m_current.goal), p_variable, p_object);
+    }
+}
+
+// -----------------------------------------------------------------------------
 void Agenda::resume()
 {
     if (m_state != State::Idle && m_current.origin != AgendaGoal::Origin::Rest)

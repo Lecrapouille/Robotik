@@ -386,6 +386,12 @@ void Mission::cancel()
 }
 
 // -----------------------------------------------------------------------------
+bool Mission::choose(std::string_view p_object)
+{
+    return m_supervisor && m_supervisor->choose(p_object);
+}
+
+// -----------------------------------------------------------------------------
 std::optional<GoalState> Mission::getGoalState(GoalId p_goal) const
 {
     return m_supervisor ? m_supervisor->getAgenda().getState(p_goal)
@@ -396,14 +402,39 @@ std::optional<GoalState> Mission::getGoalState(GoalId p_goal) const
 Result<Truth> Mission::evaluate(std::string_view p_goal) const
 {
     ROBOTIK_TRY_LET(goal, parseGoal(p_goal));
+    return evaluate(std::move(goal));
+}
+
+// -----------------------------------------------------------------------------
+Result<Truth> Mission::evaluate(Goal p_goal) const
+{
+    ROBOTIK_TRY_LET(goal, complete("evaluate", std::move(p_goal)));
+    return m_knowledge->evaluate(goal, m_cell_context);
+}
+
+// -----------------------------------------------------------------------------
+Result<std::vector<Match>> Mission::query(std::string_view p_goal) const
+{
+    ROBOTIK_TRY_LET(goal, parseGoal(p_goal));
+    return query(std::move(goal));
+}
+
+// -----------------------------------------------------------------------------
+Result<std::vector<Match>> Mission::query(Goal p_goal) const
+{
+    ROBOTIK_TRY_LET(goal, complete("query", std::move(p_goal)));
+    return m_knowledge->query(goal, m_cell_context);
+}
+
+// -----------------------------------------------------------------------------
+Result<Goal> Mission::complete(std::string_view p_where, Goal p_goal) const
+{
     if (!m_knowledge)
     {
-        return failure("evaluate: the mission has no PDDL domain, or has not "
-                       "started");
+        return failure(std::string(p_where) +
+                       ": the mission has no PDDL domain, or has not started");
     }
-    ROBOTIK_TRY_ASSIGN(
-        goal, within("evaluate", m_knowledge->complete(std::move(goal))));
-    return m_knowledge->evaluate(goal, m_cell_context);
+    return within(p_where, m_knowledge->complete(std::move(p_goal)));
 }
 
 // -----------------------------------------------------------------------------
@@ -507,8 +538,16 @@ SkillState Mission::run(SkillId p_skill, Seconds p_limit, Seconds p_dt)
 Result<void>
 Mission::run(std::string_view p_goal, Seconds p_limit, Seconds p_dt)
 {
+    ROBOTIK_TRY_LET(goal, parseGoal(p_goal));
+    return run(std::move(goal), p_limit, p_dt);
+}
+
+// -----------------------------------------------------------------------------
+Result<void> Mission::run(Goal p_goal, Seconds p_limit, Seconds p_dt)
+{
     checkRun(p_limit, p_dt);
-    ROBOTIK_TRY_LET(goal, submit(p_goal));
+    std::string const text = toString(p_goal);
+    ROBOTIK_TRY_LET(goal, submit(std::move(p_goal)));
     auto const isRunning = [&]
     { return !isOver(getGoalState(goal).value_or(GoalState::Cancelled)); };
     Seconds const end = m_team.time() + p_limit;
@@ -520,7 +559,6 @@ Mission::run(std::string_view p_goal, Seconds p_limit, Seconds p_dt)
     {
         return success();
     }
-    std::string const text(p_goal);
     if (isRunning())
     {
         cancel(goal);
