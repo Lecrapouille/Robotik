@@ -1425,6 +1425,144 @@ TEST(Choice, TheObjectStaysTheSameWhileThePersonThinks)
 }
 
 // -----------------------------------------------------------------------------
+//! A shop whose robot sees the milk on the table, and knows nothing of the
+//! kitchen, where the tea is, until it goes there.
+//! @param p_seen False: it sees nothing there either.
+static void hideTheKitchen(Shop& p_shop, bool p_seen = true)
+{
+    p_shop.items = { { "tea", "kitchen" }, { "Milk", "table" } };
+    p_shop.known = { { "Milk", "table" } };
+    p_shop.blind_at = "kitchen";
+    p_shop.on_arrival = [&p_shop, p_seen](std::string const& p_place)
+    {
+        if (p_place == "kitchen" && p_seen)
+        {
+            p_shop.blind_at.clear();
+            p_shop.known["tea"] = "kitchen";
+        }
+    };
+    p_shop.mission().planning().look("on", "(at {1})");
+    p_shop.mission().start();
+}
+
+//! "Bring the item of the kitchen to the door."
+static constexpr char const* FROM_THE_KITCHEN =
+    "(and (now (on ?i kitchen)) (on ?i door))";
+
+// -----------------------------------------------------------------------------
+TEST(Look, TheRobotGoesAndSeesBeforeItGivesUp)
+{
+    Shop shop({}, {}, {}, false);
+    hideTheKitchen(shop);
+    robotik::Result<void> const done =
+        shop.mission().run(FROM_THE_KITCHEN, 10.0_s);
+    EXPECT_TRUE(done) << done.error();
+    EXPECT_EQ(shop.items["tea"], "door");
+    EXPECT_EQ(shop.items["Milk"], "table");
+    EXPECT_EQ(tries(shop.mission()),
+              (Tries{ "look: (at kitchen) reached", "plan reached" }));
+}
+
+// -----------------------------------------------------------------------------
+TEST(Look, OnceThenThePersonIsAsked)
+{
+    std::vector<robotik::ScriptedLanguageModel::Exchange> const script = {
+        { .heard = "The white one",
+          .call = "identify",
+          .args = { { "object", "Milk" } } },
+        { .heard = "No idea", .does_not_know = true }
+    };
+    for (bool const knows : { true, false })
+    {
+        SCOPED_TRACE(knows);
+        Shop shop(waiter(), script, {}, false);
+        hideTheKitchen(shop, false);
+        robotik::Mission& mission = shop.mission();
+        robotik::GoalId const id =
+            mission
+                .submit(robotik::parseGoal(FROM_THE_KITCHEN).take(), "visitor")
+                .take();
+        shop.run(1.0_s);
+        ASSERT_EQ(mission.getGoalState(id), robotik::GoalState::Asking);
+        EXPECT_EQ(shop.trips, (std::vector<std::string>{ "kitchen" }));
+        EXPECT_NE(std::ranges::find(shop.words,
+                                    "I cannot tell which item you mean. "
+                                    "Is it tea or Milk?"),
+                  shop.words.end());
+        EXPECT_FALSE(mission.choose("")) << "any of them may be wrong";
+
+        shop.say(knows ? "The white one" : "No idea");
+        shop.run(3.0_s);
+        EXPECT_EQ(mission.getGoalState(id),
+                  knows ? robotik::GoalState::Reached
+                        : robotik::GoalState::Failed);
+        EXPECT_EQ(shop.items["Milk"], knows ? "door" : "table");
+        EXPECT_EQ(shop.items["tea"], "kitchen");
+    }
+}
+
+// -----------------------------------------------------------------------------
+TEST(Look, WithoutAnybodyTheReasonNamesTheObjects)
+{
+    Shop shop({}, {}, {}, false);
+    hideTheKitchen(shop, false);
+    robotik::Mission& mission = shop.mission();
+    robotik::Result<void> done = mission.run(FROM_THE_KITCHEN, 5.0_s);
+    ASSERT_FALSE(done);
+    EXPECT_NE(done.error().find("which object fits: tea, Milk may"),
+              std::string::npos)
+        << done.error();
+    EXPECT_EQ(shop.trips, (std::vector<std::string>{ "kitchen" }));
+
+    // The robot is there already: to go there would show nothing more.
+    done = mission.run(FROM_THE_KITCHEN, 5.0_s);
+    EXPECT_FALSE(done);
+    EXPECT_EQ(shop.trips.size(), 1U);
+}
+
+// -----------------------------------------------------------------------------
+TEST(Look, AConditionToStartIsLookedAtToo)
+{
+    Shop shop({}, {}, {}, false);
+    hideTheKitchen(shop);
+    robotik::Result<void> const done = shop.mission().run(
+        "(and (now (on tea kitchen)) (on Milk door))", 10.0_s);
+    EXPECT_TRUE(done) << done.error();
+    EXPECT_EQ(shop.trips.front(), "kitchen");
+    EXPECT_EQ(shop.items["Milk"], "door");
+}
+
+// -----------------------------------------------------------------------------
+TEST(Look, AWrongGoalIsRefusedAtTheStart)
+{
+    auto const error = [](std::string const& p_predicate, std::string p_goal)
+    {
+        Shop shop({}, {}, {}, false);
+        shop.mission().planning().look(p_predicate, std::move(p_goal));
+        try
+        {
+            shop.mission().start();
+        }
+        catch (std::exception const& what)
+        {
+            return std::string(what.what());
+        }
+        return std::string();
+    };
+    auto const has = [](std::string const& p_error, char const* p_words)
+    {
+        EXPECT_NE(p_error.find(p_words), std::string::npos)
+            << p_words << " / " << p_error;
+    };
+    EXPECT_EQ(error("on", "(at {1})"), "");
+    has(error("under", "(at {1})"), "look 'under': unknown predicate");
+    has(error("on", "(at {0})"), "{0} is a item, not a place");
+    has(error("on", "(at {5})"), "look 'on': ");
+    has(error("on", "(near {1})"), "unknown predicate");
+    has(error("on", "(at {1}"), "look 'on': ");
+}
+
+// -----------------------------------------------------------------------------
 TEST(Choice, ARecipeServesTheObjectChosen)
 {
     robotik::RoleSpec role;

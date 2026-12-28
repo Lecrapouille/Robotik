@@ -378,14 +378,15 @@ void DialogTools::bindGoal(std::string p_name,
 // -----------------------------------------------------------------------------
 void DialogTools::bindChoice(std::string p_name,
                              std::string p_description,
-                             ParamSpec p_param)
+                             ParamSpec p_param,
+                             bool p_any)
 {
     std::vector<ParamSpec> params{ std::move(p_param) };
     std::vector<Checker> checkers = entityCheckers(params, p_name);
     ToolSpec spec{ .name = std::move(p_name),
                    .description = std::move(p_description),
                    .params = std::move(params),
-                   .accepts_waived = true,
+                   .accepts_waived = p_any,
                    .answers_only = true };
     Invoker invoker = [](std::span<ParamSpec const> p_specs,
                          ToolArgs const& p_args,

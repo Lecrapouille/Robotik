@@ -102,7 +102,7 @@ The robot does this only when the planner searched everything and found nothing.
 | `Unstable` | the beliefs changed faster than the search | things change too fast around it |
 | `BadSetup` | the domain or a binding has a mistake | there is a mistake in its program |
 
-The robot asks one more question, before any plan: **which one?** When a goal describes its object by what is true now, `(and (now (on ?c table2)) (on ?c table1))`, and two cups are there, no search can tell which one the person means ([Which object](08-pddl-planner.md#-the-cup-that-is-on-table-2-which-object)). It waits for the answer during `patience`, as for the others. The failure of this choice is `NoObject`: the robot says that it does not know which object you mean. A description without an object to choose is a condition to start; its failure is `NotNow`.
+The robot asks one more question, before any plan: **which one?** When a goal describes its object by what is true now, `(and (now (on ?c table2)) (on ?c table1))`, and two cups are there, no search can tell which one the person means ([Which object](08-pddl-planner.md#-the-cup-that-is-on-table-2-which-object)). It waits for the answer during `patience`, as for the others. The failure of this choice is `NoObject`: the robot says that it does not know which object you mean. When the robot has not seen enough to know, it [looks first](08-pddl-planner.md#-the-cup-that-is-on-table-2-which-object) (`PlanningDomain::look`). A description without an object to choose is a condition to start; its failure is `NotNow`.
 
 ### 👂 What a person says is a belief
 

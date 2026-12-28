@@ -155,6 +155,9 @@ void MissionDialog::bindRobot(RobotTeam& p_team)
 
 //! The tool of the answer to "which one?".
 static constexpr std::string_view CHOICE_TOOL = "choose";
+//! The same when the robot does not know whether they fit: "I do not know" is
+//! then no answer.
+static constexpr std::string_view IDENTIFY_TOOL = "identify";
 
 //! The objects of this question, among those by type. No type has this name:
 //! PDDL has no space in a name.
@@ -185,13 +188,17 @@ void MissionDialog::bindDomain(Mission const& p_mission)
         require(bindGoals(m_tools, domain, goals), "dialog: ");
         require(bindFacts(m_tools, domain, p_mission.planning().getAsked()),
                 "dialog: ");
-        m_tools.bindChoice(
-            std::string(CHOICE_TOOL),
-            "The person says which object the robot must take, among those it "
-            "asked about.",
-            { .name = "object",
-              .description = "The object the person means",
-              .kind = std::string(CANDIDATE) });
+        for (std::string_view const tool : { CHOICE_TOOL, IDENTIFY_TOOL })
+        {
+            m_tools.bindChoice(
+                std::string(tool),
+                "The person says which object the robot must take, among those "
+                "it asked about.",
+                { .name = "object",
+                  .description = "The object the person means",
+                  .kind = std::string(CANDIDATE) },
+                tool == CHOICE_TOOL);
+        }
     }
 }
 
@@ -736,18 +743,21 @@ void MissionDialog::ask(AskRule const& p_rule,
 // -----------------------------------------------------------------------------
 void MissionDialog::askWhich(std::string const& p_type,
                              std::vector<std::string> p_objects,
-                             std::string const& p_speaker)
+                             std::string const& p_speaker,
+                             bool p_sure)
 {
     m_candidates = std::move(p_objects);
-    m_asked_tool = CHOICE_TOOL;
+    m_asked_tool = p_sure ? CHOICE_TOOL : IDENTIFY_TOOL;
     if (!p_speaker.empty())
     {
         m_speaker = p_speaker;
     }
     m_conversation->ask(m_asked_tool,
                         {},
-                        m_tools.findSpec(CHOICE_TOOL)->params.front().name,
-                        "Which " + p_type + ": " + choiceOf(m_candidates) + "?",
+                        m_tools.findSpec(m_asked_tool)->params.front().name,
+                        (p_sure ? "Which " : "I cannot tell which ") + p_type +
+                            (p_sure ? ": " : " you mean. Is it ") +
+                            choiceOf(m_candidates) + "?",
                         m_speaker);
 }
 

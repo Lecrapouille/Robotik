@@ -9,6 +9,7 @@
 
 #include "MethodRunner.hpp"
 
+#include "RobotIK/Autonomy/Planning/Resolution.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 #include "RobotIK/Common/Text.hpp"
 #include "RobotIK/Mission/Mission.hpp"
@@ -305,7 +306,14 @@ void Supervisor::work()
     }
     Status const status = m_runner.tick();
     bool const over = status == Status::SUCCESS || status == Status::FAILURE;
-    if (m_method == Method::Plan)
+    if (m_method == Method::Look)
+    {
+        if (over)
+        {
+            endLook();
+        }
+    }
+    else if (m_method == Method::Plan)
     {
         if (over)
         {
@@ -328,6 +336,13 @@ void Supervisor::nextGoal()
         // Whatever ends this goal, the robot turns to the others first.
         kept->blocked_until = m_mission.getCellContext().time + m_role.retry;
     }
+    begin();
+}
+
+// -----------------------------------------------------------------------------
+void Supervisor::begin()
+{
+    AgendaGoal const& goal = *m_agenda.getCurrent();
     if (!chooseObjects())
     {
         return;
@@ -357,76 +372,110 @@ void Supervisor::nextGoal()
 // -----------------------------------------------------------------------------
 bool Supervisor::chooseObjects()
 {
-    Goal const& goal = m_agenda.getCurrent()->goal;
-    Knowledge const& knowledge = *m_mission.getKnowledge();
-    CellContext const& context = m_mission.getCellContext();
-    while (std::optional<Parameter> const variable = findSubject(goal))
+    Resolution const found = resolve(m_agenda.getCurrent()->goal,
+                                     *m_mission.getKnowledge(),
+                                     m_mission.getCellContext());
+    m_agenda.refine(found.goal);
+    bool const sure = found.outcome != Resolution::Outcome::Unknown;
+    switch (found.outcome)
     {
-        std::vector<std::string> objects;
-        bool unsure = false;
-        for (Match const& match :
-             knowledge.findDescribed(goal, *variable, context))
-        {
-            if (match.value == Truth::True)
+        case Resolution::Outcome::Found:
+            return true;
+        case Resolution::Outcome::Unknown:
+            if (look(found.missing))
             {
-                objects.push_back(match.objects.at(variable->name));
+                return false;
             }
-            unsure = unsure || match.value == Truth::Unknown;
-        }
-        if (objects.empty())
-        {
-            failToChoose(PlanFailure::NoObject,
-                         unsure ? "the robot does not know which object fits"
-                                : "no object fits");
-            return false;
-        }
-        if (objects.size() > 1U)
-        {
-            askWhich(*variable, std::move(objects));
-            return false;
-        }
-        // The description comes again for the next one, with this object.
-        m_agenda.choose(variable->name, objects.front());
+            [[fallthrough]];
+        case Resolution::Outcome::Several:
+            if (found.variable && findDialog() != nullptr)
+            {
+                askWhich(*found.variable, found.objects, sure);
+                return false;
+            }
+            break;
+        case Resolution::Outcome::None:
+            break;
     }
-    if (goal.now.empty())
-    {
-        return true;
-    }
-    // Nothing to choose: a condition to start.
-    Goal const condition = getDescription(goal);
-    Truth const value = knowledge.evaluate(condition, context);
-    if (value != Truth::True)
+    if (!found.variable)
     {
         failToChoose(PlanFailure::NotNow,
-                     joined(condition.now,
+                     joined(found.goal.now,
                             " and ",
                             [](Literal const& p_literal)
                             { return toString(p_literal); }) +
-                         (value == Truth::False
-                              ? ": not true now"
-                              : ": the robot does not know whether it is true "
-                                "now"));
+                         (sure ? ": not true now"
+                               : ": the robot does not know whether it is true "
+                                 "now"));
         return false;
     }
-    m_agenda.endDescription();
-    return true;
+    failToChoose(PlanFailure::NoObject,
+                 !sure ? "the robot does not know which object fits: " +
+                             joined(found.objects, ", ") + " may"
+                 : found.objects.empty()
+                     ? "no object fits"
+                     : "?" + found.variable->name + " may be " +
+                           choiceOf(found.objects) + ": say which one");
+    return false;
+}
+
+// -----------------------------------------------------------------------------
+bool Supervisor::look(std::vector<Atom> const& p_missing)
+{
+    std::vector<LookRule> const& rules = m_mission.planning().getLooks();
+    for (Atom const& fact : p_missing)
+    {
+        auto const rule =
+            std::ranges::find(rules, fact.predicate, &LookRule::predicate);
+        if (rule == rules.end())
+        {
+            continue;
+        }
+        std::string const text = expand(rule->goal, fact.args);
+        std::vector<std::string> const& looked = m_agenda.getCurrent()->looked;
+        if (std::ranges::find(looked, text) != looked.end())
+        {
+            continue;
+        }
+        Goal const goal = require(parseGoal(text)); // Checked at the start.
+        m_looking = text;
+        m_method = Method::Look;
+        record("look: " + text, Attempt::Result::Running, {});
+        Result<void> const started = m_runner.runPlan(goal);
+        if (started)
+        {
+            return true;
+        }
+        close(Attempt::Result::Failed, started.error());
+        m_agenda.addLooked(text);
+    }
+    m_method = Method::None;
+    return false;
+}
+
+// -----------------------------------------------------------------------------
+void Supervisor::endLook()
+{
+    PlanExecutor const& plan = *m_runner.getPlanner();
+    m_replans += plan.replans();
+    bool const done = plan.getFailureCause() == PlanFailure::None;
+    close(done ? Attempt::Result::Reached : Attempt::Result::Failed,
+          done ? "" : plan.failure());
+    // Not again, whatever the robot saw: the next fact, or a person.
+    m_agenda.addLooked(std::exchange(m_looking, {}));
+    begin();
 }
 
 // -----------------------------------------------------------------------------
 void Supervisor::askWhich(Parameter const& p_variable,
-                          std::vector<std::string> p_objects)
+                          std::vector<std::string> p_objects,
+                          bool p_sure)
 {
     AgendaGoal const& goal = *m_agenda.getCurrent();
-    if (findDialog() == nullptr)
-    {
-        failToChoose(PlanFailure::NoObject,
-                     "?" + p_variable.name + " may be " + choiceOf(p_objects) +
-                         ": say which one");
-        return;
-    }
-    findDialog()->askWhich(p_variable.type, p_objects, goal.speaker);
+    findDialog()->askWhich(p_variable.type, p_objects, goal.speaker, p_sure);
     m_variable = p_variable.name;
     m_candidates = std::move(p_objects);
+    m_unsure = !p_sure;
     m_asked_for = goal.id;
     m_asked_at = m_mission.team().time();
     m_agenda.park("which " + p_variable.name);
@@ -450,13 +499,18 @@ bool Supervisor::choose(std::string_view p_object)
     {
         return false;
     }
+    if (p_object.empty() && m_unsure)
+    {
+        return false; // Any of them is not one that fits.
+    }
     std::string const object =
         p_object.empty() ? m_candidates.front() : std::string(p_object);
     if (std::ranges::find(m_candidates, object) == m_candidates.end())
     {
         return false;
     }
-    m_agenda.choose(m_variable, object);
+    m_agenda.refine(
+        robotik::choose(m_agenda.getCurrent()->goal, m_variable, object));
     m_candidates.clear();
     m_agenda.resume();
     return true;

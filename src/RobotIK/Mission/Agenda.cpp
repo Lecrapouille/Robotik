@@ -253,21 +253,20 @@ void Agenda::park(std::string p_question)
 }
 
 // -----------------------------------------------------------------------------
-void Agenda::choose(std::string_view p_variable, std::string const& p_object)
+void Agenda::addLooked(std::string p_goal)
 {
     if (m_state != State::Idle)
     {
-        m_current.goal =
-            robotik::choose(std::move(m_current.goal), p_variable, p_object);
+        m_current.looked.push_back(std::move(p_goal));
     }
 }
 
 // -----------------------------------------------------------------------------
-void Agenda::endDescription()
+void Agenda::refine(Goal p_goal)
 {
     if (m_state != State::Idle)
     {
-        m_current.goal = robotik::endDescription(std::move(m_current.goal));
+        m_current.goal = std::move(p_goal);
     }
 }
 

@@ -1,4 +1,10 @@
 Next version:
+    * PlanningDomain::look("on", "(at {1})"): when (now ...) describes an object
+      by a fact that the robot has not seen, it reaches this goal, reads the
+      description again, then asks a person, then gives up
+    * resolve(goal, knowledge, context) (Resolution.hpp): which objects a goal is
+      about, or which facts are missing to know it. DialogTools::bindChoice says
+      whether a person may not mind
     * (now ...) without an object to choose is a condition to start: the goal
       fails at once when it is not true (PlanFailure::NotNow). It crashed
     * The names of the variables of a goal change nothing: with (now (on ?item

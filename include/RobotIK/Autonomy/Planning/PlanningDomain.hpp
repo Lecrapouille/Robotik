@@ -221,6 +221,23 @@ struct AskRule
 };
 
 // ****************************************************************************
+//! What the robot does to know a fact that it can see by itself.
+//!
+//! @code
+//! // Is the cup on table2? Go to table2: the camera tells.
+//! domain.look("on", "(at {1})");
+//! @endcode
+// ****************************************************************************
+struct LookRule
+{
+    //! PDDL predicate name of the unknown fact.
+    std::string predicate;
+    //! The goal to reach, after which the observer can answer; @c {0} is the
+    //! first argument of the fact.
+    std::string goal;
+};
+
+// ****************************************************************************
 //! Observers and bindings of a scenario logic, keyed by PDDL name.
 //!
 //! The PDDL domain says what an action needs and what it changes; it cannot
@@ -364,6 +381,20 @@ public:
              AskRule::Revise p_revise = {});
 
     // -------------------------------------------------------------------------
+    //! Tells how the robot finds by itself whether a fact is true. When a goal
+    //! describes its object by a fact that the observer answers @c Unknown
+    //! (@ref Goal::now), the robot reaches this goal first, then reads the
+    //! description again. It does so before it asks a person, and once per
+    //! place to look at.
+    //! @param p_predicate PDDL predicate name, whose observer may answer
+    //!   @ref Truth::Unknown.
+    //! @param p_goal PDDL goal, with @c {0}, @c {1}... for the arguments of the
+    //!   fact; checked when the mission starts.
+    //! @throws std::logic_error when the predicate has such a goal already.
+    // -------------------------------------------------------------------------
+    void look(std::string_view p_predicate, std::string p_goal);
+
+    // -------------------------------------------------------------------------
     //! Tells how much work a goal is. A robot with several goals to choose
     //! from (@c RoleSpec::keep) takes the smallest: the nearest toy first.
     //! It is a hint, never a condition: a goal without estimate comes last.
@@ -444,6 +475,12 @@ public:
         return m_asked;
     }
 
+    //! @return How the robot finds facts by itself, in the order declared.
+    [[nodiscard]] std::vector<LookRule> const& getLooks() const
+    {
+        return m_looks;
+    }
+
     // -------------------------------------------------------------------------
     //! Forgets every observer, action, offered goal and question.
     // -------------------------------------------------------------------------
@@ -455,6 +492,7 @@ public:
         m_expected.clear();
         m_offered.clear();
         m_asked.clear();
+        m_looks.clear();
         m_estimates.clear();
         m_derivations.clear();
     }
@@ -473,6 +511,8 @@ private:
     std::vector<std::string> m_offered;
     //! Predicates a person may tell.
     std::vector<AskRule> m_asked;
+    //! Goals that make a fact visible.
+    std::vector<LookRule> m_looks;
     //! Work of the goals, by predicate name.
     std::map<std::string, Estimate, std::less<>> m_estimates;
     //! C++ rules, by predicate name.

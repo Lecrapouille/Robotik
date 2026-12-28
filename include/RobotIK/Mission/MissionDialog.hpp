@@ -256,9 +256,12 @@ private:
     //! @param p_type PDDL type of the objects: "Which cup: ...".
     //! @param p_objects Entity ids.
     //! @param p_speaker Who is asked; empty: the last person who spoke.
+    //! @param p_sure True when each object fits: a person who does not mind
+    //!   gets any of them. False: the robot could not see whether they fit.
     void askWhich(std::string const& p_type,
                   std::vector<std::string> p_objects,
-                  std::string const& p_speaker);
+                  std::string const& p_speaker,
+                  bool p_sure);
     //! Asks a person for a fact.
     //! @param p_rule What is asked.
     //! @param p_known Its arguments but the last one, as entity ids.

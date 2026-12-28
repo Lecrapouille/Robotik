@@ -82,6 +82,8 @@ struct AgendaGoal
     std::string speaker{};           //!< Who asked; empty for the others.
     //! Questions already asked to reach it: each one is asked once.
     std::vector<std::string> asked{};
+    //! Goals already tried to see its objects (@ref PlanningDomain::look).
+    std::vector<std::string> looked{};
     //! Given by the agenda.
     GoalId id = 0U;
 };
@@ -219,17 +221,13 @@ public:
     // -------------------------------------------------------------------------
     void park(std::string p_question);
 
-    // -------------------------------------------------------------------------
-    //! The goal in progress is about this object from now on
-    //! (@ref robotik::choose).
-    //! @param p_variable A variable of the goal, without @c ?.
-    //! @param p_object Entity id.
-    // -------------------------------------------------------------------------
-    void choose(std::string_view p_variable, std::string const& p_object);
+    //! The goal in progress names its objects from now on, all or a part of
+    //! them (@ref resolve).
+    void refine(Goal p_goal);
 
-    //! What the goal in progress says of now was read: only the end is left
-    //! (@ref robotik::endDescription).
-    void endDescription();
+    //! The robot tried this goal of @ref PlanningDomain::look: not again for
+    //! the goal in progress.
+    void addLooked(std::string p_goal);
 
     // -------------------------------------------------------------------------
     //! The robot learnt something: the goal parked, or in progress, starts
