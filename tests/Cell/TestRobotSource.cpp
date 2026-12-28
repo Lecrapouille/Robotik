@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+// The C++ that robotik-gen writes during the build, against the robot that the
+// simulation reads from the same world file.
+
+#include "main.hpp"
+#include "robots/MecanumBase.hpp"
+#include "robots/TestArm.hpp"
+#include "robots/TestCart.hpp"
+
+#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Simulation/Cell/RobotSource.hpp"
+#include "RobotIK/Simulation/Cell/StandaloneCell.hpp"
+#include "RobotIK/Simulation/Scenario/World.hpp"
+
+#include <array>
+#include <string>
+#include <vector>
+
+static constexpr char const* MECANUM =
+    "demos/LineFollower/worlds/grid_mecanum.world.yaml";
+static constexpr char const* GENERATED =
+    "tests/data/worlds/generated.world.yaml";
+
+// -----------------------------------------------------------------------------
+static robotik::CellDesc world(char const* p_file)
+{
+    return robotik::loadWorld(repoFile(p_file), testAssets()).take();
+}
+
+// ****************************************************************************
+//! The same robot, read from the YAML and set up by the generated C++.
+// ****************************************************************************
+class Twins
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    Twins(char const* p_file,
+          std::string const& p_id,
+          robotik::Result<void> (*p_configure)(robotik::RobotRuntime&))
+        : m_cell(robotik::require(
+              robotik::StandaloneCell::open(alone(p_file, p_id))))
+    {
+        robotik::RobotRuntime& robot =
+            m_team.addRobot(p_id, alone(p_file, p_id).entities.front().model);
+        robotik::require(p_configure(robot));
+        compiled = &robot.robot();
+        read = &m_cell.cell().requireRobot(p_id);
+    }
+
+    robotik::Robot* read = nullptr;
+    robotik::Robot* compiled = nullptr;
+
+private:
+
+    // -----------------------------------------------------------------------------
+    //! The world with this robot only: the default physics takes no arm beside
+    //! a mobile base.
+    static robotik::CellDesc alone(char const* p_file, std::string const& p_id)
+    {
+        robotik::CellDesc one = world(p_file);
+        std::erase_if(one.entities,
+                      [&p_id](robotik::EntityDesc const& p_entity)
+                      { return p_entity.id != p_id; });
+        return one;
+    }
+
+    robotik::StandaloneCell m_cell;
+    robotik::RobotTeam m_team;
+};
+
+// -----------------------------------------------------------------------------
+//! The joints and the actuators are the same, to the last bit.
+static void expectSame(Twins& p_twins)
+{
+    robotik::JointSet const& read = p_twins.read->getJoints();
+    robotik::JointSet const& compiled = p_twins.compiled->getJoints();
+    ASSERT_EQ(read.countJoints(), compiled.countJoints());
+    for (robotik::JointId id = 0; id < read.countJoints(); ++id)
+    {
+        SCOPED_TRACE(read.getName(id));
+        EXPECT_EQ(read.getName(id), compiled.getName(id));
+        EXPECT_EQ(read.getHome(id), compiled.getHome(id));
+        if (!read.isPrismatic(id))
+        {
+            auto const left = read.getLimits(robotik::Revolute{ id });
+            auto const right = compiled.getLimits(robotik::Revolute{ id });
+            EXPECT_EQ(left.acceleration.value(), right.acceleration.value());
+            EXPECT_EQ(left.jerk.value(), right.jerk.value());
+        }
+    }
+    auto const& devices = p_twins.read->getActuators();
+    auto const& others = p_twins.compiled->getActuators();
+    ASSERT_EQ(devices.countDevices(), others.countDevices());
+    for (std::size_t i = 0U; i < devices.countDevices(); ++i)
+    {
+        EXPECT_EQ(devices[i].getName(), others[i].getName());
+        EXPECT_EQ(typeid(devices[i]), typeid(others[i]));
+        if (auto const* const group =
+                dynamic_cast<robotik::JointGroup const*>(&devices[i]))
+        {
+            EXPECT_THAT(
+                dynamic_cast<robotik::JointGroup const&>(others[i]).getJoints(),
+                ElementsAreArray(group->getJoints()));
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+//! The same commands give the same wheel speeds, and the same odometry.
+static void expectSameWheels(Twins& p_twins)
+{
+    auto& read = p_twins.read->requireActuator<robotik::MobileBase>("drive");
+    auto& compiled =
+        p_twins.compiled->requireActuator<robotik::MobileBase>("drive");
+    std::size_t const count = read.getLayout().countWheels();
+    ASSERT_EQ(count, compiled.getLayout().countWheels());
+    for (double const forward : { -2.0, 0.0, 0.31 })
+    {
+        for (double const side : { -0.17, 0.0, 1.3 })
+        {
+            for (double const turn : { -3.0, 0.0, 0.123 })
+            {
+                robotik::PlanarVelocity const wanted{
+                    robotik::LinearVelocity(forward),
+                    robotik::LinearVelocity(side),
+                    robotik::AngularVelocity(turn)
+                };
+                std::vector<robotik::AngularVelocity> left(count);
+                std::vector<robotik::AngularVelocity> right(count);
+                read.getLayout().toWheelSpeeds(read.drive(wanted), left);
+                compiled.getLayout().toWheelSpeeds(compiled.drive(wanted),
+                                                   right);
+                for (std::size_t i = 0U; i < count; ++i)
+                {
+                    EXPECT_EQ(left[i].value(), right[i].value());
+                }
+            }
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+TEST(RobotSource, AMecanumBaseIsTheSameCompiledOrRead)
+{
+    Twins twins(MECANUM, "base", robots::base::configure);
+    expectSame(twins);
+    expectSameWheels(twins);
+}
+
+// -----------------------------------------------------------------------------
+TEST(RobotSource, AReversedWheelAndTheLimitsToo)
+{
+    Twins twins(GENERATED, "cart-2", robots::cart_2::configure);
+    expectSame(twins);
+    expectSameWheels(twins);
+    EXPECT_EQ(twins.compiled->requireActuator<robotik::MobileBase>("drive")
+                  .getLimits()
+                  .wheel.value(),
+              6.5);
+}
+
+// -----------------------------------------------------------------------------
+TEST(RobotSource, AnArmWithItsPostureItsLimitsAndItsDevices)
+{
+    Twins twins(GENERATED, "arm", robots::arm::configure);
+    expectSame(twins);
+    robotik::JointSet const& joints = twins.compiled->getJoints();
+    EXPECT_EQ(joints.getHome(joints.requireRevolute("joint3")).value(),
+              1.2345678901234567);
+    EXPECT_EQ(joints.getLimits(joints.requireRevolute("joint1")).jerk.value(),
+              50.0);
+}
+
+// -----------------------------------------------------------------------------
+TEST(RobotSource, SaysWhatIsMissing)
+{
+    robotik::CellDesc const both = world(GENERATED);
+    auto const source = robotik::writeRobotSource(both, "arm", "x").take();
+    EXPECT_EQ(source.left_out,
+              (std::vector<std::string>{ "sensor wrist_camera" }));
+    EXPECT_NE(source.text.find("Not in this file, add it yourself: "
+                               "sensor wrist_camera."),
+              std::string::npos);
+    // The same text each time: make does not build again for nothing.
+    EXPECT_EQ(source.text,
+              robotik::writeRobotSource(both, "arm", "x").take().text);
+
+    EXPECT_EQ(robotik::writeRobotSource(both, "", "x").error(),
+              "which robot: arm or cart-2?");
+    EXPECT_EQ(robotik::writeRobotSource(both, "leg", "x").error(),
+              "no robot 'leg': arm or cart-2?");
+    EXPECT_TRUE(robotik::writeRobotSource(world(MECANUM), "", "x"));
+    EXPECT_EQ(robotik::writeRobotSource({}, "", "x").error(),
+              "the world has no robot");
+}

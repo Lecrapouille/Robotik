@@ -1,0 +1,31 @@
+# The robots that tests/Cell/TestRobotSource.cpp sets up twice: from this file,
+# and from the C++ that robotik-gen writes from it during the build.
+world:
+  id: generated
+  entities:
+    - id: arm
+      use: robotik.robots.generic.arm6.arm_6axis_camera
+      home: { joint2: 0.1, joint3: 1.2345678901234567 }
+      joints:
+        joint1: { acceleration: 5.0, jerk: 50.0 }
+        joint2: { acceleration: 4.0 }
+      actuators:
+        elbow: { type: joint_group, joints: [joint3, joint4] }
+        cup: { type: vacuum, parent: link6, length: 0.055 }
+        voice: { type: speaker }
+    - id: cart-2
+      type: robot
+      model: robots/simple_diff_drive_robot.urdf
+      pose: { position: [2, 0, 0] }
+      actuators:
+        drive:
+          type: mobile_base
+          kinematics: differential
+          radius: 0.1
+          track: 0.37
+          axle: -0.05
+          joints: [left_wheel_joint, right_wheel_joint]
+          reversed: [right_wheel_joint]
+          max_speed: 0.7
+          max_turn: 1.9
+          max_wheel_speed: 6.5

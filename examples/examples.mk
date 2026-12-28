@@ -5,11 +5,20 @@
 #
 # Small programs that use the RobotIK libraries as an application would. They
 # are built with the project, so that they keep compiling, and not run by the
-# tests (they open a window). Paths are relative to this directory.
+# tests. Paths are relative to this directory.
 
 ifeq ($(TARGET_OS),Linux)
 TARGETS += robotik-example-view
 robotik-example-view.DESCRIPTION := Shows a scenario of a plugin in a window, with robotik::Viewer
 robotik-example-view.SOURCES := ViewScenario.cpp
 robotik-example-view.DEPENDS := robotik-viewer robotik-simulation
+
+# The program of a robot in service: librobotik-rt alone, no YAML. The tests
+# read the same header.
+TARGETS += robotik-example-compiled-robot
+robotik-example-compiled-robot.DESCRIPTION := A mobile base set up by generated C++, without YAML
+robotik-example-compiled-robot.SOURCES := CompiledRobot.cpp
+robotik-example-compiled-robot.DEPENDS := robotik-rt
+robotik-example-compiled-robot.GENERATED_HEADERS := robots/MecanumBase.hpp
+$(eval $(call ROBOTIK_GENERATE,robots/MecanumBase.hpp,demos/LineFollower/worlds/grid_mecanum.world.yaml,base))
 endif

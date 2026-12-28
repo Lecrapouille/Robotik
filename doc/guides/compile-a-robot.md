@@ -1,0 +1,100 @@
+# 🏭 Compile a robot into its program
+
+[⏫ Guides](README.md)
+
+In a simulation, you change the world file and you run again: the YAML is read at each start. A robot in service is different. Its wheels, its motors and its joints are those of one machine. A reader of files on that robot is code to maintain, and a file on its disk is a thing that somebody may change or lose.
+
+This guide keeps the YAML on your computer. The command `robotik-gen` reads the world file **during the build** and writes a C++ header. The program of the robot includes this header and links `librobotik-rt` alone: no YAML, no simulator. The simulation continues to read the same file, so the robot is described once.
+
+You need a built RobotIK ([Getting started](../tutorials/01-getting-started.md)) and a world file with your robot ([The world file](../reference/02-world-file.md)). The example is the Mecanum base of the LineFollower plugin.
+
+## 🔨 1. Generate the header
+
+```bash
+./build/linux-gcc-debug/bin/robotik-gen demos/LineFollower/worlds/grid_mecanum.world.yaml \
+    --robot base --output MecanumBase.hpp
+```
+
+```text
+grid_mecanum.world.yaml: sensor floor_camera is not generated, add it in the program
+```
+
+`--robot` is not needed when the world has one robot. If your robot uses an asset pack of a plugin, add its folder with `--assets`. The world file must be in a package, a folder with a `plugin.yaml`, as for a simulation.
+
+The header holds one function, `robots::base::configure`. It makes the same calls as the simulator:
+
+```cpp
+        ROBOTIK_TRY_LET(layout, robotik::WheelLayout::create(wheels));
+        p_robot.addActuator<robotik::MobileBase>(
+            "drive",
+            layout,
+            std::vector<std::string>{ "front_left_joint", "front_right_joint", "rear_left_joint", "rear_right_joint" },
+```
+
+## 🧱 2. Call it in the program of the robot
+
+`examples/CompiledRobot.cpp` is a complete program. This is its main part:
+
+```cpp
+    robotik::RobotTeam team;
+    robotik::RobotRuntime& robot = team.addRobot(robots::base::ID, argv[1]);
+    if (auto const done = robots::base::configure(robot); !done)
+    {
+        std::fprintf(stderr, "%s\n", done.error().c_str());
+        return 1;
+    }
+    robot.connect(std::make_unique<NoMotor>());
+    team.activate();
+```
+
+Replace `NoMotor` by your driver ([Run a mission without the simulator](run-a-mission-without-the-simulator.md)). The program asks for 0.3 m/s forward and 0.1 m/s to the left, and prints the speed of each wheel:
+
+```bash
+./build/linux-gcc-debug/bin/robotik-example-compiled-robot \
+    data/packs/robotik.robots.generic.holonomic/mecanum.urdf
+```
+
+```text
+2.00 rad/s
+4.00 rad/s
+4.00 rad/s
+2.00 rad/s
+```
+
+## ⚙ 3. Let make do it
+
+Two lines in the `.mk` file of your program generate the header before the compiler needs it, and again when the world file, an asset pack or `robotik-gen` changes:
+
+```makefile
+app.GENERATED_HEADERS := robots/Base.hpp
+$(eval $(call ROBOTIK_GENERATE,robots/Base.hpp,worlds/base.world.yaml,base))
+```
+
+A mistake in the YAML now stops the build. Here `max_speed` has a wrong spelling:
+
+```text
+robotik-gen: world 'generated', entity 'cart-2', actuator 'drive': unknown key 'max_sped' (did you mean 'max_speed'?)
+```
+
+## 📋 What is in the header
+
+| In the world file | In the header |
+|-------------------|---------------|
+| `home`, `joints` (acceleration, jerk) | Yes |
+| `actuators`: `joint_group`, `motor`, `vacuum`, `speaker`, `mobile_base` | Yes. A mobile base gives one line of numbers per wheel, `reversed` already applied |
+| `sensors`, a mounted tool | No: `robotik-gen` names them on the console and at the top of the header. A real camera has a driver, not a field of view |
+| `pose`, `casters`, `physics`, other entities | No: only a simulation uses them |
+| The URDF of the robot | No: the header has its name, and the program reads the file at the start |
+
+The numbers are the same as those of the simulation to the last bit. `tests/Cell/TestRobotSource.cpp` sets up three robots twice, from the YAML and from the generated C++, and compares the joints, the devices and the wheel speeds.
+
+## 🚧 Limits
+
+- The header says what the robot was when you compiled the program. It does not know that somebody changed a wheel. Keep out of it what you measure on each machine, for example the offset of an encoder.
+- `robotik-gen` runs on the computer that builds. To build for another processor, build `robotik-gen` for your computer first, generate the header, then compile the program with it: the rule of make does not do these two builds.
+- Behavior trees, GRAFCET files, PDDL domains and missions are still files, read at the start by `librobotik-core` or by the simulation.
+
+## 🔗 See also
+
+- [The libraries and their layers](../architecture/README.md): what `librobotik-rt` holds.
+- [The real-time core](../architecture/14-the-real-time-core.md): what a control period may do. `configure` runs before it, and allocates.

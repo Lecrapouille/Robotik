@@ -20,6 +20,7 @@ If words like *joint*, *frame* or *gripper* are new to you, read [Robotics in te
 | Connect another simulator | [Install Pollen's MicroDuck simulator](guides/install-microduck-simulator.md) | [Control the simulated duck](../demos/MicroDuck/README.md#-control-the-official-pollen-simulator) |
 | Connect a simulator from Python | [PyRobotIK](https://github.com/Lecrapouille/PyRobotik) | [RobotIK's external simulator protocol](reference/10-external-simulator.md) |
 | Train a robot | [Build a learning environment](guides/reinforcement-learning.md) | [Pick and place with reinforcement learning](case-studies/pick-and-place-rl.md) |
+| Put the robot of a world file in a program without YAML | [Compile a robot into its program](guides/compile-a-robot.md) | [The real-time core](architecture/14-the-real-time-core.md) |
 | Run a mission on a robot without the simulator | [Run a mission without the simulator](guides/run-a-mission-without-the-simulator.md) | [The real-time core](architecture/14-the-real-time-core.md) |
 | Change RobotIK itself | [The big picture](architecture/01-the-big-picture.md) | [Documentation tools and check scripts](tools/README.md) |
 
