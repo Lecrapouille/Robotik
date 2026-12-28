@@ -269,7 +269,9 @@ public:
     //! @param p_goal The goal, as for @ref submit.
     //! @param p_limit Time allowed on the clock of the team, from now; the
     //!   goal is cancelled after it, and the call waits until the skills it
-    //!   cancelled have stopped (@ref SkillSpec::stop_timeout at most).
+    //!   cancelled have stopped (@ref SkillSpec::stop_timeout at most). It does
+    //!   not wait while the mission is suspended (@ref suspend): these skills
+    //!   end after the operator.
     //! @param p_dt Step.
     //! @return Nothing once the goal is reached, else why it is not.
     // -------------------------------------------------------------------------

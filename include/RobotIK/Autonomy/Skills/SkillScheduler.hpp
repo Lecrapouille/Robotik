@@ -371,6 +371,11 @@ public:
     //!   to a safe state.
     [[nodiscard]] bool isStopping() const;
 
+    //! @return The runs that @ref isStopping is about, to wait for these and
+    //!   not for those that somebody cancels later. Each one lasts
+    //!   @ref SkillSpec::stop_timeout at most while the mission steps.
+    [[nodiscard]] std::vector<RunId> getStopping() const;
+
     //! Cancels every run of every skill at the next @ref update, at once:
     //! the running skills get @ref Skill::cancel but no @c Stopping phase
     //! (a new plan, an emergency).
@@ -574,6 +579,13 @@ private:
         //! Ended runs since the last reset, the last @ref KEPT_ENDS ones,
         //! oldest first.
         std::vector<RunEnd> ended{};
+
+        //! @return True from the cancel of the current run to its end.
+        [[nodiscard]] bool isStopping() const
+        {
+            return run.cancel != Cancel::None ||
+                   run.state == SkillState::Stopping;
+        }
     };
 
     //! Where a run is, for the questions of its ticket.

@@ -562,9 +562,17 @@ Result<void> Mission::run(Goal p_goal, Seconds p_limit, Seconds p_dt)
     if (isRunning())
     {
         cancel(goal);
-        while (m_scheduler->isStopping())
+        // What stops now, not what others cancel meanwhile. An operator who
+        // holds the robot holds the skills too: they end when he is done.
+        std::vector<RunId> runs = m_scheduler->getStopping();
+        while (!runs.empty() && !m_suspended)
         {
             step(p_dt);
+            std::vector<RunId> const left = m_scheduler->getStopping();
+            std::erase_if(
+                runs,
+                [&left](RunId const& p_run)
+                { return std::ranges::find(left, p_run) == left.end(); });
         }
         return failure(text + ": not reached in " +
                        formatNumber(p_limit.value()) + " s");
