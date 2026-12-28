@@ -31,4 +31,8 @@ RobotIK-tests.PKG_CONFIG := gtest gmock glfw3 glew gl openssl
 RobotIK-tests.CXXFLAGS := -Wno-old-style-cast -Wno-sign-conversion -Wno-duplicated-branches \
     -Wno-useless-cast -Wno-ctor-dtor-privacy -Wno-float-equal -Wno-switch-enum -Wno-null-dereference
 RobotIK-tests.LIBS := -ldl
+# tests/Cell/TestRobotSource.cpp: the generated C++ against the YAML.
+RobotIK-tests.GENERATED_HEADERS := robots/MecanumBase.hpp robots/TestArm.hpp robots/TestCart.hpp
+$(eval $(call ROBOTIK_GENERATE,robots/TestArm.hpp,tests/data/worlds/generated.world.yaml,arm))
+$(eval $(call ROBOTIK_GENERATE,robots/TestCart.hpp,tests/data/worlds/generated.world.yaml,cart-2))
 endif

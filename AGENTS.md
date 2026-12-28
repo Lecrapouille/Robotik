@@ -23,6 +23,7 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Change the simulator interface (panels, layouts, scenario editor) | `robotik-simulator` | doc/tutorials/01-getting-started.md |
 | Edit the documentation | `robotik-docs` | doc/README.md |
 | Write an app in C++ without YAML (Robot or Mission layer) | — | doc/tutorials/02-four-small-programs.md |
+| Set up a real robot without YAML (C++ generated in the build) | — | doc/guides/compile-a-robot.md |
 | Find a class or method | — | doc/reference/api/README.md |
 | Say what a robot is for, without steps (`mission:`, role, agenda) | `robotik-scenario` | doc/concepts/13-roles.md, doc/roadmap-missions.md |
 | A word you do not know | — | doc/reference/glossary.md |
@@ -162,6 +163,9 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
 src/sim/  robotik-sim (ImGui host over librobotik-viewer; --headless = robotik-run)  src/run/  robotik-run (CLI host)
 src/host/  robotik-host, shared by the hosts: command line and printing of the headless run (its loops: Package/Play.hpp),
              TCP socket of another simulator (--external)
+src/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`) from its world file, during the build;
+             the text is `writeRobotSource` (Simulation/Cell/RobotSource.hpp), make rule `ROBOTIK_GENERATE` (gen.mk). No second YAML reader:
+             it starts from `loadWorld`. What `RoboticCell::buildDevices` adds, it writes: change both (tests/Cell/TestRobotSource.cpp compares)
 src/llm/  robotik-llm-http (shared, desktop): language models over HTTP, `addHttpLanguageModels()` in the
              hosts' main; a plugin never picks the transport (`addLanguageModelProvider`, LanguageModel.hpp)
 src/prolog/  robotik-prolog (shared, desktop, only when `pkg-config swipl` answers: `ROBOTIK_PROLOG` in prolog.mk,
