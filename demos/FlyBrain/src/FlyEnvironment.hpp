@@ -139,9 +139,9 @@ private:
     void sense();
 
     // ------------------------------------------------------------------------
-    //! Pushes the thorax out of walls and boxes. Sets @p_collided.
+    //! Pushes the thorax out of walls and boxes. Returns true on contact.
     // ------------------------------------------------------------------------
-    void separate(bool& p_collided);
+    bool separate();
 
     // ------------------------------------------------------------------------
     //! Copies the snapshot observation into @p_observation.
