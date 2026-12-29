@@ -297,6 +297,13 @@ public:
     [[nodiscard]] std::optional<double> asNumber() const;
 
     // -------------------------------------------------------------------------
+    //! Read this node directly, for example a point in a route.
+    //! @return Three numbers in order, or no value for a missing node,
+    //!   a wrong number of elements or a non-numeric element.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::optional<Vector3> asVector3() const;
+
+    // -------------------------------------------------------------------------
     //! @param p_key Map key of a @c [x, y, z] list.
     //! @param p_default Value when the key is missing.
     //! @return The three numbers; fails on another shape.
