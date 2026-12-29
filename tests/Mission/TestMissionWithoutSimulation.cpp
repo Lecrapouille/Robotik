@@ -22,6 +22,7 @@
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
 
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -99,6 +100,35 @@ static robotik::RobotRuntime& addArm(robotik::RobotTeam& p_team)
         "arm", repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     arm.addActuator<robotik::JointGroup>("joints");
     return arm;
+}
+
+// -----------------------------------------------------------------------------
+TEST(MissionWithoutSimulation, AnInstantActionOnlyRunsWhenScheduled)
+{
+    std::vector<std::string> visits;
+    robotik::RobotTeam team;
+    robotik::Mission mission(team, {});
+    auto& skills = mission.skills();
+    skills.add({ .name = "Visit(?place)" },
+               robotik::instantAction([&visits](robotik::Args p_args)
+               {
+                   visits.push_back(p_args[0]);
+                   return p_args[0] != "closed";
+               }));
+
+    // Validation and binding must have no observable effect.
+    EXPECT_TRUE(skills.canObtain("Visit(hall)"));
+    auto const hall = skills.obtain("Visit(hall)");
+    auto const closed = skills.obtain("Visit(closed)");
+    ASSERT_NE(hall, robotik::NO_SKILL);
+    ASSERT_NE(closed, robotik::NO_SKILL);
+    EXPECT_TRUE(visits.empty());
+
+    EXPECT_EQ(mission.run(hall, 1.0_s), robotik::SkillState::Succeeded);
+    EXPECT_EQ(mission.run(closed, 1.0_s), robotik::SkillState::Failed);
+    EXPECT_EQ(mission.run(hall, 1.0_s), robotik::SkillState::Succeeded);
+    EXPECT_EQ(visits, (std::vector<std::string>{ "hall", "closed", "hall" }));
+    EXPECT_THROW((void)robotik::instantAction({}), std::invalid_argument);
 }
 
 // -----------------------------------------------------------------------------
