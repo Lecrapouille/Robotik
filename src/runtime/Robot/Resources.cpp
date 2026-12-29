@@ -102,6 +102,7 @@ ResourceId ResourceManager::insert(std::string p_name)
     m_names.push_back(std::move(p_name));
     m_failed.push_back(0U);
     m_owners.push_back(NO_OWNER);
+    m_overlaps.emplace_back();
     m_users.push_back(0U);
     return static_cast<ResourceId>(m_names.size() - 1U);
 }
@@ -174,15 +175,43 @@ void ResourceManager::restore(ResourceId p_id, FaultCause p_cause)
 }
 
 // -----------------------------------------------------------------------------
-void ResourceManager::fail(std::string_view p_name, FaultCause p_cause)
+void ResourceManager::overlap(ResourceId p_a, ResourceId p_b)
 {
-    fail(find(p_name), p_cause);
+    if (p_a == p_b || p_a >= m_overlaps.size() || p_b >= m_overlaps.size() ||
+        std::ranges::find(m_overlaps[p_a], p_b) != m_overlaps[p_a].end())
+    {
+        return;
+    }
+    m_overlaps[p_a].push_back(p_b);
+    m_overlaps[p_b].push_back(p_a);
 }
 
 // -----------------------------------------------------------------------------
-void ResourceManager::restore(std::string_view p_name, FaultCause p_cause)
+bool ResourceManager::isAvailable(ResourceId p_id) const
 {
-    restore(find(p_name), p_cause);
+    return p_id < m_failed.size() && !hasFailed(p_id) &&
+           std::ranges::none_of(
+               m_overlaps[p_id],
+               [this](ResourceId p_other) { return hasFailed(p_other); });
+}
+
+// -----------------------------------------------------------------------------
+bool ResourceManager::mayWrite(std::span<ResourceId const> p_ids) const noexcept
+{
+    if (p_ids.empty() || m_writer == SAFETY)
+    {
+        return true;
+    }
+    bool held = false;
+    for (ResourceId const id : p_ids)
+    {
+        if (m_owners[id] == m_writer)
+        {
+            return true;
+        }
+        held = held || m_owners[id] != NO_OWNER;
+    }
+    return m_writer == ANONYMOUS && !held;
 }
 
 // -----------------------------------------------------------------------------
@@ -195,27 +224,41 @@ void ResourceManager::restoreAll(FaultCause p_cause)
 }
 
 // -----------------------------------------------------------------------------
-Conflict ResourceManager::findConflict(
-    std::span<ResourceRequirement const> p_requirements) const
+Conflict ResourceManager::findHolder(ResourceId p_id, Access p_access) const
 {
-    for (ResourceRequirement const& requirement : p_requirements)
+    if (m_owners[p_id] != NO_OWNER ||
+        (p_access == Access::Exclusive && m_users[p_id] > 0U))
     {
-        ResourceId const id = requirement.id;
+        return { p_id, m_owners[p_id], false };
+    }
+    return {};
+}
+
+// -----------------------------------------------------------------------------
+Conflict ResourceManager::findConflict(
+    std::span<ResourceRequirement const> p_requirements,
+    Faults p_faults) const
+{
+    for (auto const& [id, access] : p_requirements)
+    {
         if (id >= m_names.size())
         {
             return { id, NO_OWNER, true, true };
         }
-        if (!isAvailable(id))
+        if (p_faults == Faults::Refuse && !isAvailable(id))
         {
             return { id, NO_OWNER, true };
         }
-        if (m_owners[id] != NO_OWNER)
+        if (Conflict const held = findHolder(id, access))
         {
-            return { id, m_owners[id], false };
+            return held;
         }
-        if (requirement.access == Access::Exclusive && m_users[id] > 0U)
+        for (ResourceId const other : m_overlaps[id])
         {
-            return { id, NO_OWNER, false };
+            if (Conflict const held = findHolder(other, access))
+            {
+                return held;
+            }
         }
     }
     return {};
@@ -224,13 +267,14 @@ Conflict ResourceManager::findConflict(
 // -----------------------------------------------------------------------------
 ResourceLease
 ResourceManager::acquire(std::span<ResourceRequirement const> p_requirements,
-                         OwnerId p_owner)
+                         OwnerId p_owner,
+                         Faults p_faults)
 {
     ResourceLease lease;
     std::vector<ResourceRequirement> const requirements =
         normalize(p_requirements);
     if (requirements.size() > ResourceLease::CAPACITY ||
-        findConflict(requirements))
+        findConflict(requirements, p_faults))
     {
         return lease;
     }
@@ -252,18 +296,35 @@ ResourceManager::acquire(std::span<ResourceRequirement const> p_requirements,
 }
 
 // -----------------------------------------------------------------------------
-std::string ResourceManager::describeRefusal(ResourceId p_id,
+//! An owner or a writer, in words.
+static std::string nameOf(OwnerId p_owner, char const* p_anonymous)
+{
+    return p_owner == ANONYMOUS ? std::string(p_anonymous)
+                                : "skill #" + std::to_string(p_owner);
+}
+
+// -----------------------------------------------------------------------------
+std::string ResourceManager::describeRefusal(std::span<ResourceId const> p_ids,
                                              std::string_view p_what) const
 {
-    OwnerId const owner = m_owners[p_id];
-    std::string const holder =
-        owner == ANONYMOUS ? std::string("a lease outside the scheduler")
-                           : "skill #" + std::to_string(owner);
-    std::string const writer = m_writer == ANONYMOUS
-                                   ? std::string("a command outside the skills")
-                                   : "skill #" + std::to_string(m_writer);
-    return std::string(p_what) + ": resource '" + m_names[p_id] +
-           "' is held by " + holder + ", so " + writer + " may not command it";
+    std::string const writer = nameOf(m_writer, "a command outside the skills");
+    auto const held = std::ranges::find_if(
+        p_ids, [this](ResourceId p_id) { return m_owners[p_id] != NO_OWNER; });
+    if (held != p_ids.end())
+    {
+        return std::string(p_what) + ": resource '" + m_names[*held] +
+               "' is held by " +
+               nameOf(m_owners[*held], "a lease outside the scheduler") +
+               ", so " + writer + " may not command it";
+    }
+    std::string names;
+    for (ResourceId const id : p_ids)
+    {
+        names += (names.empty() ? "'" : " or '") + m_names[id] + "'";
+    }
+    return std::string(p_what) + ": " + writer + " does not hold " + names +
+           " alone, so it may not command it: declare it in "
+           "SkillSpec::resources";
 }
 
 // -----------------------------------------------------------------------------

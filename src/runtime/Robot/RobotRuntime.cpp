@@ -233,7 +233,7 @@ void RobotRuntime::secure()
     WriterScope const safety(*m_robot.m_resources, SAFETY);
     for (std::size_t i = 0; i < m_robot.m_actuators.countDevices(); ++i)
     {
-        if (!m_robot.m_actuators.isAvailable(i))
+        if (m_robot.m_actuators.hasFailed(i))
         {
             m_robot.m_actuators[i].disable(m_robot);
         }

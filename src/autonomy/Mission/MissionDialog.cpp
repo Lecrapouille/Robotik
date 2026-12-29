@@ -367,7 +367,7 @@ bool MissionDialog::isTalking() const
 {
     return m_conversation != nullptr &&
            (m_conversation->isThinking() || m_conversation->hasUnread() ||
-            m_conversation->hasToSpeak() ||
+            m_conversation->hasToSpeak() || !m_unsaid.empty() ||
             m_conversation->isWaitingForAnswer());
 }
 
@@ -402,6 +402,7 @@ bool MissionDialog::isWaitingForAnswer() const
 void MissionDialog::reset()
 {
     m_launched.clear();
+    m_unsaid.clear();
     m_heard = 0U;
     m_speaker.clear();
     m_asked_tool.clear();
@@ -483,17 +484,34 @@ void MissionDialog::say(Mission& p_mission,
     {
         return;
     }
-    m_voice->say(Speaker::Sentence{ p_mission.team().time(),
-                                    std::move(p_id),
-                                    std::move(p_text),
-                                    m_speaker,
-                                    {},
-                                    std::move(p_asks) });
+    m_unsaid.push_back(Speaker::Sentence{ p_mission.team().time(),
+                                          std::move(p_id),
+                                          std::move(p_text),
+                                          m_speaker,
+                                          {},
+                                          std::move(p_asks) });
+    speak(p_mission);
+}
+
+// -----------------------------------------------------------------------------
+void MissionDialog::speak(Mission& p_mission)
+{
+    if (m_unsaid.empty() || !m_voice->isFree())
+    {
+        return;
+    }
+    for (Speaker::Sentence& sentence : m_unsaid)
+    {
+        sentence.time = p_mission.team().time();
+        m_voice->say(std::move(sentence));
+    }
+    m_unsaid.clear();
 }
 
 // -----------------------------------------------------------------------------
 void MissionDialog::step(Mission& p_mission)
 {
+    speak(p_mission);
     // --- New sentences of the microphone. ------------------------------------
     auto const heard = m_microphone->getHeard();
     if (heard.size() < m_heard)

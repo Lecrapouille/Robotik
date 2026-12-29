@@ -106,7 +106,8 @@ Do this in `ScenarioLogic::setup`. The simulation then makes every skill a behav
 | `priority` | Higher first. A higher-priority request may **preempt** a running skill |
 | `wait` | `true`: wait while a resource is busy or a precondition is false. `false`: fail at once |
 | `cancellable` | `false` for a skill that only its author may end, such as the balance of a walking robot: neither a higher priority nor `Mission::stop` ends it. The tree, the GRAFCET or the program that asked for it still can |
-| `urgent` | `true` for an emergency skill (`Stop`): the skills it preempts end at once, without their stopping phase |
+| `urgent` | `true` for a skill that stops a robot (`Stop`): the skills it preempts end at once, without their stopping phase, and a failed resource does not refuse it |
+| `emergency` | `true` for the emergency button (`EmergencyStop`): it also ends the skills that are not `cancellable`. A walking robot may fall |
 | `stop_timeout` | Longest stopping phase (1 s by default); after it the run ends anyway, and the trace says the stop was forced |
 | `preconditions` | Conditions checked before the start. The text is shown when the skill is blocked |
 | `robot` | Id of the robot the skill drives (`left`). The skill gets the `RobotContext` of that robot. Empty: the skill drives no robot (a belt) and reads the shared beliefs, or it drives the robot of a cell that has one |

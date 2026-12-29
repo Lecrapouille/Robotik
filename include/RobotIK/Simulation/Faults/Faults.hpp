@@ -29,6 +29,7 @@
 #pragma once
 
 #include "RobotIK/Common/Random.hpp"
+#include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Robot/Resources.hpp"
 
 #include "RobotIK/Common/Math.hpp"
@@ -103,6 +104,15 @@ public:
                   std::vector<RandomFault> p_random);
 
     // -------------------------------------------------------------------------
+    //! Checks the names of the plan, once the devices exist. A fault with a
+    //! wrong name breaks nothing, and the scenario that tests the recovery
+    //! passes for nothing.
+    //! @param p_resources The resources of the cell.
+    //! @return Nothing, or the first name that no device has.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<void> check(ResourceManager const& p_resources) const;
+
+    // -------------------------------------------------------------------------
     //! Rewinds the plan to time zero (episode start).
     //! @param p_seed Drives the random faults: same seed, same failures.
     // -------------------------------------------------------------------------
@@ -113,6 +123,7 @@ public:
     //! @param p_resources Resources to fail or restore.
     //! @param p_now Simulated time at the end of the step.
     //! @param p_dt Duration of the step.
+    //! @throws std::invalid_argument for a name that @ref check refuses.
     // -------------------------------------------------------------------------
     void update(ResourceManager& p_resources, Seconds p_now, Seconds p_dt);
 

@@ -49,15 +49,12 @@ public:
 
     explicit PlanarBase(std::string p_name);
     void drive(robotik::LinearVelocity p_x, robotik::LinearVelocity p_y);
-    [[nodiscard]] robotik::Result<void> bind(robotik::Robot& p_robot) override;
     void disable(robotik::Robot& p_robot) noexcept override;
     [[nodiscard]] robotik::LinearVelocity getX() const;
     [[nodiscard]] robotik::LinearVelocity getY() const;
 
 private:
 
-    robotik::ResourceManager const* m_resources = nullptr;
-    robotik::ResourceId m_resource = robotik::NO_RESOURCE;
     robotik::LinearVelocity m_x{ 0.0 };
     robotik::LinearVelocity m_y{ 0.0 };
 };

@@ -93,7 +93,8 @@ robotik::MissionSpec spec;
 spec.id = "bench";
 robotik::Mission mission(team, spec);
 robotik::SkillId const raise = mission.skills().add<robotik::MoveJointSkill>(
-    { .name = "Raise" }, "revolute_joint", 0.5_rad);
+    { .name = "Raise", .resources = { team.getResources().require("joints") } },
+    "revolute_joint", 0.5_rad);
 mission.start();
 mission.run(raise, 5.0_s);                       // SkillState::Succeeded
 ```

@@ -531,6 +531,62 @@ TEST_F(SchedulerTest, UrgentSkillDoesNotWaitForStopping)
 }
 
 // -----------------------------------------------------------------------------
+//! "Stop" said by a person keeps the balance of a walking robot. The button
+//! ends it too, whatever its priority.
+TEST_F(SchedulerTest, OnlyTheEmergencyEndsASkillThatMustGoOn)
+{
+    auto balance = describe("Balance", { arm() }, 5000);
+    balance.cancellable = false;
+    auto const hold = skills.add<SlowStopSkill>(std::move(balance), 100);
+    auto stop = describe("Stop", { arm() }, 1000);
+    stop.urgent = true;
+    auto const said = skills.add<SlowStopSkill>(std::move(stop), 1);
+    auto button = describe("EmergencyStop", { arm() }, 2000);
+    button.urgent = true;
+    button.emergency = true;
+    auto const pressed = skills.add<SlowStopSkill>(std::move(button), 1);
+
+    skills.request(hold);
+    update();
+    skills.request(said);
+    update(10);
+    EXPECT_EQ(skills.state(hold), SkillState::Running);
+    EXPECT_EQ(skills.reason(said), SkillReason::Busy);
+    skills.request(pressed);
+    update();
+    EXPECT_EQ(skills.state(pressed), SkillState::Running) << "at the next step";
+    EXPECT_NE(skills.state(hold), SkillState::Running);
+}
+
+// -----------------------------------------------------------------------------
+//! A broken gripper must not refuse the stop of the arm.
+TEST_F(SchedulerTest, AStopStartsAndGoesOnWithAFailedResource)
+{
+    auto const gripper = robot.getResources().require("gripper");
+    auto description = describe("Stop", { arm(), gripper }, 1000);
+    description.urgent = true;
+    auto const stop = skills.add<SlowStopSkill>(std::move(description), 1);
+    auto const move =
+        skills.add<SlowStopSkill>(describe("Move", { arm() }, 0), 1);
+    skills.request(move);
+    update();
+
+    robot.getResources().fail("gripper");
+    skills.request(stop);
+    update();
+    EXPECT_EQ(skills.state(stop), SkillState::Running);
+    EXPECT_NE(skills.state(move), SkillState::Running);
+    robot.getResources().fail("arm");
+    update();
+    EXPECT_EQ(skills.state(stop), SkillState::Running);
+    // It holds them again when they work.
+    robot.getResources().restoreAll();
+    skills.request(move);
+    update(2);
+    EXPECT_EQ(skills.state(move), SkillState::Waiting);
+}
+
+// -----------------------------------------------------------------------------
 TEST_F(SchedulerTest, TwoRequestsAreTwoRuns)
 {
     auto const id = skills.add<CountdownSkill>(describe("Move", { arm() }), 2);
@@ -882,6 +938,57 @@ TEST_F(GuardedJoints, SafeStateIsWrittenWhoeverHoldsTheJoints)
     // The group fails: the robot puts it in its safe state at the next step.
     robot.getResources().fail("body");
     EXPECT_NO_THROW(robot.step(robotik::Seconds(0.01)));
+}
+
+// -----------------------------------------------------------------------------
+//! The robot of Reception: "body" holds every joint, "head" some of them.
+TEST_F(GuardedJoints, AGroupInsideAnotherOneIsArbitrated)
+{
+    std::string const joint = robot.robot().getJoints().getName(0);
+    robot.addActuator<robotik::JointGroup>("head", std::vector{ joint });
+    auto const add = [this](char const* p_name, char const* p_group, int p_rank)
+    {
+        robotik::SkillSpec description;
+        description.name = p_name;
+        description.resources = { robot.getResources().require(p_group) };
+        description.priority = p_rank;
+        return skills.add<PushJointSkill>(std::move(description));
+    };
+    auto const look = add("LookAt", "head", 1);
+    auto const wave = add("Wave", "body", 0);
+    auto const home = add("Home", "body", 2);
+
+    // The holder of the head moves its joint, though "body" was added first.
+    skills.request(look);
+    skills.request(wave);
+    EXPECT_NO_THROW(skills.update(context));
+    EXPECT_EQ(skills.state(look), SkillState::Running);
+    EXPECT_EQ(skills.reason(wave), SkillReason::Busy);
+    // A higher priority on the body takes the head too.
+    skills.request(home);
+    EXPECT_NO_THROW(skills.update(context));
+    EXPECT_EQ(skills.state(home), SkillState::Running);
+    EXPECT_EQ(skills.state(look), SkillState::Waiting);
+}
+
+// -----------------------------------------------------------------------------
+TEST_F(GuardedJoints, AStopHoldsAgainTheMotorThatWorksAgain)
+{
+    robotik::SkillSpec description;
+    description.name = "Stop";
+    description.resources = { body() };
+    description.urgent = true;
+    skills.request(skills.add<robotik::StopSkill>(std::move(description)));
+    skills.update(context);
+    // A fault cuts the motor, as Motor::disable does.
+    auto& joints = robot.robot().getJoints();
+    {
+        robotik::WriterScope const safety(robot.getResources(),
+                                          robotik::SAFETY);
+        joints.release(0);
+    }
+    skills.update(context);
+    EXPECT_EQ(joints.getMode(0), robotik::JointMode::Position);
 }
 
 // -----------------------------------------------------------------------------

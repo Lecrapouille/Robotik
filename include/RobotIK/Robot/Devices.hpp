@@ -39,6 +39,7 @@
 namespace robotik
 {
 
+class Actuator;
 class Robot;
 class RobotRuntime;
 
@@ -203,6 +204,16 @@ public:
 
     // -------------------------------------------------------------------------
     //! @param p_index Index of the device, below @ref countDevices.
+    //! @return True when the resource of the device itself has failed
+    //!   (@ref ResourceManager::hasFailed): the device goes to its safe state.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool hasFailed(std::size_t p_index) const
+    {
+        return m_resources.hasFailed(m_ids[p_index]);
+    }
+
+    // -------------------------------------------------------------------------
+    //! @param p_index Index of the device, below @ref countDevices.
     //! @return The resource of the device, to reserve it or fail it without
     //!   a search by name.
     // -------------------------------------------------------------------------
@@ -265,12 +276,18 @@ private:
             raise<std::invalid_argument>("Duplicated device '" +
                                         device->getName() + "'");
         }
-        // The device is in the set before bind: an actuator guards its
-        // joints with its resource (getResource).
+        // The device is in the set, with its resource, before bind: an actuator
+        // guards its joints with it.
         T& added = *device;
         m_ids.push_back(m_resources.add(
             resourceName(robotIdOf(m_robot), device->getName())));
         m_devices.push_back(std::move(device));
+        if constexpr (std::is_same_v<Base, Actuator>)
+        {
+            Actuator& actuator = added;
+            actuator.m_resources = &m_resources;
+            actuator.m_resource = m_ids.back();
+        }
         if constexpr (requires { added.bind(m_robot); })
         {
             if (Result<void> const bound = added.bind(m_robot); !bound)

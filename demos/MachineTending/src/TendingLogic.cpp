@@ -134,13 +134,25 @@ void TendingLogic::setup(robotik::SimulatedMission& p_mission)
     robotik::SkillScheduler& skills = p_mission.skills();
     using tending::CarrySkill;
     using tending::GotoSkill;
-    skills.add<CarrySkill>({ .name = "Load", .resources = need({ "arm", "m1" }) },
-                           "stock", "m1", parts, handle);
     skills.add<CarrySkill>(
-        { .name = "Transfer", .resources = need({ "arm", "m1", "m2" }) },
-        "m1", "m2", parts, handle);
-    skills.add<CarrySkill>({ .name = "Unload", .resources = need({ "arm", "m2" }) },
-                           "m2", "output", parts, handle);
+        { .name = "Load", .resources = need({ "arm", "gripper", "m1" }) },
+        "stock",
+        "m1",
+        parts,
+        handle);
+    skills.add<CarrySkill>(
+        { .name = "Transfer",
+          .resources = need({ "arm", "gripper", "m1", "m2" }) },
+        "m1",
+        "m2",
+        parts,
+        handle);
+    skills.add<CarrySkill>(
+        { .name = "Unload", .resources = need({ "arm", "gripper", "m2" }) },
+        "m2",
+        "output",
+        parts,
+        handle);
     skills.add<GotoSkill>({ .name = "Goto(stock)", .resources = need({ "arm" }) },
                           "stock", move);
     skills.add<GotoSkill>({ .name = "Goto(m1)", .resources = need({ "arm" }) },

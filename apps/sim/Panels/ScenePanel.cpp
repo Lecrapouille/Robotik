@@ -177,8 +177,8 @@ bool runColor(App const& p_app, ImVec4& p_color)
 }
 
 // -----------------------------------------------------------------------------
-//! @return The skills that stop a robot at once, one per robot: "Stop", or
-//! "left.Stop" and "right.Stop".
+//! @return The skills of the emergency button, one per robot: "EmergencyStop",
+//! or "left.EmergencyStop" and "right.EmergencyStop".
 static std::vector<robotik::SkillId> stopSkills(App const& p_app)
 {
     std::vector<robotik::SkillId> stops;
@@ -187,7 +187,7 @@ static std::vector<robotik::SkillId> stopSkills(App const& p_app)
         auto const& skills = p_app.simulation->mission().skills();
         for (robotik::SkillId id = 0; id < skills.size(); ++id)
         {
-            if (skills.description(id).urgent)
+            if (skills.description(id).emergency)
             {
                 stops.push_back(id);
             }

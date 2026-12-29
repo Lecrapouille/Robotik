@@ -16,6 +16,12 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
+void Actuator::guard(JointSet& p_joints, JointId p_joint) const
+{
+    p_joints.guard(p_joint, *m_resources, m_resource);
+}
+
+// -----------------------------------------------------------------------------
 Motor::Motor(std::string p_name, std::string p_joint)
     : Actuator(std::move(p_name)), m_joint_name(std::move(p_joint))
 {
@@ -32,9 +38,7 @@ Result<void> Motor::bind(Robot& p_robot)
                        m_joint_name + "'");
     }
     m_joint = Revolute{ id };
-    m_joints->guard(m_joint.id,
-                    p_robot.getResources(),
-                    p_robot.getActuators().getResource(*this));
+    guard(*m_joints, m_joint.id);
     return {};
 }
 
@@ -119,10 +123,9 @@ Result<void> JointGroup::bind(Robot& p_robot)
     }
     // A command for one of these joints requires a reservation for the whole
     // group.
-    ResourceId const resource = p_robot.getActuators().getResource(*this);
     for (JointId const id : m_joints)
     {
-        m_set->guard(id, p_robot.getResources(), resource);
+        guard(*m_set, id);
     }
     return {};
 }
@@ -183,8 +186,6 @@ Result<void> VacuumGripper::bind(Robot& p_robot)
         return failure("Vacuum gripper '" + getName() + "': unknown link '" +
                        m_link + "'");
     }
-    m_resources = &p_robot.getResources();
-    m_resource = p_robot.getActuators().getResource(*this);
     return {};
 }
 
@@ -219,6 +220,7 @@ void Speaker::say(std::string p_id,
 // -----------------------------------------------------------------------------
 void Speaker::say(Sentence p_sentence)
 {
+    checkWriter();
     std::size_t words = 0;
     bool in_word = false;
     for (char const c : p_sentence.text)

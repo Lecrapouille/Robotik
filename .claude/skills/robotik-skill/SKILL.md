@@ -88,6 +88,7 @@ d.priority = 100;          // higher admitted first, may preempt (Stop = highest
 d.wait = true;             // wait when busy/precondition false (else fail at once)
 d.cancellable = true;      // false: neither preempted nor stopped by Mission::stop, only by its author
 d.urgent = false;          // true: victims end at once, no stopping phase (built-in Stop)
+                           // d.resources: the skill may command these only, a free one too is refused
 d.stop_timeout = Seconds(1.0); // longest stopping phase, then forced
 d.preconditions = { { "gripper empty", [](robotik::RobotContext const& c) { return ...; } } };
 p_sim.skills().add<WaveSkill>(std::move(d) /*, ctor args */);
