@@ -330,7 +330,7 @@ Status GraspSkill::tick(RobotContext& p_context, robotik::Seconds p_dt)
 
 A skill sees only the robot and what the robot **believes** (`RobotContext`), never the true position of the cube: this is why it can run on a real robot. The cup senses suction, not which object it holds, so the skill writes the label. The test reads the true world to check which cube landed in the box.
 
-When the run starts, the [plugin](demos/PickAndPlace/src/PickPlaceLogic.cpp) registers each skill with a name, the **resources** it needs (the arm, the gripper, the camera) and its conditions:
+When the run starts, the [plugin](demos/PickAndPlace/src/PickPlaceScenario.cpp) registers each skill with a name, the **resources** it needs (the arm, the gripper, the camera) and its conditions:
 
 ```cpp
 skills.add({ .name = "Grasp(?object)",                       // one skill for every object

@@ -3,7 +3,7 @@
 //
 // This file is part of RobotIK. See LICENSING.md for details.
 
-#include "PollenLogic.hpp"
+#include "PollenScenario.hpp"
 
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
@@ -86,10 +86,11 @@ class PollenWalk final: public robotik::Skill
 public:
 
     // -----------------------------------------------------------------------------
-    PollenWalk(robotik::PlanarVelocity const& p_command,
+    PollenWalk(PollenDrive& p_drive,
+               robotik::PlanarVelocity const& p_command,
                DuckHead const& p_head,
                robotik::Seconds p_duration)
-        : m_command(p_command), m_head(p_head), m_duration(p_duration)
+        : m_drive(p_drive), m_command(p_command), m_head(p_head), m_duration(p_duration)
     {
     }
 
@@ -100,31 +101,29 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    robotik::Status tick(robotik::RobotContext& p_context,
+    robotik::Status tick(robotik::RobotContext& /*p_context*/,
                          robotik::Seconds p_dt) override
     {
-        auto& drive =
-            p_context.robot.requireActuator<PollenDrive>("pollen_drive");
         m_elapsed = m_elapsed + p_dt;
         if (m_duration.value() > 0.0 && m_elapsed >= m_duration)
         {
-            drive.setCommand({});
+            m_drive.setCommand({});
             return robotik::Status::SUCCESS;
         }
-        drive.setCommand(m_command);
-        drive.setHead(m_head);
+        m_drive.setCommand(m_command);
+        m_drive.setHead(m_head);
         return robotik::Status::RUNNING;
     }
 
     // -----------------------------------------------------------------------------
-    void cancel(robotik::RobotContext& p_context) override
+    void cancel(robotik::RobotContext& /*p_context*/) override
     {
-        p_context.robot.requireActuator<PollenDrive>("pollen_drive")
-            .setCommand({});
+        m_drive.setCommand({});
     }
 
 private:
 
+    PollenDrive& m_drive;
     robotik::PlanarVelocity const& m_command;
     DuckHead const& m_head;
     robotik::Seconds m_duration;
@@ -132,7 +131,7 @@ private:
 };
 
 // -----------------------------------------------------------------------------
-void PollenLogic::setup(robotik::SimulatedMission& p_mission)
+void PollenScenario::setup(robotik::SimulatedMission& p_mission)
 {
     if (p_mission.cell().getDesc().physics.backend !=
         robotik::PhysicsSpec::Backend::External)
@@ -152,7 +151,7 @@ void PollenLogic::setup(robotik::SimulatedMission& p_mission)
             m_joints.emplace_back(PollenLink::JOINTS[i], i);
         }
     }
-    runtime.addActuator<PollenDrive>("pollen_drive");
+    auto& drive = runtime.addActuator<PollenDrive>("pollen_drive");
     auto const& parameters = p_mission.getParameters();
     m_socket = parameters.text("robot_socket",
                                ".cache/microduck-env/state/duck-a.sock");
@@ -183,18 +182,18 @@ void PollenLogic::setup(robotik::SimulatedMission& p_mission)
     skill.name = "Walk";
     skill.priority = 100;
     skill.resources = { runtime.getResources().require("pollen_drive") };
-    p_mission.skills().add<PollenWalk>(skill, m_command, m_head, duration);
+    p_mission.skills().add<PollenWalk>(skill, drive, m_command, m_head, duration);
     addActivities(p_mission.skills(),
                   skill,
-                  [this](robotik::PlanarVelocity const& p_command)
+                  [this, &drive](robotik::PlanarVelocity const& p_command)
                   {
                       return std::make_unique<PollenWalk>(
-                          p_command, m_head, robotik::Seconds{});
+                          drive, p_command, m_head, robotik::Seconds{});
                   });
 }
 
 // -----------------------------------------------------------------------------
-void PollenLogic::reset(robotik::SimulatedMission& p_mission, robotik::Seed)
+void PollenScenario::reset(robotik::SimulatedMission& p_mission, robotik::Seed)
 {
     auto& world = *p_mission.cell().external();
     world.clear();
@@ -236,7 +235,7 @@ void PollenLogic::reset(robotik::SimulatedMission& p_mission, robotik::Seed)
 }
 
 // -----------------------------------------------------------------------------
-void PollenLogic::receive(robotik::SimulatedMission& p_mission,
+void PollenScenario::receive(robotik::SimulatedMission& p_mission,
                           PollenLink::Sample const& p_sample)
 {
     auto& world = *p_mission.cell().external();
@@ -249,7 +248,7 @@ void PollenLogic::receive(robotik::SimulatedMission& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-void PollenLogic::advance(robotik::Simulation& p_simulation,
+void PollenScenario::advance(robotik::Simulation& p_simulation,
                           robotik::Seconds /*p_dt*/)
 {
     if (p_simulation.finished())
@@ -325,7 +324,7 @@ void PollenLogic::advance(robotik::Simulation& p_simulation,
 }
 
 // -----------------------------------------------------------------------------
-void PollenLogic::loseLink(robotik::Simulation& p_simulation,
+void PollenScenario::loseLink(robotik::Simulation& p_simulation,
                            std::string p_error)
 {
     m_error = std::move(p_error);
@@ -338,13 +337,13 @@ void PollenLogic::loseLink(robotik::Simulation& p_simulation,
 }
 
 // -----------------------------------------------------------------------------
-void PollenLogic::stop() noexcept
+void PollenScenario::stop() noexcept
 {
     m_link.close();
 }
 
 // -----------------------------------------------------------------------------
-void PollenLogic::observe(robotik::SimulatedMission const& p_mission,
+void PollenScenario::observe(robotik::SimulatedMission const& p_mission,
                           robotik::Seconds)
 {
     if (!m_link.isOpen())
@@ -360,7 +359,7 @@ void PollenLogic::observe(robotik::SimulatedMission const& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-void PollenLogic::measure(robotik::SimulatedMission const&,
+void PollenScenario::measure(robotik::SimulatedMission const&,
                           robotik::Metrics& p_metrics) const
 {
     p_metrics.set("duck.height_min", m_min_height.value());
@@ -369,7 +368,7 @@ void PollenLogic::measure(robotik::SimulatedMission const&,
 }
 
 // -----------------------------------------------------------------------------
-PollenLogic::~PollenLogic()
+PollenScenario::~PollenScenario()
 {
     // The Pollen simulator lives on; only reap its launcher if it ended.
     if (m_launch > 0)
@@ -379,7 +378,7 @@ PollenLogic::~PollenLogic()
 }
 
 // -----------------------------------------------------------------------------
-robotik::Result<void> PollenLogic::openViewer()
+robotik::Result<void> PollenScenario::openViewer()
 {
     if (m_launch > 0)
     {
@@ -433,7 +432,7 @@ robotik::Result<void> PollenLogic::openViewer()
 }
 
 // -----------------------------------------------------------------------------
-std::string PollenLogic::pollViewer()
+std::string PollenScenario::pollViewer()
 {
     if (m_launch > 0)
     {
@@ -461,7 +460,7 @@ std::string PollenLogic::pollViewer()
 }
 
 // -----------------------------------------------------------------------------
-robotik::Result<void> PollenLogic::quack(std::string_view p_tag)
+robotik::Result<void> PollenScenario::quack(std::string_view p_tag)
 {
     if (!m_link.isOpen())
     {

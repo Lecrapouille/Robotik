@@ -13,7 +13,6 @@
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <map>
 
@@ -126,10 +125,11 @@ void LookAtSkill::cancel(robotik::RobotContext& p_context)
 
 // -----------------------------------------------------------------------------
 // ============================================================================
-SaySkill::SaySkill(Attention const& p_attention,
+SaySkill::SaySkill(robotik::Speaker* p_voice,
+                   Attention const& p_attention,
                    std::string p_id,
                    std::string p_text)
-    : m_attention(p_attention), m_id(std::move(p_id)), m_text(std::move(p_text))
+    : m_voice(p_voice), m_attention(p_attention), m_id(std::move(p_id)), m_text(std::move(p_text))
 {
 }
 
@@ -143,18 +143,17 @@ void SaySkill::reset()
 robotik::Status SaySkill::tick(robotik::RobotContext& p_context,
                                robotik::Seconds /*p_dt*/)
 {
-    auto* voice = p_context.robot.getActuators().findFirst<robotik::Speaker>();
-    if (voice == nullptr)
+    if (m_voice == nullptr)
     {
         return fail("no_speaker", "the robot has no speaker");
     }
     if (!m_started)
     {
-        voice->say(m_id, m_text, m_attention.person, p_context.time);
+        m_voice->say(m_id, m_text, m_attention.person, p_context.time);
         m_started = true;
         return robotik::Status::RUNNING;
     }
-    return voice->isSpeaking(p_context.time) ? robotik::Status::RUNNING
+    return m_voice->isSpeaking(p_context.time) ? robotik::Status::RUNNING
                                              : robotik::Status::SUCCESS;
 }
 
@@ -162,20 +161,23 @@ robotik::Status SaySkill::tick(robotik::RobotContext& p_context,
 void SaySkill::cancel(robotik::RobotContext& p_context)
 {
     // The words stop at once.
-    if (auto* voice =
-            p_context.robot.getActuators().findFirst<robotik::Speaker>())
+    if (m_voice != nullptr)
     {
-        voice->disable(p_context.robot);
+        m_voice->disable(p_context.robot);
     }
 }
 
 // -----------------------------------------------------------------------------
 // ============================================================================
-CheckInSkill::CheckInSkill(Attention const& p_attention,
+CheckInSkill::CheckInSkill(robotik::Speaker* p_voice,
+                           robotik::Microphone const* p_ear,
+                           Attention const& p_attention,
                            VisitorRegister& p_visitors,
                            Visit* p_visit,
                            std::deque<Said>* p_said)
-    : m_attention(p_attention),
+    : m_voice(p_voice),
+      m_ear(p_ear),
+      m_attention(p_attention),
       m_visitors(p_visitors),
       m_visit(p_visit),
       m_said(p_said)
@@ -192,15 +194,103 @@ void CheckInSkill::reset()
 }
 
 // -----------------------------------------------------------------------------
+//! The latest reply wins. Borrow its text only until this tick ends.
+std::string const* CheckInSkill::lastReply(robotik::RobotContext const& p_context,
+                                          char const* p_slot) const
+{
+    if (m_ear == nullptr)
+    {
+        return nullptr;
+    }
+    auto const heard = m_ear->getHeard();
+    for (auto it = heard.rbegin(); it != heard.rend(); ++it)
+    {
+        if (it->speaker != m_person || it->to != p_context.robot.getId())
+        {
+            continue;
+        }
+        auto const reply = it->tells.find(p_slot);
+        if (reply != it->tells.end())
+        {
+            return &reply->second;
+        }
+    }
+    return nullptr;
+}
+
+// -----------------------------------------------------------------------------
+//! Ask once and hand over to reception staff if the visitor does not reply.
+void CheckInSkill::ask(robotik::RobotContext& p_context,
+                       char const* p_slot,
+                       char const* p_text)
+{
+    if (m_asked != p_slot)
+    {
+        m_asked = p_slot;
+        m_asked_at = p_context.time;
+        robotik::Speaker::Sentence question;
+        question.time = p_context.time;
+        question.id = std::string("ask_") + p_slot;
+        question.text = p_text;
+        question.to = m_person;
+        question.asks = { p_slot };
+        m_voice->say(std::move(question));
+        return;
+    }
+
+    // Repeated ticks must neither repeat the question nor restart the timer.
+    if (p_context.time - m_asked_at >= ANSWER_WAIT)
+    {
+        p_context.beliefs.remember("registered_" + m_person, 0.0);
+        m_voice->say("request_not_understood",
+                     "I could not understand your appointment details. Please "
+                     "ask the reception staff.",
+                     m_person,
+                     p_context.time);
+        m_done = true;
+    }
+}
+
+// -----------------------------------------------------------------------------
+//! Use the transcript directly without rebuilding a slot map every tick.
+robotik::Status CheckInSkill::checkAppointment(robotik::RobotContext& p_context)
+{
+    // Missing and explicitly empty answers differ. In particular a visitor
+    // can leave the time empty and let the agenda supply it.
+    auto const fill = [&](char const* p_slot, char const* p_question,
+                          std::string& p_value)
+    {
+        if (auto const* reply = lastReply(p_context, p_slot))
+        {
+            p_value = *reply;
+            return true;
+        }
+        ask(p_context, p_slot, p_question);
+        return false;
+    };
+
+    // Short-circuit at the first gap so we ask only one question at a time.
+    VisitorRegister::Request request;
+    if (!fill("name", "May I have your name, please?", request.visitor) ||
+        !fill("host", "Whom do you come to see?", request.host) ||
+        !fill("time", "At what time is your meeting?", request.time))
+    {
+        return robotik::Status::RUNNING;
+    }
+    answer(p_context, *m_voice, request);
+    m_done = true;
+    return robotik::Status::RUNNING;
+}
+
+// -----------------------------------------------------------------------------
 robotik::Status CheckInSkill::tick(robotik::RobotContext& p_context,
                                    robotik::Seconds /*p_dt*/)
 {
-    auto* voice = p_context.robot.getActuators().findFirst<robotik::Speaker>();
-    if (voice == nullptr)
+    if (m_voice == nullptr)
     {
         return fail("no_speaker", "the robot has no speaker");
     }
-    if (voice->isSpeaking(p_context.time))
+    if (m_voice->isSpeaking(p_context.time))
     {
         return robotik::Status::RUNNING;
     }
@@ -214,7 +304,7 @@ robotik::Status CheckInSkill::tick(robotik::RobotContext& p_context,
         Said const said = std::move(m_said->front());
         m_said->pop_front();
         m_person = said.person;
-        answer(p_context, *voice, said.request);
+        answer(p_context, *m_voice, said.request);
         // The tree runs CheckIn again for the next visitor who asked.
         p_context.beliefs.remember("tool_CheckIn", m_said->empty() ? 0.0 : 1.0);
         m_done = true;
@@ -224,67 +314,8 @@ robotik::Status CheckInSkill::tick(robotik::RobotContext& p_context,
     {
         m_person = m_attention.person;
     }
-    // What the person told the robot, in every sentence heard: a later
-    // sentence corrects an earlier one.
-    std::map<std::string, std::string, std::less<>> told;
-    if (auto const* ear =
-            p_context.robot.getSensors().findFirst<robotik::Microphone>())
-    {
-        for (auto const& heard : ear->getHeard())
-        {
-            if (heard.speaker == m_person &&
-                heard.to == p_context.robot.getId())
-            {
-                for (auto const& [slot, value] : heard.tells)
-                {
-                    told[slot] = value;
-                }
-            }
-        }
-    }
-    static constexpr std::array<char const*, 3> SLOTS = { "name",
-                                                          "host",
-                                                          "time" };
-    static constexpr std::array<char const*, 3> QUESTIONS = {
-        "May I have your name, please?",
-        "Whom do you come to see?",
-        "At what time is your meeting?"
-    };
-    for (std::size_t i = 0; i < SLOTS.size(); ++i)
-    {
-        if (told.contains(SLOTS[i]))
-        {
-            continue;
-        }
-        if (m_asked != SLOTS[i])
-        {
-            m_asked = SLOTS[i];
-            m_asked_at = p_context.time;
-            robotik::Speaker::Sentence question;
-            question.time = p_context.time;
-            question.id = std::string("ask_") + SLOTS[i];
-            question.text = QUESTIONS[i];
-            question.to = m_person;
-            question.asks = { SLOTS[i] };
-            voice->say(std::move(question));
-            return robotik::Status::RUNNING;
-        }
-        if (p_context.time - m_asked_at < ANSWER_WAIT)
-        {
-            return robotik::Status::RUNNING;
-        }
-        p_context.beliefs.remember("registered_" + m_person, 0.0);
-        voice->say("request_not_understood",
-                   "I could not understand your appointment details. Please "
-                   "ask the reception staff.",
-                   m_person,
-                   p_context.time);
-        m_done = true;
-        return robotik::Status::RUNNING;
-    }
-    answer(p_context, *voice, { told["name"], told["host"], told["time"] });
-    m_done = true;
-    return robotik::Status::RUNNING;
+
+    return checkAppointment(p_context);
 }
 
 // -----------------------------------------------------------------------------
@@ -359,10 +390,9 @@ void CheckInSkill::answer(robotik::RobotContext& p_context,
 // -----------------------------------------------------------------------------
 void CheckInSkill::cancel(robotik::RobotContext& p_context)
 {
-    if (auto* voice =
-            p_context.robot.getActuators().findFirst<robotik::Speaker>())
+    if (m_voice != nullptr)
     {
-        voice->disable(p_context.robot);
+        m_voice->disable(p_context.robot);
     }
 }
 

@@ -1,10 +1,19 @@
-# 🎯 `ScenarioLogic`
+# 🎯 `ScenarioHooks`
 
 [⏫ API reference](README.md)
 
-Header: `RobotIK/Simulation/Package/ScenarioLogic.hpp`. What your plugin adds to a generic simulation. All methods are optional.
+Include `RobotIK/Simulation/Package/ScenarioHooks.hpp` and derive from
+`robotik::ScenarioHooks`. All callbacks are optional. Existing plugins
+can keep the equivalent name `ScenarioLogic` and its original header.
 
-`ScenarioLogic` is a base class: derive your class from it and override only the methods you need. The order is in `Mission::step` (`src/autonomy/Mission/Mission.cpp`) and `Simulation::step` (`src/simulation/Package/Simulation.cpp`). [The order inside one step](../../architecture/03-one-step.md#-the-order-inside-one-step) shows the rest of the step.
+[Reception](../../../demos/Reception/src/Plugin.cpp) binds the drive once
+in `setup`. The [escort skill](../../../demos/Reception/src/Escort.cpp)
+follows estimates. Only the [kinematic backend](../../../demos/Reception/src/PlanarBase.cpp)
+integrates the simulated motion. The configured segments must be clear.
+This example tests waiting for a visitor, losing the track and returning to
+the desk. It cannot test collision avoidance, route planning or wheel slip.
+
+The order is in `Mission::step` (`src/autonomy/Mission/Mission.cpp`) and `Simulation::step` (`src/simulation/Package/Simulation.cpp`). [The order inside one step](../../architecture/03-one-step.md#-the-order-inside-one-step) shows the rest of the step.
 
 | Method | Called | Typical use |
 |--------|--------|-------------|
@@ -76,7 +85,7 @@ sequenceDiagram
 A logic that counts the steps and publishes the count:
 
 ```cpp
-class CountSteps final: public robotik::ScenarioLogic
+class CountSteps final: public robotik::ScenarioHooks
 {
 public:
 

@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file TendingLogic.hpp
+//! @file TendingScenario.hpp
 //! A robot cell with two machines and one arm: the cell of the course
 //! "Graphes d'evenements et algebre (max,+)". The arm takes a part from the
 //! stock, loads M1 (machining), moves the part to M2 (control), then puts it
@@ -32,7 +32,7 @@
 
 #include "TendingSkills.hpp"
 
-#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
 
 #include <array>
 #include <string>
@@ -41,7 +41,7 @@
 // ****************************************************************************
 //! Adds the skills and the machine resources, and counts the parts.
 // ****************************************************************************
-class TendingLogic final: public robotik::ScenarioLogic
+class TendingScenario final: public robotik::ScenarioHooks
 {
 public:
 
@@ -78,7 +78,7 @@ private:
 //! metric tending.makespan is the time when the last part leaves M2.
 //! Johnson's rule gives the order with the shortest makespan.
 // ****************************************************************************
-class JobsLogic final: public robotik::ScenarioLogic
+class JobsScenario final: public robotik::ScenarioHooks
 {
 public:
 

@@ -64,6 +64,79 @@ static float hueDistance(float p_a, float p_b)
 }
 
 // -----------------------------------------------------------------------------
+//! Clear before queuing so two neighbours never schedule the same pixel.
+void ColorDetector::visit(std::uint32_t p_next)
+{
+    if (m_mask[p_next] != 0)
+    {
+        m_mask[p_next] = 0;
+        m_stack.push_back(p_next);
+    }
+}
+
+// -----------------------------------------------------------------------------
+//! Flood the four-connected component and accumulate its image moments.
+std::uint32_t ColorDetector::consumeRegion(std::uint32_t p_seed,
+                                           std::uint32_t p_width,
+                                           std::uint32_t p_height,
+                                           std::uint32_t p_best_pixels,
+                                           robotik::Detection& p_region)
+{
+    int x0 = static_cast<int>(p_width);
+    int y0 = static_cast<int>(p_height);
+    int x1 = -1;
+    int y1 = -1;
+    double sum_x = 0.0;
+    double sum_y = 0.0;
+    std::uint32_t pixels = 0;
+    m_mask[p_seed] = 0;
+    m_stack.assign(1, p_seed);
+    while (!m_stack.empty())
+    {
+        std::uint32_t const at = m_stack.back();
+        m_stack.pop_back();
+        int const x = static_cast<int>(at % p_width);
+        int const y = static_cast<int>(at / p_width);
+        x0 = std::min(x0, x);
+        x1 = std::max(x1, x);
+        y0 = std::min(y0, y);
+        y1 = std::max(y1, y);
+        sum_x += x;
+        sum_y += y;
+        ++pixels;
+        if (x > 0)
+        {
+            visit(at - 1U);
+        }
+        if (x + 1 < static_cast<int>(p_width))
+        {
+            visit(at + 1U);
+        }
+        if (y > 0)
+        {
+            visit(at - p_width);
+        }
+        if (y + 1 < static_cast<int>(p_height))
+        {
+            visit(at + p_width);
+        }
+    }
+
+    // Preserve the first component on ties and skip work for smaller ones.
+    if (pixels <= p_best_pixels)
+    {
+        return p_best_pixels;
+    }
+    // Confidence is the fraction of the inclusive box covered by this colour.
+    p_region.box = { x0, y0, x1, y1 };
+    p_region.center = { static_cast<float>(sum_x / pixels),
+                        static_cast<float>(sum_y / pixels) };
+    int const area = (x1 - x0 + 1) * (y1 - y0 + 1);
+    p_region.confidence = static_cast<float>(pixels) / static_cast<float>(area);
+    return pixels;
+}
+
+// -----------------------------------------------------------------------------
 void ColorDetector::detect(robotik::CameraFrame const& p_frame,
                            robotik::Detections& p_detections)
 {
@@ -102,56 +175,7 @@ void ColorDetector::detect(robotik::CameraFrame const& p_frame,
             {
                 continue;
             }
-            int x0 = static_cast<int>(width);
-            int y0 = static_cast<int>(height);
-            int x1 = -1;
-            int y1 = -1;
-            double sum_x = 0.0;
-            double sum_y = 0.0;
-            std::uint32_t pixels = 0;
-            m_mask[seed] = 0;
-            m_stack.assign(1, seed);
-            while (!m_stack.empty())
-            {
-                std::uint32_t const at = m_stack.back();
-                m_stack.pop_back();
-                int const x = static_cast<int>(at % width);
-                int const y = static_cast<int>(at / width);
-                x0 = std::min(x0, x);
-                x1 = std::max(x1, x);
-                y0 = std::min(y0, y);
-                y1 = std::max(y1, y);
-                sum_x += x;
-                sum_y += y;
-                ++pixels;
-                auto visit = [&](std::uint32_t p_next)
-                {
-                    if (m_mask[p_next] != 0)
-                    {
-                        m_mask[p_next] = 0;
-                        m_stack.push_back(p_next);
-                    }
-                };
-                if (x > 0)
-                    visit(at - 1U);
-                if (x + 1 < static_cast<int>(width))
-                    visit(at + 1U);
-                if (y > 0)
-                    visit(at - width);
-                if (y + 1 < static_cast<int>(height))
-                    visit(at + width);
-            }
-            if (pixels <= best_pixels)
-            {
-                continue;
-            }
-            best_pixels = pixels;
-            best.box = { x0, y0, x1, y1 };
-            best.center = { static_cast<float>(sum_x / pixels),
-                            static_cast<float>(sum_y / pixels) };
-            int const area = (x1 - x0 + 1) * (y1 - y0 + 1);
-            best.confidence =
-                static_cast<float>(pixels) / static_cast<float>(area);
+            best_pixels = consumeRegion(seed, width, height, best_pixels, best);
         }
         if (best_pixels < COLOR_MIN_PIXELS)
         {

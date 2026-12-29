@@ -9,7 +9,7 @@
 
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
-#include "PainterLogic.hpp"
+#include "PainterScenario.hpp"
 #include "PainterScene.hpp"
 
 #include "RobotIK/Simulation/Package/Simulation.hpp"
@@ -35,7 +35,7 @@ static double gap(robotik::Pose const& p_a, robotik::Pose const& p_b)
 // -----------------------------------------------------------------------------
 TEST(Painter, StrokesAreDrawnInTheFrameOfTheEasel)
 {
-    PainterLogic logic;
+    PainterScenario logic;
     auto opened = robotik::require(
         robotik::StandaloneSimulation::open(painterScenario(), &logic));
     robotik::Simulation& simulation = opened.simulation();
@@ -76,7 +76,7 @@ TEST(Painter, StrokesAreDrawnInTheFrameOfTheEasel)
 // -----------------------------------------------------------------------------
 TEST(Painter, CanvasRestsOnTheEasel)
 {
-    PainterLogic logic;
+    PainterScenario logic;
     auto opened = robotik::require(
         robotik::StandaloneSimulation::open(painterScenario(), &logic));
     robotik::Simulation& simulation = opened.simulation();
@@ -97,7 +97,7 @@ TEST(Painter, CanvasRestsOnTheEasel)
 // -----------------------------------------------------------------------------
 TEST(Painter, PortraitDipsAndMarks)
 {
-    PainterLogic logic;
+    PainterScenario logic;
     auto opened = robotik::require(
         robotik::StandaloneSimulation::open(painterScenario(), &logic));
     robotik::Simulation& simulation = opened.simulation();

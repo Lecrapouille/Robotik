@@ -7,7 +7,7 @@
 
 #include "main.hpp"
 
-#include "PickPlaceLogic.hpp"
+#include "PickPlaceScenario.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Simulation/Learning/ScenarioEnvironment.hpp"
 
@@ -85,7 +85,7 @@ TEST(ScenarioEnvironment, RefusesWhatDoesNotFit)
 
     // The behavior tree runs skills that reserve the arm: the actions would
     // be refused, so the scenario is.
-    PickPlaceLogic logic;
+    PickPlaceScenario logic;
     auto held = robotik::ScenarioEnvironment::open(
         robotik::require(robotik::StandaloneSimulation::open(
             pickAndPlace("pick_and_place.scenario.yaml"), &logic)),

@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file TidyLogic.hpp
+//! @file TidyScenario.hpp
 //! Joins the role of the tidy room to its robot: the skills, what the robot
 //! reads of the room, what a person may tell it, and the child who plays.
 //!
@@ -21,7 +21,7 @@
 #pragma once
 
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
-#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
 
 namespace tidy_room
 {
@@ -30,7 +30,7 @@ namespace tidy_room
 //! The logic of every scenario of this plugin: the skills, and what the
 //! robot sees. What a tidy toy is stands in the domain, not here.
 // ****************************************************************************
-class TidyLogic final: public robotik::ScenarioLogic
+class TidyScenario final: public robotik::ScenarioHooks
 {
 public:
 

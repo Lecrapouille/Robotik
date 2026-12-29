@@ -77,7 +77,7 @@ The scenario keeps its world, its faults and its perception policy. Its controll
 
 `reset(seed)` rebuilds the full initial state: joints, base, sensors (random streams included), resources, faults, object layout.
 
-The three pick-and-place parts live in `demos/PickAndPlace/src/RlLogic.*` and are shared by the command-line pool and the simulator plugin.
+The three pick-and-place parts live in `demos/PickAndPlace/src/RlScenario.*` and are shared by the command-line pool and the simulator plugin.
 
 When the task is "move the joints, read the joints, score with conditions", there is no part to write: `robotik::ScenarioEnvironment` ([ScenarioEnvironment.hpp](../../include/RobotIK/Simulation/Learning/ScenarioEnvironment.hpp)) takes an opened scenario and a `Spec`. The action is the target of each joint of the robot. The observation is the positions and the speeds of the joints, then the value of each condition of `observations`. The reward is the sum of the `rewards` conditions times their `weights`, plus `success` or `failure` when the scenario ends. `rk_pool_open` of the C interface and the `VectorEnv` of PyRobotIK use it. Its controller stays: a scenario whose controller runs a skill that reserves a joint of the robot is refused, so give it a `.rl.yaml` file without controller. The test `ScenarioEnvironment.MovesTheJointsAndRewardsTheConditions` shows the calls.
 

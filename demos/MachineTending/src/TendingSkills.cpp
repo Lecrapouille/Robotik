@@ -5,6 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
+#include "../../common/ArmMotion.hpp"
 #include "TendingSkills.hpp"
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
@@ -19,6 +20,7 @@ namespace tending
 {
 
 using robotik::Status;
+using demo_motion::minimumJerk;
 
 //! Height of the cup above the floor when it moves between the stations
 //! (world frame, m): above the walls of the machines.
@@ -37,14 +39,6 @@ static constexpr double TAKEN = 0.22;
 static constexpr double LIFTED = 0.32;
 static constexpr double ACROSS = 0.66;
 static constexpr double PUT = 0.92;
-
-// -----------------------------------------------------------------------------
-//! Smooth move from 0 to 1: no speed at both ends (minimum jerk).
-static double smooth(double p_s)
-{
-    double const s = std::clamp(p_s, 0.0, 1.0);
-    return s * s * s * (10.0 - 15.0 * s + 6.0 * s * s);
-}
 
 // -----------------------------------------------------------------------------
 //! Point between @p p_a and @p p_b at @p p_s (0 to 1), turning around the
@@ -74,12 +68,8 @@ static robotik::Vector3 line(robotik::Vector3 const& p_a,
 }
 
 // -----------------------------------------------------------------------------
-//! How the cup points above @p p_point (base frame): down, as at the home
-//! of the arm, turned with the base toward the point. Taken from the home
-//! and not from the measured cup, so that small errors do not add up from
-//! one move to the next and the wrist does not wind.
-static robotik::Quaternion facing(robotik::Robot const& p_robot,
-                                  robotik::Vector3 const& p_point)
+//! Compute the reference orientation once per move to avoid wrist drift.
+static robotik::Quaternion homeOrientation(robotik::Robot const& p_robot)
 {
     // The six joints of this arm turn.
     robotik::JointSet const& joints = p_robot.getJoints();
@@ -88,41 +78,22 @@ static robotik::Quaternion facing(robotik::Robot const& p_robot,
     {
         home.angles[joints.getName(id)] = robotik::Radians(joints.getHome(id));
     }
-    robotik::Quaternion const down =
-        p_robot.requireFramePose(p_robot.getTool(), home).rotation;
-    double const turn = std::atan2(p_point.y, p_point.x) - joints.getHome(0);
-    return robotik::Quaternion::fromRpy(robotik::Radians(0.0),
-                                        robotik::Radians(0.0),
-                                        robotik::Radians(turn)) *
-           down;
+    return p_robot.requireFramePose(p_robot.getTool(), home).rotation;
 }
 
 // -----------------------------------------------------------------------------
-//! Puts the cup at @p p_position (base frame), pointing down: one inverse
-//! kinematics from the measured joints, then each joint driven
-//! to its solution. False when there is no solution.
-static bool servo(robotik::RobotContext& p_context, robotik::Vector3 const& p_position)
+//! Track the target in the base frame with the cup facing down.
+static bool servo(robotik::Robot& p_robot,
+                  robotik::Vector3 const& p_position,
+                  robotik::Quaternion const& p_down)
 {
-    robotik::Robot& robot = p_context.robot;
-    auto const solution = robot.inverseKinematics(
-        robot.getTool(), { p_position, facing(robot, p_position) });
-    if (!solution)
-    {
-        return false;
-    }
-    robotik::JointSet& joints = robot.getJoints();
-    for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
-    {
-        joints.moveTo(id, (*solution)[id]);
-    }
-    return true;
-}
-
-// -----------------------------------------------------------------------------
-//! The vacuum cup of the arm.
-static robotik::VacuumGripper* cupOf(robotik::RobotContext& p_context)
-{
-    return p_context.robot.getActuators().findFirst<robotik::VacuumGripper>();
+    // Only the base angle changes the direction of the vertical cup.
+    double const turn = std::atan2(p_position.y, p_position.x) -
+                        p_robot.getJoints().getHome(0);
+    auto const yaw = robotik::Quaternion::fromRpy(robotik::Radians(0.0),
+                                                  robotik::Radians(0.0),
+                                                  robotik::Radians(turn));
+    return demo_motion::servo(p_robot, { p_position, yaw * p_down });
 }
 
 // -----------------------------------------------------------------------------
@@ -168,6 +139,7 @@ Status GotoSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
         {
             return fail("unknown_object", m_station + " is not in the beliefs");
         }
+        m_down = homeOrientation(robot);
         m_from = robot.requireFramePose(robot.getTool()).position;
         m_to = robotik::toBase(p_context,
                                { station->position.x, station->position.y, HOVER_Z });
@@ -175,7 +147,7 @@ Status GotoSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
     }
     m_elapsed += p_dt;
     double const s = m_elapsed.value() / m_duration.value();
-    (void)servo(p_context, around(m_from, m_to, smooth(s)));
+    (void)servo(robot, around(m_from, m_to, minimumJerk(s)), m_down);
     // Finished when the time is over: the cell is measured on the length
     // of the run, not on how fast the motors follow.
     return s >= 1.0 - 1e-9 ? Status::SUCCESS : Status::RUNNING;
@@ -188,11 +160,13 @@ void GotoSkill::cancel(robotik::RobotContext& p_context)
 }
 
 // ----------------------------------------------------------------------------
-CarrySkill::CarrySkill(std::string p_from,
+CarrySkill::CarrySkill(robotik::VacuumGripper* p_cup,
+                       std::string p_from,
                        std::string p_to,
                        std::vector<std::string> p_parts,
                        robotik::Seconds p_duration)
-    : m_from(std::move(p_from)),
+    : m_cup(p_cup),
+      m_from(std::move(p_from)),
       m_to(std::move(p_to)),
       m_parts(std::move(p_parts)),
       m_duration(p_duration)
@@ -208,88 +182,107 @@ void CarrySkill::reset()
 }
 
 // -----------------------------------------------------------------------------
-Status CarrySkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
+//! Locate the part and its destination in the same snapshot.
+Status CarrySkill::beginTransfer(robotik::RobotContext& p_context)
 {
     robotik::Robot& robot = p_context.robot;
-    robotik::VacuumGripper* cup = cupOf(p_context);
-    if (cup == nullptr)
+    robotik::WorldObject const* from = p_context.beliefs.find(m_from);
+    robotik::WorldObject const* to = p_context.beliefs.find(m_to);
+    if (from == nullptr || to == nullptr)
     {
-        return fail("no_gripper", "no vacuum cup on the arm");
+        return fail("unknown_object",
+                    (from == nullptr ? m_from : m_to) + " is not in the beliefs");
     }
-    if (!m_started)
+    m_down = homeOrientation(robot);
+    m_start = robot.requireFramePose(robot.getTool()).position;
+    // The first part that lies in the station; none: the same moves,
+    // empty, down to the floor of the station.
+    double height = 0.04;
+    robotik::Vector3 take{ from->position.x,
+                           from->position.y,
+                           from->position.z + 0.5 * from->size.z };
+    m_part.clear();
+    for (std::string const& id : m_parts)
     {
-        robotik::WorldObject const* from = p_context.beliefs.find(m_from);
-        robotik::WorldObject const* to = p_context.beliefs.find(m_to);
-        if (from == nullptr || to == nullptr)
+        robotik::WorldObject const* part = p_context.beliefs.find(id);
+        if (part != nullptr && over(*from, part->position) &&
+            part->position.z < from->position.z + 0.5 * from->size.z + 0.01)
         {
-            return fail("unknown_object",
-                        (from == nullptr ? m_from : m_to) + " is not in the beliefs");
+            m_part = id;
+            height = part->size.z;
+            take = { part->position.x,
+                     part->position.y,
+                     part->position.z + 0.5 * part->size.z - PRESS };
+            break;
         }
-        m_start = robot.requireFramePose(robot.getTool()).position;
-        // The first part that lies in the station; none: the same moves,
-        // empty, down to the floor of the station.
-        double height = 0.04;
-        robotik::Vector3 take{ from->position.x,
-                               from->position.y,
-                               from->position.z + 0.5 * from->size.z };
-        m_part.clear();
-        for (std::string const& id : m_parts)
-        {
-            robotik::WorldObject const* part = p_context.beliefs.find(id);
-            if (part != nullptr && over(*from, part->position) &&
-                part->position.z < from->position.z + 0.5 * from->size.z + 0.01)
-            {
-                m_part = id;
-                height = part->size.z;
-                take = { part->position.x,
-                         part->position.y,
-                         part->position.z + 0.5 * part->size.z - PRESS };
-                break;
-            }
-        }
-        m_take = robotik::toBase(p_context, take);
-        m_put = robotik::toBase(p_context, putIn(*to, height));
-        m_started = true;
     }
-    m_elapsed += p_dt;
-    double const s = m_elapsed.value() / m_duration.value();
+    m_take = robotik::toBase(p_context, take);
+    m_put = robotik::toBase(p_context, putIn(*to, height));
+    m_started = true;
+    return Status::SUCCESS;
+}
+
+// -----------------------------------------------------------------------------
+//! Keep suction changes synchronous with the five trajectory segments.
+robotik::Vector3 CarrySkill::targetAt(double p_s)
+{
     auto const hover = [](robotik::Vector3 p_point)
     {
         p_point.z = HOVER_Z;
         return p_point;
     };
     robotik::Vector3 target;
-    if (s < TAKEN)
+    if (p_s < TAKEN)
     {
         // Down to the part, the suction on: it holds as soon as the cup
         // touches the part.
-        cup->setSuction(!m_part.empty());
-        target = around(m_start, m_take, smooth(s / TAKEN));
+        m_cup->setSuction(!m_part.empty());
+        target = around(m_start, m_take, minimumJerk(p_s / TAKEN));
     }
-    else if (s < LIFTED)
+    else if (p_s < LIFTED)
     {
-        target = line(m_take, hover(m_take), smooth((s - TAKEN) / (LIFTED - TAKEN)));
+        target = line(m_take, hover(m_take), minimumJerk((p_s - TAKEN) / (LIFTED - TAKEN)));
     }
-    else if (s < ACROSS)
+    else if (p_s < ACROSS)
     {
         target = around(hover(m_take), hover(m_put),
-                        smooth((s - LIFTED) / (ACROSS - LIFTED)));
+                        minimumJerk((p_s - LIFTED) / (ACROSS - LIFTED)));
     }
-    else if (s < PUT)
+    else if (p_s < PUT)
     {
-        target = line(hover(m_put), m_put, smooth((s - ACROSS) / (PUT - ACROSS)));
+        target = line(hover(m_put), m_put, minimumJerk((p_s - ACROSS) / (PUT - ACROSS)));
     }
     else
     {
         // The part is in place: the suction off, the cup goes up.
-        cup->setSuction(false);
-        target = line(m_put, hover(m_put), smooth((s - PUT) / (1.0 - PUT)));
+        m_cup->setSuction(false);
+        target = line(m_put, hover(m_put), minimumJerk((p_s - PUT) / (1.0 - PUT)));
     }
-    if (cup->isHolding() && !m_part.empty())
+    return target;
+}
+
+// -----------------------------------------------------------------------------
+Status CarrySkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
+{
+    if (m_cup == nullptr)
     {
-        cup->setLabel(m_part);
+        return fail("no_gripper", "no vacuum cup on the arm");
     }
-    (void)servo(p_context, target);
+    // Freeze both endpoints before the part starts moving.
+    if (!m_started && beginTransfer(p_context) != Status::SUCCESS)
+    {
+        return Status::FAILURE;
+    }
+    m_elapsed += p_dt;
+    double const s = m_elapsed.value() / m_duration.value();
+    auto const target = targetAt(s);
+
+    // Label only a part that actually attached to the cup.
+    if (m_cup->isHolding() && !m_part.empty())
+    {
+        m_cup->setLabel(m_part);
+    }
+    (void)servo(p_context.robot, target, m_down);
     return s >= 1.0 - 1e-9 ? Status::SUCCESS : Status::RUNNING;
 }
 

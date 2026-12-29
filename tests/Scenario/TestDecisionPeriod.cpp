@@ -15,7 +15,7 @@
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 #include "RobotIK/Simulation/Scenario/Scenario.hpp"
 
-#include "PickPlaceLogic.hpp"
+#include "PickPlaceScenario.hpp"
 
 #include <string>
 
@@ -47,7 +47,7 @@ struct Ending
 //! Plays a scenario to its end, at most one simulated minute.
 static Ending play(robotik::Scenario p_scenario)
 {
-    PickPlaceLogic logic;
+    PickPlaceScenario logic;
     auto opened =
         robotik::require(robotik::StandaloneSimulation::open(std::move(p_scenario), &logic));
     robotik::Simulation& simulation = opened.simulation();

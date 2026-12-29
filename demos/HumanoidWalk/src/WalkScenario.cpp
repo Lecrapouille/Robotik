@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "WalkLogic.hpp"
+#include "WalkScenario.hpp"
 
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Robot/Sensors/Image.hpp"
@@ -32,13 +32,13 @@
 #define GROUND_TILE_M 1U
 
 // -----------------------------------------------------------------------------
-robotik::Seconds WalkLogic::physicsStep()
+robotik::Seconds WalkScenario::physicsStep()
 {
     return robotik::Seconds(PHYSICS_STEP_S);
 }
 
 // ----------------------------------------------------------------------------
-void WalkLogic::setup(robotik::SimulatedMission& p_mission)
+void WalkScenario::setup(robotik::SimulatedMission& p_mission)
 {
     robotik::CellDesc const& cell = p_mission.cell().getDesc();
     m_base = robotik::onlyRobot(cell).id + "." + BASE_LINK;
@@ -124,7 +124,7 @@ void WalkLogic::setup(robotik::SimulatedMission& p_mission)
 }
 
 // ----------------------------------------------------------------------------
-void WalkLogic::paintGround(robotik::RoboticCell& p_cell)
+void WalkScenario::paintGround(robotik::RoboticCell& p_cell)
 {
     // Grey tiles of one metre: the circle of one metre is easy to read.
     constexpr std::uint32_t TILES = GROUND_SIZE_M / GROUND_TILE_M;
@@ -150,7 +150,7 @@ void WalkLogic::paintGround(robotik::RoboticCell& p_cell)
 }
 
 // ----------------------------------------------------------------------------
-void WalkLogic::reset(robotik::SimulatedMission& p_mission,
+void WalkScenario::reset(robotik::SimulatedMission& p_mission,
                       robotik::Seed /*p_seed*/)
 {
     m_drive->reset();
@@ -168,25 +168,27 @@ void WalkLogic::reset(robotik::SimulatedMission& p_mission,
 }
 
 // ----------------------------------------------------------------------------
-void WalkLogic::act(robotik::RobotContext& p_context, robotik::Seconds p_dt)
+void WalkScenario::act(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 {
     if (m_planned)
     {
+        // Keep balancing between planned skills, including while waiting.
         m_cafe.balance(p_context, p_dt);
     }
 }
 
 // ----------------------------------------------------------------------------
-void WalkLogic::simulate(robotik::RoboticCell& p_cell, robotik::Seconds /*p_dt*/)
+void WalkScenario::simulate(robotik::RoboticCell& p_cell, robotik::Seconds /*p_dt*/)
 {
     if (m_planned)
     {
+        // Only the simulation moves the tray and the cups in the world.
         m_cafe.simulate(p_cell);
     }
 }
 
 // ----------------------------------------------------------------------------
-void WalkLogic::observe(robotik::SimulatedMission const& p_mission,
+void WalkScenario::observe(robotik::SimulatedMission const& p_mission,
                         robotik::Seconds /*p_dt*/)
 {
     if (m_planned)
@@ -220,7 +222,7 @@ void WalkLogic::observe(robotik::SimulatedMission const& p_mission,
 }
 
 // ----------------------------------------------------------------------------
-double WalkLogic::radius() const
+double WalkScenario::radius() const
 {
     // Mean distance to the centre of the path: the radius once a full turn
     // is walked.
@@ -246,13 +248,13 @@ double WalkLogic::radius() const
 }
 
 // -----------------------------------------------------------------------------
-double WalkLogic::turns() const
+double WalkScenario::turns() const
 {
     return std::abs(m_yaw_turned) / (2.0 * std::numbers::pi);
 }
 
 // -----------------------------------------------------------------------------
-double WalkLogic::commandedRadius() const
+double WalkScenario::commandedRadius() const
 {
     return std::abs(m_command.yaw.value()) > 1e-6
                ? std::abs(m_command.forward.value() / m_command.yaw.value())
@@ -260,7 +262,7 @@ double WalkLogic::commandedRadius() const
 }
 
 // ----------------------------------------------------------------------------
-void WalkLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
+void WalkScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
                         robotik::Metrics& p_metrics) const
 {
     p_metrics.set("humanoid.height_min", m_height_min);

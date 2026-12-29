@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 398" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">What reaches each ONNX model</title>
+<desc id="desc">A camera frame occupies the top 312 rows of the input. Walking observations enter a history in reverse time order.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+</style>
+<rect width="900" height="398" rx="16" fill="#f5f8fc"/>
+<text x="26" y="36" class="heading">Vision  /  one camera frame</text>
+<text x="468" y="36" class="heading">Walking  /  one policy update</text>
+<path d="M 443 22 V 350" class="line"/>
+<rect x="27" y="71" width="208" height="208" rx="10" class="lib"/>
+<rect x="27" y="71" width="208" height="156" rx="10" class="box"/>
+<text x="131" y="115" text-anchor="middle">416 × 312</text>
+<rect x="88" y="130" width="53" height="65" rx="10" class="yours"/>
+<text x="114" y="168" class="small" text-anchor="middle">cup</text>
+<path d="M 142 163 H 251" class="line"/>
+<text x="264" y="158" class="small">Box coordinates</text>
+<text x="264" y="180" class="small">divide by 0.65</text>
+<text x="131" y="259" class="small" text-anchor="middle">104 rows of padding</text>
+<text x="27" y="322">640 × 480 scaled by 0.65</text>
+<text x="27" y="347" class="small">No offset at the top or left.</text>
+<text x="468" y="78" class="small">History for three samples</text>
+<rect x="468" y="94" width="125" height="62" rx="10" class="ok"/>
+<text x="530.5" y="120.0" text-anchor="middle">now</text>
+<text x="530.5" y="144.0" class="small" text-anchor="middle">102 values</text>
+<rect x="607" y="94" width="125" height="62" rx="10" class="box"/>
+<text x="669.5" y="120.0" text-anchor="middle">one ago</text>
+<text x="669.5" y="144.0" class="small" text-anchor="middle">102 values</text>
+<rect x="746" y="94" width="125" height="62" rx="10" class="box"/>
+<text x="808.5" y="120.0" text-anchor="middle">two ago</text>
+<text x="808.5" y="144.0" class="small" text-anchor="middle">102 values</text>
+<path d="M 669 157 V 196" class="arrow"/>
+<rect x="555" y="198" width="228" height="62" rx="10" class="file"/>
+<text x="669.0" y="224.0" text-anchor="middle">Walking policy</text>
+<text x="669.0" y="248.0" class="small" text-anchor="middle">31 joint actions</text>
+<path d="M 669 262 V 299" class="arrow"/>
+<text x="669" y="322" text-anchor="middle">Scale and add rest angles</text>
+<text x="669" y="347" class="small" text-anchor="middle">Send one target per joint.</text>
+<text x="880" y="386" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

@@ -16,8 +16,7 @@
 #pragma once
 
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
-#include "RobotIK/Hal/RobotBackend.hpp"
-#include "RobotIK/Robot/Actuators.hpp"
+#include "PlanarBase.hpp"
 #include "RobotIK/Robot/Resources.hpp"
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
 
@@ -36,63 +35,13 @@ struct Visit
 };
 
 // ****************************************************************************
-//! A simulated mobile platform commanded in the world X/Y plane.
-//! The scheduler reserves its resource. A fault clears its command.
-//! @code
-//! auto& base = runtime.addActuator<reception::PlanarBase>("navigation");
-//! base.drive(robotik::LinearVelocity(0.2), robotik::LinearVelocity(0.0));
-//! @endcode
-// ****************************************************************************
-class PlanarBase final: public robotik::Actuator
-{
-public:
-
-    explicit PlanarBase(std::string p_name);
-    void drive(robotik::LinearVelocity p_x, robotik::LinearVelocity p_y);
-    void disable(robotik::Robot& p_robot) noexcept override;
-    [[nodiscard]] robotik::LinearVelocity getX() const;
-    [[nodiscard]] robotik::LinearVelocity getY() const;
-
-private:
-
-    robotik::LinearVelocity m_x{ 0.0 };
-    robotik::LinearVelocity m_y{ 0.0 };
-};
-
-// ****************************************************************************
-//! Moves the base without dynamics and makes joint position commands exact.
-//! Only accompaniment scenarios install this backend. The platform keeps its
-//! orientation and height. Routes must avoid obstacles; contacts are not modeled.
-//! @code
-//! runtime.connect(std::make_unique<reception::PlanarBackend>(base));
-//! @endcode
-// ****************************************************************************
-class PlanarBackend final: public robotik::RobotBackend
-{
-public:
-
-    explicit PlanarBackend(PlanarBase& p_base);
-    void attach(robotik::RobotIo& p_robot) override;
-    void reset(robotik::RobotIo& p_robot) override;
-    void write(robotik::RobotIo& p_robot, robotik::Seconds p_dt) noexcept override;
-    void read(robotik::RobotIo& /*p_robot*/) noexcept override
-    {
-        // Measured in write: the model moves the robot there.
-    }
-
-private:
-
-    PlanarBase& m_base;
-};
-
-// ****************************************************************************
 //! Follows a route and waits when the visitor falls behind or is no longer seen.
 //! It captures the registered visitor once, so another visitor cannot replace it.
 //! Success requires both robot and visitor near the destination. A lost visitor
 //! ends the skill after a timeout, with the platform stopped. Return mode follows
 //! the configured route to the desk without a visitor.
 //! @code
-//! skills.add<reception::EscortSkill>(guide, visit, settings, false);
+//! skills.add<reception::EscortSkill>(guide, base, visit, settings, false);
 //! @endcode
 // ****************************************************************************
 class EscortSkill final: public robotik::Skill
@@ -112,7 +61,8 @@ public:
         robotik::Seconds lost_timeout{ 4.0 };
     };
 
-    EscortSkill(Visit const& p_visit,
+    EscortSkill(PlanarBase& p_base,
+                Visit const& p_visit,
                 Settings const& p_settings,
                 bool p_return);
     void reset() override;
@@ -124,6 +74,13 @@ public:
 
 private:
 
+    bool selectRoute();
+    robotik::Status checkVisitor(robotik::RobotContext const& p_context,
+                                  robotik::Seconds p_dt,
+                                  robotik::Vector3& p_visitor);
+    bool followRoute(robotik::Vector3 const& p_position, robotik::Seconds p_dt);
+
+    PlanarBase& m_base;
     Visit const& m_visit;
     Settings const& m_settings;
     bool m_return;

@@ -10,7 +10,7 @@
 
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
-#include "PickPlaceLogic.hpp"
+#include "PickPlaceScenario.hpp"
 
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Package/RunReport.hpp"
@@ -50,7 +50,7 @@ TEST(PerceptionFidelity, EachObjectSaysWhereItsBeliefComesFrom)
 {
     // The box is sensed: its camera needs a source, here one without
     // pictures (no GPU).
-    PickPlaceLogic logic;
+    PickPlaceScenario logic;
     DarkView dark;
     auto opened = robotik::require(robotik::StandaloneSimulation::open(
         pickAndPlace(
@@ -79,7 +79,7 @@ TEST(PerceptionFidelity, EachObjectSaysWhereItsBeliefComesFrom)
 // ----------------------------------------------------------------------------
 TEST(PerceptionFidelity, NoisyTruthCanMissAnObject)
 {
-    PickPlaceLogic logic;
+    PickPlaceScenario logic;
     auto opened = robotik::require(robotik::StandaloneSimulation::open(
         pickAndPlace(
             "demos/PickAndPlace/scenarios/pick_and_place.scenario.yaml",
@@ -99,7 +99,7 @@ TEST(PerceptionFidelity, ObservedEffectsNeedAFreshObservation)
 {
     // With the true poses, every effect is seen again: the plan succeeds.
     {
-        PickPlaceLogic logic;
+        PickPlaceScenario logic;
         compages::world::World world;
         robotik::Simulation simulation(
             world,
@@ -116,7 +116,7 @@ TEST(PerceptionFidelity, ObservedEffectsNeedAFreshObservation)
     // A camera without pictures, no true poses: nothing is observed, no step
     // may claim its effects, so the plan cannot succeed.
     {
-        PickPlaceLogic logic;
+        PickPlaceScenario logic;
         compages::world::World world;
         DarkView dark;
         robotik::Simulation simulation(

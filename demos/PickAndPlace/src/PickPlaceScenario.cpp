@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "PickPlaceLogic.hpp"
+#include "PickPlaceScenario.hpp"
 
 #include "ColorDetector.hpp"
 
@@ -55,7 +55,7 @@ static bool isGripperEmpty(robotik::RobotContext const& p_context)
 }
 
 // -----------------------------------------------------------------------------
-void PickPlaceLogic::setup(robotik::SimulatedMission& p_mission)
+void PickPlaceScenario::setup(robotik::SimulatedMission& p_mission)
 {
     using robotik::Args;
     using robotik::Length;
@@ -90,6 +90,8 @@ void PickPlaceLogic::setup(robotik::SimulatedMission& p_mission)
 
     robotik::SkillScheduler& skills = p_mission.skills();
     robotik::Robot const& robot = p_mission.cell().robot();
+    // Resolve resources once for all parameterized skills. Detection can
+    // share a camera while the arm and cup require exclusive access.
     robotik::ActuatorSet const& actuators = robot.getActuators();
     auto const arm =
         need(actuators, actuators.findFirst<robotik::JointGroup>());

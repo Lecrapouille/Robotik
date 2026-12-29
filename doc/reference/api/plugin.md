@@ -25,8 +25,8 @@ class MachineTendingPlugin final: public robotik::ScenarioPlugin
 public:
     static robotik::PluginInfo describe() { return { .id = "robotik.machine_tending" }; }
     MachineTendingPlugin()
-        : ScenarioPlugin(robotik::logic<TendingLogic>(),
-                         { { "johnson", robotik::logic<JobsLogic>() } }) {}
+        : ScenarioPlugin(robotik::logic<TendingScenario>(),
+                         { { "johnson", robotik::logic<JobsScenario>() } }) {}
 };
 ROBOTIK_EXPORT_PLUGIN(MachineTendingPlugin)
 ```

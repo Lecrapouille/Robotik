@@ -248,6 +248,22 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! Reserve the first device of a required kind when registering a skill.
+    //! Use getResource(device) for a specific device among several of one kind.
+    //! @throws std::invalid_argument if the robot lacks this kind of device.
+    // -------------------------------------------------------------------------
+    template <std::derived_from<Base> T>
+    [[nodiscard]] ResourceId requireFirstResource() const
+    {
+        if (auto const* device = findFirst<T>())
+        {
+            return getResource(*device);
+        }
+        raise<std::invalid_argument>("No device of the required type on robot '" +
+                                     robotIdOf(m_robot) + "'");
+    }
+
+    // -------------------------------------------------------------------------
     //! @return The number of devices: the indexes go from 0 to this number
     //!   minus one.
     // -------------------------------------------------------------------------

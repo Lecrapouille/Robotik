@@ -36,7 +36,7 @@ If an older build left `data/pack.yaml` or `data/hu_d04/`, remove them: a folder
 ## ⚙ How the walk works
 
 - The robot uses the **serial** URDF: the ankles and the waist are plain joints, as in the training. The MuJoCo file of LimX has the real closed linkages and needs their closed-source projection tool.
-- `WalkLogic` plugs a floating-base MuJoCo backend **without gravity compensation**, with the rotor armature, and gives each joint the PD gains of the policy with no slew (`JointGains::speed_ratio` = infinity).
+- `WalkScenario` plugs a floating-base MuJoCo backend **without gravity compensation**, with the rotor armature, and gives each joint the PD gains of the policy with no slew (`JointGains::speed_ratio` = infinity).
 - The plugin owns the clock: it steps the simulation every 1 ms. `WalkDrive` runs the policy every 10 steps (100 Hz) on the IMU and the joint encoders only. Ground truth only feeds the metrics.
 - All the skills that move the body share one `WalkDrive`: the history of the policy goes on from one skill to the next. Between two planned actions, the policy receives a zero speed and keeps the balance.
 - The physics is MuJoCo: masses and inertias of the URDF, torque limits, contacts. The URDF of LimX only collides by the feet; `prepare_assets.py` adds the collision primitives of their MuJoCo file, so a falling robot lands on its body.

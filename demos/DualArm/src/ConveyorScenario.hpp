@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file ConveyorLogic.hpp
+//! @file ConveyorScenario.hpp
 //! Two arms and a conveyor: the skills of each robot, the observers
 //! and bindings of the PDDL domain, and the belt.
 // ****************************************************************************
@@ -15,7 +15,7 @@
 
 #include "Conveyor.hpp"
 
-#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 
 namespace robotik
@@ -28,10 +28,10 @@ namespace dual_arm
 {
 
 // ****************************************************************************
-//! ScenarioLogic of the conveyor scenarios. Publishes @c dual_arm.overlap:
+//! Scenario hooks for the conveyor scenarios. Publishes @c dual_arm.overlap:
 //! simulated seconds during which both arms ran a skill.
 // ****************************************************************************
-class ConveyorLogic final: public robotik::ScenarioLogic
+class ConveyorScenario final: public robotik::ScenarioHooks
 {
 public:
 

@@ -4,7 +4,7 @@
 // This file is part of RobotIK. See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file PollenLogic.hpp
+//! @file PollenScenario.hpp
 //! Runs RobotIK skills against Pollen's controller and simulated body.
 //! @par Contract
 //! Requires physics.backend external. Skills command an actuator; only the
@@ -32,14 +32,14 @@
 //! the mission clock, so the skills tick at most once per body sample.
 //! @code
 //! // Registered in the plugin, with physics.backend: external in the scenario.
-//! { "pollen_drive", robotik::logic<PollenLogic>() }
+//! { "pollen_drive", robotik::logic<PollenScenario>() }
 //! @endcode
 // ****************************************************************************
-class PollenLogic final: public DuckDriver
+class PollenScenario final: public DuckDriver
 {
 public:
 
-    ~PollenLogic() override;
+    ~PollenScenario() override;
 
     void setup(robotik::SimulatedMission& p_mission) override;
     void reset(robotik::SimulatedMission& p_mission,

@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "ConveyorLogic.hpp"
+#include "ConveyorScenario.hpp"
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Planning/Observers.hpp"
@@ -35,7 +35,7 @@ static constexpr double PART_HEIGHT = 0.04;
 static constexpr int PRIORITY = 100;
 
 // -----------------------------------------------------------------------------
-void ConveyorLogic::setup(robotik::SimulatedMission& p_mission)
+void ConveyorScenario::setup(robotik::SimulatedMission& p_mission)
 {
     // The story may jam the belt: (jam: 3) stops it for 3 s, then frees it.
     p_mission.addStoryAction(
@@ -75,7 +75,7 @@ void ConveyorLogic::setup(robotik::SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void ConveyorLogic::addArmSkills(robotik::SkillScheduler& p_skills,
+void ConveyorScenario::addArmSkills(robotik::SkillScheduler& p_skills,
                                  robotik::Robot const& p_robot)
 {
     // "left.Hover(p1)": one family per robot, named after its id.
@@ -88,7 +88,7 @@ void ConveyorLogic::addArmSkills(robotik::SkillScheduler& p_skills,
                                 .priority = PRIORITY });
     robotik::ActuatorSet const& actuators = p_robot.getActuators();
     robotik::ResourceId const arm =
-        actuators.getResource(*actuators.findFirst<robotik::JointGroup>());
+        actuators.requireFirstResource<robotik::JointGroup>();
     // Over a bin to drop a part; back over a pick zone, where the next arrives.
     for (auto const& [name, height] :
          { std::pair{ "Over(?bin)", OVER_BIN },
@@ -107,7 +107,7 @@ void ConveyorLogic::addArmSkills(robotik::SkillScheduler& p_skills,
 }
 
 // -----------------------------------------------------------------------------
-void ConveyorLogic::addPlanning(robotik::PlanningDomain& p_domain)
+void ConveyorScenario::addPlanning(robotik::PlanningDomain& p_domain)
 {
     // --- State, on the shared beliefs and what each arm measures -----------
     p_domain.observe("free", robotik::observers::isHandEmpty);
@@ -139,7 +139,7 @@ void ConveyorLogic::addPlanning(robotik::PlanningDomain& p_domain)
 }
 
 // -----------------------------------------------------------------------------
-void ConveyorLogic::reset(robotik::SimulatedMission& /*p_mission*/,
+void ConveyorScenario::reset(robotik::SimulatedMission& /*p_mission*/,
                           robotik::Seed /*p_seed*/)
 {
     m_conveyor.reset();
@@ -147,14 +147,14 @@ void ConveyorLogic::reset(robotik::SimulatedMission& /*p_mission*/,
 }
 
 // -----------------------------------------------------------------------------
-void ConveyorLogic::simulate(robotik::RoboticCell& p_cell,
+void ConveyorScenario::simulate(robotik::RoboticCell& p_cell,
                              robotik::Seconds p_dt)
 {
     m_conveyor.simulate(p_cell, p_dt);
 }
 
 // -----------------------------------------------------------------------------
-void ConveyorLogic::observe(robotik::SimulatedMission const& p_mission,
+void ConveyorScenario::observe(robotik::SimulatedMission const& p_mission,
                             robotik::Seconds p_dt)
 {
     // Both arms busy: a skill of each robot is running.
@@ -177,7 +177,7 @@ void ConveyorLogic::observe(robotik::SimulatedMission const& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-void ConveyorLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
+void ConveyorScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
                             robotik::Metrics& p_metrics) const
 {
     p_metrics.set("dual_arm.overlap", m_overlap);

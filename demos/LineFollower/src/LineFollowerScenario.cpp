@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "LineFollowerLogic.hpp"
+#include "LineFollowerScenario.hpp"
 
 #include "Vision.hpp"
 
@@ -29,7 +29,7 @@
 #define SKILL_PRIORITY 100
 
 // -----------------------------------------------------------------------------
-LineFollowerLogic::LineFollowerLogic(double p_laps) : m_laps(p_laps)
+LineFollowerScenario::LineFollowerScenario(double p_laps) : m_laps(p_laps)
 {
     placeTags();
     m_floor = std::make_unique<FloorMap>(
@@ -37,7 +37,7 @@ LineFollowerLogic::LineFollowerLogic(double p_laps) : m_laps(p_laps)
 }
 
 // -----------------------------------------------------------------------------
-void LineFollowerLogic::placeTags()
+void LineFollowerScenario::placeTags()
 {
     int const count = 12;
     for (int id = 0; id < count; ++id)
@@ -54,7 +54,7 @@ void LineFollowerLogic::placeTags()
 }
 
 // -----------------------------------------------------------------------------
-void LineFollowerLogic::bindCamera(robotik::SimulatedMission& p_mission)
+void LineFollowerScenario::bindCamera(robotik::SimulatedMission& p_mission)
 {
     // The camera of the world file (worlds/line_track.world.yaml): the
     // runtime gives it writable, to set its mount and its picture source.
@@ -93,7 +93,7 @@ void LineFollowerLogic::bindCamera(robotik::SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void LineFollowerLogic::setup(robotik::SimulatedMission& p_mission)
+void LineFollowerScenario::setup(robotik::SimulatedMission& p_mission)
 {
     m_runtime = &p_mission.cell().runtime();
     robotik::Robot& robot = m_runtime->robot();
@@ -144,7 +144,7 @@ void LineFollowerLogic::setup(robotik::SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void LineFollowerLogic::reset(robotik::SimulatedMission& p_mission,
+void LineFollowerScenario::reset(robotik::SimulatedMission& p_mission,
                               robotik::Seed p_seed)
 {
     robotik::Random start(p_seed.derive("start"));
@@ -197,7 +197,7 @@ void LineFollowerLogic::reset(robotik::SimulatedMission& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-void LineFollowerLogic::act(robotik::RobotContext& /*p_context*/,
+void LineFollowerScenario::act(robotik::RobotContext& /*p_context*/,
                             robotik::Seconds p_dt)
 {
     // Odometry: what the robot measures of its own wheels.
@@ -210,7 +210,7 @@ void LineFollowerLogic::act(robotik::RobotContext& /*p_context*/,
 }
 
 // -----------------------------------------------------------------------------
-void LineFollowerLogic::observe(robotik::SimulatedMission const& p_mission,
+void LineFollowerScenario::observe(robotik::SimulatedMission const& p_mission,
                                 robotik::Seconds p_dt)
 {
     if (m_base == nullptr || m_navigation == nullptr)
@@ -259,7 +259,7 @@ void LineFollowerLogic::observe(robotik::SimulatedMission const& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-void LineFollowerLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
+void LineFollowerScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
                                 robotik::Metrics& p_metrics) const
 {
     p_metrics.set("laps", followProgress() / m_track.getPerimeter().value());
@@ -279,7 +279,7 @@ void LineFollowerLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
 }
 
 // -----------------------------------------------------------------------------
-std::optional<Pose2> LineFollowerLogic::truth() const
+std::optional<Pose2> LineFollowerScenario::truth() const
 {
     if (m_runtime == nullptr)
     {
@@ -289,13 +289,13 @@ std::optional<Pose2> LineFollowerLogic::truth() const
 }
 
 // -----------------------------------------------------------------------------
-double LineFollowerLogic::followProgress() const
+double LineFollowerScenario::followProgress() const
 {
     return m_follow_skill != nullptr ? m_follow_skill->progress() : 0.0;
 }
 
 // -----------------------------------------------------------------------------
-double LineFollowerLogic::fixErrorMean() const
+double LineFollowerScenario::fixErrorMean() const
 {
     return m_fix_count > 0U ? m_fix_error_sum / static_cast<double>(m_fix_count)
                             : 0.0;

@@ -130,7 +130,7 @@ A person or a tree writes the name with the objects. A program does the same wit
 
 ### 👥 Several robots
 
-In a world of several robots ([Several robots](../reference/02-world-file.md#-several-robots)), each skill drives the robot of its `robot` field: `p_context.robot` is that robot. Name the skills after the robot (`left.Hover(p3)`), so that a behavior tree or a planner binding (`"{0}.Hover({1})"`) picks the right one. From `demos/DualArm/src/ConveyorLogic.cpp`:
+In a world of several robots ([Several robots](../reference/02-world-file.md#-several-robots)), each skill drives the robot of its `robot` field: `p_context.robot` is that robot. Name the skills after the robot (`left.Hover(p3)`), so that a behavior tree or a planner binding (`"{0}.Hover({1})"`) picks the right one. From `demos/DualArm/src/ConveyorScenario.cpp`:
 
 ```cpp
 // left.Hover(?object), left.Reach(?object), left.Grasp(?object), left.Release

@@ -1,5 +1,5 @@
 ; A robot that puts toys in boxes. To go near an object is part of the skills
-; of pick and store (TidyLogic.cpp): the plan of one toy has two steps,
+; of pick and store (TidyScenario.cpp): the plan of one toy has two steps,
 ; whatever the number of toys in the room.
 (define (domain tidy_room)
   (:requirements :strips :typing :negative-preconditions :derived-predicates

@@ -72,7 +72,7 @@ The cube is a `prop` with a colour (`color: [0.9, 0.1, 0.1]`), and its position 
 
 ## 🔎 3. The detector fills the beliefs
 
-The scenario logic of the demo (`PickPlaceLogic::setup`) adds one detector to the perception of the mission. It gives the detector the colour of each prop:
+The scenario logic of the demo (`PickPlaceScenario::setup`) adds one detector to the perception of the mission. It gives the detector the colour of each prop:
 
 ```cpp
 for (robotik::EntityDesc const* prop : props)

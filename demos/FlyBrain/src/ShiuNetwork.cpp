@@ -225,7 +225,8 @@ void ShiuNetwork::wake(std::uint32_t p_neuron)
 }
 
 // -----------------------------------------------------------------------------
-void ShiuNetwork::substep()
+//! Consume the current ring slot before adding new input.
+void ShiuNetwork::deliverSpikes()
 {
     // Conductance that was scheduled DELAY_STEPS ago arrives on this slot.
     // Only the neurons listed when the spike was sent are visited.
@@ -249,7 +250,12 @@ void ShiuNetwork::substep()
         m_touch[slot].clear();
         m_dirty[slot] = 0;
     }
+}
 
+// -----------------------------------------------------------------------------
+//! Draw in drive order so a fixed seed gives the same spike train.
+void ShiuNetwork::stimulateDrives()
+{
     // A Poisson event adds w_syn * f_poi straight to the potential.
     double const kick = W_SYN_MV * F_POISSON;
     for (std::uint32_t drive : m_drives)
@@ -266,7 +272,12 @@ void ShiuNetwork::substep()
             wake(drive);
         }
     }
+}
 
+// -----------------------------------------------------------------------------
+//! Compact the awake set in place as neurons return to rest.
+void ShiuNetwork::integrateAwake()
+{
     // Calculate the decay and gain factors.
     double const decay_v = std::exp(-SUBSTEP_MS / T_MEMBRANE_MS);
     double const decay_g = std::exp(-SUBSTEP_MS / TAU_SYNAPSE_MS);
@@ -349,7 +360,12 @@ void ShiuNetwork::substep()
         }
     }
     m_awake.resize(kept);
+}
 
+// -----------------------------------------------------------------------------
+//! Accumulate all incoming weights but enqueue each destination once.
+void ShiuNetwork::scheduleSpikes()
+{
     // Each spike adds count * w_syn onto the postsynaptic conductance,
     // delivered DELAY_STEPS substeps from now.
     std::uint32_t const future =
@@ -381,6 +397,16 @@ void ShiuNetwork::substep()
         }
         m_dirty[future] = 1;
     }
+}
+
+// -----------------------------------------------------------------------------
+void ShiuNetwork::substep()
+{
+    // Deliver and integrate at the same instant. Only new spikes go forward.
+    deliverSpikes();
+    stimulateDrives();
+    integrateAwake();
+    scheduleSpikes();
     ++m_step;
 }
 

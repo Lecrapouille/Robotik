@@ -38,6 +38,13 @@ public:
 
 private:
 
+    std::uint32_t consumeRegion(std::uint32_t p_seed,
+                                std::uint32_t p_width,
+                                std::uint32_t p_height,
+                                std::uint32_t p_best_pixels,
+                                robotik::Detection& p_region);
+    void visit(std::uint32_t p_next);
+
     std::vector<Target> m_targets;
     std::vector<std::uint8_t> m_mask;
     std::vector<std::uint32_t> m_stack;

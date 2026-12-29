@@ -10,7 +10,7 @@
 #include "PickPlaceControl.hpp"
 
 #include "RobotIK/Common/Random.hpp"
-#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
 
 #include <array>
 #include <cstdint>
@@ -26,7 +26,7 @@ inline constexpr std::size_t RL_ACTIONS = PICK_PLACE_ACTIONS;
 //! the control period itself, and a policy step from inside a simulation
 //! step would recurse.
 // ****************************************************************************
-class RlLogic final: public robotik::ScenarioLogic
+class RlScenario final: public robotik::ScenarioHooks
 {
 public:
 

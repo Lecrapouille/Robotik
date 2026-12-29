@@ -24,7 +24,7 @@
 
 #include "RobotIK/Mission/MissionDialog.hpp"
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
-#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
 #include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 // ****************************************************************************
@@ -34,7 +34,7 @@
 //! attend to, remember what it did); the tree of the scenario says when.
 //! The logic also publishes what a test of the robot judges.
 // ****************************************************************************
-class ReceptionLogic final: public robotik::ScenarioLogic
+class ReceptionScenario final: public robotik::ScenarioHooks
 {
 public:
 
@@ -45,6 +45,10 @@ public:
     {
         robotik::ResourceManager const& resources = p_mission.cell().getResources();
         robotik::SkillScheduler& skills = p_mission.skills();
+        // Bind devices once. Text-only check-in can run without a microphone.
+        auto& robot = p_mission.cell().robot();
+        auto* voice = robot.getActuators().findFirst<robotik::Speaker>();
+        auto const* ear = robot.getSensors().findFirst<robotik::Microphone>();
         robotik::SkillSpec look;
         look.name = "LookAt";
         look.resources = { resources.require("head") };
@@ -59,7 +63,7 @@ public:
             say.resources = { resources.require("voice") };
             say.priority = 10;
             skills.add<reception::SaySkill>(
-                say, m_attention, id, text.scalar());
+                say, voice, m_attention, id, text.scalar());
         }
         robotik::require(
             m_visitors.configure(p_mission.getParameters().at("reception")));
@@ -71,6 +75,8 @@ public:
         bool const mobile = !escort.isNull();
         bool const dialog = p_mission.findDialog() != nullptr;
         skills.add<reception::CheckInSkill>(check_in,
+                                            voice,
+                                            ear,
                                             m_attention,
                                             m_visitors,
                                             mobile ? &m_visit : nullptr,
@@ -92,12 +98,12 @@ public:
             guide.name = "Guide";
             guide.resources = { resources.require("navigation") };
             auto guide_skill = std::make_unique<reception::EscortSkill>(
-                m_visit, m_escort_settings, false);
+                base, m_visit, m_escort_settings, false);
             m_guide = guide_skill.get();
             skills.add(guide, std::move(guide_skill));
             guide.name = "ReturnToDesk";
             skills.add<reception::EscortSkill>(
-                guide, m_visit, m_escort_settings, true);
+                guide, base, m_visit, m_escort_settings, true);
         }
         // No camera picture with the perception truth: nothing reads the
         // detectors, so their networks are not loaded.
@@ -280,6 +286,6 @@ private:
 
 //! The plugin: its scenarios differ by their files only.
 using ReceptionPlugin =
-    robotik::LogicPlugin<ReceptionLogic, "robotik.reception">;
+    robotik::LogicPlugin<ReceptionScenario, "robotik.reception">;
 
 ROBOTIK_EXPORT_PLUGIN(ReceptionPlugin)

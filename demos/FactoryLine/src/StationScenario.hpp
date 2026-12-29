@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file StationLogic.hpp
+//! @file StationScenario.hpp
 //! One station of a factory line: an arm takes a part, works on it, puts it
 //! out. It follows the protocol of robotik::Factory: it reads in its
 //! beliefs how many parts wait for it and how much room is left after it,
@@ -15,7 +15,7 @@
 
 #pragma once
 
-#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 
 // ****************************************************************************
@@ -29,7 +29,7 @@
 //! facts are never written: the station works without end, to be watched
 //! alone in the simulator.
 // ****************************************************************************
-class StationLogic final: public robotik::ScenarioLogic
+class StationScenario final: public robotik::ScenarioHooks
 {
 public:
 
@@ -40,6 +40,8 @@ public:
                  robotik::Metrics& p_metrics) const override;
 
 private:
+
+    void advancePart(robotik::RobotContext& p_context);
 
     //! What the station does now.
     enum class Phase

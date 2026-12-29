@@ -24,7 +24,7 @@
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
-#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
 
 #include <string>
 #include <string_view>
@@ -46,9 +46,9 @@
 //! Limits: straight paths, no obstacle, one drop point per surface.
 //!
 //! @code
-//! m_cafe.setup(p_mission, describe, *m_drive);   // WalkLogic::setup
-//! m_cafe.balance(p_context, p_dt);               // WalkLogic::act
-//! m_cafe.simulate(p_cell);                       // WalkLogic::simulate
+//! m_cafe.setup(p_mission, describe, *m_drive);   // WalkScenario::setup
+//! m_cafe.balance(p_context, p_dt);               // WalkScenario::act
+//! m_cafe.simulate(p_cell);                       // WalkScenario::simulate
 //! @endcode
 // ****************************************************************************
 class Cafe
@@ -94,6 +94,12 @@ public:
     bool ready = false;
 
 private:
+
+    void readLayout(robotik::SimulatedMission& p_mission);
+    void addSkills(robotik::SimulatedMission& p_mission, robotik::SkillSpec p_spec);
+    void dressCups(robotik::SimulatedMission& p_mission);
+    void addPlanning(robotik::SimulatedMission& p_mission);
+    void addSearch(robotik::SimulatedMission& p_mission);
 
     class WalkTo;
     class Transfer;

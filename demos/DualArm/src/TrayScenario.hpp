@@ -6,14 +6,14 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file TrayLogic.hpp
+//! @file TrayScenario.hpp
 //! One arm supports a tray of glasses. The other drills a path on the tray.
 //! This file connects their skills to the timed planning actions.
 // ****************************************************************************
 
 #pragma once
 
-#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 
 #include <set>
@@ -30,11 +30,11 @@ namespace dual_arm
 {
 
 // ****************************************************************************
-//! ScenarioLogic of the tray scenario. Publishes @c dual_arm.overlap
+//! Scenario hooks for the tray scenario. Publishes @c dual_arm.overlap
 //! (seconds during which both arms ran a skill) and @c dual_arm.contact
 //! (seconds during which a tool touched one of the entities it works on).
 // ****************************************************************************
-class TrayLogic final: public robotik::ScenarioLogic
+class TrayScenario final: public robotik::ScenarioHooks
 {
 public:
 

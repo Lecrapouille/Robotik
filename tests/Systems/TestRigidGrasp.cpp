@@ -9,7 +9,7 @@
 
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
-#include "PickPlaceLogic.hpp"
+#include "PickPlaceScenario.hpp"
 
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
@@ -32,7 +32,7 @@ static robotik::Scenario rigidPickAndPlace()
 // into the box for real on release.
 TEST(RigidGrasp, PickAndPlaceDropsTheCubeIntoTheBox)
 {
-    PickPlaceLogic logic;
+    PickPlaceScenario logic;
     auto opened = robotik::require(
         robotik::StandaloneSimulation::open(rigidPickAndPlace(), &logic));
     robotik::Simulation& simulation = opened.simulation();

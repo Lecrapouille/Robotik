@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "TidyLogic.hpp"
+#include "TidyScenario.hpp"
 
 #include "TidySkills.hpp"
 
@@ -70,7 +70,7 @@ static void paintFloor(robotik::RoboticCell& p_cell)
 }
 
 // -----------------------------------------------------------------------------
-void TidyLogic::setup(robotik::SimulatedMission& p_mission)
+void TidyScenario::setup(robotik::SimulatedMission& p_mission)
 {
     paintFloor(p_mission.cell());
     addSkills(p_mission);
@@ -78,13 +78,14 @@ void TidyLogic::setup(robotik::SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void TidyLogic::addSkills(robotik::SimulatedMission& p_mission)
+void TidyScenario::addSkills(robotik::SimulatedMission& p_mission)
 {
     // One line per skill, whatever the number of toys: ?object is any of them.
     robotik::SkillScheduler& skills = p_mission.skills();
     robotik::Robot const& arm = p_mission.cell().requireRobot("arm");
-    robotik::ActuatorSet const& base =
-        p_mission.cell().requireRobot("base").getActuators();
+    // Reserve the same drive that receives each GoTo command.
+    auto& base = p_mission.cell().requireRobot("base");
+    auto& drive = base.requireActuator<robotik::MobileBase>("drive");
     robotik::addGripperSkills(skills,
                               arm,
                               { .hover = robotik::Length(HOVER),
@@ -92,8 +93,7 @@ void TidyLogic::addSkills(robotik::SimulatedMission& p_mission)
                                 .priority = PRIORITY });
     robotik::ActuatorSet const& joints = arm.getActuators();
     skills.add({ .name = "Over(?box)",
-                 .resources = { { joints.getResource(
-                     *joints.findFirst<robotik::JointGroup>()) } },
+                 .resources = { { joints.requireFirstResource<robotik::JointGroup>() } },
                  .priority = PRIORITY,
                  .robot = "arm" },
                [](robotik::Args p_args)
@@ -102,16 +102,15 @@ void TidyLogic::addSkills(robotik::SimulatedMission& p_mission)
                        p_args[0], robotik::Length(OVER_BOX));
                });
     skills.add({ .name = "GoTo(?object)",
-                 .resources = { { base.getResource(
-                     *base.findFirst<robotik::MobileBase>()) } },
+                 .resources = { { base.getActuators().getResource(drive) } },
                  .priority = PRIORITY,
                  .robot = "base" },
-               [](robotik::Args p_args)
-               { return std::make_unique<GoToSkill>(p_args[0]); });
+               [&drive](robotik::Args p_args)
+               { return std::make_unique<GoToSkill>(drive, p_args[0]); });
 }
 
 // -----------------------------------------------------------------------------
-void TidyLogic::addPlanning(robotik::PlanningDomain& p_domain)
+void TidyScenario::addPlanning(robotik::PlanningDomain& p_domain)
 {
     using robotik::Args;
     using robotik::CellContext;

@@ -204,4 +204,8 @@ public:
     }
 };
 
+// Use this name for new plugins. Keeping the original class preserves the
+// existing virtual interface, mangled names and forward declarations.
+using ScenarioHooks = ScenarioLogic;
+
 } // namespace robotik

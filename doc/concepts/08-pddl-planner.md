@@ -30,7 +30,7 @@ The words of this page:
 | **Action** | A symbolic step in the domain (not a skill): preconditions and effects in PDDL. Example: `pick` means "the robot should end up holding the object", not how to move the arm. |
 | **Plan** | The ordered list of actions Kairos returns, e.g. `(detect red_cube) (pick red_cube) (place red_cube box)`. It is a recipe on paper: it does not run the robot. |
 | **Skill** | C++ code that moves the robot or reads sensors for one step, through `RobotContext` ([05](07-skills-and-behavior-trees.md)). Examples: `Detect`, `Approach`, `Grasp`. |
-| **ScenarioLogic** | The plugin C++ class for a scenario (`PickPlaceLogic`, `PainterLogic`, …): it registers skills, publishes metrics, and ends the run. With a planner, it also registers **observers** and **bindings** on `PlanningDomain` ([04](../tutorials/04-your-first-plugin.md)). |
+| **ScenarioLogic** | The plugin C++ class for a scenario (`PickPlaceScenario`, `PainterScenario`, …): it registers skills, publishes metrics, and ends the run. With a planner, it also registers **observers** and **bindings** on `PlanningDomain` ([04](../tutorials/04-your-first-plugin.md)). |
 | **Ground truth** | The real state of the simulated world (poses, contacts, what is inside what): what `RoboticCell::requirePose` and `RoboticCell::requireQuery` report. Assertions, metrics, and RL read it; the planner and skills do not. |
 | **Belief** | What the robot thinks is true: the `Beliefs`, updated by perception. Observers turn belief into PDDL predicates for the planner. |
 
@@ -233,7 +233,7 @@ p_domain.observe("holding", robotik::observers::isHolding);
 p_domain.observe("hand_empty", robotik::observers::isHandEmpty);
 p_domain.observe("in", isIn);
 
-// --- Actions, as skills of PickPlaceLogic -----------------------------
+// --- Actions, as skills of PickPlaceScenario -----------------------------
 // detect needs no line: it runs the skill of the same name.
 p_domain.bind("pick", { "Approach({0})", "Reach({0})", "Grasp({0})", "Approach({0})" });
 p_domain.bind("place", { "Transit({1})", "Approach({1})", "Release" });

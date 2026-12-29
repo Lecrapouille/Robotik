@@ -5,8 +5,8 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "DuckLogic.hpp"
-#include "PollenLogic.hpp"
+#include "DuckScenario.hpp"
+#include "PollenScenario.hpp"
 
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
@@ -65,11 +65,11 @@ public:
     // -----------------------------------------------------------------------------
     MicroDuckPlugin()
         : ScenarioPlugin(
-              { { "drive", robotik::logic<DuckLogic>() },
-                { "tour", robotik::logic<DuckLogic>() },
-                { "walk_forward", robotik::logic<DuckLogic>() },
-                { "pollen_drive", robotik::logic<PollenLogic>() },
-                { "pollen_walk_forward", robotik::logic<PollenLogic>() } })
+              { { "drive", robotik::logic<DuckScenario>() },
+                { "tour", robotik::logic<DuckScenario>() },
+                { "walk_forward", robotik::logic<DuckScenario>() },
+                { "pollen_drive", robotik::logic<PollenScenario>() },
+                { "pollen_walk_forward", robotik::logic<PollenScenario>() } })
     {
     }
 

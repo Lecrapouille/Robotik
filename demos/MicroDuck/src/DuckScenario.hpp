@@ -33,7 +33,7 @@
 //! duck.distance (m, path length in the plane, sway included) and
 //! duck.displacement (m, from the start to now, in the plane).
 // ****************************************************************************
-class DuckLogic final: public DuckDriver
+class DuckScenario final: public DuckDriver
 {
 public:
 
@@ -64,6 +64,10 @@ public:
     }
 
 private:
+
+    void configurePhysics(robotik::SimulatedMission& p_mission,
+                          DuckContract const& p_contract);
+    void readCommands(robotik::ConfigNode const& p_parameters);
 
     std::unique_ptr<DuckPolicy> m_policy;
     //! Ground truth reference of the trunk: "<robot id>.trunk_base".

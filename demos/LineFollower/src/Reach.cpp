@@ -28,7 +28,7 @@ static constexpr double ANGLE_DONE = 0.005;
 static constexpr unsigned SETTLE = 50;
 
 // -----------------------------------------------------------------------------
-void ReachLogic::setup(SimulatedMission& p_mission)
+void ReachScenario::setup(SimulatedMission& p_mission)
 {
     auto& cell = p_mission.cell();
     m_base = &cell.requireRuntime("base");
@@ -56,7 +56,7 @@ void ReachLogic::setup(SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void ReachLogic::reset(SimulatedMission& p_mission, Seed)
+void ReachScenario::reset(SimulatedMission& p_mission, Seed)
 {
     ConfigNode const& parameters = p_mission.getParameters();
     double const x = require(parameters.number("reach_x", 1.5));
@@ -94,7 +94,7 @@ void ReachLogic::reset(SimulatedMission& p_mission, Seed)
 }
 
 // -----------------------------------------------------------------------------
-void ReachLogic::act(RobotContext& p_context, Seconds p_dt)
+void ReachScenario::act(RobotContext& p_context, Seconds p_dt)
 {
     if (&p_context.robot != &m_base->robot() || !m_body)
     {
@@ -131,7 +131,7 @@ void ReachLogic::act(RobotContext& p_context, Seconds p_dt)
 }
 
 // -----------------------------------------------------------------------------
-void ReachLogic::observe(SimulatedMission const&, Seconds)
+void ReachScenario::observe(SimulatedMission const&, Seconds)
 {
     Pose const tool = m_arm->getTrueWorldPose(m_tool_link);
     m_distance = distance(tool, m_target).value();
@@ -143,7 +143,7 @@ void ReachLogic::observe(SimulatedMission const&, Seconds)
 }
 
 // -----------------------------------------------------------------------------
-void ReachLogic::measure(SimulatedMission const&, Metrics& p_metrics) const
+void ReachScenario::measure(SimulatedMission const&, Metrics& p_metrics) const
 {
     p_metrics.set("reach.distance", m_distance);
     p_metrics.set("reach.angle", m_angle);
@@ -151,7 +151,7 @@ void ReachLogic::measure(SimulatedMission const&, Metrics& p_metrics) const
 }
 
 // -----------------------------------------------------------------------------
-Status ReachLogic::status(RobotContext const&) const
+Status ReachScenario::status(RobotContext const&) const
 {
     return m_settled >= SETTLE ? Status::SUCCESS : Status::RUNNING;
 }

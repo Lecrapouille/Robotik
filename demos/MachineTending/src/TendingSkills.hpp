@@ -26,6 +26,8 @@
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Common/Math.hpp"
 
+#include "RobotIK/Robot/Actuators.hpp"
+
 #include <string>
 #include <vector>
 
@@ -35,7 +37,7 @@ namespace tending
 // ****************************************************************************
 //! A machine of the cell, as the world sees it: its door is closed while it
 //! works. The machine skill says when it works; the scenario logic moves
-//! the door (ScenarioLogic::simulate).
+//! the door (TendingScenario::simulate).
 // ****************************************************************************
 struct Machine
 {
@@ -71,6 +73,7 @@ private:
     robotik::Vector3 m_from;
     robotik::Vector3 m_to;
     robotik::Seconds m_elapsed{};
+    robotik::Quaternion m_down{};
     bool m_started = false;
 };
 
@@ -84,7 +87,8 @@ class CarrySkill final: public robotik::Skill
 public:
 
     //! @param p_parts Ids of the parts of the cell, in the beliefs.
-    CarrySkill(std::string p_from,
+    CarrySkill(robotik::VacuumGripper* p_cup,
+               std::string p_from,
                std::string p_to,
                std::vector<std::string> p_parts,
                robotik::Seconds p_duration);
@@ -96,6 +100,10 @@ public:
 
 private:
 
+    robotik::Status beginTransfer(robotik::RobotContext& p_context);
+    robotik::Vector3 targetAt(double p_s);
+
+    robotik::VacuumGripper* m_cup;
     std::string m_from;
     std::string m_to;
     std::vector<std::string> m_parts;
@@ -107,6 +115,7 @@ private:
     robotik::Vector3 m_take;
     robotik::Vector3 m_put;
     robotik::Seconds m_elapsed{};
+    robotik::Quaternion m_down{};
     bool m_started = false;
 };
 

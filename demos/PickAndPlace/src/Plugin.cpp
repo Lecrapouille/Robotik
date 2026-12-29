@@ -9,8 +9,8 @@
 // with and without faults) and a reinforcement learning policy. The scenario
 // id picks the scenario logic.
 
-#include "PickPlaceLogic.hpp"
-#include "RlLogic.hpp"
+#include "PickPlaceScenario.hpp"
+#include "RlScenario.hpp"
 
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
@@ -32,9 +32,9 @@ public:
     // -----------------------------------------------------------------------------
     PickPlacePlugin()
         : ScenarioPlugin(
-              robotik::logic<PickPlaceLogic>(),
-              { { "pick_and_place_rl", robotik::logic<RlLogic>() },
-                { "pick_and_place_vision_rl", robotik::logic<RlLogic>() } })
+              robotik::logic<PickPlaceScenario>(),
+              { { "pick_and_place_rl", robotik::logic<RlScenario>() },
+                { "pick_and_place_vision_rl", robotik::logic<RlScenario>() } })
     {
     }
 
@@ -43,7 +43,7 @@ public:
     {
         ScenarioPlugin::setup(p_host, p_scenario);
         m_host = p_host;
-        if (logic<RlLogic>() != nullptr)
+        if (logic<RlScenario>() != nullptr)
         {
             p_host.addPanel("rl", "RL",
                             [this](robotik::Canvas const& p_canvas) { draw(p_canvas); });
@@ -55,7 +55,7 @@ public:
     //! update. The behavior tree scenarios are stepped by the simulation.
     void update(robotik::Host& p_host, robotik::Seconds p_dt) override
     {
-        RlLogic* rl = logic<RlLogic>();
+        RlScenario* rl = logic<RlScenario>();
         robotik::Simulation* simulation = p_host.simulation();
         if (rl != nullptr && simulation != nullptr)
         {
@@ -69,7 +69,7 @@ private:
     //! The policy, its switches and the score of the episode.
     void draw(robotik::Canvas const& p_canvas)
     {
-        RlLogic* rl = logic<RlLogic>();
+        RlScenario* rl = logic<RlScenario>();
         if (rl == nullptr)
         {
             p_canvas.text("Pick and place RL");
