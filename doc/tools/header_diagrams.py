@@ -2,7 +2,8 @@
 # Copyright (c) 2020-2026 Quentin Quadrat
 #
 # This file is part of RobotIK. See LICENSING.md for details.
-"""Draw the UML figures of the README.md files of include/RobotIK/.
+"""Draw the UML figures of the README.md files of include/RobotIK/, and of the
+folders of the code: src/, apps/, extensions/, bindings/c/.
 
 Each folder of the public headers has a README.md that shows one figure,
 include/RobotIK/<folder>/architecture.svg. A folder of folders shows a UML
@@ -15,7 +16,8 @@ from what). The figures use the style of diagrams.py (svgkit.py).
 import pathlib
 from svgkit import Svg, KIND_LEGEND
 
-ROOT = pathlib.Path(__file__).resolve().parents[2] / "include" / "RobotIK"
+PROJECT = pathlib.Path(__file__).resolve().parents[2]
+ROOT = PROJECT / "include" / "RobotIK"
 
 UML_DEFS = """<marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
 <marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
@@ -71,6 +73,8 @@ class P(C):
 
 
 class Uml(Svg):
+    root = ROOT  # The folder that the names of the figures start from.
+
     def __init__(self, folder, heading, desc):
         super().__init__(900, 400, heading, desc, heading)
         self.folder, self.rows, self.edges, self.nodes = folder, [], [], {}
@@ -78,7 +82,7 @@ class Uml(Svg):
 
     def entry(self, node, symbol, header):
         """Mark where to start and name the public header relative to this folder."""
-        if node not in self.nodes or not (ROOT / self.folder / header).is_file():
+        if node not in self.nodes or not (self.root / self.folder / header).is_file():
             raise ValueError(f"{self.folder}: unknown entry {node} or header {header}")
         self.entries[node] = (symbol, header)
         self.desc += f" Entry point: {symbol} in {header}."
@@ -258,7 +262,7 @@ class Uml(Svg):
         self.legend([k for k in ("yours", "file", "box", "lib", "future") if k in kinds])
         out = self.render()
         out = out.replace("</defs>", UML_DEFS + "</defs>", 1).replace("</style>", UML_STYLE + "</style>", 1)
-        path = ROOT / self.folder / "architecture.svg"
+        path = self.root / self.folder / "architecture.svg"
         path.write_text(out)
 
 
@@ -1033,4 +1037,154 @@ d.link("RenderedScene", "SceneFeed", "assoc", "attach")
 d.link("RenderedScene", "RenderedCamera", "compose", "*")
 d.link("RenderedCamera", "FrameSource", "realize")
 d.link("RenderedScene", "Compages", "use")
+d.save()
+
+
+# ************************************************************************
+# The folders of the code: what a public figure does not show, the private
+# parts and the third party libraries they hide.
+# ************************************************************************
+Uml.root = PROJECT
+
+
+def lib(name, *lines, id=None):
+    """A third party library."""
+    return P(name, lines, kind="lib", id=id)
+
+
+d = Packages("src", "src: the four libraries",
+             "UML package diagram. viewer uses simulation, simulation uses autonomy and runtime, autonomy uses runtime. Beside each library, the third party libraries that only its code includes: OpenGL through Compages for the viewer, MuJoCo and the YAML reader for the simulation, Kairos and BlackThorn for the autonomy, Pinocchio and Ruckig for the runtime.")
+d.row(P("viewer", ["the 3D view", "robotik-viewer"], minw=250), lib("OpenGL", "Compages renderer, GLFW, EGL"), gap=140)
+d.row(P("simulation", ["engines, cells, scenario files", "robotik-simulation"], minw=250), lib("MuJoCo", "and a YAML reader"), gap=140)
+d.row(P("autonomy", ["skills, beliefs, plans, missions", "robotik-autonomy"], minw=250), lib("Kairos", "and BlackThorn"), gap=140)
+d.row(P("runtime", ["joints, sensors, moves", "robotik-runtime"], minw=250), lib("Pinocchio", "and Ruckig"), gap=140)
+d.link("viewer", "simulation", "use", "draws its world")
+d.link("simulation", "autonomy", "use", "plays a mission")
+d.link("autonomy", "runtime", "use", "commands a robot")
+d.link("viewer", "OpenGL", "use")
+d.link("simulation", "MuJoCo", "use")
+d.link("autonomy", "Kairos", "use")
+d.link("runtime", "Pinocchio", "use")
+d.save()
+
+d = Packages("src/runtime", "src/runtime: what runs on the robot",
+             "UML package diagram. Robot uses Motion, Sensors and Mobility, and Common. Kinematics.cpp alone includes Pinocchio, RobotModelFile.cpp alone includes pugixml, Motion/Ruckig alone includes Ruckig. Hal has no source: its headers are interfaces.")
+d.row(lib("Pinocchio", "Kinematics.cpp only"), P("Robot", ["RobotRuntime, RobotTeam", "Joints, Kinematics"]), lib("pugixml", "RobotModelFile.cpp only"), gap=70)
+d.row(P("Robot/Mobility", ["MobileBase", "WheelOdometry"]), P("Robot/Motion", ["JointMove, LinearMove", "TimeLaw.hpp (private)"]), P("Robot/Sensors", ["Camera, Imu", "RangeScanner"]), gap=70)
+d.row(P("Common", ["Condition, Text.hpp (private)", "Mobility/, Estimation/, Os.cpp"]), P("Robot/Motion/Ruckig", ["RuckigLaw.cpp"]), lib("Ruckig", "RuckigLaw.cpp only"), gap=70)
+d.link("Robot", "Pinocchio", "use")
+d.link("Robot", "pugixml", "use")
+d.link("Robot", "Robot/Mobility", "use", "a base as a device")
+d.link("Robot", "Robot/Motion", "use", "limits, meter")
+d.link("Robot", "Robot/Sensors", "use", "owns them")
+d.link("Robot/Mobility", "Common", "use", "WheelLayout")
+d.link("Robot/Motion", "Robot/Motion/Ruckig", "use", "TimeLaw")
+d.link("Robot/Motion/Ruckig", "Ruckig", "use")
+d.save()
+
+d = Packages("src/autonomy", "src/autonomy: what decides",
+             "UML package diagram. Mission uses Dialog, Planning, Grafcet and Skills. Planning uses Skills and is the interface of Kairos, which Planning/Kairos alone includes. SkillNodes.cpp, TreeFile.cpp and TreeText.hpp include BlackThorn. Grafcet includes TimedPetriNet.")
+d.row(P("Mission", ["Mission, Supervisor (private)", "MethodRunner, Inquiry (private)"]))
+d.row(P("Dialog", ["Conversation, Tools"]), P("Planning", ["Knowledge, PlanExecutor", "PlanningEngine.hpp (private)"]), P("Grafcet", ["GrafcetController"]), gap=100)
+d.row(P("Beliefs", ["Beliefs.cpp, Context.cpp", "BeliefQueries.hpp (private)"]), P("Skills", ["SkillScheduler", "ObjectSkills, SkillNodes"]), P("Planning/Kairos", ["KairosPlanner.cpp"]), gap=80)
+d.row(P("Perception", ["CameraDetector", "PersonTracker"]), lib("BlackThorn", "behavior trees"), lib("Kairos", "KairosPlanner.cpp only"), gap=90)
+d.link("Mission", "Planning", "use", "plans")
+d.link("Mission", "Dialog", "use", "listens, answers")
+d.link("Mission", "Grafcet", "use", "or runs a GRAFCET")
+d.link("Dialog", "Planning", "use", "gives goals")
+d.link("Planning", "Skills", "use", "runs them")
+d.link("Planning", "Planning/Kairos", "use", "PlanningEngine")
+d.link("Planning/Kairos", "Kairos", "use")
+d.link("Beliefs", "Perception", "use", "take a Detection")
+d.link("Skills", "BlackThorn", "use", "nodes of a tree")
+d.save()
+
+d = Packages("src/simulation", "src/simulation: the folders and what they hide",
+             "UML package diagram. Learning uses Package. Package uses Scenario, Story, Faults and Cell. Cell uses Scene and Backends. Scenario uses Config. Backends/Mujoco alone includes MuJoCo, Config alone includes the YAML reader. Package/Plugin loads the libraries of the plugins.")
+d.row(P("Learning", ["EnvironmentPool"]), P("Package/Plugin", ["PluginManager.hpp (private)", "loads their libraries"]), gap=150)
+d.row(P("Story", ["Story", "StoryQueries"]), P("Package", ["Simulation, SimulatedMission", "Play, RunReport"]), P("Scenario", ["World, Scenario", "MissionFile.hpp (private)"]), gap=110)
+d.row(P("Faults", ["Faults"]), P("Cell", ["RoboticCell, CellPhysics.hpp", "Grasp/GraspModel.hpp (private)"]), P("Config", ["ConfigNode"]), gap=110)
+d.row(P("Scene", ["RobotScene, SceneFeed", "ModelFile.hpp (private)"]), P("Backends", ["Mujoco/, Kinematic/", "External/"]), lib("YAML", "ConfigNode.cpp only"), gap=90)
+d.row(P("Assets", ["AssetPack", "AssetResolver"]), lib("MuJoCo", "Backends/Mujoco/ only"), gap=140)
+d.link("Learning", "Package", "use", "an episode")
+d.link("Package/Plugin", "Package", "use", "a scenario logic")
+d.link("Package", "Story", "use", "people")
+d.link("Package", "Scenario", "use", "reads files")
+d.link("Package", "Faults", "use")
+d.link("Package", "Cell", "use", "owns the cell")
+d.link("Scenario", "Config", "use", "reads keys")
+d.link("Config", "YAML", "use")
+d.link("Cell", "Scene", "use")
+d.link("Cell", "Backends", "use", "physics")
+d.link("Backends", "MuJoCo", "use")
+d.link("Scene", "Assets", "use", "finds a model")
+d.save()
+
+d = Uml("src/viewer", "src/viewer: the 3D view",
+        "UML class diagram. Mosaic holds one RenderedScene per tile. Viewer owns a window and a Mosaic. OffscreenGpu gives an OpenGL context without a window. RenderedScene attaches to a SceneFeed, draws with the Compages renderer, and gives a RenderedCamera its pictures. Pictures.hpp, private, turns pixels into an image.")
+d.row(C("Viewer", ["GLFW window"], minw=170), C("OffscreenGpu", ["EGL, Linux only"], minw=170), C("RenderedCamera", ["a robot camera"], minw=170))
+d.row(C("Mosaic", ["one scene per tile"], minw=170), C("RenderedScene", ["+ attach(feed)", "+ render()", "+ takePicture()"], minw=200), C("SceneFeed", ["simulation/Scene"]), gap=110)
+d.row(C("Pictures.hpp", ["pixels to an Image"], stereo="private"), C("Compages renderer", [], kind="lib", stereo="library"), gap=150)
+d.link("Viewer", "Mosaic", "use", "draws")
+d.link("Mosaic", "RenderedScene", "compose", "1..*")
+d.link("RenderedScene", "SceneFeed", "use", "reads")
+d.link("RenderedCamera", "RenderedScene", "use", "asks a picture")
+d.link("RenderedScene", "Compages renderer", "use")
+d.link("Mosaic", "Pictures.hpp", "use")
+d.save()
+
+d = Packages("apps", "apps: the programs",
+             "UML package diagram. sim and run use host, the headless run they share. sim uses robotik-viewer, host and gen use robotik-simulation. sim and run link the extensions.")
+d.row(P("sim", ["robotik-sim: the window"], minw=230), P("run", ["robotik-run: the command line"]), P("extensions", ["llm-http, prolog"]), gap=70)
+d.row(P("robotik-viewer", ["the 3D view"], id="viewer"), P("host", ["robotik-host: the headless run", "ExternalServer: the TCP socket"]), P("gen", ["robotik-gen: a robot as C++"]), gap=70)
+d.row(P("robotik-simulation", ["missions, scenario files, plugins"], id="simulation", minw=620))
+d.link("sim", "viewer", "use", "draws")
+d.link("run", "host", "use", "runHeadless")
+d.link("sim", "host", "use", "--headless")
+d.link("run", "extensions", "use", "registers")
+d.link("viewer", "simulation", "use", "SceneFeed")
+d.link("gen", "simulation", "use", "loadWorld")
+d.link("host", "simulation", "use", "playRun")
+d.save()
+
+d = Packages("apps/sim", "apps/sim: the simulator",
+             "UML package diagram. main opens the window and calls MainLoop. MainLoop steps App and draws the Workspace. Workspace places the Panels. Panels show the Views. Panels and Views use the widgets of UI, and read App. App holds the run and the state of the panels.")
+d.row(P("main, MainLoop", ["one turn: events, step, draw"], id="loop", minw=250), P("Display", ["Window, SimFrame", "CameraPictures, UiScreenshot"]), gap=110)
+d.row(P("App", ["the run, UiState"], minw=200), P("Workspace", ["menus, run bar, layouts"], minw=230), gap=150)
+d.row(P("Panels", ["Scene, Robot, Planner", "Timeline, Inspector..."], minw=230), P("Views", ["GraphView, GrafcetView", "FlowshopView, SkillView"], minw=230), gap=130)
+d.row(P("UI", ["Ui.hpp: every panel by name", "Widgets, Colors, Syntax"], minw=230), lib("Dear ImGui", "and ImPlot"), gap=130)
+d.link("loop", "Display", "use", "one image")
+d.link("loop", "App", "use", "steps")
+d.link("loop", "Workspace", "use", "draws")
+d.link("Workspace", "Panels", "use", "places")
+d.link("Panels", "Views", "use", "show")
+d.link("Panels", "UI", "use")
+d.link("Views", "UI", "use")
+d.link("UI", "Dear ImGui", "use")
+d.save()
+
+d = Packages("extensions", "extensions: what a program may add",
+             "UML package diagram. llm-http implements the LanguageModel of Autonomy/Dialog with cpp-httplib. prolog implements the InferenceEngine of Autonomy/Planning with SWI-Prolog. A program registers each one at its start.")
+d.row(P("your program", ["main()"], kind="yours", id="app", minw=220))
+d.row(P("llm-http", ["addHttpLanguageModels()"]), P("prolog", ["addPrologRules()"], minw=230), gap=200)
+d.row(P("Autonomy/Dialog", ["LanguageModel"]), lib("cpp-httplib", "OpenSSL, JSON"), P("Autonomy/Planning", ["InferenceEngine"]), lib("SWI-Prolog", "optional"), gap=60)
+d.link("app", "llm-http", "use", "registers")
+d.link("app", "prolog", "use", "registers")
+d.link("llm-http", "Autonomy/Dialog", "realize")
+d.link("llm-http", "cpp-httplib", "use")
+d.link("prolog", "Autonomy/Planning", "realize")
+d.link("prolog", "SWI-Prolog", "use")
+d.save()
+
+d = Uml("bindings/c", "bindings/c: RobotIK from another language",
+        "UML class diagram. PyRobotIK calls robotik_c.h and robotik_viewer_c.h. robotik_c.h gives handles on a StandaloneRobot, a StandaloneSimulation and an EnvironmentPool. robotik_viewer_c.h makes the views that these objects open.")
+d.row(C("PyRobotIK", ["ctypes"], kind="yours", minw=200), C("Rust, Julia, C#", ["any language that calls C"], kind="future"), gap=150)
+d.row(C("robotik_c.h", ["rk_robot_*", "rk_simulation_*, rk_run", "rk_pool_*"], stereo="C interface", minw=300), C("robotik_viewer_c.h", ["rkv_window_open", "rkv_offscreen_open", "rkv_maker"], stereo="C interface", minw=220), gap=110)
+d.row(C("StandaloneRobot", []), C("StandaloneSimulation", []), C("EnvironmentPool", []), C("Viewer", [], minw=130), gap=40)
+d.link("PyRobotIK", "robotik_c.h", "use")
+d.link("PyRobotIK", "robotik_viewer_c.h", "use")
+d.link("robotik_c.h", "StandaloneRobot", "use")
+d.link("robotik_c.h", "StandaloneSimulation", "use")
+d.link("robotik_c.h", "EnvironmentPool", "use")
+d.link("robotik_viewer_c.h", "Viewer", "use")
 d.save()

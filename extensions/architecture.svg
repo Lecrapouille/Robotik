@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1067 528" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">extensions: what a program may add</title>
+<desc id="desc">UML package diagram. llm-http implements the LanguageModel of Autonomy/Dialog with cpp-httplib. prolog implements the InferenceEngine of Autonomy/Planning with SWI-Prolog. A program registers each one at its start.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="1067" height="528" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">extensions: what a program may add</text>
+<path d="M423.5 104V82Q423.5 78 427.5 78H595.5Q599.5 78 599.5 82V104" class="yours"/>
+<rect x="423.5" y="104" width="220" height="38" rx="4" class="yours"/>
+<text x="437.5" y="97" class="name">your program</text>
+<text x="439.5" y="130" class="small">main()</text>
+<path d="M210.5 252V230Q210.5 226 214.5 226H334.5Q338.5 226 338.5 230V252" class="box"/>
+<rect x="210.5" y="252" width="216.0" height="38" rx="4" class="box"/>
+<text x="224.5" y="245" class="name">llm-http</text>
+<text x="226.5" y="278" class="small">addHttpLanguageModels()</text>
+<path d="M626.5 252V230Q626.5 226 630.5 226H726.5Q730.5 226 730.5 230V252" class="box"/>
+<rect x="626.5" y="252" width="230" height="38" rx="4" class="box"/>
+<text x="640.5" y="245" class="name">prolog</text>
+<text x="642.5" y="278" class="small">addPrologRules()</text>
+<path d="M31.899999999999977 400V378Q31.899999999999977 374 35.89999999999998 374H239.89999999999998Q243.89999999999998 374 243.89999999999998 378V400" class="box"/>
+<rect x="31.899999999999977" y="400" width="224.0" height="38" rx="4" class="box"/>
+<text x="45.89999999999998" y="393" class="name">Autonomy/Dialog</text>
+<text x="47.89999999999998" y="426" class="small">LanguageModel</text>
+<path d="M315.9 400V378Q315.9 374 319.9 374H475.9Q479.9 374 479.9 378V400" class="lib"/>
+<rect x="315.9" y="400" width="182.4" height="38" rx="4" class="lib"/>
+<text x="329.9" y="393" class="name">cpp-httplib</text>
+<text x="331.9" y="426" class="small">OpenSSL, JSON</text>
+<path d="M558.3 400V378Q558.3 374 562.3 374H787.0999999999999Q791.0999999999999 374 791.0999999999999 378V400" class="box"/>
+<rect x="558.3" y="400" width="244.8" height="38" rx="4" class="box"/>
+<text x="572.3" y="393" class="name">Autonomy/Planning</text>
+<text x="574.3" y="426" class="small">InferenceEngine</text>
+<path d="M863.0999999999999 400V378Q863.0999999999999 374 867.0999999999999 374H1011.0999999999999Q1015.0999999999999 374 1015.0999999999999 378V400" class="lib"/>
+<rect x="863.0999999999999" y="400" width="172.0" height="38" rx="4" class="lib"/>
+<text x="877.0999999999999" y="393" class="name">SWI-Prolog</text>
+<text x="879.0999999999999" y="426" class="small">optional</text>
+<path d="M461.8333333333333 142V168H382.5V252" class="umld" marker-end="url(#open)"/>
+<path d="M602.8333333333334 142V180H670.5V226" class="umld" marker-end="url(#open)"/>
+<path d="M233.2 290V374" class="umld" marker-end="url(#tri)"/>
+<path d="M371.2 290V374" class="umld" marker-end="url(#open)"/>
+<path d="M714.8 290V374" class="umld" marker-end="url(#tri)"/>
+<path d="M810.6999999999999 290V316H907.0999999999999V374" class="umld" marker-end="url(#open)"/>
+<text x="390.5" y="206.0" class="lbl" text-anchor="start">registers</text>
+<text x="662.5" y="206.0" class="lbl" text-anchor="end">registers</text>
+<path d="M32 482H76" class="umld" marker-end="url(#open)"/>
+<text x="86" y="487" class="small">uses (dependency)</text>
+<path d="M256.0 482H300.0" class="umld" marker-end="url(#tri)"/>
+<text x="310.0" y="487" class="small">implements (realization)</text>
+<rect x="648.0" y="24" width="18" height="18" rx="3" class="yours"/>
+<text x="674.0" y="39" class="small">your code</text>
+<rect x="757.8" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="783.8" y="39" class="small">RobotIK</text>
+<rect x="851.1999999999999" y="24" width="18" height="18" rx="3" class="lib"/>
+<text x="877.1999999999999" y="39" class="small">third-party library</text>
+<text x="1047" y="516" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

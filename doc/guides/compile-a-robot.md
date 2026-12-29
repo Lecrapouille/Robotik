@@ -21,15 +21,25 @@ grid_mecanum.world.yaml: sensor floor_camera is not generated, add it in the pro
 
 `--robot` is not needed when the world has one robot. If your robot uses an asset pack of a plugin, add its folder with `--assets`. The world file must be in a package, a folder with a `plugin.yaml`, as for a simulation.
 
-The header holds the model of the robot, `robots::base::URDF`, and one function, `robots::base::configure`. The model is the URDF without its visual and collision shapes: the program computes where the links are, it draws nothing. The function makes the same calls as the simulator:
+The header holds the model of the robot, `robots::base::URDF`, and one function, `robots::base::configure`. The model is the URDF without its visual and collision shapes: the program computes where the links are, it draws nothing. The function describes the robot as data, then gives it to `robotik::configure`, the function that the simulator calls with what it read in the YAML:
 
 ```cpp
+    robotik::RobotSetup setup;
+    {
+        robotik::WheelLayout::Wheel const wheels[] = {
+            // four wheels, one line of numbers each
+        };
         ROBOTIK_TRY_LET(layout, robotik::WheelLayout::create(wheels));
-        p_robot.addActuator<robotik::MobileBase>(
-            "drive",
-            layout,
-            std::vector<std::string>{ "front_left_joint", "front_right_joint", "rear_left_joint", "rear_right_joint" },
+        setup.actuators.push_back(
+            { "drive", robotik::ActuatorDesc::MobileBase{
+              layout,
+              { "front_left_joint", "front_right_joint", "rear_left_joint", "rear_right_joint" },
+              // then its highest speeds
 ```
+
+`robotik::configure` checks the whole description before it changes the robot. A joint that the model does not have, or a robot that is already active, gives a message, and the robot stays as it was.
+
+You can also write this description by hand, without a world file: see [RobotSetup.hpp](../../include/RobotIK/Robot/RobotSetup.hpp).
 
 ## 🧱 2. Call it in the program of the robot
 

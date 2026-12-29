@@ -52,7 +52,7 @@ std::optional<ChainOptions::Rollers> mobileBaseOf(RobotTeam const& p_team,
 {
     for (ActuatorDesc const& actuator : p_spec.actuators)
     {
-        if (actuator.type != ActuatorDesc::Type::MobileBase)
+        if (!std::holds_alternative<ActuatorDesc::MobileBase>(actuator.kind))
         {
             continue;
         }
@@ -66,7 +66,7 @@ std::optional<ChainOptions::Rollers> mobileBaseOf(RobotTeam const& p_team,
         }
         return ChainOptions::Rollers{ base.getLayout(),
                                       std::move(joints),
-                                      actuator.casters };
+                                      p_spec.casters };
     }
     return std::nullopt;
 }
@@ -166,15 +166,16 @@ addRigidProps(CellDesc const& p_desc,
     {
         for (ActuatorDesc const& actuator : holder.actuators)
         {
-            if (actuator.type != ActuatorDesc::Type::Vacuum)
+            auto const* const cup =
+                std::get_if<ActuatorDesc::Vacuum>(&actuator.kind);
+            if (cup == nullptr)
             {
                 continue;
             }
             RobotRuntime const& owner = ownerOf(p_team, holder);
             std::string const link =
                 physicsPrefix(p_team, owner.robot().getId()) +
-                (actuator.link.empty() ? owner.robot().getTool()
-                                       : actuator.link);
+                (cup->link.empty() ? owner.robot().getTool() : cup->link);
             std::vector<std::string> tool_links;
             for (PhysicsEntity const& entity : p_entities)
             {

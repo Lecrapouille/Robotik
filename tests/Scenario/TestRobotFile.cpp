@@ -187,20 +187,20 @@ entities:
         max_speed: 0.5
 )");
     ASSERT_TRUE(cell) << cell.error();
-    robotik::ActuatorDesc const& mecanum =
-        cell.value().entities.at(0).actuators.at(0);
-    EXPECT_EQ(mecanum.type, robotik::ActuatorDesc::Type::MobileBase);
-    ASSERT_TRUE(mecanum.wheels);
-    EXPECT_EQ(mecanum.wheels->countWheels(), 4u);
-    EXPECT_TRUE(mecanum.wheels->isHolonomic());
+    auto const base = [&cell](std::size_t p_entity)
+    {
+        return std::get<robotik::ActuatorDesc::MobileBase>(
+            cell.value().entities.at(p_entity).actuators.at(0).kind);
+    };
+    auto const mecanum = base(0U);
+    EXPECT_EQ(mecanum.wheels.countWheels(), 4u);
+    EXPECT_TRUE(mecanum.wheels.isHolonomic());
 
-    robotik::ActuatorDesc const& cart =
-        cell.value().entities.at(1).actuators.at(0);
-    ASSERT_TRUE(cart.wheels);
-    EXPECT_FALSE(cart.wheels->isHolonomic());
-    EXPECT_DOUBLE_EQ(cart.wheels->getWheel(0).forward, 1.0);
-    EXPECT_DOUBLE_EQ(cart.wheels->getWheel(1).forward, -1.0);
-    EXPECT_DOUBLE_EQ(cart.wheels->getWheel(1).x.value(), -0.1);
+    auto const cart = base(1U);
+    EXPECT_FALSE(cart.wheels.isHolonomic());
+    EXPECT_DOUBLE_EQ(cart.wheels.getWheel(0).forward, 1.0);
+    EXPECT_DOUBLE_EQ(cart.wheels.getWheel(1).forward, -1.0);
+    EXPECT_DOUBLE_EQ(cart.wheels.getWheel(1).x.value(), -0.1);
     EXPECT_DOUBLE_EQ(cart.limits.speed.value(), 0.5);
 }
 

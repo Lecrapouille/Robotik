@@ -359,7 +359,7 @@ validateCellDevices(CellDesc const& p_world,
     }
     for (ActuatorDesc const& actuator : p_world.actuators)
     {
-        if (actuator.type != ActuatorDesc::Type::Speaker)
+        if (!std::holds_alternative<ActuatorDesc::Speaker>(actuator.kind))
         {
             return fail(where + ", actuator '" + actuator.name + "'",
                         "the cell has no joint: a speaker only");
@@ -392,7 +392,10 @@ bool hasMobileBase(CellDesc const& p_world)
             return std::ranges::any_of(
                 p_robot->actuators,
                 [](ActuatorDesc const& p_actuator)
-                { return p_actuator.type == ActuatorDesc::Type::MobileBase; });
+                {
+                    return std::holds_alternative<ActuatorDesc::MobileBase>(
+                        p_actuator.kind);
+                });
         });
 }
 
@@ -635,7 +638,7 @@ bool isRigidProp(CellDesc const& p_world, EntityDesc const& p_prop)
         {
             rigid_gripper =
                 rigid_gripper ||
-                (actuator.type == ActuatorDesc::Type::Vacuum &&
+                (std::holds_alternative<ActuatorDesc::Vacuum>(actuator.kind) &&
                  actuatorFidelity(physics, carrierOf(entity), actuator.name) ==
                      PhysicsFidelity::Rigid);
         }

@@ -34,6 +34,7 @@ It can use only its robot API and estimates.
 
 Usage: check_layers.py [repository root]. Exit with code 1 for a broken rule.
 """
+import json
 import os
 import pathlib
 import shlex
@@ -94,7 +95,9 @@ def public_name(path):
     for folder, name in LIBRARIES.items():
         if path.startswith(folder):
             return name + path.removeprefix(folder)
-    return None  # Not a library.
+    # Not checked is not the same as correct.
+    sys.exit(f"check_layers: no library for {path}: add its folder to "
+             "LIBRARIES")
 
 
 def layer_of(rel):
@@ -127,18 +130,20 @@ def is_library(folder):
 
 
 def compile_flags(root, target="robotik-simulation"):
-    """Read the compiler options of a target from make without building: the
-    language version, the definitions and the include paths of its
-    dependencies. The default target sees every layer."""
-    dry = subprocess.run(["make", "-n", "-B", target], cwd=root,
-                         capture_output=True, text=True)
-    lines = dry.stdout.splitlines()
-    for i, line in enumerate(lines):
-        if f"Compiling C++: {target}" in line and i + 1 < len(lines):
-            words = shlex.split(lines[i + 1])
+    """Read the compiler options of a target in compile_commands.json, which
+    'make compile-commands' writes: the language version, the definitions and
+    the include paths of its dependencies. The default target sees every
+    layer."""
+    database = root / "compile_commands.json"
+    if not database.exists():
+        sys.exit("check_layers: no compile_commands.json: "
+                 "run 'make compile-commands'")
+    for entry in json.loads(database.read_text()):
+        words = entry.get("arguments") or shlex.split(entry["command"])
+        if any(f"/obj/{target}/" in word for word in words):
             break
     else:
-        sys.exit(f"check_layers: no compile line in 'make -n -B {target}'")
+        sys.exit(f"check_layers: no source of {target} in {database}")
     compiler = [w for w in words if not w.endswith("ccache")][0]
     flags, keep = [], False
     for word in words:
@@ -171,9 +176,7 @@ def library_files(root):
             if path.suffix not in (".hpp", ".h", ".cpp"):
                 continue
             where = path.relative_to(root).as_posix()
-            name = public_name(where)
-            if name is not None:
-                files.append((where, name))
+            files.append((where, public_name(where)))
     return files
 
 

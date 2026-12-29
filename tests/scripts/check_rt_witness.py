@@ -43,8 +43,8 @@ The script:
 See ROADMAP-TEMPS-REEL.md, phases P0 to P8. Needs a built robotik-runtime,
 robotik-autonomy and robotik-simulation (make robotik-simulation).
 
-Usage: check_rt_witness.py [repository root] [--strict]
-Exit 0 after the report; with --strict, exit 2 when a check fails.
+Usage: check_rt_witness.py [repository root]
+Exit 0 when every check passes, 2 after the report when one fails.
 Exit 1 when the build folder or a tool is missing.
 """
 import os
@@ -691,9 +691,7 @@ def forbidden_includes(root):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    strict = "--strict" in sys.argv[1:]
-    root = pathlib.Path(args[0] if args else ".").resolve()
+    root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
     build = root / "build" / "linux-gcc-debug"
     library = build / "lib" / "librobotik-runtime.so"
     if not library.exists():
@@ -717,7 +715,7 @@ def main():
         print("FAILS")
         for line in done.stderr.splitlines()[:5]:
             print("   " + line[:200])
-        return 2 if strict else 0
+        return 2
     print("ok")
 
     # 2. Link with librobotik-runtime alone.
@@ -800,7 +798,7 @@ def main():
     if not autonomy.exists():
         print("librobotik-autonomy is missing")
         failed.append("autonomy")
-        return 2 if strict and failed else 0
+        return 2 if failed else 0
     compiler, flags = compile_flags(root, "robotik-autonomy")
     source = work / "CoreWitness.cpp"
     source.write_text(CORE_WITNESS)
@@ -817,7 +815,7 @@ def main():
         for line in done.stderr.splitlines()[:5]:
             print("   " + line[:200])
         failed.append("autonomy")
-        return 2 if strict and failed else 0
+        return 2 if failed else 0
     print("ok")
     names = needed(autonomy)
     print("   librobotik-autonomy needs: " + ", ".join(names))
@@ -840,7 +838,7 @@ def main():
     if not simulation.exists():
         print("librobotik-simulation is missing")
         failed.append("learning")
-        return 2 if strict and failed else 0
+        return 2 if failed else 0
     compiler, flags = compile_flags(root, "robotik-simulation")
     source = work / "LearningWitness.cpp"
     source.write_text(LEARNING_WITNESS)
@@ -858,7 +856,7 @@ def main():
         for line in done.stderr.splitlines()[:8]:
             print("   " + line[:200])
         failed.append("learning")
-        return 2 if strict and failed else 0
+        return 2 if failed else 0
     print("ok")
     arm = (root / "data" / "packs" / "robotik.robots.generic.arm6" /
            "robot_6axis.urdf")
@@ -871,7 +869,7 @@ def main():
               "(Environment.hpp promises none)")
     if ran.returncode != 0:
         failed.append("learning")
-    return 2 if strict and failed else 0
+    return 2 if failed else 0
 
 
 if __name__ == "__main__":

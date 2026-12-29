@@ -63,6 +63,8 @@ One diagram has variants: `plugin_files(path, here, page)` draws how the files o
 
 Each folder of the public headers (`include/RobotIK/**/`) has a `README.md` that shows a UML figure of the folder, `architecture.svg`. [header_diagrams.py](header_diagrams.py) draws all of them with the same `svgkit.py` sheet: a folder of folders gets a package diagram (which folder uses which), a folder of headers gets a class diagram (what derives from what, what owns what). Its class `Uml` places the boxes in rows (`row(...)`), computes their sizes from their texts, and draws the UML arrows (`link(a, b, kind, label)`, with `kind` one of `inherit`, `realize`, `compose`, `aggregate`, `assoc`, `use`) around the boxes. Each figure lists at its bottom the arrows it uses. When a header changes, change its block and run `python3 doc/tools/header_diagrams.py`; then look at the PNG of the figure, as for the other diagrams.
 
+The folders of the code (`src/`, `src/runtime/`, `apps/`, `apps/sim/`, `extensions/`, `bindings/c/`…) have the same pair, drawn by the end of the same script. Their figures show what the public ones do not: the private parts, and the only file that includes each third-party library. Draw the arrows downwards: an arrow that goes up crosses the text of its box.
+
 In the Simulation diagrams, the green box shows where to start. Call `d.entry("Play", "openScenario(file)", "Play.hpp")` after the rows to mark a box. Give the header path relative to the folder of the diagram. The generator checks that the box and the header exist.
 
 A few drawings are written by hand (the docstring of `diagrams.py` lists them): edit those SVG files directly, in the same style. A class diagram, a sequence of calls or a decision flow is a Mermaid block in the page instead of an SVG: GitHub draws it, and it changes with the text. Never draw a diagram with characters (ASCII art) in a page.
@@ -73,7 +75,7 @@ A few drawings are written by hand (the docstring of `diagrams.py` lists them): 
 
 The problem: RobotIK is cut in layers ([The layers](../architecture/02-the-layers.md)). A skill must not see the simulated world, and the robot code must not see the physics engine. A wrong `#include` breaks this promise silently: the program still builds, because all the headers are on the same disk.
 
-How it works: the script reads the compiler options of the build from `make -n` (a dry run). For each layer of `include/RobotIK` and `src`, it makes a temporary folder that contains only the files that this layer may use, as links to the real files. It then compiles each file of the layer alone with `-fsyntax-only` (check the code, write nothing) and this folder as the only path to the RobotIK headers. An include of a forbidden layer is then "file not found", however the line is written. The table `LAYERS` at the top of the script lists the layers each layer may see; the table `HIDDEN` hides single files (`Autonomy` does not see `Robot/RobotRuntime.hpp`); the table `SIMULATION` gives the folders of the layers inside `Simulation/`; the table `LIBRARIES` says where the sources of each folder are. The same compile also finds a header that forgets one of its own includes.
+How it works: the script reads the compiler options of the build in `compile_commands.json`, which `make compile-commands` writes. For each layer of `include/RobotIK` and `src`, it makes a temporary folder that contains only the files that this layer may use, as links to the real files. It then compiles each file of the layer alone with `-fsyntax-only` (check the code, write nothing) and this folder as the only path to the RobotIK headers. An include of a forbidden layer is then "file not found", however the line is written. The table `LAYERS` at the top of the script lists the layers each layer may see; the table `HIDDEN` hides single files (`Autonomy` does not see `Robot/RobotRuntime.hpp`); the table `SIMULATION` gives the folders of the layers inside `Simulation/`; the table `LIBRARIES` says where the sources of each folder are. A folder that is in no table is an error: nobody would check its files. The same compile also finds a header that forgets one of its own includes.
 
 ```bash
 make check-layers
@@ -134,7 +136,7 @@ make rt-witness
 
 To see where an allocation comes from, run the witness under gdb with a breakpoint on `rt_witness_allocated`, as the comment of the generated program says. This found the last one: the 3D world of Compages made a new stack each time it computed the positions of the entities.
 
-The pugixml line is known: the runtime reads the URDF with a private copy of pugixml, at construction, never in the loop. Read the report, not only the exit code: without `--strict` (`python3 tests/scripts/check_rt_witness.py . --strict`), the script exits 0 even when a check fails. The counter sees only the steps that the witness runs: code that the witness does not call is not measured.
+The pugixml line is known: the runtime reads the URDF with a private copy of pugixml, at construction, never in the loop. The command fails when a check fails. The counter sees only the steps that the witness runs: code that the witness does not call is not measured.
 
 ### 🔗 check_links.py: the links of the pages
 

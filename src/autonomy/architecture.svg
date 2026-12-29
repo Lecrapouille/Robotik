@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 756" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">src/autonomy: what decides</title>
+<desc id="desc">UML package diagram. Mission uses Dialog, Planning, Grafcet and Skills. Planning uses Skills and is the interface of Kairos, which Planning/Kairos alone includes. SkillNodes.cpp, TreeFile.cpp and TreeText.hpp include BlackThorn. Grafcet includes TimedPetriNet.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="920" height="756" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">src/autonomy: what decides</text>
+<path d="M320.0 104V82Q320.0 78 324.0 78H432.0Q436.0 78 436.0 82V104" class="box"/>
+<rect x="320.0" y="104" width="280.0" height="58" rx="4" class="box"/>
+<text x="334.0" y="97" class="name">Mission</text>
+<text x="336.0" y="130" class="small">Mission, Supervisor (private)</text>
+<text x="336.0" y="150" class="small">MethodRunner, Inquiry (private)</text>
+<path d="M47.19999999999999 272V250Q47.19999999999999 246 51.19999999999999 246H147.2Q151.2 246 151.2 250V272" class="box"/>
+<rect x="47.19999999999999" y="272" width="184.0" height="38" rx="4" class="box"/>
+<text x="61.19999999999999" y="265" class="name">Dialog</text>
+<text x="63.19999999999999" y="298" class="small">Conversation, Tools</text>
+<path d="M348.8 272V250Q348.8 246 352.8 246H472.8Q476.8 246 476.8 250V272" class="box"/>
+<rect x="348.8" y="272" width="256.0" height="58" rx="4" class="box"/>
+<text x="362.8" y="265" class="name">Planning</text>
+<text x="364.8" y="298" class="small">Knowledge, PlanExecutor</text>
+<text x="364.8" y="318" class="small">PlanningEngine.hpp (private)</text>
+<path d="M704.8 272V250Q704.8 246 708.8 246H816.8Q820.8 246 820.8 250V272" class="box"/>
+<rect x="704.8" y="272" width="168.0" height="38" rx="4" class="box"/>
+<text x="718.8" y="265" class="name">Grafcet</text>
+<text x="720.8" y="298" class="small">GrafcetController</text>
+<path d="M32.0 440V418Q32.0 414 36.0 414H144.0Q148.0 414 148.0 418V440" class="box"/>
+<rect x="32.0" y="440" width="248.0" height="58" rx="4" class="box"/>
+<text x="46.0" y="433" class="name">Beliefs</text>
+<text x="48.0" y="466" class="small">Beliefs.cpp, Context.cpp</text>
+<text x="48.0" y="486" class="small">BeliefQueries.hpp (private)</text>
+<path d="M360.0 440V418Q360.0 414 364.0 414H460.0Q464.0 414 464.0 418V440" class="box"/>
+<rect x="360.0" y="440" width="224.0" height="58" rx="4" class="box"/>
+<text x="374.0" y="433" class="name">Skills</text>
+<text x="376.0" y="466" class="small">SkillScheduler</text>
+<text x="376.0" y="486" class="small">ObjectSkills, SkillNodes</text>
+<path d="M664.0 440V418Q664.0 414 668.0 414H872.0Q876.0 414 876.0 418V440" class="box"/>
+<rect x="664.0" y="440" width="224.0" height="38" rx="4" class="box"/>
+<text x="678.0" y="433" class="name">Planning/Kairos</text>
+<text x="680.0" y="466" class="small">KairosPlanner.cpp</text>
+<path d="M94.0 608V586Q94.0 582 98.0 582H242.0Q246.0 582 246.0 586V608" class="box"/>
+<rect x="94.0" y="608" width="172.0" height="58" rx="4" class="box"/>
+<text x="108.0" y="601" class="name">Perception</text>
+<text x="110.0" y="634" class="small">CameraDetector</text>
+<text x="110.0" y="654" class="small">PersonTracker</text>
+<path d="M356.0 608V586Q356.0 582 360.0 582H504.0Q508.0 582 508.0 586V608" class="lib"/>
+<rect x="356.0" y="608" width="172.0" height="38" rx="4" class="lib"/>
+<text x="370.0" y="601" class="name">BlackThorn</text>
+<text x="372.0" y="634" class="small">behavior trees</text>
+<path d="M618.0 608V586Q618.0 582 622.0 582H718.0Q722.0 582 722.0 586V608" class="lib"/>
+<rect x="618.0" y="608" width="208.0" height="38" rx="4" class="lib"/>
+<text x="632.0" y="601" class="name">Kairos</text>
+<text x="634.0" y="634" class="small">KairosPlanner.cpp only</text>
+<path d="M474.4 162V246" class="umld" marker-end="url(#open)"/>
+<path d="M353.06666666666666 162V188H187.2V272" class="umld" marker-end="url(#open)"/>
+<path d="M569.6 162V200H748.8V246" class="umld" marker-end="url(#open)"/>
+<path d="M231.2 291H348.8" class="umld" marker-end="url(#open)"/>
+<path d="M472.0 330V440" class="umld" marker-end="url(#open)"/>
+<path d="M576.5333333333333 330V356H708.0V414" class="umld" marker-end="url(#open)"/>
+<path d="M745.0 478V608" class="umld" marker-end="url(#open)"/>
+<path d="M180.0 498V582" class="umld" marker-end="url(#open)"/>
+<path d="M444.0 498V582" class="umld" marker-end="url(#open)"/>
+<text x="466.4" y="210.0" class="lbl" text-anchor="end">plans</text>
+<text x="195.2" y="226.0" class="lbl" text-anchor="start">listens, answers</text>
+<text x="740.8" y="226.0" class="lbl" text-anchor="end">or runs a GRAFCET</text>
+<text x="290.0" y="282.0" class="lbl" text-anchor="middle">gives goals</text>
+<text x="464.0" y="378.0" class="lbl" text-anchor="end">runs them</text>
+<text x="700.0" y="394.0" class="lbl" text-anchor="end">PlanningEngine</text>
+<text x="188.0" y="522.0" class="lbl">take a Detection</text>
+<text x="452.0" y="522.0" class="lbl">nodes of a tree</text>
+<path d="M32 710H76" class="umld" marker-end="url(#open)"/>
+<text x="86" y="715" class="small">uses (dependency)</text>
+<rect x="610.8" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="636.8" y="39" class="small">RobotIK</text>
+<rect x="704.1999999999999" y="24" width="18" height="18" rx="3" class="lib"/>
+<text x="730.1999999999999" y="39" class="small">third-party library</text>
+<text x="900" y="744" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

@@ -1,4 +1,15 @@
 Next version:
+    * RobotSetup (Robot/RobotSetup.hpp): what a robot has besides its model, as
+      data. robotik::configure(robot, setup) gives it its posture, the limits of
+      its joints and its actuators, or gives a Result and changes nothing: an
+      active robot, an unknown joint. The simulator and the header of
+      robotik-gen both call it. ActuatorDesc moves there from CellDesc.hpp,
+      which includes it, and is now a name and one of five kinds (a
+      std::variant): actuator.type == Type::Motor becomes
+      std::holds_alternative<ActuatorDesc::Motor>(actuator.kind). The casters
+      of a mobile base are in EntityDesc: only a simulation uses them
+    * make rt-witness fails when a check fails. The CI runs it, with
+      check-layers and check-no-exceptions
     * librobotik-rt is now librobotik-runtime, and librobotik-core is
       librobotik-autonomy: a program that links them changes its build file
     * Each library has its folder in src/ (runtime, autonomy, simulation,

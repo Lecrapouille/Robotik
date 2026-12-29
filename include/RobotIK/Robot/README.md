@@ -22,6 +22,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../doc/tools/hea
 | [LinkRef.hpp](LinkRef.hpp) | a link found once by name, then read without a search |
 | [Devices.hpp](Devices.hpp) | `DeviceSet`: the named sensors or actuators of a robot, each one a resource |
 | [Actuators.hpp](Actuators.hpp) | `Motor`, `JointGroup`, `VacuumGripper`, `Speaker` |
+| [RobotSetup.hpp](RobotSetup.hpp) | what a robot has besides its model, as data: posture, joint limits, actuators; `configure` checks it, then applies it |
 | [Resources.hpp](Resources.hpp) | `ResourceManager`: which device is free, failed or reserved by a skill |
 | [Fidelity.hpp](Fidelity.hpp) | how real a run is: physics, perception, hearing, localization |
 | [TeachPendant.hpp](TeachPendant.hpp) | move a robot in small steps (jog) and record positions |
