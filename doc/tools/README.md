@@ -75,7 +75,7 @@ A few drawings are written by hand (the docstring of `diagrams.py` lists them): 
 
 The problem: RobotIK is cut in layers ([The layers](../architecture/02-the-layers.md)). A skill must not see the simulated world, and the robot code must not see the physics engine. A wrong `#include` breaks this promise silently: the program still builds, because all the headers are on the same disk.
 
-How it works: the script reads the compiler options of the build from `make -n` (a dry run). For each layer of `include/RobotIK` and `src`, it makes a temporary folder that contains only the files that this layer may use, as links to the real files. It then compiles each file of the layer alone with `-fsyntax-only` (check the code, write nothing) and this folder as the only path to the RobotIK headers. An include of a forbidden layer is then "file not found", however the line is written. The table `LAYERS` at the top of the script lists the layers each layer may see; the table `HIDDEN` hides single files (`Autonomy` does not see `Robot/RobotRuntime.hpp`); the table `SIMULATION` gives the folders of the layers inside `Simulation/`; the table `LIBRARIES` says where the sources of each folder are. The same compile also finds a header that forgets one of its own includes.
+How it works: the script reads the compiler options of the build from `make -n` (a dry run). For each layer of `include/RobotIK` and `src`, it makes a temporary folder that contains only the files that this layer may use, as links to the real files. It then compiles each file of the layer alone with `-fsyntax-only` (check the code, write nothing) and this folder as the only path to the RobotIK headers. An include of a forbidden layer is then "file not found", however the line is written. The table `LAYERS` at the top of the script lists the layers each layer may see; the table `HIDDEN` hides single files (`Autonomy` does not see `Robot/RobotRuntime.hpp`); the table `SIMULATION` gives the folders of the layers inside `Simulation/`; the table `LIBRARIES` says where the sources of each folder are. A folder that is in no table is an error: nobody would check its files. The same compile also finds a header that forgets one of its own includes.
 
 ```bash
 make check-layers
@@ -136,7 +136,7 @@ make rt-witness
 
 To see where an allocation comes from, run the witness under gdb with a breakpoint on `rt_witness_allocated`, as the comment of the generated program says. This found the last one: the 3D world of Compages made a new stack each time it computed the positions of the entities.
 
-The pugixml line is known: the runtime reads the URDF with a private copy of pugixml, at construction, never in the loop. Read the report, not only the exit code: without `--strict` (`python3 tests/scripts/check_rt_witness.py . --strict`), the script exits 0 even when a check fails. The counter sees only the steps that the witness runs: code that the witness does not call is not measured.
+The pugixml line is known: the runtime reads the URDF with a private copy of pugixml, at construction, never in the loop. The command fails when a check fails. The counter sees only the steps that the witness runs: code that the witness does not call is not measured.
 
 ### 🔗 check_links.py: the links of the pages
 

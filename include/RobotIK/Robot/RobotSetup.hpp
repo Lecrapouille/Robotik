@@ -20,31 +20,30 @@
 //! - Promises: plain data, and free functions that apply it.
 //! - Expects: the names of the joints are those of the model. A program calls
 //!   @ref robotik::configure before @c RobotTeam::activate.
-//! - Errors: a joint that the model does not have, or a name used twice, is a
-//!   mistake in the code (@ref robotik::raise).
+//! - Errors: a description that does not fit the robot is a @ref Result, and
+//!   the robot is unchanged: everything is checked before the first change.
 //! - Not real time: it allocates. The control cycle comes after it.
 // ****************************************************************************
 
 #pragma once
 
 #include "RobotIK/Common/Mobility/WheelLayout.hpp"
-#include "RobotIK/Common/Raise.hpp"
+#include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Mobility/MobileBase.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
-#include <cstdint>
-#include <optional>
-#include <stdexcept>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace robotik
 {
 
 // ****************************************************************************
-//! An actuator of a robot or a tool, as data; its name is also the name of
-//! its resource. Only the fields of its type are read.
+//! An actuator of a robot or a tool, as data: its name, and the description of
+//! its kind. Each kind has its own fields: a speaker has no joint, and a
+//! mobile base without wheels does not compile.
 //!
 //! In a world file:
 //! @code
@@ -59,105 +58,68 @@ namespace robotik
 // ****************************************************************************
 struct ActuatorDesc
 {
-    // ------------------------------------------------------------------------
-    //! Kind of actuator (@c type: in the YAML).
-    // ------------------------------------------------------------------------
-    enum class Type : std::uint8_t
+    //! Describes a @ref robotik::JointGroup.
+    struct JointGroup
     {
-        JointGroup, //!< @ref JointGroup.
-        Motor,      //!< @ref Motor.
-        Vacuum,     //!< @ref VacuumGripper.
-        Speaker,    //!< @ref Speaker.
-        MobileBase, //!< @ref MobileBase.
+        //! Its word in a world file (@c type:).
+        static constexpr char const* WORD = "joint_group";
+        //! Joints of the group; empty: every joint of the robot.
+        std::vector<std::string> joints{};
+    };
+
+    //! Describes a @ref robotik::Motor.
+    struct Motor
+    {
+        //! Its word in a world file.
+        static constexpr char const* WORD = "motor";
+        //! The joint that it turns.
+        std::string joint{};
+    };
+
+    //! Describes a @ref robotik::VacuumGripper.
+    struct Vacuum
+    {
+        //! Its word in a world file.
+        static constexpr char const* WORD = "vacuum";
+        //! Link that carries the cup; empty: the work frame of the robot.
+        std::string link{};
+        //! Distance from the flange to the tip of the cup.
+        Length length{ 0.0 };
+    };
+
+    //! Describes a @ref robotik::Speaker.
+    struct Speaker
+    {
+        //! Its word in a world file.
+        static constexpr char const* WORD = "speaker";
+    };
+
+    //! Describes a @ref robotik::MobileBase.
+    struct MobileBase
+    {
+        //! Its word in a world file.
+        static constexpr char const* WORD = "mobile_base";
+        //! Its wheels.
+        WheelLayout wheels;
+        //! The joint of each wheel, in the order of @ref wheels.
+        std::vector<std::string> joints{};
+        //! Highest speeds of the base.
+        robotik::MobileBase::Limits limits{};
     };
 
     //! Actuator name, also its resource name.
     std::string name{};
-    //! Kind of actuator.
-    Type type = Type::JointGroup;
-    //! Joint group members (empty: all) or the motor joint.
-    std::vector<std::string> joints{};
-    //! Vacuum cup link (empty: the robot work frame).
-    std::string link{};
-    //! Flange to cup tip distance of a vacuum gripper.
-    Length length{ 0.0 };
-    //! Wheels of a mobile base, in the order of @ref joints.
-    std::optional<WheelLayout> wheels{};
-    //! Links of a mobile base that slide on the floor (a ball caster): with
-    //! dynamic locomotion they get a low friction.
-    std::vector<std::string> casters{};
-    //! Highest speeds of a mobile base.
-    MobileBase::Limits limits{};
+    //! What it is; a group of every joint by default.
+    std::variant<JointGroup, Motor, Vacuum, Speaker, MobileBase> kind{};
 };
 
 // ----------------------------------------------------------------------------
-//! @return The word of a type of actuator in a world file: @c "joint_group".
+//! @return The word of an actuator in a world file: @c "joint_group".
 // ----------------------------------------------------------------------------
-[[nodiscard]] constexpr char const* toString(ActuatorDesc::Type p_type)
+[[nodiscard]] inline char const* typeOf(ActuatorDesc const& p_actuator)
 {
-    switch (p_type)
-    {
-        case ActuatorDesc::Type::JointGroup:
-            return "joint_group";
-        case ActuatorDesc::Type::Motor:
-            return "motor";
-        case ActuatorDesc::Type::Vacuum:
-            return "vacuum";
-        case ActuatorDesc::Type::Speaker:
-            return "speaker";
-        case ActuatorDesc::Type::MobileBase:
-            return "mobile_base";
-    }
-    return "";
-}
-
-// ----------------------------------------------------------------------------
-//! Builds the actuator that a description asks for.
-//!
-//! Use it for one device more, a tool for example. @ref configure calls it for
-//! each actuator of a @ref RobotSetup.
-//! @param p_robot The robot that gets it, not active yet.
-//! @param p_actuator Its description. A motor needs one joint, a mobile base
-//!   needs its wheels.
-//! @throws std::invalid_argument when a needed field is missing, or when the
-//!   name is taken.
-// ----------------------------------------------------------------------------
-inline void addActuator(RobotRuntime& p_robot, ActuatorDesc const& p_actuator)
-{
-    auto const need = [&p_actuator](bool p_given, char const* p_what)
-    {
-        if (!p_given)
-        {
-            raise<std::invalid_argument>("actuator '" + p_actuator.name +
-                                         "': a " + toString(p_actuator.type) +
-                                         " needs " + p_what);
-        }
-    };
-    switch (p_actuator.type)
-    {
-        case ActuatorDesc::Type::JointGroup:
-            p_robot.addActuator<JointGroup>(p_actuator.name, p_actuator.joints);
-            break;
-        case ActuatorDesc::Type::Motor:
-            need(p_actuator.joints.size() == 1U, "one joint");
-            p_robot.addActuator<Motor>(p_actuator.name,
-                                       p_actuator.joints.front());
-            break;
-        case ActuatorDesc::Type::Vacuum:
-            p_robot.addActuator<VacuumGripper>(
-                p_actuator.name, p_actuator.link, p_actuator.length);
-            break;
-        case ActuatorDesc::Type::Speaker:
-            p_robot.addActuator<Speaker>(p_actuator.name);
-            break;
-        case ActuatorDesc::Type::MobileBase:
-            need(p_actuator.wheels.has_value(), "its wheels");
-            p_robot.addActuator<MobileBase>(p_actuator.name,
-                                            *p_actuator.wheels,
-                                            p_actuator.joints,
-                                            p_actuator.limits);
-            break;
-    }
+    return std::visit([](auto const& p_kind) noexcept { return p_kind.WORD; },
+                      p_actuator.kind);
 }
 
 // ****************************************************************************
@@ -168,11 +130,10 @@ inline void addActuator(RobotRuntime& p_robot, ActuatorDesc const& p_actuator)
 //! robotik::RobotSetup setup;
 //! setup.home.angles["joint2"] = 0.3_rad;
 //! setup.actuators.push_back({ .name = "arm" }); // every joint, one name
-//! setup.actuators.push_back({ .name = "gripper",
-//!                             .type = robotik::ActuatorDesc::Type::Vacuum,
-//!                             .link = "tool_tip" });
+//! setup.actuators.push_back(
+//!     { "gripper", robotik::ActuatorDesc::Vacuum{ .link = "tool_tip" } });
 //! robotik::RobotRuntime& robot = team.addRobot("arm", "arm.urdf");
-//! robotik::configure(robot, setup);
+//! ROBOTIK_TRY(robotik::configure(robot, setup));
 //! @endcode
 // ****************************************************************************
 struct RobotSetup
@@ -186,14 +147,35 @@ struct RobotSetup
 };
 
 // ----------------------------------------------------------------------------
-//! Gives a robot its posture, the limits of its joints and its actuators.
-//! @param p_robot The robot, not active yet.
-//! @param p_setup What it has.
-//! @throws std::invalid_argument for a joint that the model does not have, a
-//!   joint given in the wrong unit, or as @ref addActuator.
+//! Tells whether a robot can take a setup, and changes nothing.
+//! @param p_robot The robot.
+//! @param p_setup What it would get.
+//! @return Nothing, or the first reason why not: the robot is already prepared
+//!   or active, a joint or a link that the model does not have, a joint given
+//!   in the wrong unit, a limit that is not positive, a name that is empty or
+//!   used twice, a wheel that another actuator drives.
 // ----------------------------------------------------------------------------
-inline void configure(RobotRuntime& p_robot, RobotSetup const& p_setup)
+[[nodiscard]] Result<void> checkSetup(RobotRuntime const& p_robot,
+                                      RobotSetup const& p_setup);
+
+// ----------------------------------------------------------------------------
+//! Gives a robot its posture, the limits of its joints and its actuators: all
+//! of them, or nothing.
+//!
+//! Call it again to add devices, a tool for example: a setup without posture
+//! adds its actuators to those of the robot.
+//! @param p_robot The robot, not prepared nor active yet
+//!   (@ref RobotRuntime::prepare).
+//! @param p_setup What it has.
+//! @return Nothing, or why the setup does not fit (@ref checkSetup). The robot
+//!   and its backend are then unchanged.
+// ----------------------------------------------------------------------------
+[[nodiscard]] inline Result<void> configure(RobotRuntime& p_robot,
+                                            RobotSetup const& p_setup)
 {
+    ROBOTIK_TRY(checkSetup(p_robot, p_setup));
+
+    // Without a posture too: a joint that nobody holds has no torque.
     p_robot.hold(p_setup.home);
     JointSet& joints = p_robot.robot().getJoints();
     for (auto const& [name, rates] : p_setup.joint_rates.angles)
@@ -206,10 +188,41 @@ inline void configure(RobotRuntime& p_robot, RobotSetup const& p_setup)
         joints.setRateLimits(
             joints.requirePrismatic(name), rates.acceleration, rates.jerk);
     }
+
+    // One function per kind: a new kind of actuator without its function does
+    // not compile.
+    struct Add
+    {
+        RobotRuntime& robot;
+        std::string const& name;
+
+        void operator()(ActuatorDesc::JointGroup const& p_group) const
+        {
+            robot.addActuator<JointGroup>(name, p_group.joints);
+        }
+        void operator()(ActuatorDesc::Motor const& p_motor) const
+        {
+            robot.addActuator<Motor>(name, p_motor.joint);
+        }
+        void operator()(ActuatorDesc::Vacuum const& p_cup) const
+        {
+            robot.addActuator<VacuumGripper>(name, p_cup.link, p_cup.length);
+        }
+        void operator()(ActuatorDesc::Speaker const& /*p_speaker*/) const
+        {
+            robot.addActuator<Speaker>(name);
+        }
+        void operator()(ActuatorDesc::MobileBase const& p_base) const
+        {
+            robot.addActuator<MobileBase>(
+                name, p_base.wheels, p_base.joints, p_base.limits);
+        }
+    };
     for (ActuatorDesc const& actuator : p_setup.actuators)
     {
-        addActuator(p_robot, actuator);
+        std::visit(Add{ p_robot, actuator.name }, actuator.kind);
     }
+    return success();
 }
 
 } // namespace robotik

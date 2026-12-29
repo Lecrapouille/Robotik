@@ -263,6 +263,10 @@ struct EntityDesc
     std::vector<SensorDesc> sensors;
     //! Actuators carried.
     std::vector<ActuatorDesc> actuators;
+    //! Links under a mobile base that slide on the floor, such as a ball
+    //! (@c casters: of its actuator): with dynamic locomotion they get a low
+    //! friction. The program of the real robot has no use for them.
+    std::vector<std::string> casters;
     //! Entities a tool works on (a drill on its workpiece): its contacts
     //! with them are not collisions.
     std::vector<std::string> touches;

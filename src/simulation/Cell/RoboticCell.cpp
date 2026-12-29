@@ -429,7 +429,8 @@ void RoboticCell::buildDevices(RobotRuntime& p_robot,
                                p_tool->actuators.begin(),
                                p_tool->actuators.end());
     }
-    configure(p_robot, setup);
+    robotik::require(
+        within("robot '" + p_spec.id + "'", configure(p_robot, setup)));
 
     // --- Sensors: the pictures of the cameras come later (feedCameras). --
     std::vector<SensorDesc> sensors = p_spec.sensors;

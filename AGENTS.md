@@ -172,7 +172,7 @@ apps/host/  robotik-host, shared by the hosts: command line and printing of the 
              TCP socket of another simulator (--external)
 apps/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`, and `URDF`, the model as a text without shapes for `Urdf`) from its world file, during the build;
              the text is `writeRobotSource` (Simulation/Cell/RobotSource.hpp), make rule `ROBOTIK_GENERATE` (gen.mk; the files of a robot come from `EntityDesc::files`, written in a `.d`: a new file read for an entity goes there). No second YAML reader:
-             it starts from `loadWorld`. It writes data (`RobotSetup`), no logic: `configure` and `addActuator` of Robot/RobotSetup.hpp are the only place that builds an actuator, for the cell too (a new kind: its enum, its word and its case there, its keys in World.cpp)
+             it starts from `loadWorld`. It writes data (`RobotSetup`), no logic: `configure` of Robot/RobotSetup.hpp is the only place that builds an actuator, for the cell too: it checks all (`checkSetup`), then applies all (a new kind: its struct with its WORD, and its function in `configure`, `checkSetup` and RobotSource.cpp: the compiler asks for them; its keys in World.cpp)
 extensions/llm-http/  robotik-llm-http (shared, desktop): language models over HTTP, `addHttpLanguageModels()` in the
              hosts' main; a plugin never picks the transport (`addLanguageModelProvider`, LanguageModel.hpp)
 extensions/prolog/  robotik-prolog (shared, desktop, only when `pkg-config swipl` answers: `ROBOTIK_PROLOG` in prolog.mk,
@@ -262,8 +262,8 @@ sources. At run time the hosts find the built packages with
   `std::function` in the cycle; memory and handles before `activate`
   (`prepare`, `setup`, constructor); output into the caller's `std::span`;
   failures as a status or `getHealth()`. If no, the `@par Contract` says
-  when it runs. Check with `make rt-witness` (read the report; it exits 0
-  without `--strict`). Rules: `robotik-plugin` skill, "Real-time design";
+  when it runs. Check with `make rt-witness` (the CI runs it, with
+  `check-layers` and `check-no-exceptions`). Rules: `robotik-plugin` skill, "Real-time design";
   why: doc/architecture/14-the-real-time-core.md.
 
 - The core and the hosts stay agnostic of the demos: no demo object, joint,

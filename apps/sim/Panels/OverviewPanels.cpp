@@ -244,8 +244,9 @@ static void entityRow(App& p_app,
     }
     for (robotik::ActuatorDesc const& actuator : p_entity.actuators)
     {
-        leaf(actuator.name.c_str(), "actuator", toString(actuator.type));
-        if (actuator.type == robotik::ActuatorDesc::Type::Vacuum)
+        leaf(actuator.name.c_str(), "actuator", typeOf(actuator));
+        if (std::holds_alternative<robotik::ActuatorDesc::Vacuum>(
+                actuator.kind))
         {
             // The level of a gripper says how it holds: the cell welds the
             // object at rigid, moves it with the tool at abstract.

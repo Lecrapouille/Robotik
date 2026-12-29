@@ -64,6 +64,12 @@ jobs:
           HelloWorld LineFollower MachineTending Painter PickAndPlace Sorter
           TidyRoom"
 
+      # The rules that the compiler of the normal build does not see: who may
+      # include whom, no exception in the robot library, no allocation in the
+      # control cycle.
+      - name: Check the layers and the real-time library
+        run: make check-layers check-no-exceptions rt-witness
+
   # ============================================================================
   # macOS and Windows: everything is compiled, except the plugins that need
   # ONNX Runtime. RobotIK-tests runs on Linux only (tests/tests.mk): here,

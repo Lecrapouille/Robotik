@@ -153,7 +153,7 @@ check-no-exceptions: compile-commands
 #? only Common, Hal, Robot and the libraries allowed there; list what else
 #? it needs, count the allocations of its cycle; then link a mission with
 #? librobotik-autonomy and librobotik-runtime alone (ROADMAP-TEMPS-REEL.md, P0-P7).
-#? A report: 'check-rt-deps' will run it with --strict.
+#? A failed check fails the command, after the report.
 .PHONY: rt-witness
 rt-witness: robotik-autonomy
 	@python3 tests/scripts/check_rt_witness.py .

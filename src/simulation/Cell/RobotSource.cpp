@@ -138,69 +138,70 @@ static std::string wheels(WheelLayout const& p_layout)
                 (fixed ? "Fixed" : "Omni") + " },\n";
     }
     return text + "        };\n"
-                  "        ROBOTIK_TRY_ASSIGN(one.wheels, "
+                  "        ROBOTIK_TRY_LET(layout, "
                   "robotik::WheelLayout::create(wheels));\n";
 }
 
-// -----------------------------------------------------------------------------
-//! The C++ name of a type of actuator: "mobile_base" gives "MobileBase". The
-//! compiler checks it when it compiles the header.
-static std::string enumerator(ActuatorDesc::Type p_type)
+// ****************************************************************************
+//! Writes the description of one actuator, one function per kind: a new kind
+//! without its function does not compile.
+// ****************************************************************************
+struct WriteKind
 {
-    std::string name;
-    bool first = true;
-    for (char const letter : std::string_view(toString(p_type)))
+    // -------------------------------------------------------------------------
+    std::string operator()(ActuatorDesc::JointGroup const& p_group) const
     {
-        if (letter != '_')
-        {
-            name += first ? static_cast<char>(std::toupper(
-                                static_cast<unsigned char>(letter)))
-                          : letter;
-        }
-        first = letter == '_';
+        return p_group.joints.empty()
+                   ? add("JointGroup{}")
+                   : add("JointGroup{ " + names(p_group.joints) + " }");
     }
-    return name;
-}
 
-// -----------------------------------------------------------------------------
-//! One actuator: the fields that are not empty, whatever its type. What they
-//! mean is in RobotSetup.hpp alone. The casters are for a simulation.
-static std::string actuator(ActuatorDesc const& p_actuator)
-{
-    std::string text = "    {\n        robotik::ActuatorDesc one;\n";
-    auto const set = [&text](char const* p_field, std::string const& p_value)
+    // -------------------------------------------------------------------------
+    std::string operator()(ActuatorDesc::Motor const& p_motor) const
     {
-        text += "        one." + std::string(p_field) + " = " + p_value + ";\n";
-    };
-    auto const setNumber =
-        [&set](char const* p_field, char const* p_type, double p_value)
-    {
-        if (p_value != 0.0)
-        {
-            set(p_field, quantity(p_type, p_value));
-        }
-    };
-    set("name", jsonText(p_actuator.name));
-    set("type", "robotik::ActuatorDesc::Type::" + enumerator(p_actuator.type));
-    if (!p_actuator.joints.empty())
-    {
-        set("joints", names(p_actuator.joints));
+        return add("Motor{ " + jsonText(p_motor.joint) + " }");
     }
-    if (!p_actuator.link.empty())
+
+    // -------------------------------------------------------------------------
+    std::string operator()(ActuatorDesc::Vacuum const& p_cup) const
     {
-        set("link", jsonText(p_actuator.link));
+        return add("Vacuum{ " + jsonText(p_cup.link) + ", " +
+                   quantity("Length", p_cup.length.value()) + " }");
     }
-    setNumber("length", "Length", p_actuator.length.value());
-    if (p_actuator.wheels)
+
+    // -------------------------------------------------------------------------
+    std::string operator()(ActuatorDesc::Speaker const& /*p_speaker*/) const
     {
-        text += wheels(*p_actuator.wheels);
+        return add("Speaker{}");
     }
-    MobileBase::Limits const& limits = p_actuator.limits;
-    setNumber("limits.speed", "LinearVelocity", limits.speed.value());
-    setNumber("limits.turn", "AngularVelocity", limits.turn.value());
-    setNumber("limits.wheel", "AngularVelocity", limits.wheel.value());
-    return text + "        setup.actuators.push_back(std::move(one));\n    }\n";
-}
+
+    // -------------------------------------------------------------------------
+    std::string operator()(ActuatorDesc::MobileBase const& p_base) const
+    {
+        MobileBase::Limits const& limits = p_base.limits;
+        return "    {\n" + wheels(p_base.wheels) +
+               add("MobileBase{\n              layout,\n              " +
+                       names(p_base.joints) + ",\n              { " +
+                       quantity("LinearVelocity", limits.speed.value()) +
+                       ",\n" + "                " +
+                       quantity("AngularVelocity", limits.turn.value()) +
+                       ",\n" + "                " +
+                       quantity("AngularVelocity", limits.wheel.value()) +
+                       " } }",
+                   "        ") +
+               "    }\n";
+    }
+
+    // -------------------------------------------------------------------------
+    std::string add(std::string const& p_kind,
+                    std::string const& p_indent = "    ") const
+    {
+        return p_indent + "setup.actuators.push_back(\n" + p_indent + "    { " +
+               jsonText(name) + ", robotik::ActuatorDesc::" + p_kind + " });\n";
+    }
+
+    std::string const& name;
+};
 
 // -----------------------------------------------------------------------------
 //! The URDF of a robot without what it looks like: the program computes where
@@ -353,7 +354,7 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
     text += "\n#pragma once\n\n"
             "#include \"RobotIK/Common/Result.hpp\"\n"
             "#include \"RobotIK/Robot/RobotSetup.hpp\"\n\n"
-            "#include <limits>\n#include <utility>\n\n"
+            "#include <limits>\n\n"
             "namespace robots::" +
             name +
             "\n{\n\n"
@@ -370,18 +371,18 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
             urdf +
             ")urdf\";\n\n"
             "//! Gives the robot its posture at the start and its actuators.\n"
-            "//! Call it before RobotTeam::activate. A joint that the model\n"
-            "//! does not have is a mistake in the program, as everywhere.\n"
+            "//! Call it before RobotTeam::activate; on a failure, the robot\n"
+            "//! is unchanged.\n"
             "[[nodiscard]] inline robotik::Result<void>\n"
             "configure(robotik::RobotRuntime& p_robot)\n{\n"
             "    robotik::RobotSetup setup;\n" +
             joints(robot->home, robot->joint_rates);
     for (ActuatorDesc const& one : robot->actuators)
     {
-        text += actuator(one);
+        text += std::visit(WriteKind{ one.name }, one.kind);
     }
-    text += "    robotik::configure(p_robot, setup);\n"
-            "    return robotik::success();\n}\n\n} // namespace robots::" +
+    text += "    return robotik::configure(p_robot, setup);\n}\n\n} // "
+            "namespace robots::" +
             name + "\n";
     return source;
 }

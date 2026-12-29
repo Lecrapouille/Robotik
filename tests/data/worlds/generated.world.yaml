@@ -13,6 +13,8 @@ world:
         elbow: { type: joint_group, joints: [joint3, joint4] }
         cup: { type: vacuum, parent: link6, length: 0.055 }
         voice: { type: speaker }
+        wrist: { type: motor, joint: joint6 }
+        arm: { type: joint_group }
     - id: cart-2
       type: robot
       model: robots/simple_diff_drive_robot.urdf

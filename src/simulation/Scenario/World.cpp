@@ -274,11 +274,14 @@ static Result<WheelLayout> layoutOf(std::string const& p_kinematics,
 
 // -----------------------------------------------------------------------------
 //! Reads the wheels and limits of a mobile base (type: mobile_base).
-static Result<void> readMobileBase(std::string const& p_where,
-                                   ConfigNode const& p_node,
-                                   ActuatorDesc& p_spec)
+//! @param p_casters Receives the links that slide: a simulation needs them,
+//!   the actuator does not.
+static Result<ActuatorDesc::MobileBase>
+mobileBase(std::string const& p_where,
+           ConfigNode const& p_node,
+           std::vector<std::string>& p_casters)
 {
-    p_spec.type = ActuatorDesc::Type::MobileBase;
+    std::vector<std::string> joints;
     std::string kinematics;
     BaseSizes sizes;
     std::vector<std::string> reversed;
@@ -288,7 +291,7 @@ static Result<void> readMobileBase(std::string const& p_where,
     ROBOTIK_TRY(p_node.read(p_where,
                             { "type",
                               { "kinematics", kinematics },
-                              { "joints", p_spec.joints },
+                              { "joints", joints },
                               { "radius", sizes.radius },
                               { "track", sizes.track },
                               { "axle", sizes.axle },
@@ -296,19 +299,19 @@ static Result<void> readMobileBase(std::string const& p_where,
                               { "half_track", sizes.half_track },
                               { "distance", sizes.distance },
                               { "reversed", reversed },
-                              { "casters", p_spec.casters },
+                              { "casters", p_casters },
                               { "max_speed", speed },
                               { "max_turn", turn },
                               { "max_wheel_speed", wheel_speed } }));
     ROBOTIK_TRY_LET(layout,
                     within(p_where, layoutOf(kinematics, p_node, sizes)));
     std::size_t const count = layout.countWheels();
-    if (p_spec.joints.size() != count)
+    if (joints.size() != count)
     {
         return fail(p_where,
                     kinematics + " needs " + std::to_string(count) +
                         " joints, in the order of the wheels, not " +
-                        std::to_string(p_spec.joints.size()));
+                        std::to_string(joints.size()));
     }
     // A joint whose axis points the other way: its wheel pushes backwards.
     std::vector<WheelLayout::Wheel> wheels;
@@ -318,76 +321,75 @@ static Result<void> readMobileBase(std::string const& p_where,
     }
     for (std::string const& joint : reversed)
     {
-        auto const found = std::ranges::find(p_spec.joints, joint);
-        if (found == p_spec.joints.end())
+        auto const found = std::ranges::find(joints, joint);
+        if (found == joints.end())
         {
             return fail(p_where,
                         "reversed joint '" + joint + "' is not in joints");
         }
         auto& wheel = wheels[static_cast<std::size_t>(
-            std::distance(p_spec.joints.begin(), found))];
+            std::distance(joints.begin(), found))];
         wheel.forward = -wheel.forward;
         wheel.lateral = -wheel.lateral;
     }
-    ROBOTIK_TRY_ASSIGN(p_spec.wheels,
-                       within(p_where, WheelLayout::create(wheels)));
+    ROBOTIK_TRY_LET(turned, within(p_where, WheelLayout::create(wheels)));
     if (speed.value() < 0.0 || turn.value() < 0.0 || wheel_speed.value() < 0.0)
     {
         return fail(p_where,
                     "max_speed, max_turn and max_wheel_speed must "
                     "not be negative (0: no limit)");
     }
-    p_spec.limits = { speed, turn, wheel_speed };
-    return {};
+    return ActuatorDesc::MobileBase{ turned,
+                                     std::move(joints),
+                                     { speed, turn, wheel_speed } };
 }
 
 // -----------------------------------------------------------------------------
 //! Reads one actuator entry of an entity.
 static Result<ActuatorDesc> actuator(std::string const& p_where,
                                      std::string const& p_name,
-                                     ConfigNode const& p_node)
+                                     ConfigNode const& p_node,
+                                     std::vector<std::string>& p_casters)
 {
     std::string const where = p_where + ", actuator '" + p_name + "'";
-    ActuatorDesc spec;
-    spec.name = p_name;
     std::string const type = p_node.text("type");
-    if (type == "joint_group")
+    if (type == ActuatorDesc::JointGroup::WORD)
     {
-        spec.type = ActuatorDesc::Type::JointGroup;
-        ROBOTIK_TRY(p_node.read(where, { "type", { "joints", spec.joints } }));
+        ActuatorDesc::JointGroup group;
+        ROBOTIK_TRY(p_node.read(where, { "type", { "joints", group.joints } }));
+        return ActuatorDesc{ p_name, group };
     }
-    else if (type == "motor")
+    if (type == ActuatorDesc::Motor::WORD)
     {
-        spec.type = ActuatorDesc::Type::Motor;
-        ROBOTIK_TRY(p_node.read(where, { "type", { "joint", spec.joints } }));
-        if (spec.joints.size() != 1U)
+        ActuatorDesc::Motor motor;
+        ROBOTIK_TRY(p_node.read(where, { "type", { "joint", motor.joint } }));
+        if (motor.joint.empty())
         {
             return fail(where, "a motor needs one joint");
         }
+        return ActuatorDesc{ p_name, motor };
     }
-    else if (type == "vacuum")
+    if (type == ActuatorDesc::Vacuum::WORD)
     {
-        spec.type = ActuatorDesc::Type::Vacuum;
+        ActuatorDesc::Vacuum cup;
         ROBOTIK_TRY(p_node.read(
             where,
-            { "type", { "parent", spec.link }, { "length", spec.length } }));
+            { "type", { "parent", cup.link }, { "length", cup.length } }));
+        return ActuatorDesc{ p_name, cup };
     }
-    else if (type == "speaker")
+    if (type == ActuatorDesc::Speaker::WORD)
     {
-        spec.type = ActuatorDesc::Type::Speaker;
         ROBOTIK_TRY(p_node.read(where, { "type" }));
+        return ActuatorDesc{ p_name, ActuatorDesc::Speaker{} };
     }
-    else if (type == "mobile_base")
+    if (type == ActuatorDesc::MobileBase::WORD)
     {
-        ROBOTIK_TRY(readMobileBase(where, p_node, spec));
+        ROBOTIK_TRY_LET(base, mobileBase(where, p_node, p_casters));
+        return ActuatorDesc{ p_name, std::move(base) };
     }
-    else
-    {
-        return fail(where,
-                    "unknown type '" + type +
-                        "' (joint_group, motor, vacuum, speaker, mobile_base)");
-    }
-    return spec;
+    return fail(where,
+                "unknown type '" + type +
+                    "' (joint_group, motor, vacuum, speaker, mobile_base)");
 }
 
 // -----------------------------------------------------------------------------
@@ -395,7 +397,8 @@ static Result<ActuatorDesc> actuator(std::string const& p_where,
 static Result<void> readDevices(std::string const& p_where,
                                 ConfigNode const& p_node,
                                 std::vector<SensorDesc>& p_sensors,
-                                std::vector<ActuatorDesc>& p_actuators)
+                                std::vector<ActuatorDesc>& p_actuators,
+                                std::vector<std::string>& p_casters)
 {
     for (auto const& [name, node] : p_node.at("sensors").entries())
     {
@@ -404,7 +407,7 @@ static Result<void> readDevices(std::string const& p_where,
     }
     for (auto const& [name, node] : p_node.at("actuators").entries())
     {
-        ROBOTIK_TRY_LET(spec, actuator(p_where, name, node));
+        ROBOTIK_TRY_LET(spec, actuator(p_where, name, node, p_casters));
         p_actuators.push_back(std::move(spec));
     }
     return success();
@@ -698,7 +701,8 @@ static Result<void> readEntity(EntityDesc& p_spec,
                             { "z", spec.randomize[2] } }));
     ROBOTIK_TRY(readHome(spec, p_node.at("home")));
     ROBOTIK_TRY(readJointRates(spec, where, p_node.at("joints")));
-    return readDevices(where, p_node, spec.sensors, spec.actuators);
+    return readDevices(
+        where, p_node, spec.sensors, spec.actuators, spec.casters);
 }
 
 // -----------------------------------------------------------------------------
@@ -951,8 +955,9 @@ Result<CellDesc> readWorld(ConfigNode const& p_world,
     // The devices fixed to the cell: a camera above the table.
     ConfigNode const& cell = p_world.at("cell");
     ROBOTIK_TRY(cell.read(where + ", cell", { "sensors", "actuators" }));
-    ROBOTIK_TRY(
-        readDevices(where + ", cell", cell, world.sensors, world.actuators));
+    std::vector<std::string> casters; // Nothing rolls there: see validate.
+    ROBOTIK_TRY(readDevices(
+        where + ", cell", cell, world.sensors, world.actuators, casters));
     // No entities: a cell of devices only (validate asks for one of them).
     ConfigNode const& entities = p_world.at("entities");
     if (!entities.isNull() && !entities.isSequence())

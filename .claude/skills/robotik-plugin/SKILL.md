@@ -181,8 +181,8 @@ dialog, UI), say so in its `@par Contract`.
   Compages World, no YAML, no hook of the scene. A simulation-only
   behaviour goes through `PhysicsWorld` (null on hardware) or lives in
   `Simulation/`.
-- Check: `make rt-witness` (read the report: it exits 0 without
-  `--strict`); extend the witness in tests/scripts/check_rt_witness.py
+- Check: `make rt-witness` (it fails when a check
+  fails; the CI runs it); extend the witness in tests/scripts/check_rt_witness.py
   when a new device or move enters the cycle; `make check-layers`;
   `make check-no-exceptions`.
 - Say what is not real time yet in the header (`Limits:`) and in

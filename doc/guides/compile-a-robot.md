@@ -26,11 +26,18 @@ The header holds the model of the robot, `robots::base::URDF`, and one function,
 ```cpp
     robotik::RobotSetup setup;
     {
-        robotik::ActuatorDesc one;
-        one.name = "drive";
-        one.type = robotik::ActuatorDesc::Type::MobileBase;
-        one.joints = { "front_left_joint", "front_right_joint", "rear_left_joint", "rear_right_joint" };
+        robotik::WheelLayout::Wheel const wheels[] = {
+            // four wheels, one line of numbers each
+        };
+        ROBOTIK_TRY_LET(layout, robotik::WheelLayout::create(wheels));
+        setup.actuators.push_back(
+            { "drive", robotik::ActuatorDesc::MobileBase{
+              layout,
+              { "front_left_joint", "front_right_joint", "rear_left_joint", "rear_right_joint" },
+              // then its highest speeds
 ```
+
+`robotik::configure` checks the whole description before it changes the robot. A joint that the model does not have, or a robot that is already active, gives a message, and the robot stays as it was.
 
 You can also write this description by hand, without a world file: see [RobotSetup.hpp](../../include/RobotIK/Robot/RobotSetup.hpp).
 

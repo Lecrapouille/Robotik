@@ -94,7 +94,9 @@ def public_name(path):
     for folder, name in LIBRARIES.items():
         if path.startswith(folder):
             return name + path.removeprefix(folder)
-    return None  # Not a library.
+    # Not checked is not the same as correct.
+    sys.exit(f"check_layers: no library for {path}: add its folder to "
+             "LIBRARIES")
 
 
 def layer_of(rel):
@@ -171,9 +173,7 @@ def library_files(root):
             if path.suffix not in (".hpp", ".h", ".cpp"):
                 continue
             where = path.relative_to(root).as_posix()
-            name = public_name(where)
-            if name is not None:
-                files.append((where, name))
+            files.append((where, public_name(where)))
     return files
 
 
