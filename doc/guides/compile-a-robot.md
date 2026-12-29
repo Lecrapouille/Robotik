@@ -63,7 +63,7 @@ Replace `NoMotor` by your driver ([Run a mission without the simulator](run-a-mi
 
 ## ⚙ 3. Let make do it
 
-Two lines in the `.mk` file of your program generate the header before the compiler needs it, and again when the world file, an asset pack or `robotik-gen` changes:
+Two lines in the `.mk` file of your program generate the header before the compiler needs it. They generate it again when one of the files that this robot comes from changes: the world file, its robot files wherever they are, its URDF, their `pack.yaml`. `robotik-gen` writes this list beside the header (`robots/Base.d`), as a compiler does for a source:
 
 ```makefile
 app.GENERATED_HEADERS := robots/Base.hpp
@@ -75,6 +75,13 @@ A mistake in the YAML now stops the build. Here `max_speed` has a wrong spelling
 ```text
 robotik-gen: world 'generated', entity 'cart-2', actuator 'drive': unknown key 'max_sped' (did you mean 'max_speed'?)
 ```
+
+The fourth argument of `ROBOTIK_GENERATE` gives other options:
+
+| Option | Why |
+|--------|-----|
+| `--strict` | A robot with a sensor or a tool stops the build, since the header does not have them. Without it, `robotik-gen` names them on the console |
+| `--namespace left_arm` | The functions are in `robots::left_arm`, not in the namespace of the id. You need it when the id is a word of C++ (`class`), when two ids give one name (`cart-2` and `cart_2`), or when a program includes two robots with one id. The first two cases stop the build with a message |
 
 ## 📋 What is in the header
 
@@ -91,7 +98,7 @@ The numbers are the same as those of the simulation to the last bit. `tests/Cell
 ## 🚧 Limits
 
 - The header says what the robot was when you compiled the program. It does not know that somebody changed a wheel. Keep out of it what you measure on each machine, for example the offset of an encoder.
-- `robotik-gen` runs on the computer that builds. To build for another processor, build `robotik-gen` for your computer first, generate the header, then compile the program with it: the rule of make does not do these two builds.
+- `robotik-gen` runs on the computer that builds. To build for another processor, build it for your computer first, then give it to the second build: `make ROBOTIK_GEN=/path/to/robotik-gen`. Nobody tried this with a real cross compiler yet.
 - Behavior trees, GRAFCET files, PDDL domains and missions are still files, read at the start by `librobotik-core` or by the simulation.
 
 ## 🔗 See also

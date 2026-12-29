@@ -221,3 +221,57 @@ TEST(RobotSource, SaysWhatIsMissing)
     EXPECT_EQ(robotik::writeRobotSource({}, "", "x").error(),
               "the world has no robot");
 }
+
+// -----------------------------------------------------------------------------
+TEST(RobotSource, SaysWhichFilesItComesFrom)
+{
+    // A robot file of the plugin, outside the asset packs, which itself uses a
+    // robot of a pack.
+    auto const source =
+        robotik::writeRobotSource(
+            world("demos/DualArm/worlds/conveyor_cell.world.yaml"), "left", "x")
+            .take();
+    std::vector<std::string> names;
+    for (std::filesystem::path const& file : source.files)
+    {
+        EXPECT_TRUE(std::filesystem::exists(file)) << file;
+        names.push_back(file.filename().string());
+    }
+    ASSERT_GE(names.size(), 2U);
+    EXPECT_EQ(names.front(), "arm.robot.yaml");
+    EXPECT_TRUE(names.back().ends_with(".urdf")) << names.back();
+
+    EXPECT_EQ(robotik::writeMakeRule("gen/A.hpp", { "a b.yaml", "c$#.urdf" }),
+              "gen/A.hpp: \\\n  a\\ b.yaml \\\n  c$$\\#.urdf\n"
+              "\na\\ b.yaml:\n\nc$$\\#.urdf:\n");
+}
+
+// -----------------------------------------------------------------------------
+TEST(RobotSource, RefusesANamespaceThatDoesNotCompile)
+{
+    robotik::CellDesc cell = world(GENERATED);
+    auto const error = [&cell](char const* p_robot, char const* p_namespace)
+    {
+        auto const source =
+            robotik::writeRobotSource(cell, p_robot, "x", p_namespace);
+        return source ? "" : source.error();
+    };
+    EXPECT_EQ(error("cart-2", "class"),
+              "namespace 'class': a word of C++, give another one");
+    EXPECT_EQ(error("cart-2", "my cart"),
+              "namespace 'my cart': letters, digits and _ only, and no digit "
+              "first");
+    EXPECT_NE(robotik::writeRobotSource(cell, "arm", "x", "left_arm")
+                  .take()
+                  .text.find("namespace robots::left_arm\n"),
+              std::string::npos);
+    cell.entities.front().id = "class";
+    EXPECT_EQ(error("class", ""),
+              "namespace 'class': a word of C++, give another one");
+    // Two ids, one C++ name.
+    cell.entities.front().id = "cart_2";
+    EXPECT_EQ(error("cart-2", ""),
+              "namespace 'cart_2': robots 'cart-2' and 'cart_2' would share "
+              "it, give another one");
+    EXPECT_EQ(error("cart-2", "second_cart"), "");
+}

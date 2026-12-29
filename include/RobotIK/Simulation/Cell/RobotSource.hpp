@@ -29,6 +29,7 @@
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Simulation/Cell/CellDesc.hpp"
 
+#include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -55,17 +56,37 @@ struct RobotSource
     //! What the description has and the text does not: the sensors, the tool.
     //! The program of the robot adds them.
     std::vector<std::string> left_out{};
+    //! The robot files and the model it comes from: when one of them changes,
+    //! the header is old. The world file is not in the list.
+    std::vector<std::filesystem::path> files{};
 };
 
 // ----------------------------------------------------------------------------
 //! @param p_world The world of the robot.
 //! @param p_robot Its id; empty: the only robot of the world.
 //! @param p_origin The file it comes from, written in the header.
-//! @return The header; fails for an unknown robot, or when the world has
-//!   several and no id is given.
+//! @param p_namespace Its namespace in @c robots; empty: the id, with @c _ for
+//!   what C++ does not accept in a name.
+//! @return The header; fails for an unknown robot, when the world has several
+//!   and no id is given, or when the namespace is a word of C++ or the one of
+//!   another robot of this world.
 // ----------------------------------------------------------------------------
-[[nodiscard]] Result<RobotSource> writeRobotSource(CellDesc const& p_world,
-                                                   std::string_view p_robot,
-                                                   std::string_view p_origin);
+[[nodiscard]] Result<RobotSource>
+writeRobotSource(CellDesc const& p_world,
+                 std::string_view p_robot,
+                 std::string_view p_origin,
+                 std::string_view p_namespace = {});
+
+// ----------------------------------------------------------------------------
+//! Writes the rule that tells make when a file is old, as a compiler does with
+//! its option @c -MMD.
+//! @param p_target The file made.
+//! @param p_files What it comes from. A file that is removed later stops
+//!   nothing: make then makes the target again.
+//! @return The text of a @c .d file, to include in a Makefile.
+// ----------------------------------------------------------------------------
+[[nodiscard]] std::string
+writeMakeRule(std::filesystem::path const& p_target,
+              std::vector<std::filesystem::path> const& p_files);
 
 } // namespace robotik

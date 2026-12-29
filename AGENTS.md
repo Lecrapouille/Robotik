@@ -164,7 +164,7 @@ src/sim/  robotik-sim (ImGui host over librobotik-viewer; --headless = robotik-r
 src/host/  robotik-host, shared by the hosts: command line and printing of the headless run (its loops: Package/Play.hpp),
              TCP socket of another simulator (--external)
 src/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`, and `URDF`, the model as a text without shapes for `Urdf`) from its world file, during the build;
-             the text is `writeRobotSource` (Simulation/Cell/RobotSource.hpp), make rule `ROBOTIK_GENERATE` (gen.mk). No second YAML reader:
+             the text is `writeRobotSource` (Simulation/Cell/RobotSource.hpp), make rule `ROBOTIK_GENERATE` (gen.mk; the files of a robot come from `EntityDesc::files`, written in a `.d`: a new file read for an entity goes there). No second YAML reader:
              it starts from `loadWorld`. What `RoboticCell::buildDevices` adds, it writes: change both (tests/Cell/TestRobotSource.cpp compares)
 src/llm/  robotik-llm-http (shared, desktop): language models over HTTP, `addHttpLanguageModels()` in the
              hosts' main; a plugin never picks the transport (`addLanguageModelProvider`, LanguageModel.hpp)
