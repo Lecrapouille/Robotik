@@ -6,7 +6,7 @@ This page is a map of the folders. Use it to find the file of a class. The layer
 
 ```text
 include/RobotIK/          public headers (one umbrella: RobotIK.hpp)
-src/RobotIK/              implementation and private headers, same folders (four libraries: robotik-rt, robotik-core, robotik-simulation, robotik-viewer; see The layers)
+src/RobotIK/              implementation and private headers, same folders (four libraries: robotik-runtime, robotik-autonomy, robotik-simulation, robotik-viewer; see The layers)
 src/sim/                  robotik-sim (ImGui window, panels; --headless runs as robotik-run)
 src/run/                  robotik-run (a main of one line: the headless run of src/host/)
 src/host/                 robotik-host, shared by the hosts: the command line of the headless run and what it prints, and the TCP socket of another simulator (--external)
@@ -25,20 +25,20 @@ external/                 third-party sources (downloaded)
 | `Simulation/Backends/Mujoco/` | `MujocoBackend`: a `RobotBackend` and the `PhysicsWorld` of its world; it sees `Hal/` only, never a robot class; `MujocoRollers` hangs the rollers on the wheels of a mobile base |
 | `Simulation/Backends/External/` | `ExternalWorld`: the world of another simulator that owns the physics and the time; each robot measures what it sends ([Another simulator](../reference/10-external-simulator.md)) |
 | `Robot/` | `Robot` (and `Robot::Model`), `RobotRuntime` (stages, steps), `RobotTeam` (the robots that run together: resources, devices, clock, order of a step), `JointSet`, `LinkRef`, `Kinematics` (Pinocchio), `Devices`, `Resources`, actuators (`Motor`, `JointGroup`, `VacuumGripper`, `Speaker`), `TeachPendant`, `Trajectory` (waypoints, `toCartesian`, `toJoint`), `TrajectoryPlayer`, `Fidelity` |
-| `Robot/Motion/` | planned moves: `MotionLimits`, `Motion`, `planJointMove`, `planLinearMove` (`MotionPlanning.hpp`), `MotionPlayer`, `MotionMeter`; only `src/RobotIK/Robot/Motion/Ruckig/` includes Ruckig |
+| `Robot/Motion/` | planned moves: `MotionLimits`, `Motion`, `planJointMove`, `planLinearMove` (`MotionPlanning.hpp`), `MotionPlayer`, `MotionMeter`; only `src/runtime/Robot/Motion/Ruckig/` includes Ruckig |
 | `Robot/Sensors/` | `Sensor`, `TypedSensor` (reading, latency, source: the part shared by the IMU, the range scanner and the force sensor), `Camera`, `Imu`, `RangeScanner`, `ForceTorqueSensor`, `Microphone`, noise models and `LatencyBuffer` (`Noise.hpp`), `Image` |
 | `Simulation/Scene/` | `RobotScene` (the robot drawn in the 3D world), `SceneFeed` (what a view attaches to: the world, the steps, the cameras that wait for pictures), `StandaloneRobot` (`StandaloneRobot::open`) |
 | `Simulation/Assets/` | `AssetPack` (a `pack.yaml`), `AssetResolver` (`robotik.tools.vacuum` → file) |
 | `Simulation/Config/` | `ConfigNode` (editable YAML tree) |
 | `Simulation/Scene/Components/` | Compages components for robots and objects |
 | `Simulation/Cell/` | `CellDesc` (entities, physics fidelity, assets: what exists), `RoboticCell` (a `RobotTeam` with objects, physics, scenes, truth, world queries) |
-| `Mission/` | `MissionSpec` (knowledge, role, planner, controller, perception, dialog: what to do), `Agenda` (the goals and their order), `Mission` (on a `RobotTeam`: controller, scheduler, beliefs, cameras; no truth), `MissionDialog` (microphone, language model, speaker); private, in `src/RobotIK/Mission/`: `MethodRunner` (one method at a time: a tree, a plan or a GRAFCET), `Supervisor` (which goal, by which method), `Inquiry` (which question is worth asking), `RoleCheck` (what is checked before the run), `CameraFeed` (pictures to beliefs), `MissionQueries`, `StandardSkills` |
+| `Mission/` | `MissionSpec` (knowledge, role, planner, controller, perception, dialog: what to do), `Agenda` (the goals and their order), `Mission` (on a `RobotTeam`: controller, scheduler, beliefs, cameras; no truth), `MissionDialog` (microphone, language model, speaker); private, in `src/autonomy/Mission/`: `MethodRunner` (one method at a time: a tree, a plan or a GRAFCET), `Supervisor` (which goal, by which method), `Inquiry` (which question is worth asking), `RoleCheck` (what is checked before the run), `CameraFeed` (pictures to beliefs), `MissionQueries`, `StandardSkills` |
 | `Autonomy/` | `Context.hpp` (`RobotContext`, `CellContext`), `Beliefs.hpp` (`Beliefs`) |
 | `Autonomy/Skills/` | `Skill`, `CellSkill`, `SkillScheduler`, `MotionSkills` (`Home`, `MoveJoint(s)`, `MoveTCP`, `Stop`), `ObjectSkills` (`Detect`, `Above`, `Grasp`, `Release`), `SkillNodes` (the only header that includes BlackThorn) |
 | `Autonomy/Perception/` | `CameraDetector` and `PerceptionPipeline` (`CameraDetector.hpp`), `Detection`, `Localization`, `PersonTracker` |
 | `Autonomy/Dialog/` | `Conversation`, `LanguageModel`, `Tools` (dialog tools), `DomainTools`, `Describe` |
 | `Autonomy/Grafcet/` | `GrafcetSpec`, `GrafcetController` |
-| `Autonomy/Planning/` | public: `Pddl` (symbols, goals, domain schema), `PlannerSpec` (`KnowledgeSpec`: the files; `PlannerSpec`: the settings), `PlanningDomain` (observers, bindings, questions), `Observers` (ready to use), `Knowledge` (is a fact true now), `InferenceEngine` (a language of rules), `PlanExecutor` (plan → behavior tree, checks, replans), `PlanTypes`; private, in `src/RobotIK/Autonomy/Planning/`: `PlanningEngine` (Kairos behind it), `PlanGraph`, `TreeText`, `ReactivePlan` and `Backchaining` (PA-BT), `Kairos/` |
+| `Autonomy/Planning/` | public: `Pddl` (symbols, goals, domain schema), `PlannerSpec` (`KnowledgeSpec`: the files; `PlannerSpec`: the settings), `PlanningDomain` (observers, bindings, questions), `Observers` (ready to use), `Knowledge` (is a fact true now), `InferenceEngine` (a language of rules), `PlanExecutor` (plan → behavior tree, checks, replans), `PlanTypes`; private, in `src/autonomy/Planning/`: `PlanningEngine` (Kairos behind it), `PlanGraph`, `TreeText`, `ReactivePlan` and `Backchaining` (PA-BT), `Kairos/` |
 | `Simulation/Cell/Grasp/` | `GraspModel`: how a gripper holds an object, per physics fidelity (`AbstractGrasp`, `RigidGrasp`); container geometry |
 | `Simulation/Story/` | Actors, events, queries and actions in a simulated mission |
 | `Simulation/Faults/` | `FaultInjector` changes the availability of resources during a scenario |

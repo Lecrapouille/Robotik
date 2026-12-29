@@ -16,8 +16,8 @@
 //!
 //! Why plain data: the same job must run from a scenario file in the
 //! simulator and from C++ on a real robot, where there is no YAML reader
-//! (librobotik-core has none). Keeping the reader in the simulation layer
-//! lets a robot program link only librobotik-core and librobotik-rt
+//! (librobotik-autonomy has none). Keeping the reader in the simulation layer
+//! lets a robot program link only librobotik-autonomy and librobotik-runtime
 //! (doc/guides/run-a-mission-without-the-simulator.md).
 //!
 //! @par Contract

@@ -19,7 +19,7 @@ The standalone classes create a private ECS world (the entities managed by Compa
 | Class | Header |
 |-------|--------|
 | `RoboticCell`, `StandaloneCell` | `RobotIK/Simulation/Cell/RoboticCell.hpp`, `RobotIK/Simulation/Cell/StandaloneCell.hpp` |
-| `Mission` | `RobotIK/Mission/Mission.hpp` (librobotik-core) |
+| `Mission` | `RobotIK/Mission/Mission.hpp` (librobotik-autonomy) |
 | `SimulatedMission`, `StandaloneMission` | `RobotIK/Simulation/Package/SimulatedMission.hpp`, `RobotIK/Simulation/Package/StandaloneMission.hpp` |
 | `Simulation`, `StandaloneSimulation` | `RobotIK/Simulation/Package/Simulation.hpp`, `RobotIK/Simulation/Package/StandaloneSimulation.hpp` |
 
@@ -81,7 +81,7 @@ Some questions about a mission are free functions, because they only read the pu
 
 ## 🤖 A mission on real robots
 
-A `Mission` needs a `RobotTeam` only: robots with their drivers (a `RobotBackend` each), no physics, no ECS world, no story. It is in librobotik-core, so a program on the robot links librobotik-core and librobotik-rt, not librobotik-simulation (`make rt-witness` checks it). From `tests/Mission/TestMissionWithoutSimulation.cpp`:
+A `Mission` needs a `RobotTeam` only: robots with their drivers (a `RobotBackend` each), no physics, no ECS world, no story. It is in librobotik-autonomy, so a program on the robot links librobotik-autonomy and librobotik-runtime, not librobotik-simulation (`make rt-witness` checks it). From `tests/Mission/TestMissionWithoutSimulation.cpp`:
 
 ```cpp
 robotik::RobotTeam team;

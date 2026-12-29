@@ -21,7 +21,7 @@
 //! - Promises: the mission reads no truth: its beliefs come from the
 //!   cameras (@ref robotik::Mission::perception) and from what the skills
 //!   write; it is compiled without the Cell, Sim and Backends layers
-//!   (@c make @c check-layers) and links with librobotik-core.
+//!   (@c make @c check-layers) and links with librobotik-autonomy.
 //! - Expects: the skills and the observers are added, then
 //!   @ref robotik::Mission::start is called once (the first
 //!   @ref robotik::Mission::step or @ref robotik::Mission::submit calls it),

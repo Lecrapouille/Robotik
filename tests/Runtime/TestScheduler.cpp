@@ -9,15 +9,14 @@
 
 #include <limits>
 
-#include "RobotIK/Autonomy/BeliefQueries.hpp"
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
-#include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
+#include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-
+#include "autonomy/BeliefQueries.hpp"
 
 using robotik::Access;
 using robotik::SkillReason;

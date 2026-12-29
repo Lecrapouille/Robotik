@@ -12,10 +12,10 @@
 
 #include <algorithm>
 
-#include "RobotIK/Simulation/Package/Plugin/PluginManager.hpp"
 #include "RobotIK/Simulation/Package/Plugin/PluginSession.hpp"
-#include "RobotIK/Simulation/Scenario/Scenario.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Scenario/Scenario.hpp"
+#include "simulation/Package/Plugin/PluginManager.hpp"
 
 #include "Compages/World/World.hpp"
 

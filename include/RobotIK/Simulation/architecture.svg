@@ -48,7 +48,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <path d="M32.0 292V270Q32.0 266 36.0 266H144.0Q148.0 266 148.0 270V292" class="box"/>
 <rect x="32.0" y="292" width="152.0" height="38" rx="4" class="box"/>
 <text x="46.0" y="285" class="name">Mission</text>
-<text x="48.0" y="318" class="small">librobotik-core</text>
+<text x="48.0" y="318" class="small">librobotik-autonomy</text>
 <g class="entry">
 <path d="M332.0 292V270Q332.0 266 336.0 266H444.0Q448.0 266 448.0 270V292" class="box"/>
 <rect x="332.0" y="292" width="256.0" height="58" rx="4" class="box"/>
@@ -91,11 +91,11 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <path d="M176.8 796V774Q176.8 770 180.8 770H264.8Q268.8 770 268.8 774V796" class="box"/>
 <rect x="176.8" y="796" width="136.0" height="38" rx="4" class="box"/>
 <text x="190.8" y="789" class="name">Robot</text>
-<text x="192.8" y="822" class="small">librobotik-rt</text>
+<text x="192.8" y="822" class="small">librobotik-runtime</text>
 <path d="M442.8 796V774Q442.8 770 446.8 770H506.8Q510.8 770 510.8 774V796" class="box"/>
 <rect x="442.8" y="796" width="136.0" height="38" rx="4" class="box"/>
 <text x="456.8" y="789" class="name">Hal</text>
-<text x="458.8" y="822" class="small">librobotik-rt</text>
+<text x="458.8" y="822" class="small">librobotik-runtime</text>
 <path d="M708.8 796V774Q708.8 770 712.8 770H808.8Q812.8 770 812.8 774V796" class="box"/>
 <rect x="708.8" y="796" width="130.4" height="38" rx="4" class="box"/>
 <text x="722.8" y="789" class="name">Config</text>

@@ -23,7 +23,7 @@ Size: S is one session, M is two or three, L is more.
 | A program gives goals, follows them and cancels them | `Mission::submit`, `cancel`, `getGoalState`, `evaluate` |
 | Stop works with a behavior tree and a GRAFCET too; a pause keeps the goal of a role | `Mission::pause`, `MethodRunner` |
 | A fact about something else changes neither the plan nor the question; a cancelled goal takes back its question | `Supervisor::learnt`, `MissionDialog` |
-| `Mission` split: methods, cameras, queries and basic skills apart | `src/RobotIK/Mission/` |
+| `Mission` split: methods, cameras, queries and basic skills apart | `src/autonomy/Mission/` |
 | The CI plays the scenarios of ten plugins | `make check-demos` |
 | The tree, the planner or the role decides at its period; the skills move the robot at each step | `controller.decision_period`, `Mission::step` |
 | One request is one person: another one waits, and the answer goes to who asked | `Conversation`, `two_visitors` of Reception |
@@ -216,7 +216,7 @@ The reader of `x.mission.yaml` is in `librobotik-simulation`. A real robot fills
 - The planner becomes optional: a mission made of recipes only needs the names and the types of the predicates, not the actions.
 - `submit`, `cancel` and `getGoalState` in the C interface, so that PyRobotIK follows several goals. Today `rk_simulation_achieve` replaces the goals in progress by one.
 
-Done when: a program linked with `librobotik-core` only reads the same file, and a Python script sends a goal to it.
+Done when: a program linked with `librobotik-autonomy` only reads the same file, and a Python script sends a goal to it.
 
 ### 13. A learned policy as a skill (L)
 

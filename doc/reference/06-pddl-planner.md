@@ -137,7 +137,7 @@ Use them in assertions: `(== planner.replans 0)` says "the first plan was the ri
 | `InferenceEngine` (`RobotIK/Autonomy/Planning/InferenceEngine.hpp`) | A rule language: `addInferenceEngine(".pl", maker)`. Prolog is in `src/prolog/` |
 | `PlanExecutor` (`RobotIK/Autonomy/Planning/PlanExecutor.hpp`) | Reaches one goal at a time: `start(goal, seed)`, `tick(context)`, `stop()`. To read it: `getGoal()`, `plan()`, `done()` (steps finished), `running(step)`, `order()` (what each step waits for), `history()`, `problem(context)` |
 | `StepOrder`, `PlanEvent`, `PlanningResult`, `PlanningOptions`, `BackchainTree` (`RobotIK/Autonomy/Planning/PlanTypes.hpp`) | What the planner gives back: the answer of a search, the partial order of a plan, the tree of PA-BT |
-| `PlanningEngine`, `orderSteps`, `StepFootprint`, `achievers`, `groundPreconditions` (`src/RobotIK/Autonomy/Planning/`) | Private to the core and its tests: the planner interface (`makeKairosPlanner()`) and the algorithms. No Kairos type leaves `src/RobotIK/Autonomy/Planning/Kairos/` |
+| `PlanningEngine`, `orderSteps`, `StepFootprint`, `achievers`, `groundPreconditions` (`src/autonomy/Planning/`) | Private to the core and its tests: the planner interface (`makeKairosPlanner()`) and the algorithms. No Kairos type leaves `src/autonomy/Planning/Kairos/` |
 
 A program does not make these classes: the `Mission` has one `Knowledge` and one `PlanExecutor`. It fills `Mission::planning()`, gives goals with `Mission::submit`, reads a fact with `Mission::evaluate("(tidy red_brick)")`, and shows the plan with `Mission::getDiagnostics().planner` ([Goals and facts](api/robotic-cell.md#-goals-and-facts)). A scenario logic reaches them through its `SimulatedMission`.
 

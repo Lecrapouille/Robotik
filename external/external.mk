@@ -68,7 +68,7 @@ implot.DEPENDS := imgui
 
 ################################################################################
 ### Ruckig: time law of a move under velocity, acceleration and jerk
-### limits (community version). Only src/RobotIK/Robot/Motion/Ruckig/
+### limits (community version). Only src/runtime/Robot/Motion/Ruckig/
 ### includes it. License: MIT
 TARGETS += ruckig
 ruckig.GIT := https://github.com/pantor/ruckig.git

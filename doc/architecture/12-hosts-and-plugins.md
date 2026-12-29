@@ -67,7 +67,7 @@ The hosts can also let another simulator play a scenario, through a TCP socket (
 
 - A factory file (several cells) runs only in `robotik-run`, not in the window.
 - A plugin loads only in the RobotIK build that made it; there is no binary plugin to download.
-- A real robot program does not use the hosts: it links `librobotik-core` and builds its mission itself ([Run a mission without the simulator](../guides/run-a-mission-without-the-simulator.md)).
+- A real robot program does not use the hosts: it links `librobotik-autonomy` and builds its mission itself ([Run a mission without the simulator](../guides/run-a-mission-without-the-simulator.md)).
 
 ## 🔗 Next
 

@@ -29,12 +29,12 @@ Four shared libraries follow the layers. A program links only the libraries of t
 
 | Library | Layers | Needs |
 |---------|--------|-------|
-| librobotik-rt | Common, Hal, Robot | Pinocchio; no MuJoCo, no Compages world, no YAML; compiles with `-fno-exceptions` |
-| librobotik-core | Autonomy, Mission | librobotik-rt, BlackThorn, Kairos |
-| librobotik-simulation | Simulation | librobotik-core, MuJoCo, Compages world, YAML |
+| librobotik-runtime | Common, Hal, Robot | Pinocchio; no MuJoCo, no Compages world, no YAML; compiles with `-fno-exceptions` |
+| librobotik-autonomy | Autonomy, Mission | librobotik-runtime, BlackThorn, Kairos |
+| librobotik-simulation | Simulation | librobotik-autonomy, MuJoCo, Compages world, YAML |
 | librobotik-viewer | Viewer | librobotik-simulation, OpenGL, the Compages renderer |
 
-Autonomy and the Simulation layer never see each other. A skill therefore cannot read the ground truth of the simulator, and the same decision code runs on a real robot. `make rt-witness` links a program with librobotik-rt alone and refuses any OpenGL symbol below the viewer.
+Autonomy and the Simulation layer never see each other. A skill therefore cannot read the ground truth of the simulator, and the same decision code runs on a real robot. `make rt-witness` links a program with librobotik-runtime alone and refuses any OpenGL symbol below the viewer.
 
 ## 🔗 See also
 

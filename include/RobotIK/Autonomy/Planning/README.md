@@ -25,7 +25,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../../doc/tools/
 
 ## 🧭 Rules
 
-An observer reads the beliefs, never the truth. A rule keeps what is unknown: it never answers false for it. An effect is done only when the beliefs show it (`verify: observed`: seen after the start of the step). The search engine and the plan graph are private to the core (`src/RobotIK/Autonomy/Planning/`).
+An observer reads the beliefs, never the truth. A rule keeps what is unknown: it never answers false for it. An effect is done only when the beliefs show it (`verify: observed`: seen after the start of the step). The search engine and the plan graph are private to the core (`src/autonomy/Planning/`).
 
 ## 🔗 See also
 

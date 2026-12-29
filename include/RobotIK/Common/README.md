@@ -2,7 +2,7 @@
 
 [⏫ RobotIK public headers](../README.md)
 
-Every layer needs a few small types: a duration that cannot be added to a length, a value that may be an error, a notice sent when something happens. Common holds them. It depends on nothing else of RobotIK, and it is part of librobotik-rt, so these types also run on the robot.
+Every layer needs a few small types: a duration that cannot be added to a length, a value that may be an error, a notice sent when something happens. Common holds them. It depends on nothing else of RobotIK, and it is part of librobotik-runtime, so these types also run on the robot.
 
 Most of these types are plain data or templates. They allocate nothing in the control cycle, except `Signal::connect` and the compilation of a condition, which happen at load time.
 

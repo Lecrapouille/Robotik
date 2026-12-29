@@ -25,9 +25,9 @@ RobotIK is built as three shared libraries, and a fourth one on top for the 3D v
 
 | Library | What it does | What it needs | Who links it |
 |---------|--------------|---------------|--------------|
-| `librobotik-rt` | runs the robots: joints, sensors, actuators, kinematics, planned moves, the hardware interface | Pinocchio, Ruckig, the maths of Compages | a program that drives motors |
-| `librobotik-core` | decides: skills, beliefs, behavior trees, the PDDL planner, the dialog, the mission of a team | `librobotik-rt`, BlackThorn, Kairos | a program that drives motors and decides, on real robots |
-| `librobotik-simulation` | simulates and judges: physics, 3D scenes, cells, scenarios, assertions, plugins, learning | `librobotik-core`, MuJoCo, the 3D world of Compages | the simulator, the command line, the plugins, the tests |
+| `librobotik-runtime` | runs the robots: joints, sensors, actuators, kinematics, planned moves, the hardware interface | Pinocchio, Ruckig, the maths of Compages | a program that drives motors |
+| `librobotik-autonomy` | decides: skills, beliefs, behavior trees, the PDDL planner, the dialog, the mission of a team | `librobotik-runtime`, BlackThorn, Kairos | a program that drives motors and decides, on real robots |
+| `librobotik-simulation` | simulates and judges: physics, 3D scenes, cells, scenarios, assertions, plugins, learning | `librobotik-autonomy`, MuJoCo, the 3D world of Compages | the simulator, the command line, the plugins, the tests |
 | `librobotik-viewer` | draws: the 3D view of a simulation, in a window or without a screen | `librobotik-simulation`, the renderer of Compages, OpenGL | the simulator, `robotik-example-view` |
 
 The direction matters. The real-time library knows nothing about MuJoCo or the 3D world, so a program on a robot does not carry them. The simulation is a client of the two other libraries, in the same way that a motor driver will be. [The layers](02-the-layers.md) explains the parts inside each library. [The real-time core](14-the-real-time-core.md) explains what "runs on the robot" requires.

@@ -10,7 +10,7 @@
 //! Reports a mistake in the calling code: an exception where the program has
 //! exceptions, a message and a stop where it has none.
 //!
-//! Why: the robot library (librobotik-rt) is built to run without
+//! Why: the robot library (librobotik-runtime) is built to run without
 //! exceptions on a hard real-time system (@c -fno-exceptions), while the
 //! simulator, the tools and the tests keep them. A mistake in the code (a
 //! joint name written wrong in C++, a device added once the robot runs) must

@@ -142,7 +142,7 @@ A behavior tree (BT) runs actions over successive control cycles. A running acti
 | Scenarios | Source of the tree | End of a walk |
 |---|---|---|
 | [walk_circle](../../demos/HumanoidWalk/scenarios/walk_circle.scenario.yaml) | BlackThorn loads [walk_circle.bt.yaml](../../demos/HumanoidWalk/scenarios/walk_circle.bt.yaml). Its sequence calls `Stand` and then `Walk`. | `Walk` runs for the configured duration. Zero means no time limit. |
-| `serve_coffee` | Kairos finds a plan. [PlanExecutor::compile](../../src/RobotIK/Autonomy/Planning/PlanExecutor.cpp) builds a BlackThorn tree in memory. | `WalkTo` checks the destination, heading and settling time. |
+| `serve_coffee` | Kairos finds a plan. [PlanExecutor::compile](../../src/autonomy/Planning/PlanExecutor.cpp) builds a BlackThorn tree in memory. | `WalkTo` checks the destination, heading and settling time. |
 
 Editing `walk_circle.bt.yaml` changes the walk in a circle. To change the service, edit the planner goal or the domain. The service has no `.bt.yaml` file.
 
@@ -173,7 +173,7 @@ Sequence  Plan
 
 After the tree succeeds, the executor checks the goal again. A known contradiction requests a new plan. An unknown final goal alone does not trigger a retry. The two independent geometry assertions still evaluate the actual cup positions.
 
-The executor allows independent actions to overlap by default. [PlanGraph.cpp](../../src/RobotIK/Autonomy/Planning/PlanGraph.cpp) accounts for both symbolic dependencies and exclusive resources. Every skill of the service reserves `body`. The plan therefore runs as a chain. Balance control continues during each transfer.
+The executor allows independent actions to overlap by default. [PlanGraph.cpp](../../src/autonomy/Planning/PlanGraph.cpp) accounts for both symbolic dependencies and exclusive resources. Every skill of the service reserves `body`. The plan therefore runs as a chain. Balance control continues during each transfer.
 
 For the general mechanism, see [Skills and behavior trees](../concepts/07-skills-and-behavior-trees.md) and [The PDDL planner](../concepts/08-pddl-planner.md).
 
@@ -183,10 +183,10 @@ The plugin advances MuJoCo in 1 ms steps. The network runs once every 10 physics
 
 | Order | Operation | What changes |
 |---|---|---|
-| 1 | [Mission::step](../../src/RobotIK/Mission/Mission.cpp) | Apply faults, tick the controller, then update the skill scheduler. |
+| 1 | [Mission::step](../../src/autonomy/Mission/Mission.cpp) | Apply faults, tick the controller, then update the skill scheduler. |
 | 2 | Active skill | `Stand` commands the default posture. `WalkTo` or `Transfer` updates the shared drive. |
 | 3 | Robot team | Apply joint commands, advance physics and read the sensors. |
-| 4 | [SimulatedMission::afterMove](../../src/RobotIK/Simulation/Package/SimulatedMission.cpp) | Refresh the object beliefs from the simulated poses. |
+| 4 | [SimulatedMission::afterMove](../../src/simulation/Package/SimulatedMission.cpp) | Refresh the object beliefs from the simulated poses. |
 | 5 | `WalkLogic::act` | After startup, run the drive with zero speed if no skill ran it this cycle. |
 | 6 | `WalkLogic::simulate` | Move the tray and any carried or released cup in the scene. |
 | 7 | `WalkLogic::observe` | Measure the true pelvis pose for statistics. |
@@ -297,7 +297,7 @@ The arrival metrics cover successful stops only. They do not measure error along
 The PDDL goal and the final assertion use the same spelling. They read different data.
 
 - The planner calls the `on` observer in [Cafe.cpp](../../demos/HumanoidWalk/src/Cafe.cpp). It compares the estimated cup centre with a service point.
-- The assertion calls the `on` query in [RoboticCell.cpp](../../src/RobotIK/Simulation/Cell/RoboticCell.cpp). It reads the actual prop geometry. The cup centre must lie over the table footprint. The cup bottom must be within 5 mm of the top.
+- The assertion calls the `on` query in [RoboticCell.cpp](../../src/simulation/Cell/RoboticCell.cpp). It reads the actual prop geometry. The cup centre must lie over the table footprint. The cup bottom must be within 5 mm of the top.
 
 For example, a cup 10 mm above the ideal point can satisfy the observer and fail the assertion. Both checks use geometric approximations. Neither measures contact forces. The station return is a planner goal. The scenario has no separate assertion for the true final pelvis pose.
 

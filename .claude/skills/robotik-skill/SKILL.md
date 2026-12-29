@@ -145,7 +145,7 @@ from another. `SkillScheduler::failure(RunId)` gives it in C++.
 Condition on the beliefs: `Condition: { name: "(approaching ${person})" }`.
 A name starting with `(` is compiled at tree load by `Mission::loadTree`
 (`registerConditions`, Autonomy/Skills/SkillNodes.hpp) with the belief
-vocabulary only (private header src/RobotIK/Autonomy/BeliefQueries.hpp): `seen p`,
+vocabulary only (private header src/autonomy/BeliefQueries.hpp): `seen p`,
 `person_distance p`, `approach_speed p`, `approaching p`, `heard p id`,
 `memory k`, `time`. Typo or truth query (`distance`) = load error.
 `${key}` = string on the blackboard each tick (missing key: FAILURE).
@@ -202,7 +202,7 @@ with types (`Words.hpp`): `on(any<Cup>("c"), table)`; `run(goal, limit)` waits f
 charge). A tree or a GRAFCET reads facts with `controller.knowledge: { domain, facts, rules }`.
 Metrics `planner.plans|replans|steps|done`. Details: doc/concepts/08-pddl-planner.md.
 `method: pabt` (PA-BT): no search, a reactive tree grows from the goal with
-the same observers and bindings (`src/RobotIK/Autonomy/Planning/Backchaining.hpp`, private); reads
+the same observers and bindings (`src/autonomy/Planning/Backchaining.hpp`, private); reads
 only plain preconditions, reaches the goal conditions one after the other.
 
 Independent steps run together (`planner.parallel: true`, default): order

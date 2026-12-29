@@ -13,7 +13,7 @@
 //!
 //! Why two descriptions: @ref robotik::MissionSpec must run on real robots,
 //! where faults are not injected and nobody plays a story. What only a
-//! simulation has stays here, so librobotik-core never needs it.
+//! simulation has stays here, so librobotik-autonomy never needs it.
 //!
 //! @par Contract
 //! - Promises: plain data and free functions; nothing here reads a file.

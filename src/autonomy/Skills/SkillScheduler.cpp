@@ -1,0 +1,968 @@
+// SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial
+// Copyright (c) 2020-2026 Quentin Quadrat
+//
+// This file is part of RobotIK. It is available under the GNU GPL v3 or,
+// for users who cannot use the GPL, under a commercial license.
+// See LICENSING.md for details.
+
+#include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
+
+#include "RobotIK/Autonomy/Context.hpp"
+#include "RobotIK/Robot/Robot.hpp"
+#include "runtime/Common/Text.hpp"
+
+#include <algorithm>
+#include <stdexcept>
+#include <string>
+#include <utility>
+
+namespace robotik
+{
+
+// -----------------------------------------------------------------------------
+char const* toString(SkillState p_state)
+{
+    switch (p_state)
+    {
+        case SkillState::Idle:
+            return "IDLE";
+        case SkillState::Waiting:
+            return "WAITING";
+        case SkillState::Running:
+            return "RUNNING";
+        case SkillState::Stopping:
+            return "STOPPING";
+        case SkillState::Succeeded:
+            return "SUCCEEDED";
+        case SkillState::Failed:
+            return "FAILED";
+        case SkillState::Cancelled:
+            return "CANCELLED";
+    }
+    return "?";
+}
+
+// -----------------------------------------------------------------------------
+char const* toString(SkillReason p_reason)
+{
+    switch (p_reason)
+    {
+        case SkillReason::None:
+            return "";
+        case SkillReason::Busy:
+            return "busy";
+        case SkillReason::Unavailable:
+            return "unavailable";
+        case SkillReason::Precondition:
+            return "precondition";
+        case SkillReason::ResourceLost:
+            return "resource lost";
+        case SkillReason::Preempted:
+            return "preempted";
+        case SkillReason::Cancelled:
+            return "cancelled";
+        case SkillReason::Failed:
+            return "failed";
+        case SkillReason::Queued:
+            return "queued";
+        case SkillReason::Preempting:
+            return "preempting";
+    }
+    return "?";
+}
+
+// -----------------------------------------------------------------------------
+SkillScheduler::SkillScheduler(ResourceManager& p_resources)
+    : m_resources(p_resources)
+{
+}
+
+SkillScheduler::~SkillScheduler() = default;
+
+// -----------------------------------------------------------------------------
+SkillId SkillScheduler::add(SkillSpec p_description,
+                            std::unique_ptr<Skill> p_skill)
+{
+    p_description.name = toString(parseSkillCall(p_description.name));
+    if (find(p_description.name) != NO_SKILL)
+    {
+        throw std::invalid_argument("Duplicated skill '" + p_description.name +
+                                    "'");
+    }
+    p_description.resources = normalize(p_description.resources);
+    if (p_description.resources.size() > ResourceLease::CAPACITY)
+    {
+        throw std::invalid_argument("Skill '" + p_description.name +
+                                    "' needs too many resources");
+    }
+    for (ResourceRequirement const& requirement : p_description.resources)
+    {
+        if (requirement.id >= m_resources.countResources())
+        {
+            throw std::invalid_argument("Skill '" + p_description.name +
+                                        "' needs an unknown resource");
+        }
+    }
+    auto* cell_skill = dynamic_cast<CellSkill*>(p_skill.get());
+    if (cell_skill != nullptr && !p_description.robot.empty())
+    {
+        throw std::logic_error("Skill '" + p_description.name +
+                               "' is a skill of the cell: it drives no "
+                               "robot, so its robot must stay empty");
+    }
+    if (cell_skill != nullptr && !p_description.preconditions.empty())
+    {
+        throw std::logic_error("Skill '" + p_description.name +
+                               "' is a skill of the cell: a precondition "
+                               "reads a robot, and it has none");
+    }
+    Entry& entry = m_entries.emplace_back(
+        std::move(p_skill), cell_skill, std::move(p_description));
+    entry.ended.reserve(KEPT_ENDS);
+    return static_cast<SkillId>(m_entries.size() - 1U);
+}
+
+// -----------------------------------------------------------------------------
+SkillCall parseSkillCall(std::string_view p_text)
+{
+    std::size_t const open = p_text.find('(');
+    if (open == std::string_view::npos || !p_text.ends_with(')'))
+    {
+        return { std::string(p_text), {} };
+    }
+    SkillCall call{ std::string(p_text.substr(0U, open)), {} };
+    std::string_view rest = p_text.substr(open + 1U);
+    if (rest.find_first_not_of(' ') == rest.size() - 1U)
+    {
+        return call; // Home()
+    }
+    while (!rest.empty())
+    {
+        std::size_t const end = rest.find_first_of(",)");
+        std::string_view arg = rest.substr(0U, end);
+        arg.remove_prefix(std::min(arg.find_first_not_of(' '), arg.size()));
+        arg.remove_suffix(arg.size() - (arg.find_last_not_of(' ') + 1U));
+        call.args.emplace_back(arg);
+        rest.remove_prefix(end + 1U);
+    }
+    return call;
+}
+
+// -----------------------------------------------------------------------------
+std::string toString(SkillCall const& p_call)
+{
+    return p_call.args.empty() ? p_call.name
+                               : p_call.name + "(" + joined(p_call.args) + ")";
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::add(SkillSpec p_description, SkillMaker p_maker)
+{
+    SkillCall const call = parseSkillCall(p_description.name);
+    if (call.args.empty() ||
+        !std::ranges::all_of(call.args,
+                             [](std::string const& p_arg)
+                             { return p_arg.starts_with('?'); }))
+    {
+        throw std::invalid_argument(
+            "Skill '" + p_description.name +
+            "': a skill that serves every object names its variables, as in "
+            "Pick(?cup)");
+    }
+    if (!p_description.description.empty())
+    {
+        throw std::invalid_argument(
+            "Skill '" + p_description.name +
+            "' has a description, but a person cannot ask for a skill with "
+            "arguments: bind a dialog tool instead");
+    }
+    if (findTemplate(p_description.name) != m_templates.size())
+    {
+        throw std::invalid_argument("Duplicated skill '" + p_description.name +
+                                    "'");
+    }
+    m_templates.push_back(std::move(p_description));
+    m_makers.push_back(std::move(p_maker));
+}
+
+// -----------------------------------------------------------------------------
+std::size_t SkillScheduler::findTemplate(std::string_view p_name) const
+{
+    SkillCall const call = parseSkillCall(p_name);
+    return static_cast<std::size_t>(
+        std::ranges::find_if(m_templates,
+                             [&call](SkillSpec const& p_spec)
+                             {
+                                 SkillCall const known =
+                                     parseSkillCall(p_spec.name);
+                                 return known.name == call.name &&
+                                        known.args.size() == call.args.size();
+                             }) -
+        m_templates.begin());
+}
+
+// -----------------------------------------------------------------------------
+bool SkillScheduler::serves(std::string_view p_name) const
+{
+    return find(p_name) != NO_SKILL ||
+           findTemplate(p_name) != m_templates.size();
+}
+
+// -----------------------------------------------------------------------------
+SkillId SkillScheduler::obtain(std::string_view p_name)
+{
+    if (SkillId const id = find(p_name); id != NO_SKILL)
+    {
+        return id;
+    }
+    std::size_t const k = findTemplate(p_name);
+    if (k == m_templates.size())
+    {
+        return NO_SKILL;
+    }
+    SkillCall const call = parseSkillCall(p_name);
+    std::unique_ptr<Skill> skill = m_makers[k](call.args);
+    if (skill == nullptr)
+    {
+        return NO_SKILL;
+    }
+    SkillSpec description = m_templates[k];
+    description.name = toString(call);
+    return add(std::move(description), std::move(skill));
+}
+
+// -----------------------------------------------------------------------------
+bool SkillScheduler::canObtain(std::string_view p_name) const
+{
+    if (find(p_name) != NO_SKILL)
+    {
+        return true;
+    }
+    std::size_t const k = findTemplate(p_name);
+    return k != m_templates.size() &&
+           m_makers[k](parseSkillCall(p_name).args) != nullptr;
+}
+
+// -----------------------------------------------------------------------------
+SkillId SkillScheduler::find(std::string_view p_name) const
+{
+    std::string const name = toString(parseSkillCall(p_name));
+    auto const found = std::ranges::find_if(
+        m_entries,
+        [&name](Entry const& p_entry) { return p_entry.spec.name == name; });
+    return found == m_entries.end()
+               ? NO_SKILL
+               : static_cast<SkillId>(found - m_entries.begin());
+}
+
+// -----------------------------------------------------------------------------
+Precondition const* SkillScheduler::precondition(SkillId p_id) const
+{
+    Entry const& entry = m_entries[p_id];
+    return entry.run.reason == SkillReason::Precondition
+               ? &entry.spec.preconditions[entry.run.precondition]
+               : nullptr;
+}
+
+// -----------------------------------------------------------------------------
+//! True from the request to the end of a run.
+static bool isActive(SkillState p_state) noexcept
+{
+    return p_state == SkillState::Waiting || p_state == SkillState::Running ||
+           p_state == SkillState::Stopping;
+}
+
+// -----------------------------------------------------------------------------
+RunId SkillScheduler::request(std::string_view p_name)
+{
+    SkillId const id = obtain(p_name);
+    return id == NO_SKILL ? NO_RUN : request(id);
+}
+
+// -----------------------------------------------------------------------------
+RunId SkillScheduler::request(SkillId p_id)
+{
+    Entry& entry = m_entries[p_id];
+    std::uint32_t const generation = ++entry.requested;
+    if (isActive(entry.run.state))
+    {
+        // One run at a time: this one waits for the end of the current one.
+        entry.queued.push_back(generation);
+    }
+    else
+    {
+        enqueue(p_id, generation);
+    }
+    return { p_id, generation };
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::enqueue(SkillId p_id, std::uint32_t p_generation)
+{
+    m_entries[p_id].run = { .generation = p_generation,
+                            .state = SkillState::Waiting,
+                            .order = m_order++ };
+    changed(p_id, SkillState::Waiting);
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::keepEnd(SkillId p_id, RunEnd p_end)
+{
+    std::vector<RunEnd>& ends = m_entries[p_id].ended;
+    if (ends.size() >= KEPT_ENDS)
+    {
+        ends.erase(ends.begin());
+    }
+    ends.push_back(std::move(p_end));
+}
+
+// -----------------------------------------------------------------------------
+SkillScheduler::RunView SkillScheduler::view(RunId p_run) const
+{
+    if (p_run.skill >= m_entries.size() || p_run.generation == 0U)
+    {
+        return {};
+    }
+    Entry const& entry = m_entries[p_run.skill];
+    if (p_run.generation == entry.run.generation)
+    {
+        return { entry.run.state,
+                 entry.run.reason,
+                 entry.run.reason == SkillReason::Failed
+                     ? &entry.skill->failure()
+                     : nullptr };
+    }
+    if (std::ranges::find(entry.queued, p_run.generation) != entry.queued.end())
+    {
+        return { SkillState::Waiting, SkillReason::Queued, nullptr };
+    }
+    auto const end =
+        std::ranges::find(entry.ended, p_run.generation, &RunEnd::generation);
+    return end == entry.ended.end()
+               ? RunView{}
+               : RunView{ end->state, end->reason, &end->failure };
+}
+
+// -----------------------------------------------------------------------------
+SkillState SkillScheduler::state(RunId p_run) const
+{
+    return view(p_run).state;
+}
+
+// -----------------------------------------------------------------------------
+SkillReason SkillScheduler::reason(RunId p_run) const
+{
+    return view(p_run).reason;
+}
+
+// -----------------------------------------------------------------------------
+SkillFailure const& SkillScheduler::failure(RunId p_run) const
+{
+    static SkillFailure const NONE{};
+    SkillFailure const* const failure = view(p_run).failure;
+    return failure != nullptr ? *failure : NONE;
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::cancel(RunId p_run)
+{
+    if (p_run.skill >= m_entries.size())
+    {
+        return;
+    }
+    Entry& entry = m_entries[p_run.skill];
+    if (auto const it = std::ranges::find(entry.queued, p_run.generation);
+        it != entry.queued.end())
+    {
+        entry.queued.erase(it);
+        keepEnd(p_run.skill,
+                { p_run.generation,
+                  SkillState::Cancelled,
+                  SkillReason::Cancelled });
+        return;
+    }
+    if (p_run.generation == entry.run.generation && isActive(entry.run.state) &&
+        entry.run.state != SkillState::Stopping && !entry.run.spared)
+    {
+        entry.run.cancel = Cancel::Safely;
+    }
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::cancelAll(SkillId p_id)
+{
+    Entry& entry = m_entries[p_id];
+    for (std::uint32_t const generation : entry.queued)
+    {
+        keepEnd(p_id,
+                { generation, SkillState::Cancelled, SkillReason::Cancelled });
+    }
+    entry.queued.clear();
+    if (isActive(entry.run.state))
+    {
+        entry.run.cancel = std::max(entry.run.cancel, Cancel::Safely);
+    }
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::stopAll()
+{
+    for (SkillId id = 0; id < m_entries.size(); ++id)
+    {
+        if (m_entries[id].spec.cancellable)
+        {
+            cancelAll(id);
+        }
+        else
+        {
+            m_entries[id].run.spared = true;
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+bool SkillScheduler::isStopping() const
+{
+    return std::ranges::any_of(
+        m_entries, [](Entry const& p_entry) { return p_entry.isStopping(); });
+}
+
+// -----------------------------------------------------------------------------
+std::vector<RunId> SkillScheduler::getStopping() const
+{
+    std::vector<RunId> runs;
+    for (SkillId id = 0; id < m_entries.size(); ++id)
+    {
+        if (m_entries[id].isStopping())
+        {
+            runs.push_back({ id, m_entries[id].run.generation });
+        }
+    }
+    return runs;
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::cancelAll()
+{
+    for (SkillId id = 0; id < m_entries.size(); ++id)
+    {
+        cancelAll(id);
+        if (Cancel& cancel = m_entries[id].run.cancel; cancel != Cancel::None)
+        {
+            cancel = Cancel::AtOnce;
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::reset()
+{
+    for (Entry& entry : m_entries)
+    {
+        entry.lease.release();
+        // The request counter goes on: an old ticket never names a new run.
+        entry.run = {};
+        entry.queued.clear();
+        entry.ended.clear();
+    }
+    m_trace.clear();
+    m_order = 0;
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::record(SkillId p_id, Seconds p_now)
+{
+    Run& run = m_entries[p_id].run;
+    // Keep the waiting interval on the timeline. The next phase starts here.
+    bool const waited = run.phase &&
+                        m_trace[*run.phase].state == SkillState::Waiting &&
+                        run.state != SkillState::Waiting;
+    if (waited)
+    {
+        m_trace[*run.phase].end = p_now;
+    }
+    if (!run.phase || waited)
+    {
+        run.phase = m_trace.size();
+        m_trace.push_back(
+            { p_id, run.state, run.reason, run.blocker, p_now, p_now });
+        return;
+    }
+    SkillRun& phase = m_trace[*run.phase];
+    phase.state = run.state;
+    phase.reason = run.reason;
+    phase.blocker = run.blocker;
+    phase.end = p_now;
+    if (run.reason == SkillReason::Failed)
+    {
+        phase.failure = m_entries[p_id].skill->failure();
+    }
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::finish(SkillId p_id,
+                            SkillState p_state,
+                            SkillReason p_reason,
+                            Seconds p_now)
+{
+    Entry& entry = m_entries[p_id];
+    Run& run = entry.run;
+    entry.lease.release();
+    run.cancel = Cancel::None;
+    if (p_reason == SkillReason::Preempted && entry.spec.wait)
+    {
+        // The run is not over: it waits for its resources again, at its
+        // place in the order, and starts again from Skill::reset.
+        run.state = SkillState::Cancelled;
+        run.reason = SkillReason::Preempted;
+        record(p_id, p_now);
+        run.state = SkillState::Waiting;
+        run.phase.reset();
+        record(p_id, p_now);
+        changed(p_id, SkillState::Waiting);
+        return;
+    }
+    run.state = p_state;
+    run.reason = p_reason;
+    keepEnd(p_id,
+            { run.generation,
+              p_state,
+              p_reason,
+              p_reason == SkillReason::Failed ? entry.skill->failure()
+                                              : SkillFailure{} });
+    record(p_id, p_now);
+    changed(p_id, p_state);
+    if (!entry.queued.empty())
+    {
+        std::uint32_t const next = entry.queued.front();
+        entry.queued.erase(entry.queued.begin());
+        enqueue(p_id, next);
+    }
+}
+
+// -----------------------------------------------------------------------------
+CellContext& SkillScheduler::contextOf(SkillId p_id) const
+{
+    if (m_entries[p_id].cell_skill != nullptr)
+    {
+        return *m_cell;
+    }
+    return robotContextOf(p_id);
+}
+
+// -----------------------------------------------------------------------------
+RobotContext& SkillScheduler::robotContextOf(SkillId p_id) const
+{
+    SkillSpec const& spec = m_entries[p_id].spec;
+    if (spec.robot.empty())
+    {
+        // The only robot: with several, a skill names the one it drives.
+        if (m_contexts.size() != 1U)
+        {
+            throw std::logic_error("Skill '" + spec.name +
+                                   "' names no robot, and the cell has " +
+                                   std::to_string(m_contexts.size()) +
+                                   " robots: set SkillSpec::robot");
+        }
+        return m_contexts.front();
+    }
+    for (RobotContext& context : m_contexts)
+    {
+        if (context.robot.getId() == spec.robot)
+        {
+            return context;
+        }
+    }
+    throw std::runtime_error("Skill '" + spec.name + "' drives robot '" +
+                             spec.robot + "', which is not in the world");
+}
+
+// -----------------------------------------------------------------------------
+Status SkillScheduler::tickSkill(SkillId p_id)
+{
+    if (CellSkill* skill = m_entries[p_id].cell_skill)
+    {
+        return skill->tick(*m_cell, m_cell->dt);
+    }
+    RobotContext& context = robotContextOf(p_id);
+    return m_entries[p_id].skill->tick(context, context.dt);
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::cancelSkill(SkillId p_id)
+{
+    if (CellSkill* skill = m_entries[p_id].cell_skill)
+    {
+        skill->cancel(*m_cell);
+        return;
+    }
+    m_entries[p_id].skill->cancel(robotContextOf(p_id));
+}
+
+// -----------------------------------------------------------------------------
+Status SkillScheduler::stoppingSkill(SkillId p_id)
+{
+    if (CellSkill* skill = m_entries[p_id].cell_skill)
+    {
+        return skill->stopping(*m_cell, m_cell->dt);
+    }
+    RobotContext& context = robotContextOf(p_id);
+    return m_entries[p_id].skill->stopping(context, context.dt);
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::stop(SkillId p_id,
+                          SkillState p_state,
+                          SkillReason p_reason,
+                          bool p_at_once)
+{
+    Seconds const now = contextOf(p_id).time;
+    Run& run = m_entries[p_id].run;
+    if (run.state == SkillState::Stopping)
+    {
+        if (p_at_once)
+        {
+            finish(p_id, run.stop_state, run.stop_reason, now);
+        }
+        return;
+    }
+    if (run.state != SkillState::Running)
+    {
+        finish(p_id, p_state, p_reason, now);
+        return;
+    }
+    {
+        WriterScope const writer(m_resources, p_id);
+        cancelSkill(p_id);
+    }
+    if (p_at_once)
+    {
+        finish(p_id, p_state, p_reason, now);
+        return;
+    }
+    // The resources stay held until the skill says the hardware is safe.
+    run.state = SkillState::Stopping;
+    run.stop_state = p_state;
+    run.stop_reason = p_reason;
+    run.stop_since = now;
+    record(p_id, now);
+    changed(p_id, SkillState::Stopping);
+    stopping(p_id);
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::stopping(SkillId p_id)
+{
+    Seconds const now = contextOf(p_id).time;
+    Entry& entry = m_entries[p_id];
+    Status status = Status::RUNNING;
+    {
+        WriterScope const writer(m_resources, p_id);
+        status = stoppingSkill(p_id);
+    }
+    if (status == Status::RUNNING)
+    {
+        if (now - entry.run.stop_since < entry.spec.stop_timeout)
+        {
+            record(p_id, now);
+            return;
+        }
+        if (entry.run.phase)
+        {
+            m_trace[*entry.run.phase].forced = true;
+        }
+    }
+    finish(p_id, entry.run.stop_state, entry.run.stop_reason, now);
+}
+
+// -----------------------------------------------------------------------------
+bool SkillScheduler::victims(SkillId p_by, ResourceId& p_blocker)
+{
+    SkillSpec const& wanted = m_entries[p_by].spec;
+    auto const isPreemptible = [&](SkillId p_victim)
+    {
+        if (p_victim >= m_entries.size() || p_victim == p_by)
+        {
+            return false;
+        }
+        Entry const& victim = m_entries[p_victim];
+        // A stopping skill gives its resources back soon, whoever waits.
+        return victim.run.state == SkillState::Stopping ||
+               (victim.run.state == SkillState::Running &&
+                victim.spec.cancellable &&
+                victim.spec.priority < wanted.priority);
+    };
+    // Adds a holder of the resource; false when it cannot be preempted.
+    auto const add = [&](SkillId p_victim, ResourceId p_resource)
+    {
+        if (!isPreemptible(p_victim))
+        {
+            return false;
+        }
+        if (std::ranges::find(m_victims, p_victim, &Victim::skill) ==
+            m_victims.end())
+        {
+            m_victims.push_back({ p_victim, p_resource });
+        }
+        return true;
+    };
+    // Adds every holder of the resource; false when one of them stays.
+    auto const addHolders = [&](ResourceRequirement const& p_wanted)
+    {
+        ResourceId const id = p_wanted.id;
+        if (!m_resources.isAvailable(id))
+        {
+            return false;
+        }
+        if (OwnerId const owner = m_resources.getOwner(id); owner != NO_OWNER)
+        {
+            return add(static_cast<SkillId>(owner), id);
+        }
+        if (p_wanted.access == Access::Shared)
+        {
+            return true;
+        }
+        // Find shared reservations that block a request for sole access. A
+        // reservation made outside the scheduler has no lease here, so the
+        // scheduler cannot stop its owner.
+        std::size_t found = 0U;
+        for (SkillId holder = 0; holder < m_entries.size(); ++holder)
+        {
+            auto const held = m_entries[holder].lease.getResources();
+            if (std::ranges::find(held, id, &ResourceRequirement::id) !=
+                held.end())
+            {
+                if (!add(holder, id))
+                {
+                    return false;
+                }
+                ++found;
+            }
+        }
+        return found >= m_resources.countUsers(id);
+    };
+
+    // Phase 1 only: find every holder of every conflict, stop nobody.
+    m_victims.clear();
+    for (ResourceRequirement const& requirement : wanted.resources)
+    {
+        if (!addHolders(requirement))
+        {
+            p_blocker = requirement.id;
+            return false;
+        }
+    }
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::admit(SkillId p_id)
+{
+    Entry& entry = m_entries[p_id];
+    SkillSpec const& spec = entry.spec;
+    Run& run = entry.run;
+    Seconds const now = contextOf(p_id).time;
+    // A new run: the failure of the last one is no longer true.
+    entry.skill->m_failure = {};
+
+    // The run cannot start now: it waits, or fails when it may not wait.
+    auto const block =
+        [&](SkillReason p_reason, ResourceId p_blocker, bool p_wait)
+    {
+        run.blocker = p_blocker;
+        if (p_wait)
+        {
+            run.reason = p_reason;
+            record(p_id, now);
+        }
+        else
+        {
+            finish(p_id, SkillState::Failed, p_reason, now);
+        }
+    };
+
+    for (ResourceRequirement const& requirement : spec.resources)
+    {
+        if (!m_resources.isAvailable(requirement.id))
+        {
+            block(SkillReason::Unavailable, requirement.id, false);
+            return;
+        }
+    }
+    for (std::size_t i = 0; i < spec.preconditions.size(); ++i)
+    {
+        Precondition const& precondition = spec.preconditions[i];
+        if (precondition.holds && !precondition.holds(robotContextOf(p_id)))
+        {
+            run.precondition = i;
+            block(SkillReason::Precondition, NO_RESOURCE, spec.wait);
+            return;
+        }
+    }
+
+    // Preemption is all or nothing: the victims are stopped only when every
+    // holder of every conflict can be preempted.
+    // An urgent skill (Stop) stops them at once; the others let them stop.
+    if (m_resources.findConflict(spec.resources))
+    {
+        ResourceId blocker = NO_RESOURCE;
+        if (!victims(p_id, blocker))
+        {
+            block(SkillReason::Busy, blocker, spec.wait);
+            return;
+        }
+        for (Victim const& victim : m_victims)
+        {
+            Run& stopped = m_entries[victim.skill].run;
+            if (stopped.state == SkillState::Running)
+            {
+                stopped.blocker = victim.resource;
+            }
+            stop(victim.skill,
+                 SkillState::Cancelled,
+                 SkillReason::Preempted,
+                 spec.urgent);
+        }
+        if (m_resources.findConflict(spec.resources))
+        {
+            // Some victims are still stopping: wait for them.
+            block(SkillReason::Preempting, m_victims.front().resource, true);
+            return;
+        }
+    }
+
+    entry.lease = m_resources.acquire(spec.resources, p_id);
+    run.state = SkillState::Running;
+    run.reason = SkillReason::None;
+    run.blocker = NO_RESOURCE;
+    {
+        WriterScope const writer(m_resources, p_id);
+        entry.skill->reset();
+    }
+    record(p_id, now);
+    changed(p_id, SkillState::Running);
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::collect(SkillState p_state)
+{
+    m_queue.clear();
+    for (SkillId id = 0; id < m_entries.size(); ++id)
+    {
+        if (m_entries[id].run.state == p_state)
+        {
+            m_queue.push_back(id);
+        }
+    }
+    std::ranges::sort(m_queue,
+                      [this](SkillId p_a, SkillId p_b) noexcept
+                      {
+                          Entry const& a = m_entries[p_a];
+                          Entry const& b = m_entries[p_b];
+                          return a.spec.priority != b.spec.priority
+                                     ? a.spec.priority > b.spec.priority
+                                     : a.run.order < b.run.order;
+                      });
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::update(RobotContext& p_context)
+{
+    update(p_context, std::span<RobotContext>(&p_context, 1U));
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::update(CellContext& p_cell,
+                            std::span<RobotContext> p_contexts)
+{
+    m_cell = &p_cell;
+    m_contexts = p_contexts;
+    // Explicit cancellations.
+    for (SkillId id = 0; id < m_entries.size(); ++id)
+    {
+        m_entries[id].run.spared = false;
+        Cancel const asked =
+            std::exchange(m_entries[id].run.cancel, Cancel::None);
+        if (asked != Cancel::None)
+        {
+            stop(id,
+                 SkillState::Cancelled,
+                 SkillReason::Cancelled,
+                 asked == Cancel::AtOnce);
+        }
+    }
+
+    // Stopping runs that were not stopped above: are they safe now?
+    for (SkillId id = 0; id < m_entries.size(); ++id)
+    {
+        Run const& run = m_entries[id].run;
+        if (run.state == SkillState::Stopping &&
+            run.stop_since < contextOf(id).time)
+        {
+            stopping(id);
+        }
+    }
+
+    // Runs whose resources failed, stopping or not.
+    for (SkillId id = 0; id < m_entries.size(); ++id)
+    {
+        Entry& entry = m_entries[id];
+        if (entry.run.state != SkillState::Running &&
+            entry.run.state != SkillState::Stopping)
+        {
+            continue;
+        }
+        for (ResourceRequirement const& requirement : entry.spec.resources)
+        {
+            if (!m_resources.isAvailable(requirement.id))
+            {
+                // The resource is gone: no stopping phase can use it.
+                entry.run.blocker = requirement.id;
+                stop(id, SkillState::Failed, SkillReason::ResourceLost, true);
+                break;
+            }
+        }
+    }
+
+    // Admission by priority, then by request order. An admission may change
+    // the state of the skills that follow (a preemption).
+    collect(SkillState::Waiting);
+    for (SkillId const id : m_queue)
+    {
+        if (state(id) == SkillState::Waiting)
+        {
+            admit(id);
+        }
+    }
+
+    // Tick the runs, highest priority first.
+    collect(SkillState::Running);
+    for (SkillId const id : m_queue)
+    {
+        if (state(id) != SkillState::Running)
+        {
+            continue;
+        }
+        Seconds const now = contextOf(id).time;
+        Status status = Status::RUNNING;
+        {
+            // The skill can command only the devices it has reserved.
+            WriterScope const writer(m_resources, id);
+            status = tickSkill(id);
+        }
+        if (status == Status::SUCCESS)
+        {
+            finish(id, SkillState::Succeeded, SkillReason::None, now);
+        }
+        else if (status == Status::FAILURE)
+        {
+            finish(id, SkillState::Failed, SkillReason::Failed, now);
+        }
+        else
+        {
+            record(id, now);
+        }
+    }
+}
+
+} // namespace robotik

@@ -165,7 +165,7 @@ dialog, UI), say so in its `@par Contract`.
   return `robotik::Result<void>`: `return robotik::failure("unknown link
   'x'")`, never throw; look up with `find*` (`robot.findLink`,
   `joints.find`), not `require*`.
-- Code of librobotik-rt (Common, Hal, Robot): no `throw`, `try` nor `raise`
+- Code of librobotik-runtime (Common, Hal, Robot): no `throw`, `try` nor `raise`
   in a `.cpp`; a check for a mistake of the caller is an `inline` header
   function calling `robotik::raise<E>` (Common/Raise.hpp). Check with
   `make check-no-exceptions`.

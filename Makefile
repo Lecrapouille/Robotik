@@ -50,8 +50,10 @@ $(foreach p,$(PLUGINS),$(if $(call plugin-dir,$p),,$(error plugin $p is not in P
 
 # A plugin is its <Name>.mk, and its app/app.mk when it has a program of its
 # own.
-SUBMAKEFILES := external/external.mk src/RobotIK/robotik.mk src/llm/llm.mk src/prolog/prolog.mk src/sim/sim.mk \
-    src/host/host.mk src/run/run.mk src/gen/gen.mk src/capi/capi.mk examples/examples.mk demos/plugin.mk \
+SUBMAKEFILES := external/external.mk src/libraries.mk src/runtime/runtime.mk \
+    src/autonomy/autonomy.mk src/simulation/simulation.mk src/viewer/viewer.mk \
+    src/llm/llm.mk src/prolog/prolog.mk src/sim/sim.mk src/host/host.mk src/run/run.mk src/gen/gen.mk src/capi/capi.mk \
+    examples/examples.mk demos/plugin.mk \
     $(foreach p,$(PLUGINS),$(call plugin-dir,$p)$p.mk $(wildcard $(call plugin-dir,$p)app/app.mk)) \
     tests/tests.mk
 
@@ -140,7 +142,7 @@ forge:
 check-layers:
 	@python3 tests/scripts/check_layers.py .
 
-#? Check that librobotik-rt compiles without exceptions (-fno-exceptions).
+#? Check that librobotik-runtime compiles without exceptions (-fno-exceptions).
 .PHONY: check-no-exceptions
 check-no-exceptions: compile-commands
 	@python3 tests/scripts/check_no_exceptions.py .
@@ -148,10 +150,10 @@ check-no-exceptions: compile-commands
 #? Build the witness of the real-time core (one robot, a fake driver) with
 #? only Common, Hal, Robot and the libraries allowed there; list what else
 #? it needs, count the allocations of its cycle; then link a mission with
-#? librobotik-core and librobotik-rt alone (ROADMAP-TEMPS-REEL.md, P0-P7).
+#? librobotik-autonomy and librobotik-runtime alone (ROADMAP-TEMPS-REEL.md, P0-P7).
 #? A report: 'check-rt-deps' will run it with --strict.
 .PHONY: rt-witness
-rt-witness: robotik-core
+rt-witness: robotik-autonomy
 	@python3 tests/scripts/check_rt_witness.py .
 
 #? Check that the relative links of the Markdown files resolve.

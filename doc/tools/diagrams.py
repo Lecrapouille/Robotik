@@ -85,9 +85,9 @@ s.panel(24, 208, 636, 100, "sim", "Simulated world",
 s.panel(676, 208, 200, 100, "panel", "Test driver",
         "Try commands", "without a 3D world")
 s.panel(24, 336, 852, 96, "core", "Decisions",
-        "Choose the next action from the goal and the latest observations", "librobotik-core")
+        "Choose the next action from the goal and the latest observations", "librobotik-autonomy")
 s.panel(24, 460, 636, 96, "rt", "Robot control",
-        "Send commands and read the sensors", "librobotik-rt")
+        "Send commands and read the sensors", "librobotik-runtime")
 s.panel(676, 460, 200, 96, "rtplanned", "Physical robot", "Drivers planned")
 s.save(f"{A}/robotik-backends.svg")
 
@@ -428,15 +428,15 @@ s.save(f"{A}/layers.svg")
 # Architecture README and API README: what each library shows in its public
 # headers, and what it hides in src/ (private headers and third parties).
 s = Overview(702, "What a program sees, what stays inside",
-             "Four libraries, from the robot to the 3D view: librobotik-rt (Common, Hal, Robot), librobotik-core (Autonomy, Mission), librobotik-simulation (Backends, Sim, Cell, Package) and librobotik-viewer. Each library links the libraries on its left. A program includes the public headers of include/RobotIK. Four third parties are seen in these headers: Compages Core in rt, BlackThorn in one header of core, the Compages World in simulation and the Compages renderer in the viewer. The other third parties stay inside src/RobotIK: Pinocchio and Ruckig in rt, Kairos in core, MuJoCo and the YAML reader in simulation, OpenGL, EGL and GLFW in the viewer.")
+             "Four libraries, from the robot to the 3D view: librobotik-runtime (Common, Hal, Robot), librobotik-autonomy (Autonomy, Mission), librobotik-simulation (Backends, Sim, Cell, Package) and librobotik-viewer. Each library links the libraries on its left. A program includes the public headers of include/RobotIK. Four third parties are seen in these headers: Compages Core in rt, BlackThorn in one header of core, the Compages World in simulation and the Compages renderer in the viewer. The other third parties stay inside src/RobotIK: Pinocchio and Ruckig in rt, Kairos in core, MuJoCo and the YAML reader in simulation, OpenGL, EGL and GLFW in the viewer.")
 s.w = 1184
 s.style = s.style.replace("</style>", ".lib { fill: #f1f3f5; stroke: #7d8a96; }\n</style>")
 s.center(592, 43, s.title, "heading")
-cols = [(24, "rt", "Robot program", "librobotik-rt", "Common · Hal · Robot",
+cols = [(24, "rt", "Robot program", "librobotik-runtime", "Common · Hal · Robot",
          ["Pose, Seconds, Result", "RobotBackend, Clock", "Robot, RobotTeam"],
          ["Compages Core", "units and poses"],
          ["Pinocchio: kinematics", "Ruckig: planned moves"]),
-        (312, "core", "Mission on robots", "librobotik-core", "Autonomy · Mission",
+        (312, "core", "Mission on robots", "librobotik-autonomy", "Autonomy · Mission",
          ["Skill, Beliefs", "PlanExecutor", "Mission"],
          ["BlackThorn", "SkillNodes.hpp only"],
          ["Kairos: the planner", "PlanningEngine"]),

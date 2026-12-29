@@ -8,8 +8,8 @@
 """Use the compiler to check which library layers each file can access.
 
 The allowed dependencies are listed in LAYERS below. The layers follow the
-three libraries: Common < Hal < Robot is librobotik-rt (what runs on the
-robot); Autonomy and Mission form librobotik-core. Backends, Sim (scenes,
+four libraries: Common < Hal < Robot is librobotik-runtime (what runs on the
+robot); Autonomy and Mission form librobotik-autonomy. Backends, Sim (scenes,
 files), Cell and Package form librobotik-simulation. Cell and Autonomy
 use Robot independently. Package combines Cell and Mission and adds
 files and plugins. Viewer (librobotik-viewer) draws a simulation with the
@@ -43,11 +43,11 @@ from concurrent.futures import ThreadPoolExecutor
 
 # Each layer and the layers it may include (itself included).
 LAYERS = {
-    # librobotik-rt: what runs on the robot.
+    # librobotik-runtime: what runs on the robot.
     "Common": ["Common"],
     "Hal": ["Common", "Hal"],
     "Robot": ["Common", "Hal", "Robot"],
-    # librobotik-core: what decides, on real robots as in a simulation.
+    # librobotik-autonomy: what decides, on real robots as in a simulation.
     "Autonomy": ["Common", "Hal", "Robot", "Autonomy"],
     "Mission": ["Common", "Hal", "Robot", "Autonomy", "Mission"],
     # librobotik-simulation: engines, scenes, cells, simulated missions,
@@ -62,8 +62,9 @@ LAYERS = {
     "Viewer": ["Common", "Hal", "Backends", "Robot", "Sim", "Cell",
                "Autonomy", "Mission", "Package", "Viewer"],
 }
-# Physical folders of each simulation layer. Keep the compiler boundaries
-# inside Simulation too. A backend must still build without Robot.
+# Folders of each layer, under the names that the public headers use
+# (include/RobotIK/<folder>/). Keep the compiler boundaries inside Simulation
+# too. A backend must still build without Robot.
 SIMULATION = {
     "Backends": ("Backends",),
     "Sim": ("Scene", "Assets", "Config"),
@@ -74,6 +75,26 @@ FOLDERS = {layer: ["Simulation/" + name for name in names]
            for layer, names in SIMULATION.items()}
 for layer in LAYERS:
     FOLDERS.setdefault(layer, [layer])
+# Where the sources and the private headers of these folders are: one folder
+# of src/ for each library. The first match wins: Mission is inside autonomy/.
+LIBRARIES = {
+    "src/runtime/": "",
+    "src/autonomy/Mission/": "Mission/",
+    "src/autonomy/": "Autonomy/",
+    "src/simulation/": "Simulation/",
+    "src/viewer/": "Viewer/",
+}
+
+
+def public_name(path):
+    """Name a file from its layer folder: src/autonomy/Beliefs.cpp and
+    include/RobotIK/Autonomy/Beliefs.hpp are both in Autonomy/."""
+    if path.startswith("include/RobotIK/"):
+        return path.removeprefix("include/RobotIK/")
+    for folder, name in LIBRARIES.items():
+        if path.startswith(folder):
+            return name + path.removeprefix(folder)
+    return None  # Not a library.
 
 
 def layer_of(rel):
@@ -100,6 +121,11 @@ def is_hidden(rel, hidden):
                for h in hidden)
 
 
+def is_library(folder):
+    """Tell whether an include folder of make holds the headers of RobotIK."""
+    return os.path.normpath(folder) in ("src", "include")
+
+
 def compile_flags(root, target="robotik-simulation"):
     """Read the compiler options of a target from make without building: the
     language version, the definitions and the include paths of its
@@ -123,7 +149,7 @@ def compile_flags(root, target="robotik-simulation"):
             flags.append(word)
             keep = True
         elif word.startswith(("-std=", "-D")) or (
-                word.startswith("-I") and word not in ("-Isrc", "-Iinclude")):
+                word.startswith("-I") and not is_library(word[2:])):
             flags.append(word)
     return compiler, flags
 
@@ -136,36 +162,35 @@ def part_of(rel):
     return layer_of(rel)
 
 
-def stage(root, build, layer, part):
-    """Create include folders that expose only allowed layers and hide restricted files. Return the folders to pass to the compiler."""
-    allowed = LAYERS[layer]
+def library_files(root):
+    """List the sources and the headers of the libraries: each path, from the
+    root of the project, and its name from its layer folder."""
+    files = []
+    for side in ("include/RobotIK", "src"):
+        for path in sorted((root / side).rglob("*")):
+            if path.suffix not in (".hpp", ".h", ".cpp"):
+                continue
+            where = path.relative_to(root).as_posix()
+            name = public_name(where)
+            if name is not None:
+                files.append((where, name))
+    return files
+
+
+def stage(root, build, files, part):
+    """Link the files that a part may see in a folder of its own, and return
+    this folder. The links are one per file: a path with .. stays inside."""
+    allowed = LAYERS[part if part in LAYERS else layer_of(part + "/")]
     hidden = set(HIDDEN.get(part, []))
-    folders = []
-    for side in ("include", "src"):
-        top = build / "layers" / part.replace("/", "_") / side / "RobotIK"
-        if top.exists():
-            subprocess.run(["rm", "-rf", str(top)], check=True)
-        top.mkdir(parents=True)
-        for name in (folder for dep in allowed for folder in FOLDERS[dep]):
-            source = root / side / "RobotIK" / name
-            if not source.exists():
-                continue
-            if name + "/" in hidden:
-                continue
-            if not any(h.startswith(name + "/") for h in hidden):
-                (top / name).parent.mkdir(parents=True, exist_ok=True)
-                (top / name).symlink_to(source)
-                continue
-            # Same layer as a hidden file: link file by file.
-            for path in source.rglob("*"):
-                rel = name + "/" + str(path.relative_to(source))
-                if path.is_dir() or is_hidden(rel, hidden):
-                    continue
-                target = top / rel
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.symlink_to(path)
-        folders.append(str(top.parent))
-    return folders
+    top = build / "layers" / part.replace("/", "_")
+    if top.exists():
+        subprocess.run(["rm", "-rf", str(top)], check=True)
+    for where, name in files:
+        if layer_of(name) in allowed and not is_hidden(name, hidden):
+            link = top / where
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(root / where)
+    return top
 
 
 def main():
@@ -175,32 +200,26 @@ def main():
 
     jobs = []
     staged = {}
-    for side in ("include", "src"):
-        base = root / side / "RobotIK"
-        for path in sorted(base.rglob("*")):
-            if path.suffix not in (".hpp", ".h", ".cpp"):
-                continue
-            rel = str(path.relative_to(base))
-            layer = layer_of(rel)
-            if layer not in LAYERS:
-                continue
-            part = part_of(rel)
-            if part not in staged:
-                staged[part] = stage(root, build, layer, part)
-            jobs.append((path, part))
+    files = library_files(root)
+    for where, name in files:
+        if layer_of(name) not in LAYERS:
+            continue
+        part = part_of(name)
+        if part not in staged:
+            staged[part] = stage(root, build, files, part)
+        jobs.append((where, part))
 
     def check(job):
-        path, part = job
+        where, part = job
+        top = staged[part]
         command = [compiler, "-fsyntax-only", "-w", "-x", "c++"] + flags
-        for folder in staged[part]:
-            command.append("-I" + folder)
-        command.append(str(path))
+        command += [f"-I{top}/include", f"-I{top}/src", str(top / where)]
         done = subprocess.run(command, cwd=root, capture_output=True, text=True)
         if done.returncode == 0:
             return None
         first = next((l for l in done.stderr.splitlines() if "error" in l),
                      done.stderr.strip())
-        return f"{path.relative_to(root)}: {part} sees only " \
+        return f"{where}: {part} sees only " \
                f"{', '.join(LAYERS[part.split('/')[0]])}" \
                f"{' (without ' + ', '.join(HIDDEN[part]) + ')' if part in HIDDEN else ''}" \
                f":\n    {first}"

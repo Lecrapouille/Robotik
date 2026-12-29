@@ -4,7 +4,7 @@
 
 In a simulation, you change the world file and you run again: the YAML is read at each start. A robot in service is different. Its wheels, its motors and its joints are those of one machine. A reader of files on that robot is code to maintain, and a file on its disk is a thing that somebody may change or lose.
 
-This guide keeps the YAML on your computer. The command `robotik-gen` reads the world file **during the build** and writes a C++ header. The program of the robot includes this header and links `librobotik-rt` alone: no YAML, no simulator, no file to read. The simulation continues to read the same file, so the robot is described once.
+This guide keeps the YAML on your computer. The command `robotik-gen` reads the world file **during the build** and writes a C++ header. The program of the robot includes this header and links `librobotik-runtime` alone: no YAML, no simulator, no file to read. The simulation continues to read the same file, so the robot is described once.
 
 You need a built RobotIK ([Getting started](../tutorials/01-getting-started.md)) and a world file with your robot ([The world file](../reference/02-world-file.md)). The example is the Mecanum base of the LineFollower plugin.
 
@@ -99,9 +99,9 @@ The numbers are the same as those of the simulation to the last bit. `tests/Cell
 
 - The header says what the robot was when you compiled the program. It does not know that somebody changed a wheel. Keep out of it what you measure on each machine, for example the offset of an encoder.
 - `robotik-gen` runs on the computer that builds. To build for another processor, build it for your computer first, then give it to the second build: `make ROBOTIK_GEN=/path/to/robotik-gen`. Nobody tried this with a real cross compiler yet.
-- Behavior trees, GRAFCET files, PDDL domains and missions are still files, read at the start by `librobotik-core` or by the simulation.
+- Behavior trees, GRAFCET files, PDDL domains and missions are still files, read at the start by `librobotik-autonomy` or by the simulation.
 
 ## 🔗 See also
 
-- [The libraries and their layers](../architecture/README.md): what `librobotik-rt` holds.
+- [The libraries and their layers](../architecture/README.md): what `librobotik-runtime` holds.
 - [The real-time core](../architecture/14-the-real-time-core.md): what a control period may do. `configure` runs before it, and allocates.

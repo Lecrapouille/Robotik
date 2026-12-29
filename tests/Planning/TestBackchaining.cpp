@@ -9,7 +9,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Autonomy/Planning/Backchaining.hpp"
+#include "autonomy/Planning/Backchaining.hpp"
 
 #include <fstream>
 #include <sstream>

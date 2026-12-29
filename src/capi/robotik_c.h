@@ -31,7 +31,7 @@
 //!   the same handle (or, for @ref rk_last_error, the next call in the same
 //!   thread). Copy it to keep it.
 //! - Not real time: these functions allocate and may run plugins. The real
-//!   time core is librobotik-rt, used from C++
+//!   time core is librobotik-runtime, used from C++
 //!   (doc/architecture/14-the-real-time-core.md).
 //! - Desktop only: the web page has no shared library.
 //!

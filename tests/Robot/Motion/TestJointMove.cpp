@@ -10,7 +10,7 @@
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Robot/Motion/MotionPlanning.hpp"
 #include "RobotIK/Robot/Motion/MotionPlayer.hpp"
-#include "RobotIK/Robot/Motion/TimeLaw.hpp"
+#include "runtime/Robot/Motion/TimeLaw.hpp"
 
 #include <cmath>
 #include <numbers>

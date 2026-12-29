@@ -24,7 +24,7 @@
 //!   @ref robotik::ecs::ActorLook) and changes nothing in the simulation but
 //!   the child entities that carry its meshes, and the sources of the
 //!   robot cameras that wait for pictures. The world is the same with and
-//!   without it. librobotik-rt, core, simulation and the C
+//!   without it. librobotik-runtime, core, simulation and the C
 //!   interface never link librobotik-viewer: a program without a screen
 //!   does not carry OpenGL. After a step, the view reads what changed in the
 //!   world (the paint of a sheet, the clip of a person, a bubble) into

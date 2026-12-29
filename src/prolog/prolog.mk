@@ -25,6 +25,6 @@ ifneq ($(ROBOTIK_PROLOG),)
     robotik-prolog.PUBLIC_INCLUDES := .
     robotik-prolog.PUBLIC_DEFINES := ROBOTIK_HAS_PROLOG=1
     robotik-prolog.CXXFLAGS := $(ROBOTIK_CXXFLAGS)
-    robotik-prolog.DEPENDS := robotik-core
+    robotik-prolog.DEPENDS := robotik-autonomy
     robotik-prolog.PKG_CONFIG := swipl
 endif

@@ -22,7 +22,7 @@ Think of a building. The ground floor holds the floors above it, but it does not
 
 ![The layers from the top: Viewer on Package. Package combines Cell and Mission. Sim uses Backends and Robot. Autonomy uses Robot. Both Backends and Robot depend on Hal and Common.](images/layers.svg)
 
-Read the diagram downwards: a line from an upper box to a lower box means that the upper layer may use the lower one. The blue boxes form `librobotik-simulation` and, at the top, `librobotik-viewer`; the green boxes form `librobotik-core` (Mission, Autonomy) and `librobotik-rt` (Robot, Hal, Common). What each library shows in its public headers, and what it hides: [The layers at a glance](README.md#-the-layers-at-a-glance).
+Read the diagram downwards: a line from an upper box to a lower box means that the upper layer may use the lower one. The blue boxes form `librobotik-simulation` and, at the top, `librobotik-viewer`; the green boxes form `librobotik-autonomy` (Mission, Autonomy) and `librobotik-runtime` (Robot, Hal, Common). What each library shows in its public headers, and what it hides: [The layers at a glance](README.md#-the-layers-at-a-glance).
 
 ## ↔ Three pairs that do not see each other
 
@@ -40,8 +40,8 @@ A program links one library; the libraries below it come with it.
 
 | If the program must… | Link | Example |
 |----------------------|------|---------|
-| send commands and read measurements | `librobotik-rt` | a motor test bench; the program of `make rt-witness` |
-| also decide what to do next | `librobotik-core` (and rt) | a mission on real robots: [Run a mission without the simulator](../guides/run-a-mission-without-the-simulator.md) |
+| send commands and read measurements | `librobotik-runtime` | a motor test bench; the program of `make rt-witness` |
+| also decide what to do next | `librobotik-autonomy` (and rt) | a mission on real robots: [Run a mission without the simulator](../guides/run-a-mission-without-the-simulator.md) |
 | test a job in a simulated world | `librobotik-simulation` (and the two others) | `robotik-sim`, `robotik-run`, the plugins, the tests |
 | show a simulation in 3D | `librobotik-viewer` (over simulation): `RenderedScene`, drawn by the Compages renderer with OpenGL; the window `Viewer`; `OffscreenGpu`; `Mosaic` (several copies side by side) | `robotik-sim`, `robotik-example-view`, the offscreen test `tests/Viewer` |
 | call RobotIK from another language | `librobotik-c` (C interface [robotik_c.h](../../src/capi/robotik_c.h), over simulation) | PyRobotIK (`ctypes`), and later Rust, Julia or C# |
@@ -60,9 +60,9 @@ A rule that only lives in a document is soon broken. Three checks keep the floor
 
 The three libraries are linked with `--no-undefined` ([robotik.mk](../../src/RobotIK/robotik.mk)). If the core calls a function that only the simulation defines, the link fails, even when the header was found.
 
-`librobotik-rt` must also compile without C++ exceptions (`-fno-exceptions`), the usual setting of a hard real-time program. `make check-no-exceptions` compiles each of its source files and public headers that way ([Errors without exceptions](14-the-real-time-core.md#-errors-without-exceptions)). The two other libraries keep their exceptions.
+`librobotik-runtime` must also compile without C++ exceptions (`-fno-exceptions`), the usual setting of a hard real-time program. `make check-no-exceptions` compiles each of its source files and public headers that way ([Errors without exceptions](14-the-real-time-core.md#-errors-without-exceptions)). The two other libraries keep their exceptions.
 
-`make rt-witness` ([check_rt_witness.py](../../tests/scripts/check_rt_witness.py)) builds a small motor program with the include folders of rt only, links it with `librobotik-rt` alone and runs it. A second program links a mission with core and rt and runs a skill on a robot without physics. Neither loads MuJoCo. The script also refuses an OpenGL library, or a symbol of the Compages renderer, in rt, core, simulation and `librobotik-c`. [Documentation tools](../tools/README.md#-check-the-build) explains the scripts.
+`make rt-witness` ([check_rt_witness.py](../../tests/scripts/check_rt_witness.py)) builds a small motor program with the include folders of rt only, links it with `librobotik-runtime` alone and runs it. A second program links a mission with core and rt and runs a skill on a robot without physics. Neither loads MuJoCo. The script also refuses an OpenGL library, or a symbol of the Compages renderer, in rt, core, simulation and `librobotik-c`. [Documentation tools](../tools/README.md#-check-the-build) explains the scripts.
 
 ## 🤝 Three habits in every layer
 
@@ -74,9 +74,9 @@ An event is a `Signal` that the listeners subscribe to: `SkillScheduler::changed
 
 ## 🚧 Limits
 
-The build still prepares MuJoCo and Pinocchio together (one third-party target), even when the program loads only Pinocchio. A computer without MuJoCo cannot yet build `librobotik-rt`.
+The build still prepares MuJoCo and Pinocchio together (one third-party target), even when the program loads only Pinocchio. A computer without MuJoCo cannot yet build `librobotik-runtime`.
 
-`librobotik-core` links the network part of SFML, because BlackThorn uses it to send trees to its viewer. A robot program carries it without using it.
+`librobotik-autonomy` links the network part of SFML, because BlackThorn uses it to send trees to its viewer. A robot program carries it without using it.
 
 `Package` holds two different jobs: reading the files and loading the plugins. It could become two layers later (`Scenario` and `App`) without a change below it.
 

@@ -298,10 +298,10 @@ The next steps are in the [roadmap of the missions](../roadmap-missions.md).
 | `include/RobotIK/Mission/Agenda.hpp` | the goals and their order; `Attempt`: how each one was tried |
 | `include/RobotIK/Autonomy/Planning/PlanningDomain.hpp` | `observe`, `derive`, `offer`, `ask` |
 | `include/RobotIK/Autonomy/Planning/Knowledge.hpp` | whether a fact is true for the robot now, rules included |
-| `src/RobotIK/Mission/Supervisor.cpp` | which goal, by which method, and what follows a failure |
-| `src/RobotIK/Mission/Inquiry.cpp` | which question is worth asking |
-| `src/RobotIK/Mission/RoleCheck.cpp` | what is checked before the run |
-| `src/RobotIK/Mission/MethodRunner.cpp` | runs the method: a tree, a plan or a GRAFCET |
+| `src/autonomy/Mission/Supervisor.cpp` | which goal, by which method, and what follows a failure |
+| `src/autonomy/Mission/Inquiry.cpp` | which question is worth asking |
+| `src/autonomy/Mission/RoleCheck.cpp` | what is checked before the run |
+| `src/autonomy/Mission/MethodRunner.cpp` | runs the method: a tree, a plan or a GRAFCET |
 | `tests/Mission/TestRole.cpp` | a small shop without a simulator: each situation of this page |
 
 ## 🔗 See also

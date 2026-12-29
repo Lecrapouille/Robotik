@@ -112,7 +112,7 @@ A sentence of the story may carry its meaning: the slots it tells (`name: Alice 
 |------|------|
 | `include/RobotIK/Autonomy/Perception/PersonTracker.hpp` | The tracker |
 | `include/RobotIK/Autonomy/Beliefs.hpp` | `WorldPerson`, `approachSpeed`, `remember` |
-| `src/RobotIK/Autonomy/BeliefQueries.hpp` (private) | The queries on the beliefs |
+| `src/autonomy/BeliefQueries.hpp` (private) | The queries on the beliefs |
 | `include/RobotIK/Robot/Sensors/Microphone.hpp`, `Robot/Actuators.hpp` | The microphone and the speaker |
 | `demos/common/YoloxDetector.hpp` | YOLOX with ONNX Runtime, the kinds of objects chosen by name |
 | `demos/Reception/src/PeopleDetectors.cpp` | YuNet and SFace with ONNX Runtime |

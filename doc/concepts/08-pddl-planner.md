@@ -470,10 +470,10 @@ A mission has one planner for all its goals. The supervisor gives it one goal af
 | `Knowledge` | `include/RobotIK/Autonomy/Planning/Knowledge.hpp` | whether a fact is true now: it reads the domain file, the facts, the observers and the rules |
 | `PlanExecutor` | `include/RobotIK/Autonomy/Planning/PlanExecutor.hpp` | one goal at a time: its state, the plans, the tree of the plan, the history |
 | `PlanningDomain` | `include/RobotIK/Autonomy/Planning/PlanningDomain.hpp` | what the scenario logic fills: the observers (a predicate read from the beliefs) and the bindings (a PDDL action → the nodes of its skills) |
-| `PlanningEngine` | `src/RobotIK/Autonomy/Planning/PlanningEngine.hpp` (private) | the interface of a planner: check a domain, solve a problem in PDDL text |
-| `makeKairosPlanner()` | `src/RobotIK/Autonomy/Planning/Kairos/` | the only implementation; the only code that includes Kairos |
-| `orderSteps` | `src/RobotIK/Autonomy/Planning/PlanGraph.hpp` (private) | finds which steps of a plan wait for which others |
-| `backchainTree` | `src/RobotIK/Autonomy/Planning/Backchaining.hpp` (private) | grows the tree of PA-BT from the goal |
+| `PlanningEngine` | `src/autonomy/Planning/PlanningEngine.hpp` (private) | the interface of a planner: check a domain, solve a problem in PDDL text |
+| `makeKairosPlanner()` | `src/autonomy/Planning/Kairos/` | the only implementation; the only code that includes Kairos |
+| `orderSteps` | `src/autonomy/Planning/PlanGraph.hpp` (private) | finds which steps of a plan wait for which others |
+| `backchainTree` | `src/autonomy/Planning/Backchaining.hpp` (private) | grows the tree of PA-BT from the goal |
 
 Why is the engine behind an interface? The rest of RobotIK speaks PDDL text and receives a list of actions. Another planner can replace Kairos in one folder, and no Kairos type appears in a public header.
 

@@ -710,7 +710,7 @@ d.save()
 d = Packages("Simulation", "Simulation: the folders of librobotik-simulation",
         "UML package diagram. Package uses Cell, Scenario, Story, Faults and Learning uses Package. Cell uses Scene, Backends and Assets. Scenario uses Cell, Assets and Config. Assets uses Config. Backends implement the interfaces of Hal. Every folder uses Robot; Package also uses Mission.")
 d.row(P("Learning", ["Environment, EnvironmentPool"]))
-d.row(P("Mission", ["librobotik-core"]),
+d.row(P("Mission", ["librobotik-autonomy"]),
       P("Package", ["SimulatedMission, Simulation", "ScenarioLogic, Play, Plugin/"]),
       P("Scenario", ["World, Scenario, Experiment", "Assertions, FactoryFile"]))
 d.row(P("Story", ["Story, StorySpec"]), P("Faults", ["FaultInjector"]),
@@ -718,7 +718,7 @@ d.row(P("Story", ["Story, StorySpec"]), P("Faults", ["FaultInjector"]),
 d.row(P("Scene", ["RobotScene, SceneFeed", "StandaloneRobot, Components/"]),
       P("Backends", ["MujocoBackend", "ExternalWorld"]),
       P("Assets", ["AssetPack, AssetResolver"]))
-d.row(P("Robot", ["librobotik-rt"]), P("Hal", ["librobotik-rt"]),
+d.row(P("Robot", ["librobotik-runtime"]), P("Hal", ["librobotik-runtime"]),
       P("Config", ["ConfigNode"]), gap=130)
 d.entry("Package", "openScenario(file)", "Package/Play.hpp")
 d.link("Learning", "Package", "use", "an episode is a Simulation")

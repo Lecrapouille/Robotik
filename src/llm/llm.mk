@@ -17,7 +17,7 @@ ifneq ($(TARGET_OS),Emscripten)
     robotik-llm-http.PUBLIC_INCLUDES := .
     robotik-llm-http.PUBLIC_DEFINES := ROBOTIK_HAS_LLM_HTTP=1
     robotik-llm-http.DEFINES := CPPHTTPLIB_OPENSSL_SUPPORT
-    robotik-llm-http.DEPENDS := robotik-core cpp-httplib json
+    robotik-llm-http.DEPENDS := robotik-autonomy cpp-httplib json
     robotik-llm-http.PKG_CONFIG := openssl
     # cpp-httplib reads the certificates of the system.
     ifeq ($(TARGET_OS),Darwin)
