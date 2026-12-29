@@ -140,6 +140,45 @@ bool GoToSkill::avoid(Vector3 const& p_position, double& p_vx, double& p_vy) con
 }
 
 // -----------------------------------------------------------------------------
+//! Check distance and heading together before handing off to the arm.
+Status GoToSkill::driveToGoal(robotik::Pose const& p_pose,
+                              Vector3 const& p_object)
+{
+    double const left = flat(*m_goal, p_pose.position);
+    // The base faces the object: the arm works in front of it.
+    double const face = std::atan2(p_object.y - m_goal->y,
+                                   p_object.x - m_goal->x);
+    robotik::Radians const yaw = robotik::yaw(p_pose.rotation);
+    double const turn =
+        std::remainder(face - yaw.value(), 2.0 * std::numbers::pi);
+    if (left < ARRIVED && std::abs(turn) < FACING)
+    {
+        m_drive.stop();
+        return Status::SUCCESS;
+    }
+    if (m_elapsed.value() > TRIP_TIMEOUT)
+    {
+        m_drive.stop();
+        return fail("no_way", "the base does not reach " + m_object);
+    }
+
+    // Straight to the goal, slower at the end; around what is on the way.
+    double const speed = std::min(SPEED, GAIN * left);
+    double const heading =
+        std::atan2(m_goal->y - p_pose.position.y, m_goal->x - p_pose.position.x);
+    double vx = speed * std::cos(heading);
+    double vy = speed * std::sin(heading);
+    if (!avoid(p_pose.position, vx, vy))
+    {
+        m_drive.stop();
+        return fail("no_way", "obstacle at the centre of the base");
+    }
+    m_drive.drive(demo_motion::inBase(yaw, vx, vy,
+                                     std::clamp(GAIN * turn, -TURN, TURN)));
+    return Status::RUNNING;
+}
+
+// -----------------------------------------------------------------------------
 Status GoToSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 {
     robotik::WorldObject const* object = p_context.beliefs.find(m_object);
@@ -163,38 +202,7 @@ Status GoToSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
     }
 
     m_elapsed += p_dt;
-    double const left = flat(*m_goal, pose.position);
-    // The base faces the object: the arm works in front of it.
-    double const face = std::atan2(object->position.y - m_goal->y,
-                                   object->position.x - m_goal->x);
-    robotik::Radians const yaw = robotik::yaw(pose.rotation);
-    double const turn =
-        std::remainder(face - yaw.value(), 2.0 * std::numbers::pi);
-    if (left < ARRIVED && std::abs(turn) < FACING)
-    {
-        m_drive.stop();
-        return Status::SUCCESS;
-    }
-    if (m_elapsed.value() > TRIP_TIMEOUT)
-    {
-        m_drive.stop();
-        return fail("no_way", "the base does not reach " + m_object);
-    }
-
-    // Straight to the goal, slower at the end; around what is on the way.
-    double const speed = std::min(SPEED, GAIN * left);
-    double const heading =
-        std::atan2(m_goal->y - pose.position.y, m_goal->x - pose.position.x);
-    double vx = speed * std::cos(heading);
-    double vy = speed * std::sin(heading);
-    if (!avoid(pose.position, vx, vy))
-    {
-        m_drive.stop();
-        return fail("no_way", "obstacle at the centre of the base");
-    }
-    m_drive.drive(demo_motion::inBase(yaw, vx, vy,
-                                     std::clamp(GAIN * turn, -TURN, TURN)));
-    return Status::RUNNING;
+    return driveToGoal(pose, object->position);
 }
 
 // -----------------------------------------------------------------------------

@@ -234,70 +234,111 @@ bool TraceSkill::updateContact(robotik::Pose const& p_carrier,
 }
 
 // -----------------------------------------------------------------------------
-Status TraceSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
+//! Recheck the grasp on every tick because the carrier can release the tray.
+static std::optional<robotik::Pose> carrierPose(robotik::RobotContext& p_context,
+                                                std::string const& p_tray)
 {
-    // The arm that carries the tray, found by what its cup holds.
-    robotik::Robot const* holder = nullptr;
-    for (robotik::Robot const* robot : p_context.team)
+    for (auto const* robot : p_context.team)
     {
-        if (robotik::heldObject(*robot) == m_tray)
+        if (robotik::heldObject(*robot) == p_tray)
         {
-            holder = robot;
-            break;
+            return robot->requireWorldPose(robot->getTool());
         }
     }
-    if (holder == nullptr)
-    {
-        return fail("not_held", "no arm holds " + m_tray);
-    }
-    robotik::Pose const carrier = holder->requireWorldPose(holder->getTool());
-    // Devices are fixed for a skill run. The holder and force change every tick.
+    return std::nullopt;
+}
+
+// -----------------------------------------------------------------------------
+//! Validate feedback and align the path when starting a new run.
+Status TraceSkill::prepareTrace(robotik::RobotContext& p_context,
+                                robotik::Pose const& p_carrier)
+{
+    // Resolve devices once per run. An invalid force sample must stop motion
+    // even after a successful approach.
     if (m_offsets.empty())
     {
         auto const& robot = p_context.robot;
         m_arm = robot.getActuators().findFirst<robotik::JointGroup>();
         m_sensor = robot.getSensors().findFirst<robotik::ForceTorqueSensor>();
     }
-    if (m_sensor == nullptr || !m_sensor->getReading().valid)
+    if (m_sensor == nullptr)
     {
-        return m_sensor == nullptr
-                   ? fail("no_force_sensor", "no force sensor on the robot")
-                   : fail("no_force_reading", "the force sensor gives nothing");
+        return fail("no_force_sensor", "no force sensor on the robot");
     }
-    if (m_offsets.empty())
+    if (!m_sensor->getReading().valid)
     {
-        robotik::WorldObject const* tray = p_context.beliefs.find(m_tray);
-        if (tray == nullptr || m_path.empty())
+        return fail("no_force_reading", "the force sensor gives nothing");
+    }
+    if (!m_offsets.empty())
+    {
+        return Status::SUCCESS;
+    }
+
+    // Only the initial alignment needs a belief about the tray centre.
+    auto const* tray = p_context.beliefs.find(m_tray);
+    if (tray == nullptr)
+    {
+        return fail("unknown_object", m_tray + " is not in the beliefs");
+    }
+    if (m_path.empty())
+    {
+        return fail("empty_path", "the path is empty");
+    }
+    bindPath(p_carrier, tray->position);
+    return Status::SUCCESS;
+}
+
+// -----------------------------------------------------------------------------
+//! Transform the moving reference into the drill base before solving IK.
+bool TraceSkill::driveTool(robotik::RobotContext& p_context,
+                           robotik::Pose const& p_carrier,
+                           robotik::Vector3 const& p_tool) const
+{
+    // Limit the first IK steps while the tool is still far from the tray.
+    robotik::Vector3 goal =
+        p_carrier * along(m_travel) + robotik::Vector3(0.0, 0.0, m_height);
+    if (m_phase == Phase::Approach)
+    {
+        auto const delta = goal - p_tool;
+        double const distance = delta.norm();
+        if (distance > APPROACH_STEP)
         {
-            return tray == nullptr ? fail("unknown_object",
-                                          m_tray + " is not in the beliefs")
-                                   : fail("empty_path", "the path is empty");
+            goal = p_tool + (APPROACH_STEP / distance) * delta;
         }
-        bindPath(carrier, tray->position);
+    }
+    auto const at = robotik::toBase(p_context, goal);
+    return demo_motion::servo(p_context.robot,
+                              { at, robotik::pointingDown(at) }, m_arm);
+}
+
+// -----------------------------------------------------------------------------
+Status TraceSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
+{
+    auto const carrier = carrierPose(p_context, m_tray);
+    if (!carrier)
+    {
+        return fail("not_held", "no arm holds " + m_tray);
+    }
+    if (prepareTrace(p_context, *carrier) != Status::SUCCESS)
+    {
+        return Status::FAILURE;
     }
 
     // Move the reference with the tray before solving IK in the drill base.
     robotik::Robot const& self = p_context.robot;
     robotik::Vector3 const tool =
         self.requireWorldPose(self.getTool()).position;
-    if (!updateContact(carrier, tool, m_sensor->getReading().wrench.force, p_dt))
+    if (!updateContact(*carrier, tool, m_sensor->getReading().wrench.force, p_dt))
     {
         return fail("no_contact", "the tool felt no " + m_tray + " under it");
     }
 
-    robotik::Vector3 goal =
-        carrier * along(m_travel) + robotik::Vector3(0.0, 0.0, m_height);
-    if (m_phase == Phase::Approach &&
-        robotik::distance(goal, tool).value() > APPROACH_STEP)
-    {
-        goal = tool + (APPROACH_STEP / (goal - tool).norm()) * (goal - tool);
-    }
-    robotik::Vector3 const at = robotik::toBase(p_context, goal);
-    if (!demo_motion::servo(p_context.robot, { at, robotik::pointingDown(at) }, m_arm))
+    if (!driveTool(p_context, *carrier, tool))
     {
         return fail("no_ik_solution", "no joint solution on the path");
     }
 
+    // A completed lift wins over a timeout in the same tick.
     if (m_phase == Phase::Lift && m_height >= APPROACH_HEIGHT)
     {
         return Status::SUCCESS;

@@ -50,6 +50,8 @@ public:
 
 private:
 
+    robotik::Status driveToGoal(robotik::Pose const& p_pose,
+                                robotik::Vector3 const& p_object);
     void chooseGoal(robotik::Vector3 const& p_position,
                     robotik::Vector3 const& p_object,
                     double p_away);

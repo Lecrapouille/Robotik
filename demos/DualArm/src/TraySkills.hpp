@@ -113,6 +113,11 @@ public:
 
 private:
 
+    robotik::Status prepareTrace(robotik::RobotContext& p_context,
+                                 robotik::Pose const& p_carrier);
+    bool driveTool(robotik::RobotContext& p_context,
+                   robotik::Pose const& p_carrier,
+                   robotik::Vector3 const& p_tool) const;
     void bindPath(robotik::Pose const& p_carrier, robotik::Vector3 const& p_origin);
     bool updateContact(robotik::Pose const& p_carrier,
                        robotik::Vector3 const& p_tool,
