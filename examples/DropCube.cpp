@@ -45,29 +45,31 @@ static robotik::CellDesc armAndCube()
 
 // -----------------------------------------------------------------------------
 int main()
-try
 {
-    auto world = robotik::require(robotik::StandaloneCell::open(armAndCube()));
-    auto& cell = world.cell();
-    auto& joints = cell.robot().getJoints();
-    auto const joint = joints.requireRevolute("joint2");
-    joints.moveTo(joint, 0.3_rad);
-
-    // A single clock advances the arm and the falling cube together.
-    for (int tick = 0; tick < 300; ++tick)
+    try
     {
-        world.step(0.01_s);
-    }
+        auto world = robotik::require(robotik::StandaloneCell::open(armAndCube()));
+        auto& cell = world.cell();
+        auto& joints = cell.robot().getJoints();
+        auto const joint = joints.requireRevolute("joint2");
+        joints.moveTo(joint, 0.3_rad);
 
-    // Read the simulator here to check the outcome of the experiment.
-    double const height = cell.requirePose("cube").position.z;
-    double const angle = joints.getPosition(joint).value();
-    std::cout << "joint2 " << angle << " rad, cube centre " << height << " m\n";
-    bool const onFloor = height >= 0.0 && height < 0.1;
-    return onFloor && std::abs(angle - 0.3) <= 0.02 ? 0 : 2;
-}
-catch (std::exception const& p_error)
-{
-    std::cerr << p_error.what() << '\n';
-    return 1;
+        // A single clock advances the arm and the falling cube together.
+        for (int tick = 0; tick < 300; ++tick)
+        {
+            world.step(0.01_s);
+        }
+
+        // Read the simulator here to check the outcome of the experiment.
+        double const height = cell.requirePose("cube").position.z;
+        double const angle = joints.getPosition(joint).value();
+        std::cout << "joint2 " << angle << " rad, cube centre " << height << " m\n";
+        bool const onFloor = height >= 0.0 && height < 0.1;
+        return onFloor && std::abs(angle - 0.3) <= 0.02 ? 0 : 2;
+    }
+    catch (std::exception const& p_error)
+    {
+        std::cerr << p_error.what() << '\n';
+        return 1;
+    }
 }

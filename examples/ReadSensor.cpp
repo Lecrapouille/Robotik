@@ -21,43 +21,45 @@ using namespace robotik::literals;
 
 // -----------------------------------------------------------------------------
 int main()
-try
 {
-    auto arm = robotik::require(robotik::StandaloneRobot::open(
-        "robotik.robots.generic.arm6.robot_6axis"));
-
-    robotik::ImuDesc config;
-    config.parent = "link6";
-    config.frequency = robotik::Frequency(100.0);
-    config.latency = 0.02_s;
-    auto& imu = arm.runtime().addSensor<robotik::Imu>("imu", config);
-
-    // A 100 Hz device samples at 10 ms. Its first sample arrives at 30 ms.
-    for (int tick = 1; tick <= 3; ++tick)
+    try
     {
-        if (arm.step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
-        {
-            return 1;
-        }
-        auto const& reading = imu.getReading();
-        if (reading.valid != (tick == 3))
-        {
-            std::cerr << "Unexpected IMU availability at tick " << tick << '\n';
-            return 2;
-        }
-    }
+        auto arm = robotik::require(robotik::StandaloneRobot::open(
+            "robotik.robots.generic.arm6.robot_6axis"));
 
-    // Valid data can still be too old for a controller with a 10 ms budget.
-    auto const& sample = imu.getReading();
-    auto const now = arm.runtime().getTime();
-    auto const age = robotik::getAge(sample, now);
-    std::cout << "Acceleration Z: " << sample.acceleration.z.value()
-              << " m/s^2, age: " << age.value() << " s\n";
-    bool const delayed = std::abs(age.value() - 0.02) < 1e-9;
-    return delayed && !robotik::isFresh(sample, now, 0.01_s) ? 0 : 2;
-}
-catch (std::exception const& p_error)
-{
-    std::cerr << p_error.what() << '\n';
-    return 1;
+        robotik::ImuDesc config;
+        config.parent = "link6";
+        config.frequency = robotik::Frequency(100.0);
+        config.latency = 0.02_s;
+        auto& imu = arm.runtime().addSensor<robotik::Imu>("imu", config);
+
+        // A 100 Hz device samples at 10 ms. Its first sample arrives at 30 ms.
+        for (int tick = 1; tick <= 3; ++tick)
+        {
+            if (arm.step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
+            {
+                return 1;
+            }
+            auto const& reading = imu.getReading();
+            if (reading.valid != (tick == 3))
+            {
+                std::cerr << "Unexpected IMU availability at tick " << tick << '\n';
+                return 2;
+            }
+        }
+
+        // Valid data can still be too old for a controller with a 10 ms budget.
+        auto const& sample = imu.getReading();
+        auto const now = arm.runtime().getTime();
+        auto const age = robotik::getAge(sample, now);
+        std::cout << "Acceleration Z: " << sample.acceleration.z.value()
+                  << " m/s^2, age: " << age.value() << " s\n";
+        bool const delayed = std::abs(age.value() - 0.02) < 1e-9;
+        return delayed && !robotik::isFresh(sample, now, 0.01_s) ? 0 : 2;
+    }
+    catch (std::exception const& p_error)
+    {
+        std::cerr << p_error.what() << '\n';
+        return 1;
+    }
 }

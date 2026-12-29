@@ -20,26 +20,28 @@ using namespace robotik::literals;
 
 // -----------------------------------------------------------------------------
 int main()
-try
 {
-    robotik::SimulatedMissionSpec spec;
-    spec.controller.behavior_tree =
-        "doc/tutorials/HelloWorld/scenarios/skills.bt.yaml";
+    try
+    {
+        robotik::SimulatedMissionSpec spec;
+        spec.controller.behavior_tree =
+            "doc/tutorials/HelloWorld/scenarios/skills.bt.yaml";
 
-    // Register the custom action before the tree resolves its names.
-    auto world = robotik::require(robotik::StandaloneMission::openWorld(
-        lesson::ARM_WORLD, std::move(spec), [](robotik::SimulatedMission& p_mission)
-        { lesson::addWave(p_mission); }));
+        // Register the custom action before the tree resolves its names.
+        auto world = robotik::require(robotik::StandaloneMission::openWorld(
+            lesson::ARM_WORLD, std::move(spec), [](robotik::SimulatedMission& p_mission)
+            { lesson::addWave(p_mission); }));
 
-    // A successful tree alone would also pass if someone removed Wave.
-    auto& mission = world.mission();
-    auto const status = mission.run(30.0_s);
-    bool const waved = mission.requireQuery("skill_succeeded", { "Wave" }) == 1.0;
-    std::cout << "Wave succeeded: " << std::boolalpha << waved << '\n';
-    return status == robotik::Status::SUCCESS && waved ? 0 : 2;
-}
-catch (std::exception const& p_error)
-{
-    std::cerr << p_error.what() << '\n';
-    return 1;
+        // A successful tree alone would also pass if someone removed Wave.
+        auto& mission = world.mission();
+        auto const status = mission.run(30.0_s);
+        bool const waved = mission.requireQuery("skill_succeeded", { "Wave" }) == 1.0;
+        std::cout << "Wave succeeded: " << std::boolalpha << waved << '\n';
+        return status == robotik::Status::SUCCESS && waved ? 0 : 2;
+    }
+    catch (std::exception const& p_error)
+    {
+        std::cerr << p_error.what() << '\n';
+        return 1;
+    }
 }

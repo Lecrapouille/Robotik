@@ -20,33 +20,35 @@ using namespace robotik::literals;
 
 // -----------------------------------------------------------------------------
 int main()
-try
 {
-    // A revolute joint takes an angle. Resolve its typed handle once.
-    auto arm = robotik::require(robotik::StandaloneRobot::open(
-        "robotik.robots.generic.arm6.robot_6axis"));
-    auto& joints = arm.robot().getJoints();
-    auto const joint = joints.requireRevolute("joint2");
-    auto const target = 0.3_rad;
-    joints.moveTo(joint, target);
-
-    // The target stays active while the simulated motor catches up.
-    for (int tick = 0; tick < 400; ++tick)
+    try
     {
-        if (arm.step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
-        {
-            std::cerr << "Robot stopped at tick " << tick << '\n';
-            return 1;
-        }
-    }
+        // A revolute joint takes an angle. Resolve its typed handle once.
+        auto arm = robotik::require(robotik::StandaloneRobot::open(
+            "robotik.robots.generic.arm6.robot_6axis"));
+        auto& joints = arm.robot().getJoints();
+        auto const joint = joints.requireRevolute("joint2");
+        auto const target = 0.3_rad;
+        joints.moveTo(joint, target);
 
-    auto const angle = joints.getPosition(joint);
-    std::cout << "joint2 measured " << angle.value() << " rad, target "
-              << target.value() << " rad\n";
-    return std::abs((angle - target).value()) <= 0.02 ? 0 : 2;
-}
-catch (std::exception const& p_error)
-{
-    std::cerr << p_error.what() << '\n';
-    return 1;
+        // The target stays active while the simulated motor catches up.
+        for (int tick = 0; tick < 400; ++tick)
+        {
+            if (arm.step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
+            {
+                std::cerr << "Robot stopped at tick " << tick << '\n';
+                return 1;
+            }
+        }
+
+        auto const angle = joints.getPosition(joint);
+        std::cout << "joint2 measured " << angle.value() << " rad, target "
+                  << target.value() << " rad\n";
+        return std::abs((angle - target).value()) <= 0.02 ? 0 : 2;
+    }
+    catch (std::exception const& p_error)
+    {
+        std::cerr << p_error.what() << '\n';
+        return 1;
+    }
 }

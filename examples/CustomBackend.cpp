@@ -42,29 +42,31 @@ public:
 
 // -----------------------------------------------------------------------------
 int main()
-try
 {
-    robotik::RobotTeam team;
-    auto& arm = team.addRobot(
-        "arm", std::filesystem::path("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf"));
-    arm.connect(std::make_unique<IdealServo>());
-    team.activate();
-
-    // Even an ideal driver must pass through the team's write and read cycle.
-    auto& joints = arm.robot().getJoints();
-    auto const joint = joints.requireRevolute("joint2");
-    joints.moveTo(joint, 0.3_rad);
-    if (team.step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
+    try
     {
-        std::cerr << "Driver unavailable\n";
+        robotik::RobotTeam team;
+        auto& arm = team.addRobot(
+            "arm", std::filesystem::path("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf"));
+        arm.connect(std::make_unique<IdealServo>());
+        team.activate();
+
+        // Even an ideal driver must pass through the team's write and read cycle.
+        auto& joints = arm.robot().getJoints();
+        auto const joint = joints.requireRevolute("joint2");
+        joints.moveTo(joint, 0.3_rad);
+        if (team.step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
+        {
+            std::cerr << "Driver unavailable\n";
+            return 1;
+        }
+        double const measured = joints.getPosition(joint).value();
+        std::cout << "Ideal joint2 measurement: " << measured << " rad\n";
+        return std::abs(measured - 0.3) < 1e-9 ? 0 : 2;
+    }
+    catch (std::exception const& p_error)
+    {
+        std::cerr << p_error.what() << '\n';
         return 1;
     }
-    double const measured = joints.getPosition(joint).value();
-    std::cout << "Ideal joint2 measurement: " << measured << " rad\n";
-    return std::abs(measured - 0.3) < 1e-9 ? 0 : 2;
-}
-catch (std::exception const& p_error)
-{
-    std::cerr << p_error.what() << '\n';
-    return 1;
 }

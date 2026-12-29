@@ -21,30 +21,32 @@ using namespace robotik::literals;
 
 // -----------------------------------------------------------------------------
 int main()
-try
 {
-    auto world = robotik::require(robotik::StandaloneMission::openRobot(
-        "robotik.robots.generic.arm6.robot_6axis"));
-    auto& mission = world.mission();
-
-    // The scheduler steps the skill until it ends or the deadline expires.
-    auto const target = 0.5_rad;
-    auto const raise = mission.skills().add<robotik::MoveJointSkill>(
-        { .name = "Raise" }, "joint2", target);
-    if (mission.run(raise, 10.0_s) != robotik::SkillState::Succeeded)
+    try
     {
-        std::cerr << "Raise did not succeed within 10 simulated seconds\n";
-        return 2;
-    }
+        auto world = robotik::require(robotik::StandaloneMission::openRobot(
+            "robotik.robots.generic.arm6.robot_6axis"));
+        auto& mission = world.mission();
 
-    // Verify the measured angle independently of the skill's return state.
-    auto const& joints = mission.cell().robot().getJoints();
-    auto const angle = joints.getPosition(joints.requireRevolute("joint2"));
-    std::cout << "Raise succeeded at " << angle.value() << " rad\n";
-    return std::abs((angle - target).value()) <= 0.02 ? 0 : 2;
-}
-catch (std::exception const& p_error)
-{
-    std::cerr << p_error.what() << '\n';
-    return 1;
+        // The scheduler steps the skill until it ends or the deadline expires.
+        auto const target = 0.5_rad;
+        auto const raise = mission.skills().add<robotik::MoveJointSkill>(
+            { .name = "Raise" }, "joint2", target);
+        if (mission.run(raise, 10.0_s) != robotik::SkillState::Succeeded)
+        {
+            std::cerr << "Raise did not succeed within 10 simulated seconds\n";
+            return 2;
+        }
+
+        // Verify the measured angle independently of the skill's return state.
+        auto const& joints = mission.cell().robot().getJoints();
+        auto const angle = joints.getPosition(joints.requireRevolute("joint2"));
+        std::cout << "Raise succeeded at " << angle.value() << " rad\n";
+        return std::abs((angle - target).value()) <= 0.02 ? 0 : 2;
+    }
+    catch (std::exception const& p_error)
+    {
+        std::cerr << p_error.what() << '\n';
+        return 1;
+    }
 }
