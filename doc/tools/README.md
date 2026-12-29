@@ -73,7 +73,7 @@ A few drawings are written by hand (the docstring of `diagrams.py` lists them): 
 
 The problem: RobotIK is cut in layers ([The layers](../architecture/02-the-layers.md)). A skill must not see the simulated world, and the robot code must not see the physics engine. A wrong `#include` breaks this promise silently: the program still builds, because all the headers are on the same disk.
 
-How it works: the script reads the compiler options of the build from `make -n` (a dry run). For each file of `include/RobotIK` and `src/RobotIK`, it makes a temporary folder that contains only the layers that the file may use, as links to the real folders. It then compiles the file alone with `-fsyntax-only` (check the code, write nothing) and this folder as the only path to the RobotIK headers. An include of a forbidden layer is then "file not found", however the line is written. The table `LAYERS` at the top of the script lists the layers each layer may see; the table `HIDDEN` hides single files (`Autonomy` does not see `Robot/RobotRuntime.hpp`); the table `SIMULATION` gives the folders of the layers inside `Simulation/`. The same compile also finds a header that forgets one of its own includes.
+How it works: the script reads the compiler options of the build from `make -n` (a dry run). For each layer of `include/RobotIK` and `src`, it makes a temporary folder that contains only the files that this layer may use, as links to the real files. It then compiles each file of the layer alone with `-fsyntax-only` (check the code, write nothing) and this folder as the only path to the RobotIK headers. An include of a forbidden layer is then "file not found", however the line is written. The table `LAYERS` at the top of the script lists the layers each layer may see; the table `HIDDEN` hides single files (`Autonomy` does not see `Robot/RobotRuntime.hpp`); the table `SIMULATION` gives the folders of the layers inside `Simulation/`; the table `LIBRARIES` says where the sources of each folder are. The same compile also finds a header that forgets one of its own includes.
 
 ```bash
 make check-layers
@@ -83,9 +83,9 @@ An error names the file and the include that failed. Do not add the layer to the
 
 ### 🚫 check_no_exceptions.py: the robot library without exceptions
 
-The problem: a hard real-time program is often compiled with `-fno-exceptions`, and then a `throw` or a `try` does not compile. The robot library (librobotik-runtime) must stay usable there, while the simulator and the tests keep their exceptions ([Errors without exceptions](../architecture/14-the-real-time-core.md#-errors-without-exceptions)). One `throw` added in a source file of rt would break this silently, because the normal build has exceptions.
+The problem: a hard real-time program is often compiled with `-fno-exceptions`, and then a `throw` or a `try` does not compile. The robot library (librobotik-runtime) must stay usable there, while the simulator and the tests keep their exceptions ([Errors without exceptions](../architecture/14-the-real-time-core.md#-errors-without-exceptions)). One `throw` added in a source file of the runtime would break this silently, because the normal build has exceptions.
 
-How it works: the script reads the compiler options of each source file of `src/runtime/Common`, `Hal` and `Robot` in `compile_commands.json`. It compiles each of these files, and each public header of `include/RobotIK/Common`, `Hal` and `Robot` alone, with `-fsyntax-only -fno-exceptions`. It also refuses a source file of rt that calls `robotik::raise`: that check must be an `inline` function of a header, so that the code of the caller decides between an exception and a stop. The table `WAIT` at the top of the script lists the files that still throw, each with its reason and its line in ROADMAP-TEMPS-REEL.md.
+How it works: the script reads the compiler options of each source file of `src/runtime/Common`, `Hal` and `Robot` in `compile_commands.json`. It compiles each of these files, and each public header of `include/RobotIK/Common`, `Hal` and `Robot` alone, with `-fsyntax-only -fno-exceptions`. It also refuses a source file of the runtime that calls `robotik::raise`: that check must be an `inline` function of a header, so that the code of the caller decides between an exception and a stop. The table `WAIT` at the top of the script lists the files that still throw, each with its reason and its line in ROADMAP-TEMPS-REEL.md.
 
 ```bash
 make check-no-exceptions
@@ -112,7 +112,7 @@ How it works: the script writes a small C++ program, the **witness**, into the b
 4. lists the includes of forbidden libraries in `Common/`, `Hal/` and `Robot/` (`FORBIDDEN_INCLUDES`), then refuses an OpenGL library (in the `readelf` list) or a symbol of the Compages GPU and renderer layers (with `nm`) in `librobotik-runtime`, `librobotik-autonomy`, `librobotik-simulation` and `librobotik-c`: only `librobotik-viewer` may draw;
 5. runs the witness. The witness replaces `malloc` with a version that counts its calls, and starts counting after `RobotTeam::activate()`. It also drives a Mecanum base with its odometry and an arm on its deck (`RobotTeam::mount`), both commanded at each period by one whole-body command (`MobileManipulator::track`). It exits with code 3 if a step allocates, and with code 5 if the arm leaves the deck or the whole-body command takes the tool away from its target;
 6. compiles a second program with the options of `robotik-autonomy`, links it with `librobotik-autonomy` and `librobotik-runtime`, and runs a mission on a robot without physics.
-7. compiles a third program with the options of `robotik-simulation`, links it with the three libraries, and counts the allocations of 200 steps of a learning environment (`SimulationEnvironment`, one arm in MuJoCo) driven by an `Agent`. It exits with code 3 if a step allocates.
+7. compiles a third program with the options of `robotik-simulation`, links it with these two and `librobotik-simulation`, and counts the allocations of 200 steps of a learning environment (`SimulationEnvironment`, one arm in MuJoCo) driven by an `Agent`. It exits with code 3 if a step allocates.
 
 ```bash
 make rt-witness
@@ -123,7 +123,7 @@ make rt-witness
 == Forbidden includes in Common/Hal/Robot: 1
 -- pugixml / tinyxml2
    src/runtime/Robot/RobotModelFile.cpp:32  #include <pugixml.hpp>
-== No OpenGL in rt, core, simulation and the C interface: ok
+== No OpenGL in runtime, autonomy, simulation and the C interface: ok
 == Run: exit 0
    allocations in 1000 steps: 0 without sensors (a move played, 1000 inverse kinematics solved), 0 with an IMU and a range scanner
 == Mission linked with librobotik-autonomy and librobotik-runtime alone: ok

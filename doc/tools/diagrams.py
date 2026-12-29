@@ -428,7 +428,7 @@ s.save(f"{A}/layers.svg")
 # Architecture README and API README: what each library shows in its public
 # headers, and what it hides in src/ (private headers and third parties).
 s = Overview(702, "What a program sees, what stays inside",
-             "Four libraries, from the robot to the 3D view: librobotik-runtime (Common, Hal, Robot), librobotik-autonomy (Autonomy, Mission), librobotik-simulation (Backends, Sim, Cell, Package) and librobotik-viewer. Each library links the libraries on its left. A program includes the public headers of include/RobotIK. Four third parties are seen in these headers: Compages Core in rt, BlackThorn in one header of core, the Compages World in simulation and the Compages renderer in the viewer. The other third parties stay inside src/RobotIK: Pinocchio and Ruckig in rt, Kairos in core, MuJoCo and the YAML reader in simulation, OpenGL, EGL and GLFW in the viewer.")
+             "Four libraries, from the robot to the 3D view: librobotik-runtime (Common, Hal, Robot), librobotik-autonomy (Autonomy, Mission), librobotik-simulation (Backends, Sim, Cell, Package) and librobotik-viewer. Each library links the libraries on its left. A program includes the public headers of include/RobotIK. Four third parties are seen in these headers: Compages Core in runtime, BlackThorn in one header of autonomy, the Compages World in simulation and the Compages renderer in the viewer. The other third parties stay inside src: Pinocchio and Ruckig in runtime, Kairos in autonomy, MuJoCo and the YAML reader in simulation, OpenGL, EGL and GLFW in the viewer.")
 s.w = 1184
 s.style = s.style.replace("</style>", ".lib { fill: #f1f3f5; stroke: #7d8a96; }\n</style>")
 s.center(592, 43, s.title, "heading")
@@ -458,7 +458,7 @@ for x, kind, user, lib, layers, public, seen, inside in cols:
 s.text(592, 254, "include/RobotIK/: what a program includes", "detail", "middle")
 s.text(592, 418, "Third parties that the public headers show", "detail", "middle")
 s.path("M24 538H1160", "guide")
-s.text(592, 564, "src/RobotIK/: private headers, code and the third parties it hides", "detail", "middle")
+s.text(592, 564, "src/: private headers, code and the third parties it hides", "detail", "middle")
 s.save(f"{A}/public-and-private.svg")
 
 # Concept 06: backends of a session

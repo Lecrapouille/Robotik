@@ -35,7 +35,7 @@ The script:
    robotik-simulation: no MuJoCo, no Compages World, no story) and runs a
    skill on a robot without physics (phase P7).
 7. compiles a learning program with the compiler options of
-   robotik-simulation, links it with the three libraries, and counts the
+   robotik-simulation, links it with these two and that one, and counts the
    allocations of the steps of a SimulationEnvironment (MuJoCo, one arm)
    driven by an Agent, after the first reset: Environment.hpp promises a
    step that allocates nothing; exit 3 otherwise.

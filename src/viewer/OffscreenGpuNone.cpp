@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-// In place of OffscreenGpu.cpp on a system without EGL (robotik.mk).
+// In place of OffscreenGpu.cpp on a system without EGL (viewer.mk).
 
 #include "RobotIK/Viewer/OffscreenGpu.hpp"
 

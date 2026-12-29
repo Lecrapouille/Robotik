@@ -42,8 +42,9 @@ cannot call the truth nor reach the simulator. Mission (the job of a
 `RobotTeam`) sees Robot and Autonomy, never Cell, Sim nor Backends: it runs
 the same on real robots; `SimulatedMission` (Package) derives from it and
 adds the cell, the story, the faults and the scenario logic. Robot and
-Backends do not see each other either. Three shared libraries follow the
-layers (`src/RobotIK/robotik.mk`, linked with `--no-undefined`):
+Backends do not see each other either. Four shared libraries follow the
+layers, one folder of `src/` each (`src/libraries.mk` + one `.mk` per library,
+linked with `--no-undefined`):
 librobotik-runtime (Common, Hal, Robot: what runs on the robot; needs Pinocchio,
 no MuJoCo, no Compages World, no YAML), librobotik-autonomy (Autonomy, Mission)
 and librobotik-simulation (Backends, Sim, Cell, Package), which the hosts,
@@ -60,18 +61,21 @@ viewer. Words: doc/reference/glossary.md.
                   |
                 Package
                 /    \
-            Cell    Mission           core = Mission, Autonomy
+            Cell    Mission           autonomy = Mission, Autonomy
               |        |
               |     Autonomy
               |        |
              Sim       |              simulation = Package, Cell, Sim, Backends
             /   \      |
-     Backends    Robot                rt = Robot, Hal, Common
+     Backends    Robot                runtime = Robot, Hal, Common
             \    /
      Common < Hal
 
-include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementation and private headers
-             (seen by the core and its tests only: the libraries export include/ alone)
+include/RobotIK/<Layer>/...  public headers, `"RobotIK/<Layer>/x.hpp"`: a move of the sources never changes them
+src/<library>/...  implementation and private headers, `"runtime/Common/Text.hpp"` (path from src/; same folder: the name
+             alone), seen by the libraries and the tests only: the libraries export include/ alone
+             runtime/{Common,Hal,Robot}  autonomy/ (= Autonomy) + autonomy/Mission/  simulation/ (= Simulation)  viewer/ (= Viewer)
+             a new folder: `LIBRARIES` and `FOLDERS` of tests/scripts/check_layers.py
   Common/   Math (units, Pose, from Compages), Result (+ROBOTIK_TRY), Signal,
             Random (Seed), Version,
             PeriodicThread (a work at a fixed period, in its thread), LatestValue (between two threads, no lock),
@@ -161,7 +165,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             Mosaic (one RenderedScene per tile: the first copies of a pool side by side),
             path of a frame (`RenderedScene::setTrail`, filled on `SceneFeed::stepped` after each step) and marks,
             RenderedCamera (pictures of a robot camera)
-apps/sim/  robotik-sim (ImGui host over librobotik-viewer; --headless = robotik-run)  apps/run/  robotik-run (CLI host)
+apps/sim/  robotik-sim (ImGui host over librobotik-viewer; --headless = robotik-run): App, MainLoop, Panels/, Views/, Workspace/, Display/, UI/, web/
+apps/run/  robotik-run (CLI host)
 apps/host/  robotik-host, shared by the hosts: command line and printing of the headless run (its loops: Package/Play.hpp),
              TCP socket of another simulator (--external)
 apps/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`, and `URDF`, the model as a text without shapes for `Urdf`) from its world file, during the build;
@@ -219,8 +224,8 @@ make                         # core, hosts, the plugins of PLUGINS
 make <target>                # one plugin; stages build/linux-gcc-debug/lib/robotik/plugins/<Name>/
 make check                   # builds and runs build/linux-gcc-debug/bin/RobotIK-tests
 make check-layers            # compiler: no include upwards; Autonomy sees neither Cell, Backends, Sim nor RobotRuntime.hpp
-make check-no-exceptions     # every rt source and public header compiles with -fno-exceptions; no rt source calls raise
-make rt-witness              # a motor program linked with librobotik-runtime alone (0 allocation per step, sensors too); a mission with core + rt; a learning environment + Agent (0 allocation per step)
+make check-no-exceptions     # every source and public header of robotik-runtime compiles with -fno-exceptions; no source of it calls raise
+make rt-witness              # a motor program linked with librobotik-runtime alone (0 allocation per step, sensors too); a mission with autonomy + runtime; a learning environment + Agent (0 allocation per step)
 make check-demos             # every scenario of the built plugins, headless (DEMOS="TidyRoom DualArm": only those)
 make check-links             # every relative link of the Markdown files resolves
 make check-asan              # tests with ASan (+UBSan if it links: SANITIZER=auto), then in a random order
@@ -261,7 +266,7 @@ sources. At run time the hosts find the built packages with
   why: doc/architecture/14-the-real-time-core.md.
 
 - The core and the hosts stay agnostic of the demos: no demo object, joint,
-  tool or task in `src/` (core and hosts), `include/`. The demos
+  tool or task in `src/`, `include/`, `apps/`. The demos
   prove RobotIK fits any robot project. Known leaks and the rule:
   `robotik-plugin` skill, "Core stays agnostic". Report a new leak.
 

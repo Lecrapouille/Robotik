@@ -5,16 +5,26 @@
 This page is a map of the folders. Use it to find the file of a class. The layers are explained in [The layers](02-the-layers.md).
 
 ```text
-include/RobotIK/          public headers (one umbrella: RobotIK.hpp)
-src/RobotIK/              implementation and private headers, same folders (four libraries: robotik-runtime, robotik-autonomy, robotik-simulation, robotik-viewer; see The layers)
-apps/sim/                  robotik-sim (ImGui window, panels; --headless runs as robotik-run)
-apps/run/                  robotik-run (a main of one line: the headless run of apps/host/)
-apps/host/                 robotik-host, shared by the hosts: the command line of the headless run and what it prints, and the TCP socket of another simulator (--external)
-extensions/llm-http/                  robotik-llm-http, linked by the hosts: the language models over HTTP (OpenAI chat format, Anthropic Messages)
-extensions/prolog/               robotik-prolog, linked by the hosts when SWI-Prolog is installed: the rules of a scenario (rules: x.pl)
+include/RobotIK/          public headers, one folder per layer (one umbrella: RobotIK.hpp)
+src/                      the four libraries: their code and their private headers
+  libraries.mk            what the four .mk files share
+  runtime/                robotik-runtime: Common/, Hal/, Robot/
+  autonomy/               robotik-autonomy: the layer Autonomy, and Mission/
+  simulation/             robotik-simulation: same folders as include/RobotIK/Simulation/
+  viewer/                 robotik-viewer
+extensions/               what a program may add to the libraries
+  llm-http/               robotik-llm-http: the language models over HTTP (OpenAI chat format, Anthropic Messages)
+  prolog/                 robotik-prolog, when SWI-Prolog is installed: the rules of a scenario (rules: x.pl)
+apps/                     the programs
+  sim/                    robotik-sim (ImGui window; --headless runs as robotik-run)
+  run/                    robotik-run (a main of one line: the headless run of host/)
+  gen/                    robotik-gen: writes the C++ of a robot from its world file, during the build
+  host/                   robotik-host, shared by sim and run: the command line of the headless run and what it prints, and the TCP socket of another simulator (--external)
+bindings/c/               robotik-c and robotik-viewer-c: the C interface for other languages
 demos/<Name>/             one plugin each; demos/plugin.mk is the shared build recipe
 data/packs/<id>/          shared asset packs (robots, tools)
-tests/                    unit tests (GoogleTest)
+examples/                 small programs over the libraries
+tests/                    unit tests (GoogleTest); tests/scripts/ holds the checks of the build
 external/                 third-party sources (downloaded)
 ```
 
@@ -48,9 +58,36 @@ external/                 third-party sources (downloaded)
 | `Simulation/Scenario/` | `World`, `Scenario`, `Experiment`, `Assertions`, `Trajectory`, `PackagePath`, `FileRole` |
 | `Simulation/Package/Plugin/` | `PluginABI.h` (C border), `PluginAPI.hpp` (C++ helper), `PluginCatalog`, `PluginSession`, `PluginManager`, `PluginHost` |
 
-## 🔄 Update the includes of a plugin
+## 🖥 The folders of the simulator
 
-Keep the `RobotIK/` prefix. Use the same paths for the public headers under `include/` and the implementation under `src/`.
+`apps/sim/` holds `App` (the run, and the state of every panel), `MainLoop` and `main`. The other files are sorted by role.
+
+| Folder | Contents |
+|--------|----------|
+| `Panels/` | one file per panel or group of panels: `ScenePanel`, `RobotPanel`, `TimelinePanel`, … |
+| `Views/` | the drawings that a panel shows: `GraphView`, `GrafcetView`, `FlowshopView`, `SkillView` |
+| `Workspace/` | the menus, the run bar, the layouts and the place of the panels |
+| `Display/` | the window, the pictures of the cameras, the screenshots |
+| `UI/` | the shared widgets, the colors, the text editor, the menus of the plugins |
+| `web/` | the page of the web version |
+| `tests/` | the tests of the panels, without a window |
+
+## 🔒 Public and private headers
+
+A public header is included from `include/`: `"RobotIK/Robot/Robot.hpp"`. A private header is included from `src/`: `"runtime/Common/Text.hpp"`. The first word tells which one it is. A plugin and an application do not have `src/` in their include folders, so they cannot use a private header by mistake.
+
+Files of the same library, in the same folder, write the name alone: `"RoleCheck.hpp"`.
+
+## 🔄 Update a project after a move of the folders
+
+The public headers kept their paths when the libraries got their folders. The names of two libraries changed: a program that links them changes its build file.
+
+| Former name | Current name |
+|-------------|--------------|
+| `librobotik-rt` | `librobotik-runtime` |
+| `librobotik-core` | `librobotik-autonomy` |
+
+An older plugin may still use the former paths of the simulation headers. Keep the `RobotIK/` prefix.
 
 | Former path | Current path |
 |-------------|--------------|

@@ -14,7 +14,7 @@
 //! exceptions on a hard real-time system (@c -fno-exceptions), while the
 //! simulator, the tools and the tests keep them. A mistake in the code (a
 //! joint name written wrong in C++, a device added once the robot runs) must
-//! stop the program in both cases. So the code of rt never throws itself:
+//! stop the program in both cases. So the code of the runtime never throws itself:
 //! the checks that can fail are @c inline functions of the headers (the
 //! @c require* lookups, the checks of the setup), which call @ref raise.
 //! They are compiled in the code of the caller, and the caller's choice
@@ -31,7 +31,7 @@
 //!   or a user: that is a @c Result. Not for a problem of the robot: that is
 //!   a status (@c StepStatus, @c RobotBackend::getHealth).
 //! - Call it only from a header (an @c inline function or a template), so
-//!   that the caller decides. In a source file of rt it would stop a
+//!   that the caller decides. In a source file of the runtime it would stop a
 //!   simulation that wanted to catch the error (@c make check-no-exceptions).
 //!
 //! @code

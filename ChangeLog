@@ -1,4 +1,9 @@
 Next version:
+    * librobotik-rt is now librobotik-runtime, and librobotik-core is
+      librobotik-autonomy: a program that links them changes its build file
+    * Each library has its folder in src/ (runtime, autonomy, simulation,
+      viewer). The programs are in apps/, robotik-llm-http and robotik-prolog
+      in extensions/, the C interface in bindings/c/. No public header moves
     * RobotIK/Simulation/Assets/Config.hpp is now
       RobotIK/Simulation/Config/ConfigNode.hpp: change the include of a plugin
       that reads YAML by itself
@@ -14,7 +19,7 @@ Next version:
       color is unknown. An observer, a rule, a fact or an action wins
     * robotik-gen x.world.yaml --robot id --output X.hpp: writes the C++ that
       sets up a robot (links and joints, posture, joint limits, actuators, wheels), for a program
-      that links librobotik-rt alone. ROBOTIK_GENERATE does it in make
+      that links librobotik-runtime alone. ROBOTIK_GENERATE does it in make
       (doc/guides/compile-a-robot.md)
     * PlanningDomain::look("on", "(at {1})"): when (now ...) describes an object
       by a fact that the robot has not seen, it reaches this goal, reads the

@@ -367,7 +367,7 @@ class Layers(Uml):
 
 def layer(name, contents, library):
     node = P(name, [contents])
-    node.library = "librobotik-" + library
+    node.library = "robotik-" + library
     return node
 
 
@@ -376,11 +376,11 @@ d = Layers("", "RobotIK public headers",
            "Each arrow says why: Viewer draws the world of Simulation; Simulation derives Mission, adds skills, builds the robots and reads their truth, and implements RobotBackend with MuJoCo; Mission runs skills and steps a RobotTeam; Autonomy has a restricted view of the robot, without truth. Every layer uses Common.")
 d.row(layer("Viewer", "RenderedScene, Viewer, Mosaic, OffscreenGpu", "viewer (OpenGL)"))
 d.row(layer("Simulation", "Backends, Scene, Assets, Config, Cell, Story, Faults, Learning, Scenario, Package", "simulation"))
-d.row(layer("Mission", "Mission, MissionSpec", "core"),
-      layer("Autonomy", "Skills, Beliefs, Planning", "core"), gap=120)
-d.row(layer("Robot", "RobotTeam, RobotRuntime, Robot", "rt"),
-      layer("Hal", "RobotBackend, RobotIo, Clock", "rt"), gap=120)
-d.row(layer("Common", "Math, Result, Signal, Condition", "rt"))
+d.row(layer("Mission", "Mission, MissionSpec", "autonomy"),
+      layer("Autonomy", "Skills, Beliefs, Planning", "autonomy"), gap=120)
+d.row(layer("Robot", "RobotTeam, RobotRuntime, Robot", "runtime"),
+      layer("Hal", "RobotBackend, RobotIo, Clock", "runtime"), gap=120)
+d.row(layer("Common", "Math, Result, Signal, Condition", "runtime"))
 d.link("Viewer", "Simulation", "use", "draws its world (SceneFeed)")
 d.link("Simulation", "Mission", "use", "SimulatedMission derives Mission")
 d.link("Simulation", "Autonomy", "use", "scenario logic adds skills")

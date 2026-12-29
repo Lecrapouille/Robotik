@@ -4,7 +4,7 @@
 
 These folders hold the public headers of RobotIK. A program includes them as `RobotIK/<Layer>/<File>.hpp`. Each folder is one layer. A layer uses the layers below it and never the layers above it, so a program on a real robot takes the bottom layers only and needs no simulator, no 3D world and no window. `make check-layers` compiles every header where only the layers below it exist: an include upwards stops the build.
 
-The implementation and the private headers are in `src/RobotIK/<Layer>/`. The shared libraries export `include/` only.
+The implementation and the private headers are in `src/`, in one folder per library: `runtime/`, `autonomy/`, `simulation/` and `viewer/`. The shared libraries export `include/` only.
 
 ![UML package diagram of the layers: Viewer uses Simulation, Simulation uses Mission and Robot, Mission uses Autonomy and Robot, Autonomy uses Robot, Robot uses Hal, and every layer uses Common.](architecture.svg)
 

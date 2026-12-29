@@ -74,7 +74,7 @@ Start with the lowest layer that does your job. Each class in the next table ope
 |--------------|------|--------------|---------|
 | move one robot | `robotik::StandaloneRobot::open`, with a URDF or the name of a robot of an asset pack | the robot, its tool, its joints and sensors, in a physics simulation, without a world file nor a plugin | simulation |
 | put robots and objects together | `robotik::StandaloneCell::open`, with the list of robots and objects | one physics for all, and the true state of the world | simulation |
-| give a job to robots | `robotik::Mission` on a `robotik::RobotTeam` (real robots), or `robotik::StandaloneMission::open` (simulated) | skills, a behavior tree or a PDDL plan, beliefs; the same decision code in both cases | core |
+| give a job to robots | `robotik::Mission` on a `robotik::RobotTeam` (real robots), or `robotik::StandaloneMission::open` (simulated) | skills, a behavior tree or a PDDL plan, beliefs; the same decision code in both cases | autonomy |
 | test a job with files | `robotik::Simulation`, with a scenario and its plugin | faults, assertions, experiments, reports: what the simulator and `robotik-run` use | simulation |
 
 [Four small programs](doc/tutorials/02-four-small-programs.md) writes one program for each row. A program that drives motors links `librobotik-runtime` alone ([The layers](doc/architecture/02-the-layers.md)).

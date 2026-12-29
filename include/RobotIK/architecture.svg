@@ -37,37 +37,37 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <rect x="80.0" y="102" width="740.0" height="38" rx="4" class="box"/>
 <text x="94.0" y="95" class="name">Viewer</text>
 <text x="96.0" y="128" class="small">RenderedScene, Viewer, Mosaic, OffscreenGpu</text>
-<text x="808.0" y="95" class="note" text-anchor="end">librobotik-viewer (OpenGL)</text>
+<text x="808.0" y="95" class="note" text-anchor="end">robotik-viewer (OpenGL)</text>
 <path d="M80.0 230V208Q80.0 204 84.0 204H224.0Q228.0 204 228.0 208V230" class="box"/>
 <rect x="80.0" y="230" width="740.0" height="38" rx="4" class="box"/>
 <text x="94.0" y="223" class="name">Simulation</text>
 <text x="96.0" y="256" class="small">Backends, Scene, Assets, Config, Cell, Story, Faults, Learning, Scenario, Package</text>
-<text x="808.0" y="223" class="note" text-anchor="end">librobotik-simulation</text>
+<text x="808.0" y="223" class="note" text-anchor="end">robotik-simulation</text>
 <path d="M80.0 358V336Q80.0 332 84.0 332H224.0Q228.0 332 228.0 336V358" class="box"/>
 <rect x="80.0" y="358" width="310.0" height="38" rx="4" class="box"/>
 <text x="94.0" y="351" class="name">Mission</text>
 <text x="96.0" y="384" class="small">Mission, MissionSpec</text>
-<text x="378.0" y="351" class="note" text-anchor="end">librobotik-autonomy</text>
+<text x="378.0" y="351" class="note" text-anchor="end">robotik-autonomy</text>
 <path d="M510.0 358V336Q510.0 332 514.0 332H654.0Q658.0 332 658.0 336V358" class="box"/>
 <rect x="510.0" y="358" width="310.0" height="38" rx="4" class="box"/>
 <text x="524.0" y="351" class="name">Autonomy</text>
 <text x="526.0" y="384" class="small">Skills, Beliefs, Planning</text>
-<text x="808.0" y="351" class="note" text-anchor="end">librobotik-autonomy</text>
+<text x="808.0" y="351" class="note" text-anchor="end">robotik-autonomy</text>
 <path d="M80.0 486V464Q80.0 460 84.0 460H224.0Q228.0 460 228.0 464V486" class="box"/>
 <rect x="80.0" y="486" width="310.0" height="38" rx="4" class="box"/>
 <text x="94.0" y="479" class="name">Robot</text>
 <text x="96.0" y="512" class="small">RobotTeam, RobotRuntime, Robot</text>
-<text x="378.0" y="479" class="note" text-anchor="end">librobotik-runtime</text>
+<text x="378.0" y="479" class="note" text-anchor="end">robotik-runtime</text>
 <path d="M510.0 486V464Q510.0 460 514.0 460H654.0Q658.0 460 658.0 464V486" class="box"/>
 <rect x="510.0" y="486" width="310.0" height="38" rx="4" class="box"/>
 <text x="524.0" y="479" class="name">Hal</text>
 <text x="526.0" y="512" class="small">RobotBackend, RobotIo, Clock</text>
-<text x="808.0" y="479" class="note" text-anchor="end">librobotik-runtime</text>
+<text x="808.0" y="479" class="note" text-anchor="end">robotik-runtime</text>
 <path d="M80.0 614V592Q80.0 588 84.0 588H224.0Q228.0 588 228.0 592V614" class="box"/>
 <rect x="80.0" y="614" width="740.0" height="38" rx="4" class="box"/>
 <text x="94.0" y="607" class="name">Common</text>
 <text x="96.0" y="640" class="small">Math, Result, Signal, Condition</text>
-<text x="808.0" y="607" class="note" text-anchor="end">librobotik-runtime</text>
+<text x="808.0" y="607" class="note" text-anchor="end">robotik-runtime</text>
 <path d="M450.0 140V230" class="umld" marker-end="url(#open)"/>
 <path d="M235.0 268V358" class="umld" marker-end="url(#open)"/>
 <path d="M665.0 268V358" class="umld" marker-end="url(#open)"/>

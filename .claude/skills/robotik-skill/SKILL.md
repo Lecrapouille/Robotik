@@ -252,7 +252,7 @@ dialog, UI), say so in its `@par Contract`.
 - A device or a robot is added while the runtime is `CONFIGURED` (a
   logic's `setup`); after `activate` it throws `std::logic_error`. Do not
   work around it.
-- Keep the simulation out of rt: Common/Hal/Robot see no MuJoCo, no
+- Keep the simulation out of robotik-runtime: Common/Hal/Robot see no MuJoCo, no
   Compages World, no YAML, no hook of the scene. A simulation-only
   behaviour goes through `PhysicsWorld` (null on hardware) or lives in
   `Simulation/`.
