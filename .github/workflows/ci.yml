@@ -53,7 +53,7 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: 1
         run: make ci
-      - name: Run the five headless C++ examples
+      - name: Run the headless C++ examples
         env:
           LIBGL_ALWAYS_SOFTWARE: 1
         run: make check-examples

@@ -4,34 +4,32 @@
 # This file is part of RobotIK. See LICENSING.md for details.
 #
 # Small programs that use the RobotIK libraries as an application would. They
-# are built with the project. Run the five headless lessons with
+# are built with the project. Run the headless lessons with
 # make check-examples from the project root. Paths here are relative to examples/.
 
 ifeq ($(TARGET_OS),Linux)
-TARGETS += robotik-example-joint
-robotik-example-joint.DESCRIPTION := Move one joint and check its measured angle
-robotik-example-joint.SOURCES := MoveJoint.cpp
-robotik-example-joint.DEPENDS := robotik-simulation
+# One row per lesson, with the smallest library it needs.
+define ROBOTIK_LESSON
+TARGETS += robotik-example-$(1)
+robotik-example-$(1).SOURCES := $(2).cpp
+robotik-example-$(1).DEPENDS := robotik-$(3)
+robotik-example-$(1).DESCRIPTION := $(4)
+endef
 
-TARGETS += robotik-example-cell
-robotik-example-cell.DESCRIPTION := Drop a cube while the arm moves in a shared world
-robotik-example-cell.SOURCES := DropCube.cpp
-robotik-example-cell.DEPENDS := robotik-simulation
-
-TARGETS += robotik-example-skill
-robotik-example-skill.DESCRIPTION := Run a single skill with a deadline
-robotik-example-skill.SOURCES := RunSkill.cpp
-robotik-example-skill.DEPENDS := robotik-simulation
-
-TARGETS += robotik-example-scenario
-robotik-example-scenario.DESCRIPTION := Check the verdict of a packaged scenario
-robotik-example-scenario.SOURCES := RunScenario.cpp
-robotik-example-scenario.DEPENDS := robotik-simulation
-
-TARGETS += robotik-example-learn
-robotik-example-learn.DESCRIPTION := Teach the sorter a fact and retry a goal
-robotik-example-learn.SOURCES := LearnFact.cpp
-robotik-example-learn.DEPENDS := robotik-simulation
+$(eval $(call ROBOTIK_LESSON,joint,MoveJoint,simulation,Move one joint and check its measured angle))
+$(eval $(call ROBOTIK_LESSON,cell,DropCube,simulation,Drop a cube while the arm moves in a shared world))
+$(eval $(call ROBOTIK_LESSON,skill,RunSkill,simulation,Run a single skill with a deadline))
+$(eval $(call ROBOTIK_LESSON,scenario,RunScenario,simulation,Check the verdict of a packaged scenario))
+$(eval $(call ROBOTIK_LESSON,learn,LearnFact,simulation,Teach the sorter a fact and retry a goal))
+$(eval $(call ROBOTIK_LESSON,fk,ForwardKinematics,simulation,Predict the tool position without moving))
+$(eval $(call ROBOTIK_LESSON,ik,InverseKinematics,simulation,Solve for a point and check the position error))
+$(eval $(call ROBOTIK_LESSON,trajectory,FollowTrajectory,simulation,Follow two waypoints))
+$(eval $(call ROBOTIK_LESSON,sensor,ReadSensor,simulation,Measure the age of an IMU sample))
+$(eval $(call ROBOTIK_LESSON,write-skill,WriteSkill,simulation,Register and reuse a custom skill))
+$(eval $(call ROBOTIK_LESSON,tree,BehaviorTree,simulation,Call a custom skill from a sequence))
+$(eval $(call ROBOTIK_LESSON,replan,PlanAndReplan,autonomy,Replace a plan with a stale departure point))
+$(eval $(call ROBOTIK_LESSON,ask,AskHuman,autonomy,Resolve an ambiguous request))
+$(eval $(call ROBOTIK_LESSON,backend,CustomBackend,runtime,Test a driver without a simulator))
 
 TARGETS += robotik-example-view
 robotik-example-view.DESCRIPTION := Shows a scenario of a plugin in a window, with robotik::Viewer

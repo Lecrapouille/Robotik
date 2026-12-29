@@ -29,7 +29,7 @@ A robotic cell (cell) is the robots and the objects that share a world. A missio
 ## ▶ Run the four programs
 
 For standalone executables with their own `main`, see [the C++ examples](../../examples/README.md).
-On Linux, `make check-examples` runs the four layers and a fifth lesson on learning a fact.
+On Linux, `make check-examples` runs these four programs and ten more, including kinematics, replanning and dialogue.
 The fourth executable opens the built HelloWorld plugin. The test below supplies the
 same behavior in C++ so it can run without loading a plugin.
 
