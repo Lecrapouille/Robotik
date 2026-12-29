@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 736" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">apps/sim: the simulator</title>
+<desc id="desc">UML package diagram. main opens the window and calls MainLoop. MainLoop steps App and draws the Workspace. Workspace places the Panels. Panels show the Views. Panels and Views use the widgets of UI, and read App. App holds the run and the state of the panels.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="900" height="736" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">apps/sim: the simulator</text>
+<path d="M139.0 104V82Q139.0 78 143.0 78H335.0Q339.0 78 339.0 82V104" class="box"/>
+<rect x="139.0" y="104" width="256.0" height="38" rx="4" class="box"/>
+<text x="153.0" y="97" class="name">main, MainLoop</text>
+<text x="155.0" y="130" class="small">one turn: events, step, draw</text>
+<path d="M505.0 104V82Q505.0 78 509.0 78H617.0Q621.0 78 621.0 82V104" class="box"/>
+<rect x="505.0" y="104" width="256.0" height="58" rx="4" class="box"/>
+<text x="519.0" y="97" class="name">Display</text>
+<text x="521.0" y="130" class="small">Window, SimFrame</text>
+<text x="521.0" y="150" class="small">CameraPictures, UiScreenshot</text>
+<path d="M160.0 272V250Q160.0 246 164.0 246H224.0Q228.0 246 228.0 250V272" class="box"/>
+<rect x="160.0" y="272" width="200" height="38" rx="4" class="box"/>
+<text x="174.0" y="265" class="name">App</text>
+<text x="176.0" y="298" class="small">the run, UiState</text>
+<path d="M510.0 272V250Q510.0 246 514.0 246H646.0Q650.0 246 650.0 250V272" class="box"/>
+<rect x="510.0" y="272" width="230" height="38" rx="4" class="box"/>
+<text x="524.0" y="265" class="name">Workspace</text>
+<text x="526.0" y="298" class="small">menus, run bar, layouts</text>
+<path d="M155.0 420V398Q155.0 394 159.0 394H255.0Q259.0 394 259.0 398V420" class="box"/>
+<rect x="155.0" y="420" width="230" height="58" rx="4" class="box"/>
+<text x="169.0" y="413" class="name">Panels</text>
+<text x="171.0" y="446" class="small">Scene, Robot, Planner</text>
+<text x="171.0" y="466" class="small">Timeline, Inspector...</text>
+<path d="M515.0 420V398Q515.0 394 519.0 394H603.0Q607.0 394 607.0 398V420" class="box"/>
+<rect x="515.0" y="420" width="230" height="58" rx="4" class="box"/>
+<text x="529.0" y="413" class="name">Views</text>
+<text x="531.0" y="446" class="small">GraphView, GrafcetView</text>
+<text x="531.0" y="466" class="small">FlowshopView, SkillView</text>
+<path d="M175.0 588V566Q175.0 562 179.0 562H227.0Q231.0 562 231.0 566V588" class="box"/>
+<rect x="175.0" y="588" width="248.0" height="58" rx="4" class="box"/>
+<text x="189.0" y="581" class="name">UI</text>
+<text x="191.0" y="614" class="small">Ui.hpp: every panel by name</text>
+<text x="191.0" y="634" class="small">Widgets, Colors, Syntax</text>
+<path d="M553.0 588V566Q553.0 562 557.0 562H701.0Q705.0 562 705.0 566V588" class="lib"/>
+<rect x="553.0" y="588" width="172.0" height="38" rx="4" class="lib"/>
+<text x="567.0" y="581" class="name">Dear ImGui</text>
+<text x="569.0" y="614" class="small">and ImPlot</text>
+<path d="M395.0 123H505.0" class="umld" marker-end="url(#open)"/>
+<path d="M260.0 142V272" class="umld" marker-end="url(#open)"/>
+<path d="M375.0 142V188H554.0V246" class="umld" marker-end="url(#open)"/>
+<path d="M530.0 310V336H341.0V420" class="umld" marker-end="url(#open)"/>
+<path d="M385.0 439H515.0" class="umld" marker-end="url(#open)"/>
+<path d="M280.0 478V588" class="umld" marker-end="url(#open)"/>
+<path d="M535.0 478V504H379.0V588" class="umld" marker-end="url(#open)"/>
+<path d="M423.0 607H553.0" class="umld" marker-end="url(#open)"/>
+<text x="450.0" y="114.0" class="lbl" text-anchor="middle">one image</text>
+<text x="252.0" y="190.0" class="lbl" text-anchor="end">steps</text>
+<text x="546.0" y="226.0" class="lbl" text-anchor="end">draws</text>
+<text x="349.0" y="374.0" class="lbl" text-anchor="start">places</text>
+<text x="450.0" y="430.0" class="lbl" text-anchor="middle">show</text>
+<path d="M32 690H76" class="umld" marker-end="url(#open)"/>
+<text x="86" y="695" class="small">uses (dependency)</text>
+<rect x="590.8" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="616.8" y="39" class="small">RobotIK</text>
+<rect x="684.1999999999999" y="24" width="18" height="18" rx="3" class="lib"/>
+<text x="710.1999999999999" y="39" class="small">third-party library</text>
+<text x="880" y="724" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

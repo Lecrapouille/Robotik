@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 756" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">src: the four libraries</title>
+<desc id="desc">UML package diagram. viewer uses simulation, simulation uses autonomy and runtime, autonomy uses runtime. Beside each library, the third party libraries that only its code includes: OpenGL through Compages for the viewer, MuJoCo and the YAML reader for the simulation, Kairos and BlackThorn for the autonomy, Pinocchio and Ruckig for the runtime.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="900" height="756" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">src: the four libraries</text>
+<path d="M127.0 104V82Q127.0 78 131.0 78H227.0Q231.0 78 231.0 82V104" class="box"/>
+<rect x="127.0" y="104" width="250" height="58" rx="4" class="box"/>
+<text x="141.0" y="97" class="name">viewer</text>
+<text x="143.0" y="130" class="small">the 3D view</text>
+<text x="143.0" y="150" class="small">robotik-viewer</text>
+<path d="M517.0 104V82Q517.0 78 521.0 78H617.0Q621.0 78 621.0 82V104" class="lib"/>
+<rect x="517.0" y="104" width="256.0" height="38" rx="4" class="lib"/>
+<text x="531.0" y="97" class="name">OpenGL</text>
+<text x="533.0" y="130" class="small">Compages renderer, GLFW, EGL</text>
+<path d="M160.0 272V250Q160.0 246 164.0 246H308.0Q312.0 246 312.0 250V272" class="box"/>
+<rect x="160.0" y="272" width="272.0" height="58" rx="4" class="box"/>
+<text x="174.0" y="265" class="name">simulation</text>
+<text x="176.0" y="298" class="small">engines, cells, scenario files</text>
+<text x="176.0" y="318" class="small">robotik-simulation</text>
+<path d="M572.0 272V250Q572.0 246 576.0 246H672.0Q676.0 246 676.0 250V272" class="lib"/>
+<rect x="572.0" y="272" width="168.0" height="38" rx="4" class="lib"/>
+<text x="586.0" y="265" class="name">MuJoCo</text>
+<text x="588.0" y="298" class="small">and a YAML reader</text>
+<path d="M164.0 440V418Q164.0 414 168.0 414H288.0Q292.0 414 292.0 418V440" class="box"/>
+<rect x="164.0" y="440" width="288.0" height="58" rx="4" class="box"/>
+<text x="178.0" y="433" class="name">autonomy</text>
+<text x="180.0" y="466" class="small">skills, beliefs, plans, missions</text>
+<text x="180.0" y="486" class="small">robotik-autonomy</text>
+<path d="M592.0 440V418Q592.0 414 596.0 414H692.0Q696.0 414 696.0 418V440" class="lib"/>
+<rect x="592.0" y="440" width="144.0" height="38" rx="4" class="lib"/>
+<text x="606.0" y="433" class="name">Kairos</text>
+<text x="608.0" y="466" class="small">and BlackThorn</text>
+<path d="M174.2 608V586Q174.2 582 178.2 582H286.2Q290.2 582 290.2 586V608" class="box"/>
+<rect x="174.2" y="608" width="250" height="58" rx="4" class="box"/>
+<text x="188.2" y="601" class="name">runtime</text>
+<text x="190.2" y="634" class="small">joints, sensors, moves</text>
+<text x="190.2" y="654" class="small">robotik-runtime</text>
+<path d="M564.2 608V586Q564.2 582 568.2 582H700.2Q704.2 582 704.2 586V608" class="lib"/>
+<rect x="564.2" y="608" width="161.60000000000002" height="38" rx="4" class="lib"/>
+<text x="578.2" y="601" class="name">Pinocchio</text>
+<text x="580.2" y="634" class="small">and Ruckig</text>
+<path d="M268.5 162V246" class="umld" marker-end="url(#open)"/>
+<path d="M298.0 330V440" class="umld" marker-end="url(#open)"/>
+<path d="M299.2 498V608" class="umld" marker-end="url(#open)"/>
+<path d="M377.0 123H517.0" class="umld" marker-end="url(#open)"/>
+<path d="M432.0 291H572.0" class="umld" marker-end="url(#open)"/>
+<path d="M452.0 459H592.0" class="umld" marker-end="url(#open)"/>
+<path d="M424.2 627H564.2" class="umld" marker-end="url(#open)"/>
+<text x="276.5" y="186.0" class="lbl">draws its world</text>
+<text x="306.0" y="354.0" class="lbl">plays a mission</text>
+<text x="307.2" y="522.0" class="lbl">commands a robot</text>
+<path d="M32 710H76" class="umld" marker-end="url(#open)"/>
+<text x="86" y="715" class="small">uses (dependency)</text>
+<rect x="590.8" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="616.8" y="39" class="small">RobotIK</text>
+<rect x="684.1999999999999" y="24" width="18" height="18" rx="3" class="lib"/>
+<text x="710.1999999999999" y="39" class="small">third-party library</text>
+<text x="880" y="744" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>
