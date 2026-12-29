@@ -50,6 +50,8 @@
 namespace robotik
 {
 
+class Beliefs;
+
 // ****************************************************************************
 //! A line of robotic cells joined by buffers, run as one job.
 //!
@@ -107,6 +109,18 @@ public:
     static constexpr std::string_view PARTS_OUT = "factory.parts_out";
     //! What a source or a sink sees for a side without a buffer: no limit.
     static constexpr double UNLIMITED = 1.0e6;
+
+    // -------------------------------------------------------------------------
+    //! Can this station take one part now? A standalone station has no
+    //! @ref WAITING fact and assumes an unlimited supply. Zero means wait.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static bool hasPart(Beliefs const& p_beliefs);
+
+    // -------------------------------------------------------------------------
+    //! Can this station release one finished part? A missing @ref ROOM
+    //! fact means an unrestricted output. Zero means hold the part.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static bool hasRoom(Beliefs const& p_beliefs);
 
     // -------------------------------------------------------------------------
     //! Opens a factory file: each cell is the scenario of a plugin package

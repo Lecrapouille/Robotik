@@ -17,9 +17,12 @@
 void StationScenario::reset(robotik::SimulatedMission& p_mission,
                          robotik::Seed /*p_seed*/)
 {
+    // The same plugin loads both stations. Only their timing and arc differ.
     robotik::ConfigNode const& parameters = p_mission.getParameters();
     m_work = robotik::require(parameters.quantity("work", m_work));
     m_swing = robotik::require(parameters.quantity("swing", m_swing));
+
+    // Resolve the joint once per run and restart the part counters.
     m_base = p_mission.cell().robot().getJoints().requireRevolute("joint1");
     m_phase = Phase::Idle;
     m_since = robotik::Seconds{};
@@ -28,19 +31,12 @@ void StationScenario::reset(robotik::SimulatedMission& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-//! A fact the factory wrote in the beliefs; without a factory, no limit.
-static double factoryFact(robotik::Beliefs const& p_beliefs,
-                          std::string_view p_key)
-{
-    return p_beliefs.recall(p_key).value_or(robotik::Factory::UNLIMITED);
-}
-
-// -----------------------------------------------------------------------------
 //! Sweep from input to output and hold the final target under back pressure.
 void StationScenario::advancePart(robotik::RobotContext& p_context)
 {
     auto& joints = p_context.robot.getJoints();
     auto const home = joints.getHome(m_base);
+    // Progress from 0 to 1 maps to an offset from +swing to -swing.
     double const done = std::clamp(
         (p_context.time - m_since).value() / m_work.value(), 0.0, 1.0);
     joints.moveTo(m_base, home + m_swing * (1.0 - 2.0 * done));
@@ -61,7 +57,7 @@ void StationScenario::act(robotik::RobotContext& p_context, robotik::Seconds /*p
         {
             auto& joints = p_context.robot.getJoints();
             joints.moveTo(m_base, joints.getHome(m_base) + m_swing);
-            if (factoryFact(beliefs, robotik::Factory::WAITING) >= 1.0)
+            if (robotik::Factory::hasPart(beliefs))
             {
                 m_phase = Phase::Working;
                 m_since = p_context.time;
@@ -74,7 +70,7 @@ void StationScenario::act(robotik::RobotContext& p_context, robotik::Seconds /*p
             break;
         // Keep the finished part until the downstream buffer has room.
         case Phase::Blocked:
-            if (factoryFact(beliefs, robotik::Factory::ROOM) >= 1.0)
+            if (robotik::Factory::hasRoom(beliefs))
             {
                 m_phase = Phase::Idle;
                 m_parts_out += 1.0;
@@ -87,6 +83,7 @@ void StationScenario::act(robotik::RobotContext& p_context, robotik::Seconds /*p
 void StationScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
                            robotik::Metrics& p_metrics) const
 {
+    // The factory transfers only the increments since the previous tick.
     p_metrics.set(robotik::Factory::PARTS_IN, m_parts_in);
     p_metrics.set(robotik::Factory::PARTS_OUT, m_parts_out);
 }

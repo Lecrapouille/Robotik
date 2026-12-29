@@ -97,6 +97,26 @@ static robotik::FactoryDesc line()
 }
 
 // -----------------------------------------------------------------------------
+TEST(Factory, StandaloneStationDistinguishesMissingFactsFromZero)
+{
+    robotik::Beliefs beliefs;
+    EXPECT_TRUE(robotik::Factory::hasPart(beliefs));
+    EXPECT_TRUE(robotik::Factory::hasRoom(beliefs));
+
+    // An empty input does not prevent releasing a finished part.
+    beliefs.remember(robotik::Factory::WAITING, 0.0);
+    beliefs.remember(robotik::Factory::ROOM, 1.0);
+    EXPECT_FALSE(robotik::Factory::hasPart(beliefs));
+    EXPECT_TRUE(robotik::Factory::hasRoom(beliefs));
+
+    // A full output does not remove a part waiting at the input.
+    beliefs.remember(robotik::Factory::WAITING, 1.0);
+    beliefs.remember(robotik::Factory::ROOM, 0.0);
+    EXPECT_TRUE(robotik::Factory::hasPart(beliefs));
+    EXPECT_FALSE(robotik::Factory::hasRoom(beliefs));
+}
+
+// -----------------------------------------------------------------------------
 TEST(Factory, CheckedAndSeenAsAFlowshop)
 {
     robotik::FactoryDesc desc = line();

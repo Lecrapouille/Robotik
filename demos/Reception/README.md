@@ -108,6 +108,38 @@ The input `trouble` chooses what the visitor does on the way: `none`, `pause` (s
 
 `reception.guide_wait_time` measures the time spent waiting.
 
+## 🧪 Predict the next command
+
+Open [EscortSkill::checkVisitor](src/Escort.cpp) and the
+[escort parameters](scenarios/escort.scenario.yaml). Assume the same visitor
+is visible, the observation is fresh and the next waypoint is still ahead.
+
+| Gap in metres | Previous state | May the guide move? |
+|---:|---|---|
+| 2.0 | Moving | Yes |
+| 2.3 | Moving | No, the gap exceeds 2.2 m |
+| 2.0 | Waiting | No, the visitor has yet to reach 1.7 m |
+| 1.7 | Waiting | Yes |
+
+At 2.0 m the answer depends on the previous state. This is hysteresis.
+[The C++ test](../../tests/Plugin/TestEscort.cpp) checks the speed command.
+Now compare what happens to the whole visit.
+
+```bash
+build=build/linux-gcc-debug
+scenario="$build/lib/robotik/plugins/Reception/scenarios/escort.scenario.yaml"
+"$build/bin/robotik-run" "$scenario" --input trouble=pause --trace
+"$build/bin/robotik-run" "$scenario" --input trouble=lost --trace
+```
+
+Why can a seven-second pause succeed with a four-second loss timeout?
+A stationary visitor can still be seen. Only missing or stale observations
+start the loss timer. In the second run, the scenario expects `Guide` to
+fail and `ReturnToDesk` to succeed. Check the [tree](scenarios/escort.bt.yaml)
+to see which branch handles that failure.
+
+[Back to the demo guide](../README.md)
+
 ## 🧍 The people
 
 The woman, the man and the child are made with [MakeHuman](https://static.makehumancommunity.org) in Blender, by the add-on MPFB. Their bodies, skins, hair and clothes come from the asset packs of MakeHuman, under CC0. The files are not in git. Without them, the build copies `Soldier.glb` in their place.
