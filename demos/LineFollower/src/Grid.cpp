@@ -5,6 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
+#include "../../common/PlanarMotion.hpp"
 #include "Grid.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Common/Random.hpp"
@@ -423,12 +424,9 @@ void GridScenario::takeNextGoal(Pose const& p_pose)
 }
 
 // -----------------------------------------------------------------------------
-void GridScenario::act(RobotContext& p_context, Seconds p_dt)
+//! Integrate every tick but correct at most once per camera frame.
+void GridScenario::localize(Seconds p_dt)
 {
-    if (&p_context.robot != &m_base->robot())
-    {
-        return;
-    }
     // Localization: the wheels, then the lines that the camera sees.
     m_odometry.update(m_drive->getVelocity(), p_dt);
     auto const& frame = m_camera->getFrame();
@@ -443,22 +441,25 @@ void GridScenario::act(RobotContext& p_context, Seconds p_dt)
     }
     // What the controller reads below (scenario localization: plugin).
     m_base->estimateBase(m_odometry.getState());
+}
 
-    auto const& pose = p_context.robot.getBase().pose;
-    double const angle = yaw(pose.rotation).value();
-    double const error = std::remainder(m_goal.heading.value() - angle, 2 * PI);
-    double const dx = m_goal.column - pose.position.x;
-    double const dy = m_goal.row - pose.position.y;
+// -----------------------------------------------------------------------------
+//! Allow consecutive transitions when already on a crossing.
+void GridScenario::updatePhase(Pose const& p_pose, double p_angle)
+{
+    double const error = std::remainder(m_goal.heading.value() - p_angle, 2 * PI);
+    double const dx = m_goal.column - p_pose.position.x;
+    double const dy = m_goal.row - p_pose.position.y;
     if (m_phase == Phase::Turn && std::abs(error) < REACHED)
     {
-        m_lane = std::round(pose.position.y);
+        m_lane = std::round(p_pose.position.y);
         m_phase = Phase::AlongRow;
     }
     if (m_phase == Phase::AlongRow &&
-        std::hypot(dx, pose.position.y - m_lane) < REACHED)
+        std::hypot(dx, p_pose.position.y - m_lane) < REACHED)
     {
         m_phase = Phase::AlongColumn;
-        takeNextGoal(pose); // on the crossing (goal column, lane)
+        takeNextGoal(p_pose); // on the crossing (goal column, lane)
     }
     if (m_phase == Phase::AlongColumn)
     {
@@ -475,13 +476,19 @@ void GridScenario::act(RobotContext& p_context, Seconds p_dt)
     }
     if (m_phase == Phase::Done || m_phase == Phase::Turn)
     {
-        takeNextGoal(pose);
+        takeNextGoal(p_pose);
     }
+}
+
+// -----------------------------------------------------------------------------
+//! Follow the active lane in world coordinates before rotating the command.
+void GridScenario::driveToGoal(Pose const& p_pose, Radians p_yaw)
+{
     // The goal may have changed: read it again.
-    double const gx = m_goal.column - pose.position.x;
-    double const gy = m_goal.row - pose.position.y;
+    double const gx = m_goal.column - p_pose.position.x;
+    double const gy = m_goal.row - p_pose.position.y;
     double const heading =
-        std::remainder(m_goal.heading.value() - angle, 2 * PI);
+        std::remainder(m_goal.heading.value() - p_yaw.value(), 2 * PI);
     // World velocity from the estimated pose. Turning: stay on the crossing
     // (wheels of unequal sizes push the base aside as it turns). Along a
     // line: to the goal along it, back to it across.
@@ -489,28 +496,38 @@ void GridScenario::act(RobotContext& p_context, Seconds p_dt)
     double ty = gy;
     if (m_phase == Phase::Turn)
     {
-        tx = std::round(pose.position.x) - pose.position.x;
-        ty = std::round(pose.position.y) - pose.position.y;
+        tx = std::round(p_pose.position.x) - p_pose.position.x;
+        ty = std::round(p_pose.position.y) - p_pose.position.y;
     }
     else if (m_phase == Phase::AlongRow)
     {
-        ty = m_lane - pose.position.y;
+        ty = m_lane - p_pose.position.y;
     }
     double const vx = std::clamp(3 * tx, -0.55, 0.55);
     double const vy = std::clamp(3 * ty, -0.55, 0.55);
-    double const forward = vx * std::cos(angle) + vy * std::sin(angle);
-    double const lateral = vy * std::cos(angle) - vx * std::sin(angle);
     double const turn = std::clamp(3 * heading, -1.2, 1.2);
+    m_drive->drive(demo_motion::inBase(p_yaw, vx, vy, turn));
+}
+
+// -----------------------------------------------------------------------------
+void GridScenario::act(RobotContext& p_context, Seconds p_dt)
+{
+    if (&p_context.robot != &m_base->robot())
+    {
+        return;
+    }
+    localize(p_dt);
+    auto const& pose = p_context.robot.getBase().pose;
+    auto const heading = yaw(pose.rotation);
+
+    // A crossing can change the goal within this tick.
+    updatePhase(pose, heading.value());
     if (m_phase == Phase::Done)
     {
         m_drive->stop();
+        return;
     }
-    else
-    {
-        m_drive->drive({ LinearVelocity(forward),
-                         LinearVelocity(lateral),
-                         AngularVelocity(turn) });
-    }
+    driveToGoal(pose, heading);
 }
 
 // -----------------------------------------------------------------------------

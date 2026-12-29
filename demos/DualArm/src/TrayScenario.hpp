@@ -30,7 +30,7 @@ namespace dual_arm
 {
 
 // ****************************************************************************
-//! ScenarioLogic of the tray scenario. Publishes @c dual_arm.overlap
+//! Scenario hooks for the tray scenario. Publishes @c dual_arm.overlap
 //! (seconds during which both arms ran a skill) and @c dual_arm.contact
 //! (seconds during which a tool touched one of the entities it works on).
 // ****************************************************************************

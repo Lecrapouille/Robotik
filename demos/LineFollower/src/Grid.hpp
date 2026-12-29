@@ -133,6 +133,10 @@ public:
 
 private:
 
+    void localize(robotik::Seconds p_dt);
+    void updatePhase(robotik::Pose const& p_pose, double p_angle);
+    void driveToGoal(robotik::Pose const& p_pose, robotik::Radians p_yaw);
+
     //! Takes @ref m_next when the base stands on a crossing.
     void takeNextGoal(robotik::Pose const& p_pose);
 

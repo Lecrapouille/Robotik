@@ -5,6 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
+#include "../../common/PlanarMotion.hpp"
 #include "TidySkills.hpp"
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
@@ -23,26 +24,26 @@ using robotik::Status;
 using robotik::Vector3;
 
 //! Speed of the base (m/s), and how it slows down near its goal (1/s).
-#define SPEED 0.6
-#define GAIN 2.0
+static constexpr double SPEED = 0.6;
+static constexpr double GAIN = 2.0;
 //! The base is there closer than this (m).
-#define ARRIVED 0.015
+static constexpr double ARRIVED = 0.015;
 //! The base faces the object closer than this (rad), and turns at most this
 //! fast (rad/s).
-#define FACING 0.02
-#define TURN 1.2
+static constexpr double FACING = 0.02;
+static constexpr double TURN = 1.2;
 //! The base keeps its centre this far from the other objects (m): half its
 //! diagonal, and a margin.
-#define KEEP_AWAY 0.48
+static constexpr double KEEP_AWAY = 0.48;
 //! Side speed that takes the base around an object (m/s).
-#define AROUND 0.35
+static constexpr double AROUND = 0.35;
 //! Distance on the floor between the centre of the base and the edge of the
 //! object it works on (m): the arm reaches it, the base does not touch it.
-#define STANDOFF 0.45
+static constexpr double STANDOFF = 0.45;
 //! Places around an object where the base may stop.
-#define PLACES 24
+static constexpr int PLACES = 24;
 //! A trip that lasts longer is lost (s).
-#define TRIP_TIMEOUT 25.0
+static constexpr double TRIP_TIMEOUT = 25.0;
 
 namespace tidy_room
 {
@@ -88,6 +89,57 @@ void GoToSkill::reset()
 }
 
 // -----------------------------------------------------------------------------
+//! Keep the nearest free approach point on the ring around the object.
+void GoToSkill::chooseGoal(Vector3 const& p_position,
+                           Vector3 const& p_object,
+                           double p_away)
+{
+    for (int i = 0; i < PLACES; ++i)
+    {
+        double const angle = 2.0 * std::numbers::pi * i / PLACES;
+        Vector3 const place(p_object.x + p_away * std::cos(angle),
+                            p_object.y + p_away * std::sin(angle),
+                            p_position.z);
+        bool const room = std::ranges::none_of(
+            m_obstacles,
+            [&place](Vector3 const& p_other)
+            { return flat(place, p_other) < KEEP_AWAY; });
+        if (room && (!m_goal || flat(place, p_position) <
+                                    flat(*m_goal, p_position)))
+        {
+            m_goal = place;
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+//! Deflect the world velocity around nearby obstacles in observation order.
+bool GoToSkill::avoid(Vector3 const& p_position, double& p_vx, double& p_vy) const
+{
+    for (Vector3 const& other : m_obstacles)
+    {
+        double const apart = flat(p_position, other);
+        // No outward normal exists at the centre of an obstacle.
+        if (apart == 0.0)
+        {
+            return false;
+        }
+        double const nx = (p_position.x - other.x) / apart;
+        double const ny = (p_position.y - other.y) / apart;
+        double const inward = p_vx * nx + p_vy * ny;
+        if (apart > KEEP_AWAY || inward >= 0.0)
+        {
+            continue;
+        }
+        // Remove the inward component and slide along the closest tangent.
+        double const side = p_vx * -ny + p_vy * nx >= 0.0 ? 1.0 : -1.0;
+        p_vx += -inward * nx + side * AROUND * -ny;
+        p_vy += -inward * ny + side * AROUND * nx;
+    }
+    return true;
+}
+
+// -----------------------------------------------------------------------------
 Status GoToSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 {
     robotik::WorldObject const* object = p_context.beliefs.find(m_object);
@@ -101,25 +153,8 @@ Status GoToSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
     collectObstacles(p_context, m_object, m_obstacles);
     if (!m_goal)
     {
-        // The nearest place around the object with room for the base.
-        double const away =
-            STANDOFF + 0.5 * std::max(object->size.x, object->size.y);
-        for (int i = 0; i < PLACES; ++i)
-        {
-            double const angle = 2.0 * std::numbers::pi * i / PLACES;
-            Vector3 const place(object->position.x + away * std::cos(angle),
-                                object->position.y + away * std::sin(angle),
-                                pose.position.z);
-            bool const room = std::ranges::none_of(
-                m_obstacles,
-                [&place](Vector3 const& p_other)
-                { return flat(place, p_other) < KEEP_AWAY; });
-            if (room && (!m_goal || flat(place, pose.position) <
-                                        flat(*m_goal, pose.position)))
-            {
-                m_goal = place;
-            }
-        }
+        double const radius = 0.5 * std::max(object->size.x, object->size.y);
+        chooseGoal(pose.position, object->position, STANDOFF + radius);
         if (!m_goal)
         {
             m_drive.stop();
@@ -152,33 +187,13 @@ Status GoToSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
         std::atan2(m_goal->y - pose.position.y, m_goal->x - pose.position.x);
     double vx = speed * std::cos(heading);
     double vy = speed * std::sin(heading);
-    for (Vector3 const& other : m_obstacles)
+    if (!avoid(pose.position, vx, vy))
     {
-        double const apart = flat(pose.position, other);
-        // No outward normal exists at the centre of an obstacle.
-        if (apart == 0.0)
-        {
-            m_drive.stop();
-            return fail("no_way", "obstacle at the centre of the base");
-        }
-        double const nx = (pose.position.x - other.x) / apart;
-        double const ny = (pose.position.y - other.y) / apart;
-        double const inward = vx * nx + vy * ny;
-        if (apart > KEEP_AWAY || inward >= 0.0)
-        {
-            continue;
-        }
-        double const side = vx * -ny + vy * nx >= 0.0 ? 1.0 : -1.0;
-        vx += -inward * nx + side * AROUND * -ny;
-        vy += -inward * ny + side * AROUND * nx;
+        m_drive.stop();
+        return fail("no_way", "obstacle at the centre of the base");
     }
-    // The avoidance calculation uses the world axes. Drive in base axes.
-    double const c = std::cos(yaw.value());
-    double const s = std::sin(yaw.value());
-    m_drive.drive(
-        { robotik::LinearVelocity(c * vx + s * vy),
-          robotik::LinearVelocity(-s * vx + c * vy),
-          robotik::AngularVelocity(std::clamp(GAIN * turn, -TURN, TURN)) });
+    m_drive.drive(demo_motion::inBase(yaw, vx, vy,
+                                     std::clamp(GAIN * turn, -TURN, TURN)));
     return Status::RUNNING;
 }
 

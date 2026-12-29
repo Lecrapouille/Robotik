@@ -28,7 +28,7 @@ namespace dual_arm
 {
 
 // ****************************************************************************
-//! ScenarioLogic of the conveyor scenarios. Publishes @c dual_arm.overlap:
+//! Scenario hooks for the conveyor scenarios. Publishes @c dual_arm.overlap:
 //! simulated seconds during which both arms ran a skill.
 // ****************************************************************************
 class ConveyorScenario final: public robotik::ScenarioHooks

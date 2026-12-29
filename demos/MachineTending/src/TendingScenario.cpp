@@ -116,7 +116,8 @@ void TendingScenario::setup(robotik::SimulatedMission& p_mission)
     m_machines = doorsOf(cell);
     // The skills give smooth paths with exact durations: the motors follow
     // them at once (no slower reference), and stiffer.
-    robotik::JointSet& joints = cell.requireRobot("arm").getJoints();
+    auto& arm = cell.requireRobot("arm");
+    robotik::JointSet& joints = arm.getJoints();
     for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
     {
         robotik::JointGains& gains = joints.getGains(id);
@@ -133,37 +134,28 @@ void TendingScenario::setup(robotik::SimulatedMission& p_mission)
     std::vector<std::string> const parts(PARTS.begin(), PARTS.end());
     robotik::SkillScheduler& skills = p_mission.skills();
     // All three transfers use the same cup for the life of this cell.
-    auto* cup = cell.requireRobot("arm").getActuators().findFirst<robotik::VacuumGripper>();
+    auto* cup = arm.getActuators().findFirst<robotik::VacuumGripper>();
     using tending::CarrySkill;
     using tending::GotoSkill;
-    skills.add<CarrySkill>(
-        { .name = "Load", .resources = need({ "arm", "gripper", "m1" }) },
-        cup,
-        "stock",
-        "m1",
-        parts,
-        handle);
-    skills.add<CarrySkill>(
-        { .name = "Transfer",
-          .resources = need({ "arm", "gripper", "m1", "m2" }) },
-        cup,
-        "m1",
-        "m2",
-        parts,
-        handle);
-    skills.add<CarrySkill>(
-        { .name = "Unload", .resources = need({ "arm", "gripper", "m2" }) },
-        cup,
-        "m2",
-        "output",
-        parts,
-        handle);
-    skills.add<GotoSkill>({ .name = "Goto(stock)", .resources = need({ "arm" }) },
-                          "stock", move);
-    skills.add<GotoSkill>({ .name = "Goto(m1)", .resources = need({ "arm" }) },
-                          "m1", move);
-    skills.add<GotoSkill>({ .name = "Goto(m2)", .resources = need({ "arm" }) },
-                          "m2", move);
+    auto const transfer = [&](char const* p_name,
+                              char const* p_from,
+                              char const* p_to,
+                              std::initializer_list<char const*> p_resources)
+    {
+        skills.add<CarrySkill>({ .name = p_name, .resources = need(p_resources) },
+                               cup, std::string(p_from), std::string(p_to), parts, handle);
+    };
+    transfer("Load", "stock", "m1", { "arm", "gripper", "m1" });
+    transfer("Transfer", "m1", "m2", { "arm", "gripper", "m1", "m2" });
+    transfer("Unload", "m2", "output", { "arm", "gripper", "m2" });
+
+    // Empty moves reserve only the arm, so both machines can keep working.
+    for (std::string const station : { "stock", "m1", "m2" })
+    {
+        skills.add<GotoSkill>({ .name = "Goto(" + station + ")",
+                                .resources = need({ "arm" }) },
+                              station, move);
+    }
     skills.add<tending::MachineSkill>(
         { .name = "Machine(m1)", .resources = need({ "m1" }) }, m_machines[0], u1);
     skills.add<tending::MachineSkill>(

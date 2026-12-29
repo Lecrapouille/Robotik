@@ -50,6 +50,11 @@ public:
 
 private:
 
+    void chooseGoal(robotik::Vector3 const& p_position,
+                    robotik::Vector3 const& p_object,
+                    double p_away);
+    bool avoid(robotik::Vector3 const& p_position, double& p_vx, double& p_vy) const;
+
     robotik::MobileBase& m_drive;
     std::string m_object;
     std::vector<robotik::Vector3> m_obstacles;
