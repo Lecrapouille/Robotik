@@ -5,8 +5,8 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "SkillView.hpp"
-#include "Ui.hpp"
+#include "Views/SkillView.hpp"
+#include "UI/Ui.hpp"
 
 #include <imgui.h>
 

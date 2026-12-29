@@ -4,7 +4,7 @@
 // This file is part of RobotIK. It is available under the GNU GPL v3 or,
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
-#include "Ui.hpp"
+#include "UI/Ui.hpp"
 
 #include "imgui_stdlib.h"
 #include <GLFW/glfw3.h>

@@ -8,7 +8,7 @@
 //! Checks editor identity, expansion and saved layouts without a GPU.
 // ****************************************************************************
 
-#include "Ui.hpp"
+#include "UI/Ui.hpp"
 #include <gtest/gtest.h>
 #include <imgui_internal.h>
 

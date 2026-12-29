@@ -12,8 +12,8 @@
 // thread: the web page has none), so the run shown is not touched.
 
 #include "App.hpp"
-#include "Colors.hpp"
-#include "Ui.hpp"
+#include "UI/Colors.hpp"
+#include "UI/Ui.hpp"
 
 #include "RobotIK/Simulation/Package/EventGraph.hpp"
 #include "RobotIK/Simulation/Package/Liveness.hpp"

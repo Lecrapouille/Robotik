@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "Ui.hpp"
+#include "UI/Ui.hpp"
 
 #include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Simulation/Scene/Components/Robots.hpp"

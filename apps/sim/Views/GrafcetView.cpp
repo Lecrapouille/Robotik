@@ -10,8 +10,8 @@
 // of the simulator includes TimedPetriNetEditor.
 
 #include "App.hpp"
-#include "Colors.hpp"
-#include "Ui.hpp"
+#include "UI/Colors.hpp"
+#include "UI/Ui.hpp"
 
 #include "RobotIK/Autonomy/Grafcet/GrafcetController.hpp"
 

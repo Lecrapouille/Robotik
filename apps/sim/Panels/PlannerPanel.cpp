@@ -12,7 +12,7 @@
 //   planner output, generated behavior tree (Files > Planner);
 // - beliefsView: the symbolic beliefs (also in the Autonomy workspace).
 
-#include "Ui.hpp"
+#include "UI/Ui.hpp"
 
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"

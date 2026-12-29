@@ -4,8 +4,8 @@
 // This file is part of RobotIK. It is available under the GNU GPL v3 or,
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
-#include "SimulatorDisplay.hpp"
-#include "Ui.hpp"
+#include "Display/SimulatorDisplay.hpp"
+#include "UI/Ui.hpp"
 
 #include "RobotIK/Simulation/Package/Plugin/PluginABI.h"
 #include "RobotIK/Simulation/Scenario/FileRole.hpp"

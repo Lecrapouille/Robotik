@@ -8,10 +8,10 @@
 #include "MainLoop.hpp"
 
 #include "App.hpp"
-#include "Browser.hpp"
-#include "SimFrame.hpp"
-#include "Ui.hpp"
-#include "Window.hpp"
+#include "UI/Browser.hpp"
+#include "Display/SimFrame.hpp"
+#include "UI/Ui.hpp"
+#include "Display/Window.hpp"
 
 #include "Compages/GPU/RenderPass.hpp"
 #include "Compages/World/Controllers/ViewFrame.hpp"

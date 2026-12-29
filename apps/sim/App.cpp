@@ -7,7 +7,7 @@
 
 #include "App.hpp"
 
-#include "SimulatorDisplay.hpp"
+#include "Display/SimulatorDisplay.hpp"
 
 #include "RobotIK/Mission/MissionDialog.hpp"
 #include "RobotIK/Simulation/Scenario/Scenario.hpp"

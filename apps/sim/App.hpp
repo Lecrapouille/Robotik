@@ -7,9 +7,9 @@
 
 #pragma once
 
-#include "SimFrame.hpp"
-#include "SimulatorDisplay.hpp"
-#include "CameraPictures.hpp"
+#include "Display/SimFrame.hpp"
+#include "Display/SimulatorDisplay.hpp"
+#include "Display/CameraPictures.hpp"
 #include "RobotIK/Viewer/RenderedScene.hpp"
 
 #include "Compages/Renderer/Render/RenderTarget.hpp"

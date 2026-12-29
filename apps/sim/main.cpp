@@ -7,8 +7,8 @@
 
 #include "App.hpp"
 #include "MainLoop.hpp"
-#include "Ui.hpp"
-#include "Window.hpp"
+#include "UI/Ui.hpp"
+#include "Display/Window.hpp"
 
 #ifdef ROBOTIK_HAS_HOST
 #    include "Headless.hpp"

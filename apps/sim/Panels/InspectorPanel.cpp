@@ -24,8 +24,8 @@
 //! selection.
 // ****************************************************************************
 
-#include "SkillView.hpp"
-#include "Ui.hpp"
+#include "Views/SkillView.hpp"
+#include "UI/Ui.hpp"
 
 #include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 

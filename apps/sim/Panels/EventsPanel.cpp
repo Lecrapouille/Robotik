@@ -20,8 +20,8 @@
 //! at each frame from these sources: nothing is kept that they do not keep.
 // ****************************************************************************
 
-#include "SkillView.hpp"
-#include "Ui.hpp"
+#include "Views/SkillView.hpp"
+#include "UI/Ui.hpp"
 
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
