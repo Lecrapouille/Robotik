@@ -81,18 +81,24 @@ class StandaloneMission final: private compages::NotCopiable
 public:
 
     // -------------------------------------------------------------------------
-    //! Open one robot from the standard packs, with the id of the
-    //! robot set to "robot". Use open(CellDesc, ...) for custom devices.
+    //! Opens a mission with one robot, named @c "robot".
     //! @code
-    //! auto app = require(StandaloneMission::openRobot(
-    //!     "robotik.robots.generic.arm6.robot_6axis"));
-    //! auto& mission = app.mission();
+    //! auto world = require(StandaloneMission::openRobot(
+    //!     "robotik.robots.generic.arm6.arm_6axis"));
+    //! auto& mission = world.mission();
+    //! auto raise = mission.skills().add<MoveJointSkill>(
+    //!     { .name = "Raise" }, "joint2", 0.5_rad);
+    //! mission.run(raise, 10.0_s);
     //! @endcode
-    //! @param p_model Model id in a standard asset pack.
-    //! @return The mission, or the model or cell error.
+    //! @param p_robot A robot of an asset pack, with its posture and its
+    //!   devices (@c arm_6axis), or a model of a pack (@c robot_6axis): its
+    //!   joints are then one group named @c joints. Both have the skills
+    //!   @c Home, @c Stop and @c EmergencyStop.
+    //! @return The mission, or why the robot could not be opened. For objects
+    //!   beside the robot, give @ref parseWorld to @ref open.
     // -------------------------------------------------------------------------
     [[nodiscard]] static Result<StandaloneMission>
-    openRobot(std::string_view p_model);
+    openRobot(std::string_view p_robot);
 
     // -------------------------------------------------------------------------
     //! Load a world with the standard asset resolver, then call open.

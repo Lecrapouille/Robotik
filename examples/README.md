@@ -14,21 +14,42 @@ For a single simulated robot, these statements are the working part of
 ```cpp
 using namespace robotik::literals;
 auto world = robotik::require(robotik::StandaloneMission::openRobot(
-    "robotik.robots.generic.arm6.robot_6axis"));
+    "robotik.robots.generic.arm6.arm_6axis"));
 auto& mission = world.mission();
 auto raise = mission.skills().add<robotik::MoveJointSkill>(
     { .name = "Raise" }, "joint2", 0.5_rad);
 auto result = mission.run(raise, 10.0_s);
 ```
 
-Use [openWorld](LearnFact.cpp) for an existing world file. Both shortcuts
-use standard asset packs. For a custom resolver or a cell built in C++,
-pass a `CellDesc` to `StandaloneMission::open`.
+`openRobot` takes a robot of an asset pack (`arm_6axis`: a home posture
+and an actuator named `arm`) or a model alone (`robot_6axis`: its joints
+become one group). Both can be stopped, and two skills never move the same
+joint together. `MoveJointSkill` reserves the arm by itself. A skill that
+you write says it in `getNeeds`, or you give `.resources` when you add it.
+
+To put objects beside the robot, write the world as a text, as
+[DropCube.cpp](DropCube.cpp) does, and give it to `StandaloneMission::open`:
+
+```cpp
+auto cell = robotik::require(robotik::parseWorld(R"(
+entities:
+  - { id: arm, use: robotik.robots.generic.arm6.arm_6axis }
+  - id: cube
+    type: prop
+    shape: { type: box, size: [0.04, 0.04, 0.04] }
+    pose: { position: [0.4, 0.2, 0.02] }
+)"));
+auto world = robotik::require(robotik::StandaloneMission::open(std::move(cell)));
+```
+
+Use [openWorld](LearnFact.cpp) for an existing world file. These shortcuts
+use the standard asset packs. For a custom resolver, call `readWorld` or `loadWorld`.
 
 [PlanAndReplan](PlanAndReplan.cpp) uses `Mission` directly. An empty team
 provides a clock for symbolic actions without loading a simulated robot.
-Use `instantAction` when a parameterized operation finishes in one tick.
-For motion that needs feedback, see the `tick` and `cancel` methods in
+Use `instantAction` for an operation that is done when the call returns: write
+a fact, light a lamp. Return a `Result<void>` to say why it failed. A gripper
+needs a measure to know that it is closed: write a skill. For motion that needs feedback, see the `tick` and `cancel` methods in
 [Wave.hpp](Wave.hpp).
 
 ## ▶ Run the 14 lessons
@@ -73,13 +94,13 @@ relative to the repository root. Run the remaining examples from the same direct
 
 | Program | Your code supplies | What to check |
 |---|---|---|
-| 1. [MoveJoint](MoveJoint.cpp) | A target and 400 steps of 10 ms | The measured angle is within 0.02 rad of 0.3 rad. |
+| 1. [MoveJoint](MoveJoint.cpp) | A target and 4 s of simulated time | The measured angle is within 0.02 rad of 0.3 rad. |
 | 2. [DropCube](DropCube.cpp) | A free cube, a floor and one clock for both bodies | After 3 s the cube centre is below 0.1 m and the arm has moved. |
 | 3. [RunSkill](RunSkill.cpp) | A named skill and a 10 s deadline | The skill succeeds and the joint reaches 0.5 rad. |
 | 4. [RunScenario](RunScenario.cpp) | A path to a packaged scenario | HelloWorld prints `PASS` after about 2 s. The example stops any run at 60 s. |
 | 5. [LearnFact](LearnFact.cpp) | A goal, a missing fact and the same goal again | The first attempt on the pear fails. After the retry the pear is inside the fruit box. |
 
-Compare the first and third programs. In the first, your loop chooses how
+Compare the first and third programs. In the first, your program chooses how
 long to drive the joint. In the third, `mission.run` steps the skill and
 returns when it ends or the deadline expires. Both programs read the
 measured angle separately.

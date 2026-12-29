@@ -32,13 +32,10 @@ int main()
         joints.moveTo(joint, target);
 
         // The target stays active while the simulated motor catches up.
-        for (int tick = 0; tick < 400; ++tick)
+        if (arm.run(4.0_s) != robotik::RobotRuntime::StepStatus::OK)
         {
-            if (arm.step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
-            {
-                std::cerr << "Robot stopped at tick " << tick << '\n';
-                return 1;
-            }
+            std::cerr << "The robot stopped before the end\n";
+            return 1;
         }
 
         auto const angle = joints.getPosition(joint);

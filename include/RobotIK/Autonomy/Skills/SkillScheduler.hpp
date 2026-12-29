@@ -34,10 +34,11 @@
 
 #pragma once
 
-#include "RobotIK/Robot/Resources.hpp"
-#include "RobotIK/Common/Signal.hpp"
 #include "RobotIK/Autonomy/Skills/CellSkill.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
+#include "RobotIK/Common/Result.hpp"
+#include "RobotIK/Common/Signal.hpp"
+#include "RobotIK/Robot/Resources.hpp"
 
 #include <concepts>
 #include <deque>
@@ -46,10 +47,14 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace robotik
 {
+
+class RobotTeam;
 
 //! Index of a skill in its @ref SkillScheduler.
 using SkillId = std::uint32_t;
@@ -184,12 +189,37 @@ using SkillMaker = std::function<std::unique_ptr<Skill>(Args)>;
 //!     return true;
 //! }));
 //! @endcode
-//! @param p_action Nonblocking operation. Return true for success. Captured
-//!   references must outlive the skill. For motion that needs feedback or
-//!   cancellation, implement Skill instead.
+//!
+//! For what is really done when the call returns: write a fact, light a lamp,
+//! send a message. An action that takes time on a robot (move, close a gripper)
+//! needs a measure to know that it is over: implement Skill instead.
+//!
+//! Return a @c Result<void> to say why it failed; the trace shows it:
+//! @code
+//! skills.add({ .name = "Open(?door)" }, instantAction([&](Args p_args)
+//!     -> Result<void>
+//! {
+//!     return locks.open(p_args[0]) ? success() : failure("the lock is jammed");
+//! }));
+//! @endcode
+//! @param p_action Nonblocking operation. Captured references must outlive the
+//!   skill.
 //! @throws std::invalid_argument for an empty callback.
 // -----------------------------------------------------------------------------
-[[nodiscard]] SkillMaker instantAction(std::function<bool(Args)> p_action);
+[[nodiscard]] SkillMaker
+instantAction(std::function<Result<void>(Args)> p_action);
+
+// -----------------------------------------------------------------------------
+//! The same for an action that answers true or false, without a reason.
+// -----------------------------------------------------------------------------
+template <class Action>
+    requires std::same_as<std::invoke_result_t<Action&, Args>, bool>
+[[nodiscard]] SkillMaker instantAction(Action p_action)
+{
+    return instantAction(std::function<Result<void>(Args)>(
+        [action = std::move(p_action)](Args p_args) mutable -> Result<void>
+        { return action(p_args) ? success() : failure("it answered false"); }));
+}
 
 // ****************************************************************************
 //! How a run ended, kept to answer @ref SkillScheduler::state(RunId) const.
@@ -224,9 +254,9 @@ struct RunEnd
 //! known by its @ref SkillId, found once by name with @ref find.
 //!
 //! @code
-//! robotik::SkillScheduler skills(robot.getResources());
-//! auto const home = skills.add<robotik::HomeSkill>(
-//!     { .name = "Home", .resources = { robot.getResources().require("arm") } });
+//! robotik::SkillScheduler skills(team.getResources());
+//! skills.setTeam(team);     // a skill then says itself what it reserves
+//! auto const home = skills.add<robotik::HomeSkill>({ .name = "Home" });
 //! skills.request(home);
 //! while (running) {
 //!     skills.update(context);   // admit, preempt, tick
@@ -258,6 +288,14 @@ public:
     //!   (duplicates are merged first, see @ref normalize).
     // -------------------------------------------------------------------------
     SkillId add(SkillSpec p_description, std::unique_ptr<Skill> p_skill);
+
+    // -------------------------------------------------------------------------
+    //! Gives the robots, so that a skill added without resources reserves what
+    //! it says it needs (@ref Skill::getNeeds). @c Mission calls it; a
+    //! scheduler used alone may not, and its skills then write their resources.
+    //! @param p_team The robots; it must outlive the scheduler.
+    // -------------------------------------------------------------------------
+    void setTeam(RobotTeam const& p_team);
 
     // -------------------------------------------------------------------------
     //! Registers a skill built in place.
@@ -680,6 +718,8 @@ private:
 
     //! Resources the skills reserve.
     ResourceManager& m_resources;
+    //! The robots, asked by @ref add for the needs of a skill; may be null.
+    RobotTeam const* m_team = nullptr;
     //! See @ref getTemplates.
     std::vector<SkillSpec> m_templates;
     //! How to make the skills of each template.

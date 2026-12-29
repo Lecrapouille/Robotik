@@ -10,6 +10,7 @@
 #include "RobotIK/Simulation/Assets/AssetResolver.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
+#include "runtime/Common/Text.hpp"
 
 #include <stdexcept>
 #include <utility>
@@ -55,16 +56,22 @@ StandaloneMission::~StandaloneMission()
 }
 
 // ----------------------------------------------------------------------------
-Result<StandaloneMission> StandaloneMission::openRobot(std::string_view p_model)
+Result<StandaloneMission> StandaloneMission::openRobot(std::string_view p_robot)
 {
-    ROBOTIK_TRY_LET(model, AssetResolver::standard().resolveModel(p_model));
-    EntityDesc robot;
-    robot.id = "robot";
-    robot.type = EntityDesc::Type::Robot;
-    robot.model = std::move(model);
-    CellDesc cell;
-    cell.entities.push_back(std::move(robot));
-    return open(std::move(cell));
+    // A robot of a pack has its posture and its devices.
+    std::string const id(p_robot);
+    std::string entity = "use: " + jsonText(id);
+    if (!AssetResolver::standard().resolveRobot(id))
+    {
+        // A model alone has joints only. One group for all of them: without an
+        // actuator the robot would have no Stop, and two skills could move the
+        // same joint.
+        entity = "type: robot, model: " + jsonText(id) +
+                 ", actuators: { joints: { type: joint_group } }";
+    }
+    ROBOTIK_TRY_LET(world,
+                    parseWorld("entities: [{ id: robot, " + entity + " }]"));
+    return open(std::move(world));
 }
 
 // -----------------------------------------------------------------------------

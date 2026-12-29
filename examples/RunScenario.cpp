@@ -29,21 +29,17 @@ int main(int p_argc, char* p_argv[])
         }
         auto package = robotik::require(
             robotik::StandaloneSimulation::openPlugin(p_argv[1]));
-        auto& simulation = package.simulation();
+        auto const& simulation = package.simulation();
 
-        // Step the package so that the plugin also receives its callbacks.
-        while (!simulation.finished() && simulation.time() < 60.0_s)
-        {
-            package.step(0.01_s);
-        }
+        // Run to the end, 60 simulated seconds at most.
+        // The scenario owns the assertions. A failed assertion fails this process.
+        bool const passed = package.run(60.0_s);
         if (!simulation.finished())
         {
             std::cerr << "Example stopped at its 60 s simulation limit\n";
             return 2;
         }
 
-        // The scenario owns the assertions. A failed assertion fails this process.
-        bool const passed = simulation.passed();
         std::cout << (passed ? "PASS" : "FAIL") << " at "
                   << simulation.time().value() << " s\n";
         return passed ? 0 : 2;

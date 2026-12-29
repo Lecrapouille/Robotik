@@ -10,8 +10,8 @@
 //! Step one physics world containing an arm and a free cube.
 // ****************************************************************************
 
-#include "RobotIK/Simulation/Assets/AssetResolver.hpp"
 #include "RobotIK/Simulation/Cell/StandaloneCell.hpp"
+#include "RobotIK/Simulation/Scenario/World.hpp"
 
 #include <cmath>
 #include <exception>
@@ -19,46 +19,36 @@
 
 using namespace robotik::literals;
 
-// -----------------------------------------------------------------------------
-//! Place the cube away from the arm so gravity alone brings it to the floor.
-static robotik::CellDesc armAndCube()
-{
-    robotik::EntityDesc arm;
-    arm.id = "arm";
-    arm.type = robotik::EntityDesc::Type::Robot;
-    arm.model = robotik::require(robotik::AssetResolver::standard().resolveModel(
-        "robotik.robots.generic.arm6.robot_6axis"));
-
-    robotik::EntityDesc cube;
-    cube.id = "cube";
-    cube.type = robotik::EntityDesc::Type::Body;
-    cube.shape = robotik::ShapeDesc{};
-    cube.physics = robotik::EntityDesc::Physics::Free;
-    cube.pose.position = { 1.0, 0.0, 1.0 };
-
-    robotik::CellDesc world;
-    world.floor = true;
-    world.physics.fidelity = robotik::PhysicsFidelity::Rigid;
-    world.entities = { arm, cube };
-    return world;
-}
+//! The arm, and a cube that starts away from it: gravity alone moves the cube.
+//! The words are those of a world file (doc/reference/02-world-file.md), and the
+//! physics: of a scenario.
+static constexpr char const* ARM_AND_CUBE = R"(
+physics: { fidelity: rigid }
+floor: true
+entities:
+  - { id: arm, use: robotik.robots.generic.arm6.arm_6axis }
+  - id: cube
+    type: body
+    physics: free
+    mass: 0.1
+    shape: { type: box, size: [0.05, 0.05, 0.05] }
+    pose: { position: [1.0, 0.0, 1.0] }
+)";
 
 // -----------------------------------------------------------------------------
 int main()
 {
     try
     {
-        auto world = robotik::require(robotik::StandaloneCell::open(armAndCube()));
+        auto world = robotik::require(robotik::StandaloneCell::open(
+            robotik::require(robotik::parseWorld(ARM_AND_CUBE))));
         auto& cell = world.cell();
         auto& joints = cell.robot().getJoints();
         auto const joint = joints.requireRevolute("joint2");
         joints.moveTo(joint, 0.3_rad);
 
         // A single clock advances the arm and the falling cube together.
-        for (int tick = 0; tick < 300; ++tick)
-        {
-            world.step(0.01_s);
-        }
+        world.run(3.0_s);
 
         // Read the simulator here to check the outcome of the experiment.
         double const height = cell.requirePose("cube").position.z;

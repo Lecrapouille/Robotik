@@ -92,10 +92,7 @@ static Result<PhysicsFidelity> readFidelity(ConfigNode const& p_node)
 }
 
 // -----------------------------------------------------------------------------
-//! Reads the backend, the fidelity and the per-entity overrides under
-//! physics.
-static Result<void> readPhysics(PhysicsSpec& p_physics,
-                                ConfigNode const& p_node)
+Result<void> readPhysics(PhysicsSpec& p_physics, ConfigNode const& p_node)
 {
     using Backend = PhysicsSpec::Backend;
     ROBOTIK_TRY(
@@ -323,6 +320,9 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
     Scenario& scenario = p_scenario;
     ConfigNode const& node = p_node;
     SimulatedMissionSpec& mission = scenario.mission;
+
+    // The keys with one value are read here; those in quotes alone are read
+    // below, each by its own function.
     double seed = 0.0;
     std::optional<Seconds> timeout;
     ROBOTIK_TRY(
@@ -358,6 +358,8 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
     {
         return failure("scenario.id is required");
     }
+
+    // Who decides: a controller, or a role that decides by itself.
     mission.seed = static_cast<std::uint64_t>(seed);
     mission.parameters = node.at("parameters");
     ROBOTIK_TRY_LET(driven,
@@ -374,6 +376,8 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
         ROBOTIK_TRY(readMission(
             mission, p_root, node.at("mission"), node.at("dialog")));
     }
+
+    // The files it names must exist, even if they are read later.
     for (auto const& [name, file] : node.at("trajectories").entries())
     {
         if (!file.isScalar())
@@ -384,6 +388,8 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
         // unit of each joint.
         ROBOTIK_TRY(packageFile(p_root, file.scalar()));
     }
+
+    // What goes wrong during the run.
     for (ConfigNode const& fault : node.at("faults").items())
     {
         if (!fault.has("rate") && !fault.has("action"))
@@ -393,6 +399,8 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
         ROBOTIK_TRY(
             readFault(fault, "faults", mission.faults, mission.random_faults));
     }
+
+    // What is simulated, and how precisely.
     ROBOTIK_TRY(readPerception(scenario, node.at("perception")));
     ROBOTIK_TRY(readPhysics(scenario.cell.physics, node.at("physics")));
     ROBOTIK_TRY(node.at("hearing").read(
@@ -406,6 +414,8 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
     bool const scripted = mission.dialog && !mission.dialog->user.empty();
     scenario.timeout =
         timeout.value_or(Seconds(scripted ? DIALOG_TIMEOUT_S : 0.0));
+
+    // The people, and what they do.
     ROBOTIK_TRY_LET(imports,
                     storyImports(p_root, node.at("story").at("imports")));
     ROBOTIK_TRY_ASSIGN(mission.story, readStory(node.at("story"), imports));
@@ -456,6 +466,8 @@ static Result<ScenarioInput> readInput(std::string const& p_name,
     {
         return failure(where + ": a name of letters, digits, _ and -");
     }
+
+    // Exactly one key says how the value is drawn.
     int const kinds = static_cast<int>(p_node.has("one_of")) +
                       static_cast<int>(p_node.has("range")) +
                       static_cast<int>(p_node.has("uniform")) +
@@ -477,6 +489,9 @@ static Result<ScenarioInput> readInput(std::string const& p_name,
     {
         return failure(where + ".step is not negative");
     }
+
+    // Each kind has its own default: the first choice, the mean, the first
+    // end or the middle.
     if (p_node.has("one_of"))
     {
         input.kind = ScenarioInput::Kind::OneOf;
@@ -510,6 +525,8 @@ static Result<ScenarioInput> readInput(std::string const& p_name,
         input.fallback = evenly ? p_node.at(key).items()[0].scalar()
                                 : formatNumber((input.min + input.max) / 2.0);
     }
+
+    // The default written in the file wins.
     input.fallback = p_node.text("default", input.fallback);
     return input;
 }

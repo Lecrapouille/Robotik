@@ -50,6 +50,7 @@ Mission::Mission(RobotTeam& p_team,
       m_scheduler(std::make_unique<SkillScheduler>(m_team.getResources())),
       m_factory(std::make_unique<bt::NodeFactory>())
 {
+    m_scheduler->setTeam(m_team);
     for (std::unique_ptr<RobotRuntime> const& robot : m_team.runtimes())
     {
         robot->setLocalization(m_spec.localization);

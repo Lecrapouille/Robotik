@@ -35,11 +35,10 @@ TEST(StandaloneRobot, MovesAJointInAFewLines)
     robotik::JointSet& joints = arm.robot().getJoints();
     robotik::Revolute const joint = joints.requireRevolute("joint2");
     joints.moveTo(joint, robotik::Radians(0.3));
-    for (int i = 0; i < 400; ++i)
-    {
-        arm.step(robotik::Seconds(0.01));
-    }
+    EXPECT_EQ(arm.run(robotik::Seconds(4.0)),
+              robotik::RobotRuntime::StepStatus::OK);
     EXPECT_NEAR(joints.getPosition(joint).value(), 0.3, 0.02);
+    EXPECT_NEAR(arm.runtime().getTime().value(), 4.0, 1e-9);
 }
 
 namespace {

@@ -179,7 +179,7 @@ The pose methods below return poses in the world frame, with the z-axis pointing
 
 ## 🧳 `StandaloneCell`, `StandaloneMission`, `StandaloneSimulation` (and `StandaloneRobot`)
 
-Each layer has a standalone class with similar ownership rules. `open` returns a [`Result`](result.md), and `step(dt)` delegates to the owned object. Each instance owns a private ECS world, which is destroyed last. Instances can be move-constructed, but cannot be copied or assigned.
+Each layer has a standalone class with similar ownership rules. `open` returns a [`Result`](result.md), and `step(dt)` delegates to the owned object. `run(duration)` calls `step` for a time (`StandaloneSimulation::run(limit)`: until the run ends). Each instance owns a private ECS world, which is destroyed last. Instances can be move-constructed, but cannot be copied or assigned.
 
 Use these classes in programs without a window, such as tests, the headless host, demo applications, or RL environments. The simulator shares its world with the renderer and manages that world separately.
 
@@ -320,23 +320,22 @@ sequenceDiagram
 
 `StandaloneMission::open(desc, spec = {}, logic = nullptr)` builds a cell and its mission without a scenario file. The empty `SimulatedMissionSpec` leaves the program in control of which skills to request.
 
-The following excerpt uses the robot and cube from `LayerExamples.TaskRunsOneSkill` in `tests/Examples/TestLayerExamples.cpp`. Run it from the repository root so that the model path resolves.
+The following excerpt uses the robot and cube from `LayerExamples.TaskRunsOneSkill` in `tests/Examples/TestLayerExamples.cpp`.
 
 ```cpp
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Simulation/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Scenario/World.hpp"
 
 // Inside a function that returns a robotik::Result.
-robotik::EntityDesc arm;
-arm.id = "arm";
-arm.type = robotik::EntityDesc::Type::Robot;
-arm.model = "data/packs/robotik.robots.generic.arm6/robot_6axis.urdf";
-robotik::EntityDesc cube;
-cube.id = "cube";
-cube.shape = robotik::ShapeDesc{};
-cube.pose.position = robotik::Vector3(0.4, 0.2, 0.02);
-robotik::CellDesc description;
-description.entities = { arm, cube };
+ROBOTIK_TRY_LET(description, robotik::parseWorld(R"(
+    entities:
+      - { id: arm, use: robotik.robots.generic.arm6.arm_6axis }
+      - id: cube
+        type: prop
+        shape: { type: box, size: [0.04, 0.04, 0.04] }
+        pose: { position: [0.4, 0.2, 0.02] }
+)"));
 
 ROBOTIK_TRY_LET(opened, robotik::StandaloneMission::open(std::move(description)));
 robotik::SimulatedMission& mission = opened.mission();
@@ -344,6 +343,8 @@ auto const raise = mission.skills().add<robotik::MoveJointSkill>(
     { .name = "Raise" }, "joint2", robotik::Radians(0.5));
 robotik::SkillState const state = mission.run(raise, robotik::Seconds(10.0));
 ```
+
+`StandaloneMission::openRobot(name)` is shorter for a robot alone, named `robot`. It takes a robot of an [asset pack](../03-asset-packs.md), with its posture and its actuators, or a model: its joints are then one group named `joints`. `openWorld(path)` reads a world file.
 
 To supply scenario logic, pass it as the third argument: `StandaloneMission::open(std::move(description), std::move(spec), &logic)`. Declare the logic before the opened mission, so that it outlives the mission. The mission calls `setup` and the first `reset` before `open` returns.
 

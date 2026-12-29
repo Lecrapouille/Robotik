@@ -132,6 +132,21 @@ TEST(MissionWithoutSimulation, AnInstantActionOnlyRunsWhenScheduled)
 }
 
 // -----------------------------------------------------------------------------
+TEST(MissionWithoutSimulation, AnInstantActionSaysWhyItFailed)
+{
+    robotik::RobotTeam team;
+    robotik::Mission mission(team, {});
+    auto const open = mission.skills().add(
+        { .name = "Open" },
+        robotik::instantAction(
+            [](robotik::Args) -> robotik::Result<void>
+            { return robotik::failure("the lock is jammed"); })({}));
+    EXPECT_EQ(mission.run(open, 1.0_s), robotik::SkillState::Failed);
+    EXPECT_EQ(mission.skills().trace().back().failure.why,
+              "the lock is jammed");
+}
+
+// -----------------------------------------------------------------------------
 TEST(MissionWithoutSimulation, ASkillRunsOnARobotWithoutPhysics)
 {
     robotik::RobotTeam team;

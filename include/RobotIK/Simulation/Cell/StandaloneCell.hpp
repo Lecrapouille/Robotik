@@ -22,8 +22,7 @@
 //! robotik::RoboticCell& cell = opened.cell();
 //! robotik::JointSet& joints = cell.robot().getJoints();
 //! joints.moveTo(joints.requireRevolute("joint2"), robotik::Radians(0.3));
-//! for (int i = 0; i < 100; ++i)
-//!     opened.step(robotik::Seconds(0.01));
+//! opened.run(robotik::Seconds(1.0));
 //! double const z = cell.requirePose("cube").position.z;   // truth
 //! @endcode
 //!
@@ -36,8 +35,9 @@
 
 #pragma once
 
-#include "RobotIK/Simulation/Cell/RoboticCell.hpp"
 #include "RobotIK/Common/Result.hpp"
+#include "RobotIK/Hal/Clock.hpp"
+#include "RobotIK/Simulation/Cell/RoboticCell.hpp"
 
 #include "Compages/Core/NotCopiable.hpp"
 #include "Compages/World/World.hpp"
@@ -87,6 +87,19 @@ public:
     void step(Seconds p_dt)
     {
         m_cell->step(p_dt);
+    }
+
+    // -------------------------------------------------------------------------
+    //! Steps the world for a time.
+    //! @param p_duration Simulated time to pass.
+    //! @param p_dt Duration of each step.
+    // -------------------------------------------------------------------------
+    void run(Seconds p_duration, Seconds p_dt = Seconds(0.01))
+    {
+        for (std::size_t left = countSteps(p_duration, p_dt); left > 0U; --left)
+        {
+            step(p_dt);
+        }
     }
 
     StandaloneCell(StandaloneCell&&) = default;

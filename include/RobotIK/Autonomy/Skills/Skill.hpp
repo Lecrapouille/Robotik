@@ -153,7 +153,8 @@ struct SkillSpec
 {
     //! Unique name, also the behavior tree action name.
     std::string name{};
-    //! Resources reserved for the whole run. The skill may command these only:
+    //! Resources reserved for the whole run. Empty: those that the skill asks
+    //! for itself (@ref Skill::getNeeds). The skill may command these only:
     //! an actuator that is not here refuses it, even when nobody uses it (see
     //! @ref ResourceManager::checkWrite).
     std::vector<ResourceRequirement> resources{};
@@ -250,6 +251,23 @@ class Skill
 public:
 
     virtual ~Skill() = default;
+
+    // -------------------------------------------------------------------------
+    //! Says what the skill commands, for a @ref SkillSpec without resources:
+    //! the author then does not repeat what the skill knows. The skills of
+    //! RobotIK that move joints or use a gripper do it.
+    //!
+    //! A skill of yours that does not override it reserves nothing by itself:
+    //! write its resources, or its first command is refused.
+    //! @param p_robot The robot it drives, its devices built.
+    //! @return What it reserves; empty by default, or when the robot does not
+    //!   have what it needs (@ref tick then says so).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] virtual std::vector<ResourceRequirement>
+    getNeeds(Robot const& /*p_robot*/) const
+    {
+        return {};
+    }
 
     // -------------------------------------------------------------------------
     //! Clears the run state; called each time the skill starts.

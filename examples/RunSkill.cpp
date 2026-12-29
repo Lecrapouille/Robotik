@@ -25,9 +25,10 @@ int main()
     try
     {
         auto world = robotik::require(robotik::StandaloneMission::openRobot(
-            "robotik.robots.generic.arm6.robot_6axis"));
+            "robotik.robots.generic.arm6.arm_6axis"));
         auto& mission = world.mission();
 
+        // The skill reserves the arm by itself: it knows which joint it moves.
         // The scheduler steps the skill until it ends or the deadline expires.
         auto const target = 0.5_rad;
         auto const raise = mission.skills().add<robotik::MoveJointSkill>(

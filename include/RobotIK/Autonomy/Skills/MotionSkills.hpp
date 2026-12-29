@@ -56,7 +56,7 @@ inline constexpr double SKILL_SPEED_SCALE = 1.0;
 //!
 //! @code
 //! scheduler.add<robotik::HomeSkill>(
-//!     { .name = "Home", .resources = { resources.require("arm") } }, "arm");
+//!     { .name = "Home" }, "arm");
 //! @endcode
 // ****************************************************************************
 class HomeSkill final: public Skill
@@ -70,6 +70,9 @@ public:
     explicit HomeSkill(std::string p_group = {},
                        JointTolerance p_tolerance = {});
 
+    //! The actuators of the joints that it moves.
+    [[nodiscard]] std::vector<ResourceRequirement>
+    getNeeds(Robot const& p_robot) const override;
     //! Forgets the joints, resolved again at the next tick.
     void reset() override;
     //! Commands the home positions; succeeds when every joint is there.
@@ -102,7 +105,7 @@ private:
 //! @code
 //! using namespace robotik::literals;
 //! scheduler.add<robotik::MoveJointsSkill>(
-//!     { .name = "Ready", .resources = { resources.require("arm") } },
+//!     { .name = "Ready" },
 //!     robotik::JointPosture{ .angles = { { "joint1", 0.0_rad },
 //!                                        { "joint2", 0.6_rad } } });
 //! @endcode
@@ -123,6 +126,9 @@ public:
     //! Replaces the targets and binds their handles at the next tick.
     void setTargets(JointPosture p_targets);
 
+    //! The actuators of the joints that it moves.
+    [[nodiscard]] std::vector<ResourceRequirement>
+    getNeeds(Robot const& p_robot) const override;
     //! Finds the joints by name.
     void reset() override;
     //! Commands the targets; succeeds when every joint is reached.
@@ -151,7 +157,7 @@ private:
 //!
 //! @code
 //! auto const id = scheduler.add<robotik::MoveJointSkill>(
-//!     { .name = "Raise", .resources = { resources.require("arm") } },
+//!     { .name = "Raise" },
 //!     "joint2", robotik::Radians(0.5));
 //! static_cast<robotik::MoveJointSkill&>(scheduler.skill(id)).setGoal(robotik::Radians(0.8));
 //! scheduler.request(id);
@@ -186,6 +192,9 @@ public:
     //! Changes a sliding joint target; a turning joint fails with wrong_unit.
     void setGoal(Length p_target);
 
+    //! The actuators of the joints that it moves.
+    [[nodiscard]] std::vector<ResourceRequirement>
+    getNeeds(Robot const& p_robot) const override;
     //! Finds the joint by name.
     void reset() override;
     //! Commands the target; succeeds once it is reached.
@@ -215,7 +224,7 @@ private:
 //! target.position = robotik::Vector3(0.4, 0.0, 0.3);
 //! target.rotation = robotik::Quaternion::fromRpy(Radians(3.1416), Radians(0.0), Radians(0.0));
 //! scheduler.add<robotik::MoveTCPSkill>(
-//!     { .name = "Above", .resources = { resources.require("arm") } }, "", target);
+//!     { .name = "Above" }, "", target);
 //! @endcode
 // ****************************************************************************
 class MoveTCPSkill final: public Skill
@@ -265,6 +274,9 @@ public:
         m_zone = p_zone;
     }
 
+    //! The actuators of the joints that it moves.
+    [[nodiscard]] std::vector<ResourceRequirement>
+    getNeeds(Robot const& p_robot) const override;
     //! Asks for a new IK solution.
     void reset() override;
     //! Solves IK once, then drives the joints; fails if IK does not converge.
@@ -309,7 +321,7 @@ private:
 //! robotik::Pose goal = robot.requireFramePose(robot.getTool());
 //! goal.position.z -= 0.05; // 5 cm straight down onto the object
 //! scheduler.add<robotik::MoveLinearSkill>(
-//!     { .name = "Descend", .resources = { resources.require("arm") } }, "", goal);
+//!     { .name = "Descend" }, "", goal);
 //! @endcode
 // ****************************************************************************
 class MoveLinearSkill final: public Skill
@@ -345,6 +357,9 @@ public:
         m_zone = p_zone;
     }
 
+    //! The actuators of the joints that it moves.
+    [[nodiscard]] std::vector<ResourceRequirement>
+    getNeeds(Robot const& p_robot) const override;
     //! Plans again at the next tick.
     void reset() override;
     //! Plans the line once, from where the joints are commanded, then plays
@@ -379,7 +394,7 @@ private:
 //!
 //! @code
 //! scheduler.add<robotik::StopSkill>(
-//!     { .name = "Stop", .resources = { resources.require("arm") },
+//!     { .name = "Stop",
 //!       .priority = robotik::priority::STOP, .urgent = true });
 //! @endcode
 // ****************************************************************************

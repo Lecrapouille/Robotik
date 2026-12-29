@@ -7,6 +7,8 @@
 
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 
+#include "RobotIK/Robot/RobotTeam.hpp"
+
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 #include "runtime/Common/Text.hpp"
@@ -130,7 +132,7 @@ static void checkPriority(SkillSpec const& p_spec)
 }
 
 // -----------------------------------------------------------------------------
-SkillMaker instantAction(std::function<bool(Args)> p_action)
+SkillMaker instantAction(std::function<Result<void>(Args)> p_action)
 {
     if (!p_action)
     {
@@ -143,19 +145,22 @@ SkillMaker instantAction(std::function<bool(Args)> p_action)
     {
     public:
 
-        InstantCellAction(std::function<bool(Args)> p_call, Args p_args)
+        // -----------------------------------------------------------------------------
+        InstantCellAction(std::function<Result<void>(Args)> p_call, Args p_args)
             : m_call(std::move(p_call)), m_args(p_args.begin(), p_args.end())
         {
         }
 
+        // -----------------------------------------------------------------------------
         Status tick(CellContext&, Seconds) override
         {
-            return m_call(m_args) ? Status::SUCCESS : Status::FAILURE;
+            Result<void> const done = m_call(m_args);
+            return done ? Status::SUCCESS : fail("refused", done.error());
         }
 
     private:
 
-        std::function<bool(Args)> m_call;
+        std::function<Result<void>(Args)> m_call;
         std::vector<std::string> m_args;
     };
 
@@ -172,6 +177,24 @@ SkillScheduler::SkillScheduler(ResourceManager& p_resources)
 SkillScheduler::~SkillScheduler() = default;
 
 // -----------------------------------------------------------------------------
+void SkillScheduler::setTeam(RobotTeam const& p_team)
+{
+    m_team = &p_team;
+}
+
+// -----------------------------------------------------------------------------
+//! The robot that a skill drives: by its name, or the only one.
+static Robot const* robotOf(RobotTeam const& p_team, std::string const& p_name)
+{
+    if (!p_name.empty())
+    {
+        return p_team.findRobot(p_name);
+    }
+    auto const& robots = p_team.runtimes();
+    return robots.size() == 1U ? &robots.front()->robot() : nullptr;
+}
+
+// -----------------------------------------------------------------------------
 SkillId SkillScheduler::add(SkillSpec p_description,
                             std::unique_ptr<Skill> p_skill)
 {
@@ -182,6 +205,17 @@ SkillId SkillScheduler::add(SkillSpec p_description,
                                     "'");
     }
     checkPriority(p_description);
+    auto* cell_skill = dynamic_cast<CellSkill*>(p_skill.get());
+
+    // The author wrote no resource: the skill says what it commands.
+    if (p_description.resources.empty() && cell_skill == nullptr &&
+        m_team != nullptr)
+    {
+        if (Robot const* robot = robotOf(*m_team, p_description.robot))
+        {
+            p_description.resources = p_skill->getNeeds(*robot);
+        }
+    }
     p_description.resources = normalize(p_description.resources);
     if (p_description.resources.size() > ResourceLease::CAPACITY)
     {
@@ -196,7 +230,8 @@ SkillId SkillScheduler::add(SkillSpec p_description,
                                         "' needs an unknown resource");
         }
     }
-    auto* cell_skill = dynamic_cast<CellSkill*>(p_skill.get());
+
+    // A skill of the cell has no robot, nor a condition that reads one.
     if (cell_skill != nullptr && !p_description.robot.empty())
     {
         throw std::logic_error("Skill '" + p_description.name +
