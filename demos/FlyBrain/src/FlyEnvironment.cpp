@@ -8,6 +8,7 @@
 #include "FlyEnvironment.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <stdexcept>
 
@@ -143,132 +144,156 @@ void FlyEnvironment::sense()
 }
 
 // -----------------------------------------------------------------------------
-void FlyEnvironment::separate(bool& p_collided)
+//! Leave one body radius between the centre and each wall.
+static bool limitAxis(double& p_position, double p_low, double p_high)
+{
+    if (p_position < p_low + BODY_RADIUS_M)
+    {
+        p_position = p_low + BODY_RADIUS_M;
+        return true;
+    }
+    if (p_position > p_high - BODY_RADIUS_M)
+    {
+        p_position = p_high - BODY_RADIUS_M;
+        return true;
+    }
+    return false;
+}
+
+// -----------------------------------------------------------------------------
+//! Cancel only the vertical velocity that would drive the fly into the floor or roof.
+static void limitAltitude(FlyPlant& p_plant, double p_ceiling)
+{
+    if (p_plant.z > p_ceiling)
+    {
+        p_plant.z = p_ceiling;
+        p_plant.vertical_speed = std::min(0.0, p_plant.vertical_speed);
+    }
+
+    if (p_plant.z < GROUND_Z_M)
+    {
+        p_plant.z = GROUND_Z_M;
+        p_plant.vertical_speed = std::max(0.0, p_plant.vertical_speed);
+    }
+}
+
+using FlyPoint = std::array<double, 3>;
+
+// -----------------------------------------------------------------------------
+//! An interior point needs an exit face because clamping would leave it unchanged.
+static FlyPoint nearestFace(FlyPoint p_point, FlyPoint const& p_low, FlyPoint const& p_high)
+{
+    // Strict comparisons keep the first face on ties (X before Y before Z).
+    std::size_t best = 0;
+    double gap = p_point[0] - p_low[0];
+    double face = p_low[0];
+    for (std::size_t axis = 0; axis < p_point.size(); ++axis)
+    {
+        for (double bound : { p_low[axis], p_high[axis] })
+        {
+            double const distance = std::abs(bound - p_point[axis]);
+            if (distance < gap)
+            {
+                gap = distance;
+                best = axis;
+                face = bound;
+            }
+        }
+    }
+    p_point[best] = face;
+    return p_point;
+}
+
+// -----------------------------------------------------------------------------
+//! Resolve a single sphere-box contact before checking the next obstacle.
+static bool separateBox(FlyPlant& p_plant, FlyBox const& p_box)
+{
+    robotik::Vector3 const half(
+        p_box.size.x * 0.5, p_box.size.y * 0.5, p_box.size.z * 0.5);
+    FlyPoint const lower = { p_box.position.x - half.x,
+                          p_box.position.y - half.y,
+                          p_box.position.z - half.z };
+    FlyPoint const upper = { p_box.position.x + half.x,
+                          p_box.position.y + half.y,
+                          p_box.position.z + half.z };
+    FlyPoint const point = { p_plant.x, p_plant.y, p_plant.z };
+
+    FlyPoint closest{};
+    // Clamp to the solid box. Only a strictly interior point needs an exit face.
+    bool inside = true;
+    for (std::size_t axis = 0; axis < point.size(); ++axis)
+    {
+        closest[axis] = std::clamp(point[axis], lower[axis], upper[axis]);
+        inside = inside && point[axis] > lower[axis] &&
+                 point[axis] < upper[axis];
+    }
+
+    if (inside)
+    {
+        closest = nearestFace(point, lower, upper);
+    }
+    double const delta[3] = { point[0] - closest[0],
+                              point[1] - closest[1],
+                              point[2] - closest[2] };
+    double const distance = std::sqrt(
+        delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]);
+    if (!inside && distance >= BODY_RADIUS_M)
+    {
+        return false;
+    }
+
+    p_plant.speed *= 0.3;
+
+    // Outside the box, delta points out of it. Inside, the way out is
+    // toward the nearest face, so the opposite direction.
+    double const sign = inside ? -1.0 : 1.0;
+    double const travel =
+        inside ? distance + BODY_RADIUS_M : BODY_RADIUS_M - distance;
+    if (distance > 1.0e-6)
+    {
+        double const scale = sign * travel / distance;
+        p_plant.x += delta[0] * scale;
+        p_plant.y += delta[1] * scale;
+        p_plant.z += delta[2] * scale;
+    }
+    else
+    {
+        // A point exactly on a face has no usable normal.
+        p_plant.z += BODY_RADIUS_M;
+    }
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+//! Resolve contacts in scenario order and report lateral or obstacle impacts.
+bool FlyEnvironment::separate()
 {
     FlyPlant& plant = m_snapshot.plant;
+    double const halfWidth = m_scenario.arena.y * 0.5;
 
-    // Keep the thorax inside the arena and outside every box.
-    // Sets @p_collided when a limit had to push it.
-    // x runs along the arena. y is centred, so the side walls sit at ±width/2.
-    double const margin = m_scenario.arena.y * 0.5;
-    double const limits[4] = { -1.0, m_scenario.arena.x, -margin, margin };
-    double* coordinates[2] = { &plant.x, &plant.y };
-
-    // Check the x and y coordinates.
-    for (int axis = 0; axis < 2; ++axis)
+    // Both walls slow the fly at a corner. Floor and ceiling only limit climb.
+    bool const hitX = limitAxis(plant.x, -1.0, m_scenario.arena.x);
+    bool const hitY = limitAxis(plant.y, -halfWidth, halfWidth);
+    if (hitX)
     {
-        double& value = *coordinates[axis];
-        if (value < limits[axis * 2] + BODY_RADIUS_M)
+        plant.speed *= 0.2;
+    }
+    if (hitY)
+    {
+        plant.speed *= 0.2;
+    }
+    limitAltitude(plant, m_scenario.arena.z);
+
+    // Every box must be tested even if an earlier contact already set the flag.
+    bool collided = hitX || hitY;
+    for (auto const& box : m_obstacles)
+    {
+        if (separateBox(plant, box))
         {
-            value = limits[axis * 2] + BODY_RADIUS_M;
-            p_collided = true;
-            plant.speed *= 0.2;
-        }
-        else if (value > limits[axis * 2 + 1] - BODY_RADIUS_M)
-        {
-            value = limits[axis * 2 + 1] - BODY_RADIUS_M;
-            p_collided = true;
-            plant.speed *= 0.2;
+            collided = true;
         }
     }
-
-    // Check the z coordinate.
-    if (plant.z > m_scenario.arena.z)
-    {
-        plant.z = m_scenario.arena.z;
-        plant.vertical_speed = std::min(0.0, plant.vertical_speed);
-    }
-
-    // Check the z coordinate.
-    if (plant.z < GROUND_Z_M)
-    {
-        plant.z = GROUND_Z_M;
-        plant.vertical_speed = std::max(0.0, plant.vertical_speed);
-    }
-
-    // Check the obstacles.
-    for (FlyBox const& box : m_obstacles)
-    {
-        robotik::Vector3 const half(
-            box.size.x * 0.5, box.size.y * 0.5, box.size.z * 0.5);
-        double const lower[3] = { box.position.x - half.x,
-                                  box.position.y - half.y,
-                                  box.position.z - half.z };
-        double const upper[3] = { box.position.x + half.x,
-                                  box.position.y + half.y,
-                                  box.position.z + half.z };
-        double point[3] = { plant.x, plant.y, plant.z };
-
-        double closest[3];
-        // closest is the point of the box nearest the thorax. inside means
-        // the thorax centre is in the box, so that point is the centre itself
-        // until the nearest face replaces it.
-        bool inside = true;
-        for (int axis = 0; axis < 3; ++axis)
-        {
-            closest[axis] = std::clamp(point[axis], lower[axis], upper[axis]);
-            inside = inside && point[axis] > lower[axis] &&
-                     point[axis] < upper[axis];
-        }
-
-        // Calculate the closest point and whether the thorax is inside the box.
-        if (inside)
-        {
-            int best = 0;
-            double penetration = point[0] - lower[0];
-            double face = lower[0];
-            for (int axis = 0; axis < 3; ++axis)
-            {
-                if (point[axis] - lower[axis] < penetration)
-                {
-                    penetration = point[axis] - lower[axis];
-                    best = axis;
-                    face = lower[axis];
-                }
-                if (upper[axis] - point[axis] < penetration)
-                {
-                    penetration = upper[axis] - point[axis];
-                    best = axis;
-                    face = upper[axis];
-                }
-            }
-            closest[0] = point[0];
-            closest[1] = point[1];
-            closest[2] = point[2];
-            closest[best] = face;
-        }
-        double const delta[3] = { point[0] - closest[0],
-                                  point[1] - closest[1],
-                                  point[2] - closest[2] };
-        double const distance = std::sqrt(
-            delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]);
-        if (!inside && distance >= BODY_RADIUS_M)
-        {
-            continue;
-        }
-
-        // If the thorax is outside the box, set the collision flag and reduce
-        // the speed.
-        p_collided = true;
-        plant.speed *= 0.3;
-
-        // Outside the box, delta points out of it. Inside, the way out is
-        // toward the nearest face, so the opposite direction.
-        double const sign = inside ? -1.0 : 1.0;
-        double const travel =
-            inside ? distance + BODY_RADIUS_M : BODY_RADIUS_M - distance;
-        if (distance > 1.0e-6)
-        {
-            double const scale = sign * travel / distance;
-            plant.x += delta[0] * scale;
-            plant.y += delta[1] * scale;
-            plant.z += delta[2] * scale;
-        }
-        else
-        {
-            plant.z += BODY_RADIUS_M;
-        }
-    }
+    return collided;
 }
 
 // -----------------------------------------------------------------------------
@@ -281,8 +306,7 @@ robotik::StepResult FlyEnvironment::step(std::span<float const> p_action,
     m_snapshot.posture = m_controller.posture();
 
     // Separate the thorax from the obstacles.
-    bool collided = false;
-    separate(collided);
+    bool const collided = separate();
     m_snapshot.collided = collided;
 
     // Sense the vision.

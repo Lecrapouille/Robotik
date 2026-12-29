@@ -213,7 +213,7 @@ Several robots: `SkillSpec::robot = "left"`, name skills `left.X(...)`,
 bind `"{0}.X({1})"` with the arm as first PDDL argument; observers see the
 other robots in `context.team`; beliefs are in the world frame (bring them
 into the base: `context.robot.getBase().pose.inverse() * p`). Example:
-`demos/DualArm/src/ConveyorLogic.cpp`, `TrayLogic.cpp`.
+`demos/DualArm/src/ConveyorScenario.cpp`, `TrayScenario.cpp`.
 
 ## Real-time design (every new design)
 

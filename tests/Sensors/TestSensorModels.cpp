@@ -8,7 +8,7 @@
 #include "main.hpp"
 #include "DarkView.hpp"
 
-#include "PickPlaceLogic.hpp"
+#include "PickPlaceScenario.hpp"
 
 #include "RobotIK/Robot/Sensors/Imu.hpp"
 #include "RobotIK/Robot/Sensors/Noise.hpp"
@@ -170,7 +170,7 @@ TEST(Simulation, GroundTruthIsNotGivenUnlessTheScenarioAsks)
         return robotik::readScenario(source, testAssets()).take();
     };
     {
-        PickPlaceLogic logic;
+        PickPlaceScenario logic;
         compages::world::World world;
         DarkView dark;
         robotik::Simulation blind(world, build("sensed"), &logic);
@@ -186,7 +186,7 @@ TEST(Simulation, GroundTruthIsNotGivenUnlessTheScenarioAsks)
         EXPECT_FALSE(observed(*blind.mission().getBeliefs().find("red_cube")));
     }
     {
-        PickPlaceLogic logic;
+        PickPlaceScenario logic;
         compages::world::World world;
         robotik::Simulation mocked(world, build("truth"), &logic);
         EXPECT_TRUE(robotik::hasPerceptionMock(mocked.mission()));

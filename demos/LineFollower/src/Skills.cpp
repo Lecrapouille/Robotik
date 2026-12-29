@@ -153,12 +153,9 @@ robotik::Status ReachLineSkill::tick(robotik::RobotContext& /*p_context*/,
     {
         m_started = true;
         Track const& track = m_navigation.track;
-        m_goal = track.at(
-            robotik::Length(track
-                                .closest(robotik::Length(pose.x.value()),
-                                         robotik::Length(pose.y.value()))
-                                .s +
-                            robotik::Length(REACH_LOOKAHEAD_M)));
+        // Aim ahead of the nearest point to join the line in its direction.
+        auto const along = track.closest(pose.x, pose.y).s;
+        m_goal = track.at(along + robotik::Length(REACH_LOOKAHEAD_M));
     }
     m_elapsed += p_dt.value();
     if (m_elapsed > REACH_TIMEOUT_S)
@@ -195,10 +192,7 @@ void ReachLineSkill::cancel(robotik::RobotContext& /*p_context*/)
 void FollowLineSkill::reset()
 {
     Pose2 const pose = m_navigation.estimate();
-    m_last_s = m_navigation.track
-                   .closest(robotik::Length(pose.x.value()),
-                            robotik::Length(pose.y.value()))
-                   .s.value();
+    m_last_s = m_navigation.track.closest(pose.x, pose.y).s;
     m_progress = 0.0;
     m_elapsed = 0.0;
     m_turn = 0.0;
@@ -211,13 +205,10 @@ robotik::Status FollowLineSkill::tick(robotik::RobotContext& p_context,
 {
     Track const& track = m_navigation.track;
     Pose2 const pose = m_navigation.estimate();
-    double const s = track
-                         .closest(robotik::Length(pose.x.value()),
-                                  robotik::Length(pose.y.value()))
-                         .s.value();
-    m_progress +=
-        track.advance(robotik::Length(m_last_s), robotik::Length(s)).value();
-    m_last_s = s;
+    // Track::advance accounts for the crossing from the end back to zero.
+    auto const along = track.closest(pose.x, pose.y).s;
+    m_progress += track.advance(m_last_s, along).value();
+    m_last_s = along;
     if (m_progress >= m_laps * track.getPerimeter().value())
     {
         m_wheels.stop();

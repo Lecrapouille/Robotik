@@ -103,7 +103,7 @@ The same four parts take twice the time: 34.89 s instead of 17.46 s. No line of 
 - `scenarios/trajectories/drill_target.trajectory.yaml` (the path of the drill);
 - `scenarios/conveyor.domain.pddl` (classical), `scenarios/tray.domain.pddl` (temporal);
 - `scenarios/conveyor_jam.scenario.yaml`: the belt jams, from the story;
-- `src/ConveyorLogic.cpp`, `src/TrayLogic.cpp`: skills of each robot, observers, bindings, the story keyword `jam`; `src/Conveyor.cpp`: the belt; `src/TraySkills.cpp`: the skills of the tray. The skills that take and release a part come from the core ([`addGripperSkills`](../reference/api/skills.md#-skills-for-objects)).
+- `src/ConveyorScenario.cpp`, `src/TrayScenario.cpp`: skills of each robot, observers, bindings, the story keyword `jam`; `src/Conveyor.cpp`: the belt; `src/TraySkills.cpp`: the skills of the tray. The skills that take and release a part come from the core ([`addGripperSkills`](../reference/api/skills.md#-skills-for-objects)).
 
 ## 🚧 Limits
 

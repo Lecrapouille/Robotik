@@ -159,7 +159,7 @@ p_domain.observe("holding", robotik::observers::isHolding);
 p_domain.observe("hand_empty", robotik::observers::isHandEmpty);
 p_domain.observe("in", isIn);
 
-// --- Actions, as skills of PickPlaceLogic -----------------------------
+// --- Actions, as skills of PickPlaceScenario -----------------------------
 // detect needs no line: it runs the skill of the same name.
 p_domain.bind(
     "pick",

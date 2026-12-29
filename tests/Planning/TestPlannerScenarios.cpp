@@ -12,8 +12,8 @@
 #include "RobotIK/Mission/Agenda.hpp"
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
-#include "PainterLogic.hpp"
-#include "PickPlaceLogic.hpp"
+#include "PainterScenario.hpp"
+#include "PickPlaceScenario.hpp"
 
 #include "RobotIK/Simulation/Package/RunReport.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
@@ -84,7 +84,7 @@ static robotik::Scenario scenario(char const* p_file)
 // -----------------------------------------------------------------------------
 TEST(PlannerScenario, PickAndPlacePlansFromTheGoalAndReplays)
 {
-    PickPlaceLogic logic;
+    PickPlaceScenario logic;
     auto opened = robotik::require(robotik::StandaloneSimulation::open(scenario(
             "demos/PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml"), &logic));
     robotik::Simulation& simulation = opened.simulation();
@@ -123,7 +123,7 @@ TEST(PlannerScenario, PickAndPlacePlansFromTheGoalAndReplays)
 // -----------------------------------------------------------------------------
 TEST(PlannerScenario, PickAndPlaceReplansAroundACameraFailure)
 {
-    PickPlaceLogic logic;
+    PickPlaceScenario logic;
     auto opened = robotik::require(robotik::StandaloneSimulation::open(
         scenario("demos/PickAndPlace/scenarios/"
                  "pick_and_place_pddl_faults.scenario.yaml"),
@@ -160,7 +160,7 @@ TEST(PlannerScenario, PickAndPlaceReplansAroundACameraFailure)
 // -----------------------------------------------------------------------------
 TEST(PlannerScenario, PainterLaysTheLayersInOrder)
 {
-    PainterLogic logic;
+    PainterScenario logic;
     auto opened = robotik::require(robotik::StandaloneSimulation::open(
         scenario("demos/Painter/scenarios/painter_pddl.scenario.yaml"),
         &logic));
@@ -188,7 +188,7 @@ TEST(PlannerScenario, PainterLaysTheLayersInOrder)
 // -----------------------------------------------------------------------------
 TEST(PlannerScenario, PickAndPlaceGrowsATreeFromTheGoal)
 {
-    PickPlaceLogic logic;
+    PickPlaceScenario logic;
     auto opened = robotik::require(robotik::StandaloneSimulation::open(scenario(
             "demos/PickAndPlace/scenarios/pick_and_place_pabt.scenario.yaml"), &logic));
     robotik::Simulation& simulation = opened.simulation();
@@ -225,7 +225,7 @@ TEST(PlannerScenario, PickAndPlaceGrowsATreeFromTheGoal)
 // -----------------------------------------------------------------------------
 TEST(PlannerScenario, ARoleChoosesAGrafcetATreeOrAPlan)
 {
-    PickPlaceLogic logic;
+    PickPlaceScenario logic;
     auto opened = robotik::require(robotik::StandaloneSimulation::open(
         scenario("demos/PickAndPlace/scenarios/"
                  "pick_and_place_role.scenario.yaml"),
@@ -284,7 +284,7 @@ TEST(PlannerScenario, ScenarioRefusesATreeAndAPlanner)
 // -----------------------------------------------------------------------------
 TEST(PlannerScenario, BeliefAssertionsSeeAWrongLabelWhenItHappens)
 {
-    PickPlaceLogic logic;
+    PickPlaceScenario logic;
     auto opened = robotik::require(robotik::StandaloneSimulation::open(scenario(
             "demos/PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml"), &logic));
     robotik::Simulation& simulation = opened.simulation();

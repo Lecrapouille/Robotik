@@ -161,6 +161,7 @@ private:
 
     std::unique_ptr<policy_support::Session> m_onnx;
     WalkContract m_contract;
+    std::vector<float> m_observation;
     std::vector<float> m_history;
     std::vector<float> m_actions;
     std::vector<double> m_targets;
@@ -349,6 +350,7 @@ inline WalkPolicy::WalkPolicy(std::filesystem::path const& p_model,
                                  "': " + e.what());
     }
     std::size_t const count = m_contract.joints.size();
+    m_observation.reserve(static_cast<std::size_t>(m_contract.observations));
     m_history.assign(
         static_cast<std::size_t>(m_contract.history * m_contract.observations),
         0.0F);
@@ -375,8 +377,9 @@ inline void WalkPolicy::observe(WalkInput const& p_input)
     WalkContract const& c = m_contract;
     std::size_t const count = c.joints.size();
     std::size_t const size = static_cast<std::size_t>(c.observations);
-    std::vector<float> obs;
-    obs.reserve(size);
+    // Reuse the scratch space reserved for this model at load time.
+    auto& obs = m_observation;
+    obs.clear();
 
     // Gravity seen from the IMU: the policy reads the tilt from it.
     robotik::Vector3 const gravity =
@@ -529,6 +532,8 @@ WalkDrive::update(robotik::RobotContext& p_context,
         return State::Fallen;
     }
 
+    // Check the IMU every step, but sample joints and run the network
+    // only at the policy rate. Carry any fractional overrun to the next step.
     m_wait = m_wait - p_dt;
     if (m_wait.value() <= 1e-9)
     {

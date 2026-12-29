@@ -19,7 +19,7 @@
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
-#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
 
 #include <array>
 #include <functional>
@@ -57,7 +57,7 @@ struct DuckHead
 //!     duck->advance(*simulation, p_dt);
 //! @endcode
 // ****************************************************************************
-class DuckDriver: public robotik::ScenarioLogic
+class DuckDriver: public robotik::ScenarioHooks
 {
 public:
 

@@ -15,6 +15,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
+#include <optional>
 
 #define LINE_BAND_TOP 0.70
 #define LINE_BAND_BOTTOM 0.98
@@ -30,7 +32,15 @@
 #define TAG_MIN_AMBIGUITY 1.5
 
 // -----------------------------------------------------------------------------
-// Wraps the RGB8 image without copying it.
+//! Both OpenCV pipelines expect a non-empty image with three colour channels.
+static bool isRgbFrame(robotik::CameraFrame const& p_frame)
+{
+    return p_frame.rgb.getFormat() == robotik::PixelFormat::RGB8 &&
+           !p_frame.rgb.isEmpty();
+}
+
+// -----------------------------------------------------------------------------
+//! Wraps the RGB8 image without copying it.
 static cv::Mat wrap(robotik::Image const& p_image)
 {
     return cv::Mat(static_cast<int>(p_image.getHeight()),
@@ -59,11 +69,95 @@ AprilTagDetector::~AprilTagDetector()
 }
 
 // -----------------------------------------------------------------------------
+//! The columns of the rotation matrix are the tag axes in the optical frame.
+static robotik::Pose opticalPose(apriltag_pose_t const& p_pose)
+{
+    auto r = [&p_pose](int p_row, int p_col)
+    { return MATD_EL(p_pose.R, p_row, p_col); };
+    return robotik::Pose{
+        { MATD_EL(p_pose.t, 0, 0), MATD_EL(p_pose.t, 1, 0), MATD_EL(p_pose.t, 2, 0) },
+        robotik::Quaternion::fromBasis({ r(0, 0), r(1, 0), r(2, 0) },
+                                       { r(0, 1), r(1, 1), r(2, 1) },
+                                       { r(0, 2), r(1, 2), r(2, 2) }) };
+}
+
+// -----------------------------------------------------------------------------
+//! Keep the lower-error pose only when it is distinct and within sensor range.
+static std::optional<robotik::Pose> estimatePose(
+    apriltag_detection_t& p_tag,
+    robotik::Length p_size,
+    robotik::CameraIntrinsics const& p_camera)
+{
+    apriltag_detection_info_t info{ &p_tag, p_size.value(),
+                                    p_camera.fx, p_camera.fy,
+                                    p_camera.cx, p_camera.cy };
+
+    // The solver can return a second orientation for the same four corners.
+    double err1 = 0.0;
+    double err2 = 0.0;
+    apriltag_pose_t first{};
+    apriltag_pose_t second{};
+    estimate_tag_pose_orthogonal_iteration(
+        &info, &err1, &first, &err2, &second, 50);
+
+    // Own each matrix before any rejection. The second pose can be absent.
+    using Matrix = std::unique_ptr<matd_t, decltype(&matd_destroy)>;
+    Matrix const r1(first.R, matd_destroy), t1(first.t, matd_destroy);
+    Matrix const r2(second.R, matd_destroy), t2(second.t, matd_destroy);
+    if (!r1 || !t1)
+    {
+        return std::nullopt;
+    }
+    if (r2 && t2 && std::max(err1, err2) < TAG_MIN_AMBIGUITY * std::min(err1, err2))
+    {
+        return std::nullopt;
+    }
+
+    // Reject distant markers before converting the rotation to a quaternion.
+    auto const& pose = r2 && t2 && err2 < err1 ? second : first;
+    double const distance = std::hypot(MATD_EL(pose.t, 0, 0),
+                                       MATD_EL(pose.t, 1, 0),
+                                       MATD_EL(pose.t, 2, 0));
+    if (distance > TAG_MAX_DISTANCE_M)
+    {
+        return std::nullopt;
+    }
+    return opticalPose(pose);
+}
+
+// -----------------------------------------------------------------------------
+//! Report both the image bounds and the pose of an accepted tag.
+static robotik::Detection tagDetection(apriltag_detection_t const& p_tag,
+                                       robotik::Pose const& p_pose)
+{
+    robotik::Detection detection;
+    detection.label = "tag36h11";
+    detection.id = p_tag.id;
+    detection.confidence =
+        std::clamp(p_tag.decision_margin * TAG_MARGIN_SCALE, 0.0F, 1.0F);
+    detection.center = { static_cast<float>(p_tag.c[0]),
+                         static_cast<float>(p_tag.c[1]) };
+    double x0 = p_tag.p[0][0], x1 = x0, y0 = p_tag.p[0][1], y1 = y0;
+    for (auto const& corner : p_tag.p)
+    {
+        x0 = std::min(x0, corner[0]);
+        x1 = std::max(x1, corner[0]);
+        y0 = std::min(y0, corner[1]);
+        y1 = std::max(y1, corner[1]);
+    }
+    detection.box = { static_cast<int>(x0),
+                      static_cast<int>(y0),
+                      static_cast<int>(x1),
+                      static_cast<int>(y1) };
+    detection.pose = p_pose;
+    return detection;
+}
+
+// -----------------------------------------------------------------------------
 void AprilTagDetector::detect(robotik::CameraFrame const& p_frame,
                               robotik::Detections& p_detections)
 {
-    if (p_frame.rgb.getFormat() != robotik::PixelFormat::RGB8 ||
-        p_frame.rgb.isEmpty())
+    if (!isRgbFrame(p_frame))
     {
         return;
     }
@@ -72,100 +166,38 @@ void AprilTagDetector::detect(robotik::CameraFrame const& p_frame,
                       m_gray.rows,
                       static_cast<int32_t>(m_gray.step[0]),
                       m_gray.data };
-    zarray_t* found = apriltag_detector_detect(m_detector, &image);
+    // Keep ownership across the whole loop, including allocation failures.
+    std::unique_ptr<zarray_t, decltype(&apriltag_detections_destroy)> found(
+        apriltag_detector_detect(m_detector, &image), apriltag_detections_destroy);
+    if (!found)
+    {
+        return;
+    }
 
-    robotik::CameraIntrinsics const& intrinsics = p_frame.intrinsics;
-    for (int i = 0; i < zarray_size(found); ++i)
+    for (int i = 0; i < zarray_size(found.get()); ++i)
     {
         apriltag_detection_t* tag = nullptr;
-        zarray_get(found, i, &tag);
+        zarray_get(found.get(), i, &tag);
+
+        // A small or poorly decoded tag does not justify a pose solve.
         double const side = std::hypot(tag->p[0][0] - tag->p[1][0],
                                        tag->p[0][1] - tag->p[1][1]);
         if (tag->decision_margin < TAG_MIN_MARGIN || side < TAG_MIN_SIDE_PX)
         {
             continue;
         }
-        apriltag_detection_info_t info{ tag,           m_tag_size.value(),
-                                        intrinsics.fx, intrinsics.fy,
-                                        intrinsics.cx, intrinsics.cy };
-        // Two poses explain the corners of a small or far tag almost as
-        // well: the wrong one turns the robot around the tag. Keep a tag
-        // only when the best pose explains the corners clearly better.
-        double err1 = 0.0;
-        double err2 = 0.0;
-        apriltag_pose_t pose1{};
-        apriltag_pose_t pose2{};
-        estimate_tag_pose_orthogonal_iteration(
-            &info, &err1, &pose1, &err2, &pose2, 50);
-        bool const first = pose2.R == nullptr || err1 <= err2;
-        apriltag_pose_t pose = first ? pose1 : pose2;
-        apriltag_pose_t other = first ? pose2 : pose1;
-        double const best = first ? err1 : err2;
-        double const worse = first ? err2 : err1;
-        bool const ambiguous =
-            other.R != nullptr && worse < TAG_MIN_AMBIGUITY * best;
-        if (other.R != nullptr)
+        if (auto pose = estimatePose(*tag, m_tag_size, p_frame.intrinsics))
         {
-            matd_destroy(other.R);
-            matd_destroy(other.t);
+            p_detections.items.push_back(tagDetection(*tag, *pose));
         }
-        if (ambiguous)
-        {
-            matd_destroy(pose.R);
-            matd_destroy(pose.t);
-            continue;
-        }
-        double const distance = std::hypot(MATD_EL(pose.t, 0, 0),
-                                           MATD_EL(pose.t, 1, 0),
-                                           MATD_EL(pose.t, 2, 0));
-        if (distance > TAG_MAX_DISTANCE_M)
-        {
-            matd_destroy(pose.R);
-            matd_destroy(pose.t);
-            continue;
-        }
-
-        robotik::Detection detection;
-        detection.label = "tag36h11";
-        detection.id = tag->id;
-        detection.confidence =
-            std::clamp(tag->decision_margin * TAG_MARGIN_SCALE, 0.0F, 1.0F);
-        detection.center = { static_cast<float>(tag->c[0]),
-                             static_cast<float>(tag->c[1]) };
-        double x0 = tag->p[0][0], x1 = x0, y0 = tag->p[0][1], y1 = y0;
-        for (auto const& corner : tag->p)
-        {
-            x0 = std::min(x0, corner[0]);
-            x1 = std::max(x1, corner[0]);
-            y0 = std::min(y0, corner[1]);
-            y1 = std::max(y1, corner[1]);
-        }
-        detection.box = { static_cast<int>(x0),
-                          static_cast<int>(y0),
-                          static_cast<int>(x1),
-                          static_cast<int>(y1) };
-        auto r = [&pose](int p_row, int p_col)
-        { return MATD_EL(pose.R, p_row, p_col); };
-        detection.pose = robotik::Pose{ { MATD_EL(pose.t, 0, 0),
-                                          MATD_EL(pose.t, 1, 0),
-                                          MATD_EL(pose.t, 2, 0) },
-                                        robotik::Quaternion::fromBasis(
-                                            { r(0, 0), r(1, 0), r(2, 0) },
-                                            { r(0, 1), r(1, 1), r(2, 1) },
-                                            { r(0, 2), r(1, 2), r(2, 2) }) };
-        matd_destroy(pose.R);
-        matd_destroy(pose.t);
-        p_detections.items.push_back(std::move(detection));
     }
-    apriltag_detections_destroy(found);
 }
 
 // -----------------------------------------------------------------------------
 void LineDetector::detect(robotik::CameraFrame const& p_frame,
                           robotik::Detections& p_detections)
 {
-    if (p_frame.rgb.getFormat() != robotik::PixelFormat::RGB8 ||
-        p_frame.rgb.isEmpty())
+    if (!isRgbFrame(p_frame))
     {
         return;
     }

@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "FlyLogic.hpp"
+#include "FlyBrainScenario.hpp"
 
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 
@@ -31,7 +31,7 @@ public:
     // -----------------------------------------------------------------------------
     FlyPlugin()
         : ScenarioPlugin(
-              { { "fly_obstacle_avoidance", robotik::logic<FlyLogic>() } })
+              { { "fly_obstacle_avoidance", robotik::logic<FlyBrainScenario>() } })
     {
     }
 
@@ -65,7 +65,7 @@ public:
     // -----------------------------------------------------------------------------
     void draw(robotik::Canvas const& p_canvas)
     {
-        FlyLogic* fly = logic<FlyLogic>();
+        FlyBrainScenario* fly = logic<FlyBrainScenario>();
         FlyEnvironment const* environment = fly ? fly->environment() : nullptr;
         FlyBrain const* brain = fly ? fly->brain() : nullptr;
         if (environment == nullptr || brain == nullptr)
@@ -115,7 +115,7 @@ private:
         }
         try
         {
-            logic<FlyLogic>()->installBrain(m_loading.get());
+            logic<FlyBrainScenario>()->installBrain(m_loading.get());
             m_error.clear();
         }
         catch (std::exception const& error)
@@ -146,10 +146,10 @@ private:
         m_started = std::chrono::steady_clock::now();
         // Reading the FlyWire tables takes seconds: not on the UI thread.
         m_loading = std::async(std::launch::async,
-                               &FlyLogic::buildBrain,
+                               &FlyBrainScenario::buildBrain,
                                p_connectome,
-                               logic<FlyLogic>()->cruise(),
-                               logic<FlyLogic>()->tables());
+                               logic<FlyBrainScenario>()->cruise(),
+                               logic<FlyBrainScenario>()->tables());
     }
 
     // -----------------------------------------------------------------------------

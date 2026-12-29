@@ -130,6 +130,40 @@ static void checkPriority(SkillSpec const& p_spec)
 }
 
 // -----------------------------------------------------------------------------
+SkillMaker instantAction(std::function<bool(Args)> p_action)
+{
+    if (!p_action)
+    {
+        throw std::invalid_argument("instantAction needs a callback");
+    }
+
+    // The maker receives a temporary argument list. Keep the names, never
+    // the span into the parser's storage. Only tick may change the world.
+    class InstantCellAction final: public CellSkill
+    {
+    public:
+
+        InstantCellAction(std::function<bool(Args)> p_call, Args p_args)
+            : m_call(std::move(p_call)), m_args(p_args.begin(), p_args.end())
+        {
+        }
+
+        Status tick(CellContext&, Seconds) override
+        {
+            return m_call(m_args) ? Status::SUCCESS : Status::FAILURE;
+        }
+
+    private:
+
+        std::function<bool(Args)> m_call;
+        std::vector<std::string> m_args;
+    };
+
+    return [call = std::move(p_action)](Args p_args)
+    { return std::make_unique<InstantCellAction>(call, p_args); };
+}
+
+// -----------------------------------------------------------------------------
 SkillScheduler::SkillScheduler(ResourceManager& p_resources)
     : m_resources(p_resources)
 {

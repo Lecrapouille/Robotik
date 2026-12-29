@@ -1212,3 +1212,36 @@ for name, (fill, stroke, dash) in SWATCHES.items():
                 f'<title>{name}</title>\n'
                 f'<rect x="1.5" y="1.5" width="37" height="17" rx="4" fill="{fill}" stroke="{stroke}" stroke-width="2.5"{dash}/>\n'
                 '</svg>\n')
+
+# Shared demo code. Keep the 640 x 480 example to scale.
+def demo_inputs():
+    s = Svg(900, 372, "What reaches each ONNX model",
+            "A camera frame occupies the top 312 rows of the input. "
+            "Walking observations enter a history in reverse time order.")
+    s.text(26, 36, "Vision  /  one camera frame", "heading")
+    s.text(468, 36, "Walking  /  one policy update", "heading")
+    s.path("M 443 22 V 350", "line")
+    s.box(27, 71, 208, 208, kind="lib")
+    s.box(27, 71, 208, 156, kind="box")
+    s.text(131, 115, "416 × 312", anchor="middle")
+    s.box(88, 130, 53, 65, kind="yours")
+    s.text(114, 168, "cup", "small", "middle")
+    s.path("M 142 163 H 251", "line")
+    s.text(264, 158, "Box coordinates", "small")
+    s.text(264, 180, "divide by 0.65", "small")
+    s.text(131, 259, "104 rows of padding", "small", "middle")
+    s.text(27, 322, "640 × 480 scaled by 0.65")
+    s.text(27, 347, "No offset at the top or left.", "small")
+    s.text(468, 78, "History for three samples", "small")
+    for i, t in enumerate(("now", "one ago", "two ago")):
+        s.box(468 + i * 139, 94, 125, 62, t, ["102 values"],
+              "ok" if not i else "box", True)
+    s.path("M 669 157 V 196")
+    s.box(555, 198, 228, 62, "Walking policy", ["31 joint actions"], "file", True)
+    s.path("M 669 262 V 299")
+    s.text(669, 322, "Scale and add rest angles", anchor="middle")
+    s.text(669, 347, "Send one target per joint.", "small", "middle")
+    s.save(f"{R}/demos/common/inputs.svg")
+
+
+demo_inputs()

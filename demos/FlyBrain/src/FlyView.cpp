@@ -69,11 +69,9 @@ FlyView::FlyView(FlyScenario const& p_scenario) : m_scenario(p_scenario) {}
 FlyView::~FlyView() = default;
 
 // -----------------------------------------------------------------------------
-//! The window, following camera, fly model, eye views, arena, sensor beams and
-//! path.
-bool FlyView::open()
+//! Make the context current before Compages loads the OpenGL functions.
+bool FlyView::openWindow()
 {
-    m_gpu = std::make_unique<Gpu>();
     if (glfwInit() == GLFW_FALSE)
     {
         std::cerr << "GLFW: no window\n";
@@ -101,6 +99,13 @@ bool FlyView::open()
         return false;
     }
 
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+//! Attach the cameras after the robot links exist in the scene.
+bool FlyView::buildScene()
+{
     m_gpu->world = std::make_unique<compages::world::World>();
     m_gpu->scene = std::make_unique<compages::renderer::Scene>(*m_gpu->world);
     m_gpu->scene->background(0.55F, 0.74F, 0.90F).ambient(0.42F, 0.42F, 0.44F);
@@ -119,24 +124,28 @@ bool FlyView::open()
         std::cerr << drawn.error() << '\n';
         return false;
     }
-    // Insets sit on the bottom corners. y is the bottom of the window.
-    m_gpu->eyes[0] =
-        mountFlyEye(*m_gpu->scene, *m_gpu->robot_scene, "eye_L", "EyeLeft");
-    m_gpu->eyes[1] =
-        mountFlyEye(*m_gpu->scene, *m_gpu->robot_scene, "eye_R", "EyeRight");
-    if (m_gpu->eyes[0])
+    // Each eye has a named link and a viewport on the same side of the window.
+    auto const eye = [this](int p_index, char const* p_link,
+                            char const* p_name, float p_left)
     {
-        m_gpu->eyes[0].get<compages::world::Camera>().viewport = {
-            0.02F, 0.04F, 0.24F, 0.30F
-        };
-    }
-    if (m_gpu->eyes[1])
-    {
-        m_gpu->eyes[1].get<compages::world::Camera>().viewport = {
-            0.74F, 0.04F, 0.24F, 0.30F
-        };
-    }
+        auto& camera = m_gpu->eyes[p_index];
+        camera = mountFlyEye(*m_gpu->scene, *m_gpu->robot_scene, p_link, p_name);
+        if (camera)
+        {
+            camera.get<compages::world::Camera>().viewport = {
+                p_left, 0.04F, 0.24F, 0.30F
+            };
+        }
+    };
+    eye(0, "eye_L", "EyeLeft", 0.02F);
+    eye(1, "eye_R", "EyeRight", 0.74F);
+    return true;
+}
 
+// -----------------------------------------------------------------------------
+//! Convert arena geometry from simulation coordinates to view coordinates.
+void FlyView::addArena()
+{
     // Boxes are Z-up in the scenario. Compages Y is up, so height and depth
     // swap.
     auto brown = compages::renderer::color(0.45F, 0.32F, 0.18F);
@@ -164,7 +173,12 @@ bool FlyView::open()
         .scale(static_cast<float>(m_scenario.arena.x + 4.0),
                static_cast<float>(m_scenario.arena.y + 4.0),
                1.0F);
+}
 
+// -----------------------------------------------------------------------------
+//! Allocate beams and trail markers once so frames can reuse them.
+void FlyView::addOverlays()
+{
     // Yellow left, red centre, blue right. A sphere marks each end of the cone.
     auto const left = compages::renderer::color(0.95F, 0.75F, 0.2F);
     auto const center = compages::renderer::color(0.95F, 0.25F, 0.2F);
@@ -188,7 +202,22 @@ bool FlyView::open()
                 .position(0.0F, -8.0F, 0.0F)
                 .scale(0.04F);
     }
+}
 
+// -----------------------------------------------------------------------------
+//! The window, following camera, fly model, eye views, arena, sensor beams and
+//! path.
+bool FlyView::open()
+{
+    m_gpu = std::make_unique<Gpu>();
+    if (!openWindow() || !buildScene())
+    {
+        return false;
+    }
+    addArena();
+    addOverlays();
+
+    // Upload only after every drawable has been registered.
     if (auto prepared = m_gpu->scene->prepare(); !prepared)
     {
         std::cerr << prepared.error() << '\n';

@@ -13,7 +13,7 @@
 
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
-#include "PickPlaceLogic.hpp"
+#include "PickPlaceScenario.hpp"
 
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
@@ -58,7 +58,7 @@ TEST(LayerExamples, TaskRunsOneSkill)
 //! The pick-and-place world without its controller, and its scenario logic: the
 //! skills and the observers of the planner (PickPlacePlanning.cpp).
 static robotik::Result<robotik::StandaloneMission>
-pickAndPlace(PickPlaceLogic& p_logic)
+pickAndPlace(PickPlaceScenario& p_logic)
 {
     auto scenario = robotik::loadScenario(
         repoFile(
@@ -79,7 +79,7 @@ pickAndPlace(PickPlaceLogic& p_logic)
 //! pick and place in the PDDL domain, the cell runs them.
 TEST(LayerExamples, TaskReachesAGoal)
 {
-    PickPlaceLogic logic;
+    PickPlaceScenario logic;
     auto opened = pickAndPlace(logic);
     ASSERT_TRUE(opened) << opened.error();
     robotik::SimulatedMission& mission = opened.value().mission();
@@ -94,7 +94,7 @@ TEST(LayerExamples, TaskReachesAGoal)
 //! A goal that names nothing in the domain is refused before any step.
 TEST(LayerExamples, SubmitRefusesAGoalTheDomainDoesNotKnow)
 {
-    PickPlaceLogic logic;
+    PickPlaceScenario logic;
     auto opened = pickAndPlace(logic);
     ASSERT_TRUE(opened) << opened.error();
     EXPECT_FALSE(opened.value().mission().submit("(flying red_cube)"));

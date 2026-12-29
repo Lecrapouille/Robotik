@@ -7,7 +7,7 @@
 
 #include "main.hpp"
 
-#include "PainterLogic.hpp"
+#include "PainterScenario.hpp"
 
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
@@ -507,7 +507,7 @@ TEST(Simulation, AMisplacedCanvasBreaksThePainterAssertions)
                     robotik::ConfigNode("easel")));
     EXPECT_TRUE(robotik::overrideValue(source, "world.entities.canvas.attach.transform.position",
                     robotik::ConfigNode::parse("[-1.0, 0.0, 0.6]").take()));
-    PainterLogic logic;
+    PainterScenario logic;
     compages::world::World world;
     robotik::Simulation simulation(
         world,

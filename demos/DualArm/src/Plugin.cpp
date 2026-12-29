@@ -9,8 +9,8 @@
 // conveyor scenarios: the second one jams the belt with its story. The tray
 // scenario plans with durative actions.
 
-#include "ConveyorLogic.hpp"
-#include "TrayLogic.hpp"
+#include "ConveyorScenario.hpp"
+#include "TrayScenario.hpp"
 
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 
@@ -28,9 +28,9 @@ public:
     // -----------------------------------------------------------------------------
     DualArmPlugin()
         : ScenarioPlugin(
-              { { "conveyor", robotik::logic<dual_arm::ConveyorLogic>() },
-                { "conveyor_jam", robotik::logic<dual_arm::ConveyorLogic>() },
-                { "tray", robotik::logic<dual_arm::TrayLogic>() } })
+              { { "conveyor", robotik::logic<dual_arm::ConveyorScenario>() },
+                { "conveyor_jam", robotik::logic<dual_arm::ConveyorScenario>() },
+                { "tray", robotik::logic<dual_arm::TrayScenario>() } })
     {
     }
 };

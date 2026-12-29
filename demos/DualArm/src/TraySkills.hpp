@@ -20,6 +20,12 @@
 #include <string>
 #include <vector>
 
+namespace robotik
+{
+class JointGroup;
+class ForceTorqueSensor;
+}
+
 namespace dual_arm
 {
 
@@ -53,6 +59,7 @@ public:
 
 private:
 
+    robotik::JointGroup const* m_arm = nullptr;
     robotik::Vector3 m_offset = robotik::Vector3::ZERO;
     std::string m_object;
     //! Under the bottom face of the object by this much, if set.
@@ -106,6 +113,18 @@ public:
 
 private:
 
+    robotik::Status prepareTrace(robotik::RobotContext& p_context,
+                                 robotik::Pose const& p_carrier);
+    bool driveTool(robotik::RobotContext& p_context,
+                   robotik::Pose const& p_carrier,
+                   robotik::Vector3 const& p_tool) const;
+    void bindPath(robotik::Pose const& p_carrier, robotik::Vector3 const& p_origin);
+    bool updateContact(robotik::Pose const& p_carrier,
+                       robotik::Vector3 const& p_tool,
+                       robotik::Vector3N const& p_force,
+                       robotik::Seconds p_dt);
+    double m_length = 0.0;
+
     //! From above the first point, down onto the tray, along the path, up.
     enum class Phase
     {
@@ -119,6 +138,8 @@ private:
     //! tool frame of the carrier.
     [[nodiscard]] robotik::Vector3 along(double p_travel) const;
 
+    robotik::JointGroup const* m_arm = nullptr;
+    robotik::ForceTorqueSensor const* m_sensor = nullptr;
     std::string m_tray;
     std::vector<robotik::Vector3> m_path;
     robotik::LinearVelocity m_speed;

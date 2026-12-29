@@ -13,15 +13,16 @@ RobotIK-tests.TYPE := test
 RobotIK-tests.DESCRIPTION := Unit tests for RobotIK
 RobotIK-tests.SOURCES := **/*.cpp \
     ../demos/Reception/src/VisitorRegister.cpp ../demos/Reception/src/Escort.cpp \
+    ../demos/Reception/src/PlanarBase.cpp \
     ../demos/Reception/src/ReceptionSkills.cpp \
-    ../demos/PickAndPlace/src/ColorDetector.cpp ../demos/PickAndPlace/src/PickPlaceLogic.cpp \
+    ../demos/PickAndPlace/src/ColorDetector.cpp ../demos/PickAndPlace/src/PickPlaceScenario.cpp \
     ../demos/PickAndPlace/src/PickPlaceSkills.cpp ../demos/PickAndPlace/src/PickPlaceControl.cpp \
     ../demos/PickAndPlace/src/PickPlacePlanning.cpp \
-    ../demos/Painter/src/PainterLogic.cpp ../demos/Painter/src/PainterSkills.cpp \
+    ../demos/Painter/src/PainterScenario.cpp ../demos/Painter/src/PainterSkills.cpp \
     ../demos/FlyBrain/src/FlyScenario.cpp ../demos/FlyBrain/src/FlyVision.cpp \
     ../demos/FlyBrain/src/FlyController.cpp ../demos/FlyBrain/src/ShiuNetwork.cpp \
     ../demos/FlyBrain/src/FlyBrain.cpp ../demos/FlyBrain/src/FlyEnvironment.cpp \
-    ../demos/FlyBrain/src/FlyTrace.cpp ../demos/FlyBrain/src/FlyLogic.cpp
+    ../demos/FlyBrain/src/FlyTrace.cpp ../demos/FlyBrain/src/FlyBrainScenario.cpp
 # ../src: the tests also check the private headers of the core.
 RobotIK-tests.INCLUDES := . ../src ../demos/Reception/src ../demos/PickAndPlace/src ../demos/FlyBrain/src ../demos/Painter/src
 RobotIK-tests.DEPENDS := robotik-simulation robotik-viewer Compages Compages-Headless robotik-llm-http cpp-httplib robotik-c robotik-viewer-c $(ROBOTIK_PROLOG)

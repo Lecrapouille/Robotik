@@ -14,7 +14,7 @@
 #include "FlyTrace.hpp"
 #include "ShiuNetwork.hpp"
 
-#include "FlyLogic.hpp"
+#include "FlyBrainScenario.hpp"
 
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scenario/Scenario.hpp"
@@ -125,6 +125,28 @@ TEST(FlyBrain, ShiuReachesTheFood)
 }
 
 // -----------------------------------------------------------------------------
+TEST(FlyEnvironment, LeavesTheNearestFaceWhenStartingInsideABox)
+{
+    FlyScenario scenario;
+    scenario.layout_jitter = 0.0;
+    scenario.fly.x = 2.9;
+    scenario.fly.z = 2.0;
+    scenario.obstacles.push_back({ { 2.0, 0.0, 2.0 }, { 2.0, 2.0, 2.0 } });
+    FlyEnvironment environment(scenario, 10);
+    std::vector<float> observation(FlyObservation::SIZE);
+    std::vector<float> action(FlyAction::SIZE, 0.0F);
+    environment.reset(robotik::Seed{ 42 }, observation);
+
+    // The nearest face is x = 3. The centre must clear it by one body radius.
+    (void)environment.step(action, observation);
+    auto const& snapshot = environment.snapshot();
+    EXPECT_TRUE(snapshot.collided);
+    EXPECT_NEAR(snapshot.plant.x, 3.16, 1.0e-9);
+    EXPECT_DOUBLE_EQ(snapshot.plant.y, 0.0);
+    EXPECT_DOUBLE_EQ(snapshot.plant.z, 2.0);
+}
+
+// -----------------------------------------------------------------------------
 TEST(FlyEnvironment, SameSeedSameArrival)
 {
     FlySnapshot first;
@@ -159,13 +181,13 @@ TEST(FlyTrace, RoundTrip)
 }
 
 // -----------------------------------------------------------------------------
-TEST(FlyLogic, ReachesTheFoodAsARegularPlugin)
+TEST(FlyBrainScenario, ReachesTheFoodAsARegularPlugin)
 {
     robotik::Scenario const scenario = robotik::loadScenario(
         repoFile(
             "demos/FlyBrain/scenarios/fly_obstacle_avoidance.scenario.yaml"),
         testAssets()).take();
-    FlyLogic logic;
+    FlyBrainScenario logic;
     auto opened =
         robotik::require(robotik::StandaloneSimulation::open(scenario, &logic));
     robotik::Simulation& simulation = opened.simulation();

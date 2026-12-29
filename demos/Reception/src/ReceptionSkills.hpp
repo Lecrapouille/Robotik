@@ -24,6 +24,7 @@
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Joints.hpp"
+#include "RobotIK/Robot/Sensors/Microphone.hpp"
 
 #include "Escort.hpp"
 #include "VisitorRegister.hpp"
@@ -32,7 +33,6 @@
 
 #include <deque>
 #include <functional>
-#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -114,7 +114,8 @@ class SaySkill final: public robotik::Skill
 {
 public:
 
-    SaySkill(Attention const& p_attention,
+    SaySkill(robotik::Speaker* p_voice,
+             Attention const& p_attention,
              std::string p_id,
              std::string p_text);
 
@@ -125,6 +126,7 @@ public:
 
 private:
 
+    robotik::Speaker* m_voice;
     Attention const& m_attention;
     std::string m_id;
     std::string m_text;
@@ -148,7 +150,7 @@ private:
 //! reserved by the scheduler.
 //!
 //! @code
-//! skills.add<reception::CheckInSkill>(check_in, attention, visitors);
+//! skills.add<reception::CheckInSkill>(check_in, voice, ear, attention, visitors);
 //! @endcode
 // ****************************************************************************
 class CheckInSkill final: public robotik::Skill
@@ -173,7 +175,9 @@ public:
     //! @param p_said Requests filled by the dialog (tool check_in), the
     //!   oldest first, used in place of the tells of the microphone; null:
     //!   the tells.
-    CheckInSkill(Attention const& p_attention,
+    CheckInSkill(robotik::Speaker* p_voice,
+                 robotik::Microphone const* p_ear,
+                 Attention const& p_attention,
                  VisitorRegister& p_visitors,
                  Visit* p_visit = nullptr,
                  std::deque<Said>* p_said = nullptr);
@@ -185,11 +189,18 @@ public:
 
 private:
 
+    robotik::Status checkAppointment(robotik::RobotContext& p_context);
+    std::string const* lastReply(robotik::RobotContext const& p_context,
+                                 char const* p_slot) const;
+    void ask(robotik::RobotContext& p_context, char const* p_slot, char const* p_text);
+
     //! Checks the agenda with the three slots and says the result.
     void answer(robotik::RobotContext& p_context,
                 robotik::Speaker& p_voice,
                 VisitorRegister::Request const& p_request);
 
+    robotik::Speaker* m_voice;
+    robotik::Microphone const* m_ear;
     Attention const& m_attention;
     VisitorRegister& m_visitors;
     Visit* m_visit;

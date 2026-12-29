@@ -49,6 +49,8 @@ appointments:
         mission.skills().add<reception::CheckInSkill>(
             { .name = "CheckIn",
               .resources = { team.getResources().require("voice") } },
+            &voice,
+            nullptr,
             attention,
             visitors,
             nullptr,
@@ -84,4 +86,50 @@ appointments:
     EXPECT_EQ(beliefs.recall("answered_alice"), 1.0);
     EXPECT_EQ(visitors.countArrivals(), 2U);
     EXPECT_TRUE(said.empty());
+}
+
+// -----------------------------------------------------------------------------
+TEST(CheckIn, AcceptsACorrectionOnlyFromTheVisitorAddressingThisDesk)
+{
+    robotik::RobotTeam team;
+    auto& robot = team.addRobot(
+        "desk", repoFile("tests/data/robots/simple_revolute_robot.urdf"));
+    auto& voice = robot.addActuator<robotik::Speaker>("voice");
+    robotik::Microphone ear("ear", {});
+    reception::Attention attention;
+    reception::VisitorRegister visitors;
+    robotik::require(
+        visitors.configure(robotik::require(robotik::ConfigNode::parse(R"yaml(
+appointments:
+  - { id: a, visitor: Alice Dupont, host: Ms Martin, time: "10:00", room: A }
+)yaml"))));
+    robotik::MissionSpec spec;
+    spec.id = "desk";
+    spec.start_of_day = robotik::Seconds(36000.0);
+    robotik::Mission mission(team, spec);
+    auto const check_in = mission.skills().add<reception::CheckInSkill>(
+        { .name = "CheckIn",
+          .resources = { team.getResources().require("voice") } },
+        &voice, &ear, attention, visitors);
+    mission.start();
+    attention.person = "alice";
+
+    // Alice corrects the host. A later conversation must not undo the correction.
+    ear.hear({ .speaker = "alice", .to = robot.robot().getId(),
+               .tells = { { "name", "Alice Dupont" }, { "host", "Mr Roux" },
+                          { "time", "10:00" } } });
+    ear.hear({ .speaker = "alice", .to = robot.robot().getId(),
+               .tells = { { "host", "Ms Martin" } } });
+    ear.hear({ .speaker = "bob", .to = robot.robot().getId(),
+               .tells = { { "host", "Mr Roux" } } });
+    ear.hear({ .speaker = "alice", .to = "bob",
+               .tells = { { "host", "Mr Roux" } } });
+
+    (void)mission.skills().request(check_in);
+    for (int i = 0; i < 100; ++i)
+    {
+        mission.step(0.01_s);
+    }
+    EXPECT_EQ(mission.getBeliefs().recall("registered_alice"), 1.0);
+    EXPECT_EQ(visitors.countArrivals(), 1U);
 }

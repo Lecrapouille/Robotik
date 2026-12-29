@@ -238,6 +238,56 @@ void MarkSkill::reset()
 }
 
 // -----------------------------------------------------------------------------
+//! Always include the endpoint, even for a rotation in place.
+static std::size_t segmentSteps(double p_length, double p_step)
+{
+    if (!(p_step > 0.0))
+    {
+        return 1U;
+    }
+    auto const count = static_cast<std::size_t>(std::ceil(p_length / p_step));
+    return std::max<std::size_t>(1U, count);
+}
+
+// -----------------------------------------------------------------------------
+//! Expand the stroke once and prime the first move.
+void MarkSkill::prepareStroke(std::vector<robotik::Pose> const& p_points)
+{
+    // Straight lines in Cartesian space: cut each segment into small
+    // steps, each one solved by IK.
+    m_path.assign(1U, p_points.front());
+    for (std::size_t i = 1; i < p_points.size(); ++i)
+    {
+        robotik::Vector3 const from = p_points[i - 1].position;
+        robotik::Vector3 const to = p_points[i].position;
+        double const length = (to - from).norm();
+        auto const steps = segmentSteps(length, m_settings.step.value());
+        for (std::size_t k = 1; k <= steps; ++k)
+        {
+            double const t =
+                static_cast<double>(k) / static_cast<double>(steps);
+            m_path.push_back(robotik::Pose{ from + (to - from) * t,
+                                            p_points[i].rotation });
+        }
+        // The approach and retreat waypoints bound the painted interval.
+        if (i == 1U)
+        {
+            m_paint_begin = m_path.size() - steps;
+        }
+        if (i + 2U == p_points.size())
+        {
+            m_paint_end = m_path.size() - 1U;
+        }
+    }
+    m_move = robotik::MoveTCPSkill(
+        {},
+        m_path.front(),
+        robotik::JointTolerance{ .angle = m_settings.tolerance });
+    m_stroke->color = m_color;
+    m_ready = true;
+}
+
+// -----------------------------------------------------------------------------
 robotik::Status MarkSkill::tick(robotik::RobotContext& p_context,
                                 robotik::Seconds p_dt)
 {
@@ -248,44 +298,7 @@ robotik::Status MarkSkill::tick(robotik::RobotContext& p_context,
         {
             return fail("no_stroke", "no stroke of " + m_color + " to paint");
         }
-        // Straight lines in Cartesian space: cut each segment into small
-        // steps, each one solved by IK.
-        std::vector<robotik::Pose> const& points = stroke->second;
-        m_path.assign(1U, points.front());
-        for (std::size_t i = 1; i < points.size(); ++i)
-        {
-            robotik::Vector3 const from = points[i - 1].position;
-            robotik::Vector3 const to = points[i].position;
-            double const length = (to - from).norm();
-            std::size_t const steps =
-                m_settings.step.value() > 0.0
-                    ? std::max<std::size_t>(
-                          1U,
-                          static_cast<std::size_t>(
-                              std::ceil(length / m_settings.step.value())))
-                    : 1U;
-            for (std::size_t k = 1; k <= steps; ++k)
-            {
-                double const t =
-                    static_cast<double>(k) / static_cast<double>(steps);
-                m_path.push_back(robotik::Pose{ from + (to - from) * t,
-                                                points[i].rotation });
-            }
-            if (i == 1U)
-            {
-                m_paint_begin = m_path.size() - steps;
-            }
-            if (i + 2U == points.size())
-            {
-                m_paint_end = m_path.size() - 1U;
-            }
-        }
-        m_move = robotik::MoveTCPSkill(
-            {},
-            m_path.front(),
-            robotik::JointTolerance{ .angle = m_settings.tolerance });
-        m_stroke->color = m_color;
-        m_ready = true;
+        prepareStroke(stroke->second);
     }
     // The first point approaches, the last one leaves: the brush paints in
     // between.

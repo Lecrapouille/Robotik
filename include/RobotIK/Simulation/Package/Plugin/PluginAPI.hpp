@@ -629,7 +629,7 @@ using LogicFactory = std::function<std::unique_ptr<ScenarioLogic>()>;
 //! @return A @ref LogicFactory building @c T from @p p_args (copied).
 //!
 //! @code
-//! { "painter_pddl", robotik::logic<PainterLogic>(true) }
+//! { "painter_pddl", robotik::logic<PainterScenario>(true) }
 //! @endcode
 // ----------------------------------------------------------------------------
 template <class T, class... Args>
@@ -654,8 +654,8 @@ template <class T, class... Args>
 //! public:
 //!     static robotik::PluginInfo describe() { return { .id = "robotik.painter" }; }
 //!     PainterPlugin()
-//!         : ScenarioPlugin({ { "painter", robotik::logic<PainterLogic>(false) },
-//!                           { "painter_pddl", robotik::logic<PainterLogic>(true) } })
+//!         : ScenarioPlugin({ { "painter", robotik::logic<PainterScenario>(false) },
+//!                           { "painter_pddl", robotik::logic<PainterScenario>(true) } })
 //!     {
 //!     }
 //! };
@@ -779,7 +779,7 @@ struct PluginId
 //! its line in @c plugin.yaml.
 //!
 //! @code
-//! using TidyRoom = robotik::LogicPlugin<TidyLogic, "robotik.tidy_room">;
+//! using TidyRoom = robotik::LogicPlugin<TidyScenario, "robotik.tidy_room">;
 //! ROBOTIK_EXPORT_PLUGIN(TidyRoom)
 //! @endcode
 //!

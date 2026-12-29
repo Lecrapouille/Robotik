@@ -19,6 +19,20 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
+//! An absent input buffer supplies parts on demand.
+bool Factory::hasPart(Beliefs const& p_beliefs)
+{
+    return p_beliefs.recall(WAITING).value_or(UNLIMITED) >= 1.0;
+}
+
+// -----------------------------------------------------------------------------
+//! An absent output buffer accepts every finished part.
+bool Factory::hasRoom(Beliefs const& p_beliefs)
+{
+    return p_beliefs.recall(ROOM).value_or(UNLIMITED) >= 1.0;
+}
+
+// -----------------------------------------------------------------------------
 Result<Factory> Factory::open(std::filesystem::path const& p_file,
                               std::filesystem::path const& p_plugins)
 {

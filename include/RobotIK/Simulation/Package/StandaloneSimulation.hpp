@@ -19,7 +19,7 @@
 //!
 //! @code
 //! // In a function that returns a robotik::Result
-//! PickPlaceLogic logic;
+//! PickPlaceScenario logic;
 //! ROBOTIK_TRY_LET(run, robotik::StandaloneSimulation::open(
 //!     "scenarios/pick_and_place.scenario.yaml", &logic)); // a bad file is a message
 //! robotik::Simulation& simulation = run.simulation();

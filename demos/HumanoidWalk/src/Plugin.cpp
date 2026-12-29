@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "WalkLogic.hpp"
+#include "WalkScenario.hpp"
 
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
@@ -53,14 +53,14 @@ public:
     // -----------------------------------------------------------------------------
     HumanoidWalkPlugin()
         : ScenarioPlugin(
-              { { "walk_circle", robotik::logic<WalkLogic>() },
-                { "serve_coffee", robotik::logic<WalkLogic>() },
-                { "cafe", robotik::logic<WalkLogic>() },
-                { "serve_coffee_vision", robotik::logic<WalkLogic>() },
-                { "find_object", robotik::logic<WalkLogic>() },
-                { "clear_table", robotik::logic<WalkLogic>() },
-                { "find_missing", robotik::logic<WalkLogic>() },
-                { "find_moved", robotik::logic<WalkLogic>() } })
+              { { "walk_circle", robotik::logic<WalkScenario>() },
+                { "serve_coffee", robotik::logic<WalkScenario>() },
+                { "cafe", robotik::logic<WalkScenario>() },
+                { "serve_coffee_vision", robotik::logic<WalkScenario>() },
+                { "find_object", robotik::logic<WalkScenario>() },
+                { "clear_table", robotik::logic<WalkScenario>() },
+                { "find_missing", robotik::logic<WalkScenario>() },
+                { "find_moved", robotik::logic<WalkScenario>() } })
     {
     }
 
@@ -83,7 +83,7 @@ public:
         {
             return;
         }
-        robotik::Seconds const step = WalkLogic::physicsStep();
+        robotik::Seconds const step = WalkScenario::physicsStep();
         m_lag = std::min(m_lag + p_dt.value(), MAX_LAG_S);
         // The physics goes on after the end of the run, so the simulator
         // shows what follows a failure (a robot without IMU falls). The
@@ -102,7 +102,7 @@ private:
     //! The walk command, and how the robot follows it.
     void draw(robotik::Canvas const& p_canvas)
     {
-        WalkLogic* walk = logic<WalkLogic>();
+        WalkScenario* walk = logic<WalkScenario>();
         if (walk == nullptr)
         {
             return;

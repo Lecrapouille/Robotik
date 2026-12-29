@@ -62,7 +62,7 @@ This run took 62.2 s of simulated time. The order and durations are examples fro
 | [house.world.yaml](../../demos/HumanoidWalk/worlds/house.world.yaml) | Set the robot pose, object names, shapes, locations and PDDL types. |
 | [serve_coffee.scenario.yaml](../../demos/HumanoidWalk/scenarios/serve_coffee.scenario.yaml) | Choose the controller, facts, goals, simulation settings and acceptance criteria. |
 | [cafe.domain.pddl](../../demos/HumanoidWalk/scenarios/cafe.domain.pddl) | Define the actions available to Kairos and their symbolic effects. |
-| [WalkLogic.cpp](../../demos/HumanoidWalk/src/WalkLogic.cpp) | Configure MuJoCo, register skills, load the room and collect measurements. |
+| [WalkScenario.cpp](../../demos/HumanoidWalk/src/WalkScenario.cpp) | Configure MuJoCo, register skills, load the room and collect measurements. |
 | [Cafe.cpp](../../demos/HumanoidWalk/src/Cafe.cpp) | Register observers and bindings, control the walk, request transfers and move the props. |
 | [LimxWalk.hpp](../../demos/common/LimxWalk.hpp) | Hold the starting pose, process the sensors and run the trained network. Shared by the demos: any plugin with the pack `robotik.limx` can make the LimX walk. |
 
@@ -100,7 +100,7 @@ The three goals must hold together. Their order in YAML does not specify the ord
 
 ### How Kairos actions become skills
 
-[WalkLogic::setup](../../demos/HumanoidWalk/src/WalkLogic.cpp) registers `Stand`. [Cafe::setup](../../demos/HumanoidWalk/src/Cafe.cpp) registers one `WalkTo` per stop and two transfer skills per cup and service surface. A binding substitutes action arguments into the registered skill name. The first argument has index zero.
+[WalkScenario::setup](../../demos/HumanoidWalk/src/WalkScenario.cpp) registers `Stand`. [Cafe::setup](../../demos/HumanoidWalk/src/Cafe.cpp) registers one `WalkTo` per stop and two transfer skills per cup and service surface. A binding substitutes action arguments into the registered skill name. The first argument has index zero.
 
 | Action | Required state | Predicted change | Binding |
 |---|---|---|---|
@@ -187,9 +187,9 @@ The plugin advances MuJoCo in 1 ms steps. The network runs once every 10 physics
 | 2 | Active skill | `Stand` commands the default posture. `WalkTo` or `Transfer` updates the shared drive. |
 | 3 | Robot team | Apply joint commands, advance physics and read the sensors. |
 | 4 | [SimulatedMission::afterMove](../../src/simulation/Package/SimulatedMission.cpp) | Refresh the object beliefs from the simulated poses. |
-| 5 | `WalkLogic::act` | After startup, run the drive with zero speed if no skill ran it this cycle. |
-| 6 | `WalkLogic::simulate` | Move the tray and any carried or released cup in the scene. |
-| 7 | `WalkLogic::observe` | Measure the true pelvis pose for statistics. |
+| 5 | `WalkScenario::act` | After startup, run the drive with zero speed if no skill ran it this cycle. |
+| 6 | `WalkScenario::simulate` | Move the tray and any carried or released cup in the scene. |
+| 7 | `WalkScenario::observe` | Measure the true pelvis pose for statistics. |
 
 A position written in step 6 becomes visible to the perception mock on a later cycle. The skill waits for that feedback. It cannot confirm a pickup by reading the request it just issued.
 

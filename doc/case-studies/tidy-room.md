@@ -68,7 +68,7 @@ The domain says what tidy means, in one rule. The robot and the planner both rea
 
 The domain has two actions, `pick` and `store`. To roll near an object is a part of both, so the plan of one toy has two steps. Each action runs skills of two robots: the base (`GoTo`) and the arm that it carries (`Hover`, `Reach`, `Grasp`, `Over`, `Release`).
 
-The plugin gives three answers in C++, and no order between the toys (`src/TidyLogic.cpp`, shortened):
+The plugin gives three answers in C++, and no order between the toys (`src/TidyScenario.cpp`, shortened):
 
 ```cpp
 p_domain.observe("inside", robotik::observers::isInside); // what the robot sees
@@ -136,5 +136,5 @@ No line of the mission changes. One assertion fails, `(>= mission.done 8)`: the 
 - `scenarios/tidy_room.domain.pddl`: what tidy means, and the two actions;
 - `scenarios/tidy_by_kind.scenario.yaml`, `scenarios/sorting.pl`: the same room with the rule in Prolog;
 - `worlds/tidy_room.world.yaml`: the robot, the toys, the boxes;
-- `src/TidyLogic.cpp`: what the robot reads, its estimate, its question;
+- `src/TidyScenario.cpp`: what the robot reads, its estimate, its question;
 - `src/TidySkills.cpp`: the skill that rolls the base near an object. The skills of the arm come from the core ([`addGripperSkills`](../reference/api/skills.md#-skills-for-objects)).

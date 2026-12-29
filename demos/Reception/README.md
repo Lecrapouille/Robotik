@@ -2,6 +2,8 @@
 
 People walk, queue and talk in the hall of a reception robot, as the story of the scenario says ([The story of a scenario](../../doc/reference/07-story-file.md)). In `welcome`, the LimX HU_D04 humanoid of the plugin HumanoidWalk stands behind the desk. It turns its head to the person it attends to, greets who comes, checks the woman's appointment, records her arrival and shows the way to the man. See [how the robot perceives people](../../doc/concepts/10-perceiving-people.md).
 
+See [shared camera preprocessing and YOLOX](../common/README.md) for the pixel coordinates and confidence scores.
+
 ## 🏢 The hall
 
 All scenarios share the [hall](worlds/hall.world.yaml). The carpet leads from the entrance to the desk. The waiting area sits beside the path to meeting room A. The open side lets you see the visitors from above.
@@ -75,7 +77,19 @@ The [reception experiment](experiments/reception.experiment.yaml) plays the fami
 
 The [escort scenario](scenarios/escort.scenario.yaml) adds accompaniment after a successful arrival registration. The robot announces the departure, follows a route around the desk, then returns to reception. Success requires both the robot and its visitor near the meeting room. The attention stays on the registered visitor during accompaniment.
 
-This stage uses a kinematic mobile platform mock. The humanoid keeps its posture while its base translates. The backend reports the base pose through the runtime, and the skill reads estimated localization and person beliefs. `reception.navigation_mock = 1` identifies this mode in the report. It does not test the walking policy, balance or contacts.
+The [plugin](src/Plugin.cpp) gives the guide and the return skill the same
+drive and reserves it for one skill at a time. [EscortSkill](src/Escort.cpp)
+captures one visitor at departure. It stops on a stale track or when the
+visitor falls behind. Two distance thresholds prevent rapid restarts.
+At the final waypoint it waits for the visitor to reach the room.
+
+The [platform](src/PlanarBase.cpp) models an ideal translation in world
+coordinates. For a constant command over one step it applies
+$\mathbf{p}_{k+1}=\mathbf{p}_k+\mathbf{v}_k\Delta t$.
+The backend updates simulated truth. Only the estimated pose and the
+visitor track inform the guide. This isolates the escort protocol from
+navigation and locomotion.
+The humanoid keeps its posture while its base translates. The backend reports the base pose through the runtime, and the skill reads estimated localization and person beliefs. `reception.navigation_mock = 1` identifies this mode in the report. It does not test the walking policy, balance or contacts.
 
 ```bash
 make robotik_reception
@@ -93,6 +107,38 @@ The input `trouble` chooses what the visitor does on the way: `none`, `pause` (s
 ```
 
 `reception.guide_wait_time` measures the time spent waiting.
+
+## 🧪 Predict the next command
+
+Open [EscortSkill::checkVisitor](src/Escort.cpp) and the
+[escort parameters](scenarios/escort.scenario.yaml). Assume the same visitor
+is visible, the observation is fresh and the next waypoint is still ahead.
+
+| Gap in metres | Previous state | May the guide move? |
+|---:|---|---|
+| 2.0 | Moving | Yes |
+| 2.3 | Moving | No, the gap exceeds 2.2 m |
+| 2.0 | Waiting | No, the visitor has yet to reach 1.7 m |
+| 1.7 | Waiting | Yes |
+
+At 2.0 m the answer depends on the previous state. This is hysteresis.
+[The C++ test](../../tests/Plugin/TestEscort.cpp) checks the speed command.
+Now compare what happens to the whole visit.
+
+```bash
+build=build/linux-gcc-debug
+scenario="$build/lib/robotik/plugins/Reception/scenarios/escort.scenario.yaml"
+"$build/bin/robotik-run" "$scenario" --input trouble=pause --trace
+"$build/bin/robotik-run" "$scenario" --input trouble=lost --trace
+```
+
+Why can a seven-second pause succeed with a four-second loss timeout?
+A stationary visitor can still be seen. Only missing or stale observations
+start the loss timer. In the second run, the scenario expects `Guide` to
+fail and `ReturnToDesk` to succeed. Check the [tree](scenarios/escort.bt.yaml)
+to see which branch handles that failure.
+
+[Back to the demo guide](../README.md)
 
 ## 🧍 The people
 

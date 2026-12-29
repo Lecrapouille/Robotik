@@ -51,6 +51,11 @@ public:
 
 private:
 
+    bool openWindow();
+    bool buildScene();
+    void addArena();
+    void addOverlays();
+
     //! GPU objects. Defined in the cpp so this header stays free of GLFW.
     struct Gpu;
 

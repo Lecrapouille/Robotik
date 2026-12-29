@@ -7,7 +7,7 @@
 
 TARGETS += robotik-demo-pick-and-place-rl
 robotik-demo-pick-and-place-rl.DESCRIPTION := Demo: pick and place as N parallel reinforcement learning environments
-robotik-demo-pick-and-place-rl.SOURCES := *.cpp ../src/ColorDetector.cpp ../src/PickPlaceLogic.cpp \
+robotik-demo-pick-and-place-rl.SOURCES := *.cpp ../src/ColorDetector.cpp ../src/PickPlaceScenario.cpp \
     ../src/PickPlaceSkills.cpp ../src/PickPlaceControl.cpp ../src/PickPlacePlanning.cpp
 robotik-demo-pick-and-place-rl.INCLUDES := . ../src
 robotik-demo-pick-and-place-rl.DEPENDS := robotik-simulation

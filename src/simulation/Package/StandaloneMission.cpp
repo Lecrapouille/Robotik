@@ -7,7 +7,9 @@
 
 #include "RobotIK/Simulation/Package/StandaloneMission.hpp"
 
+#include "RobotIK/Simulation/Assets/AssetResolver.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Scenario/World.hpp"
 
 #include <stdexcept>
 #include <utility>
@@ -53,6 +55,33 @@ StandaloneMission::~StandaloneMission()
 }
 
 // ----------------------------------------------------------------------------
+Result<StandaloneMission> StandaloneMission::openRobot(std::string_view p_model)
+{
+    ROBOTIK_TRY_LET(model, AssetResolver::standard().resolveModel(p_model));
+    EntityDesc robot;
+    robot.id = "robot";
+    robot.type = EntityDesc::Type::Robot;
+    robot.model = std::move(model);
+    CellDesc cell;
+    cell.entities.push_back(std::move(robot));
+    return open(std::move(cell));
+}
+
+// -----------------------------------------------------------------------------
+Result<StandaloneMission>
+StandaloneMission::openWorld(std::filesystem::path const& p_path,
+                             SimulatedMissionSpec p_spec,
+                             std::function<void(SimulatedMission&)> p_setup)
+{
+    ROBOTIK_TRY_LET(cell, loadWorld(p_path, AssetResolver::standard()));
+    if (!p_setup)
+    {
+        return open(std::move(cell), std::move(p_spec));
+    }
+    return open(std::move(cell), std::move(p_spec), std::move(p_setup));
+}
+
+// -----------------------------------------------------------------------------
 Result<StandaloneMission> StandaloneMission::open(CellDesc p_desc,
                                                   SimulatedMissionSpec p_spec,
                                                   ScenarioLogic* p_logic)

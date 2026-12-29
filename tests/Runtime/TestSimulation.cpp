@@ -9,7 +9,7 @@
 
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
-#include "PickPlaceLogic.hpp"
+#include "PickPlaceScenario.hpp"
 
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
@@ -148,7 +148,7 @@ TEST(Simulation, AnotherToolBringsItsOwnActuators)
     // The assertions name the vacuum gripper, which is gone with its tool:
     // they no longer compile, and this test is about the actuators.
     scenario.assertions.clear();
-    PickPlaceLogic logic;
+    PickPlaceScenario logic;
     compages::world::World world;
     robotik::Simulation simulation(world, std::move(scenario), &logic);
     EXPECT_EQ(simulation.cell().robot().getActuators().find("gripper"),
@@ -164,7 +164,7 @@ TEST(Simulation, AnotherToolBringsItsOwnActuators)
 // -----------------------------------------------------------------------------
 TEST(Simulation, PickAndPlaceSucceedsAndReplays)
 {
-    PickPlaceLogic logic;
+    PickPlaceScenario logic;
     auto opened = robotik::require(robotik::StandaloneSimulation::open(
         robotik::loadScenario(
             repoFile(
@@ -186,7 +186,7 @@ TEST(Simulation, PickAndPlaceSucceedsAndReplays)
 // -----------------------------------------------------------------------------
 TEST(Simulation, DetectWaitsUntilCameraIsRestored)
 {
-    PickPlaceLogic logic;
+    PickPlaceScenario logic;
     auto opened = robotik::require(robotik::StandaloneSimulation::open(
         robotik::loadScenario(repoFile("demos/PickAndPlace/scenarios/"
                                        "pick_and_place_faults.scenario.yaml"),
@@ -215,7 +215,7 @@ TEST(Simulation, DetectWaitsUntilCameraIsRestored)
 // -----------------------------------------------------------------------------
 TEST(Simulation, SurvivesACameraFailure)
 {
-    PickPlaceLogic logic;
+    PickPlaceScenario logic;
     auto opened = robotik::require(robotik::StandaloneSimulation::open(
         robotik::loadScenario(repoFile("demos/PickAndPlace/scenarios/"
                                        "pick_and_place_faults.scenario.yaml"),
@@ -232,7 +232,7 @@ TEST(Simulation, SurvivesACameraFailure)
 // -----------------------------------------------------------------------------
 TEST(Simulation, FailedAssertionDoesNotStopTheRun)
 {
-    PickPlaceLogic logic;
+    PickPlaceScenario logic;
     auto opened = robotik::require(robotik::StandaloneSimulation::open(
         robotik::loadScenario(
             repoFile(
@@ -257,7 +257,7 @@ TEST(Simulation, FailedAssertionDoesNotStopTheRun)
 // -----------------------------------------------------------------------------
 TEST(Simulation, EmergencyStopPreemptsTheArm)
 {
-    PickPlaceLogic logic;
+    PickPlaceScenario logic;
     auto opened = robotik::require(robotik::StandaloneSimulation::open(
         robotik::loadScenario(
             repoFile(

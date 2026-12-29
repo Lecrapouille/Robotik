@@ -18,14 +18,14 @@
 //! rides on the deck at home: it only follows the base (see the limits in
 //! doc/case-studies/holonomic-grid.md). The scenario parameters @c column,
 //! @c row (integers from -2 to 2) and @c heading_deg give the goal; a wrong
-//! value is a load error. @ref GridLogic::aim changes the goal during a run;
+//! value is a load error. @ref GridScenario::aim changes the goal during a run;
 //! the robot takes it at the next crossing.
 // ****************************************************************************
 
 #pragma once
 
 #include "RobotIK/Robot/Mobility/WheelOdometry.hpp"
-#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
 
 #include "Compages/World/Entity.hpp"
 
@@ -77,7 +77,7 @@ struct GridGoal
 //! { "grid_mecanum", makeGrid }   // in the plugin table (Plugin.cpp)
 //! @endcode
 // ****************************************************************************
-class GridLogic final: public robotik::ScenarioLogic
+class GridScenario final: public robotik::ScenarioHooks
 {
 public:
 
@@ -90,8 +90,8 @@ public:
         Done         //!< Stopped on the goal.
     };
 
-    GridLogic();
-    ~GridLogic() override;
+    GridScenario();
+    ~GridScenario() override;
 
     // -------------------------------------------------------------------------
     //! Asks for another goal. The base takes it when it stands on a crossing
@@ -133,6 +133,10 @@ public:
 
 private:
 
+    void localize(robotik::Seconds p_dt);
+    void updatePhase(robotik::Pose const& p_pose, double p_angle);
+    void driveToGoal(robotik::Pose const& p_pose, robotik::Radians p_yaw);
+
     //! Takes @ref m_next when the base stands on a crossing.
     void takeNextGoal(robotik::Pose const& p_pose);
 
@@ -167,4 +171,4 @@ private:
 };
 
 //! Create a controller and its simulation for one grid run.
-std::unique_ptr<robotik::ScenarioLogic> makeGrid();
+std::unique_ptr<robotik::ScenarioHooks> makeGrid();

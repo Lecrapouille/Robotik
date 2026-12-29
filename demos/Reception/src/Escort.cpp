@@ -18,81 +18,11 @@ namespace reception
 {
 
 // -----------------------------------------------------------------------------
-PlanarBase::PlanarBase(std::string p_name) : Actuator(std::move(p_name)) {}
-
-// -----------------------------------------------------------------------------
-void PlanarBase::drive(robotik::LinearVelocity p_x, robotik::LinearVelocity p_y)
-{
-    checkWriter();
-    m_x = p_x;
-    m_y = p_y;
-}
-
-// -----------------------------------------------------------------------------
-void PlanarBase::disable(robotik::Robot& /*p_robot*/) noexcept
-{
-    m_x = robotik::LinearVelocity(0.0);
-    m_y = robotik::LinearVelocity(0.0);
-}
-
-// -----------------------------------------------------------------------------
-robotik::LinearVelocity PlanarBase::getX() const
-{
-    return m_x;
-}
-// -----------------------------------------------------------------------------
-robotik::LinearVelocity PlanarBase::getY() const
-{
-    return m_y;
-}
-
-// -----------------------------------------------------------------------------
-PlanarBackend::PlanarBackend(PlanarBase& p_base) : m_base(p_base) {}
-// -----------------------------------------------------------------------------
-void PlanarBackend::attach(robotik::RobotIo& /*p_robot*/) {}
-// -----------------------------------------------------------------------------
-void PlanarBackend::reset(robotik::RobotIo& p_robot)
-{
-    m_base.drive(robotik::LinearVelocity(0.0), robotik::LinearVelocity(0.0));
-    auto base = p_robot.getTrueBase();
-    base.twist = {};
-    p_robot.measureBase(base);
-}
-// -----------------------------------------------------------------------------
-void PlanarBackend::write(robotik::RobotIo& p_robot, robotik::Seconds p_dt) noexcept
-{
-    auto base = p_robot.getTrueBase();
-    robotik::Vector3 const velocity(
-        m_base.getX().value(), m_base.getY().value(), 0.0);
-    base.twist.linear = robotik::withUnit<robotik::LinearVelocity>(velocity);
-    base.pose.position += velocity * p_dt.value();
-    p_robot.measureBase(base);
-    for (robotik::JointId id = 0; id < p_robot.countJoints(); ++id)
-    {
-        double const target =
-            robotik::isPositionMode(p_robot.getMode(id))
-                ? p_robot.getTarget(id)
-                : p_robot.getPosition(id);
-        if (p_robot.isPrismatic(id))
-        {
-            p_robot.measureJoint(robotik::Prismatic{ id },
-                                 robotik::Length(target),
-                                 robotik::LinearVelocity(0.0));
-        }
-        else
-        {
-            p_robot.measureJoint(robotik::Revolute{ id },
-                                 robotik::Radians(target),
-                                 robotik::AngularVelocity(0.0));
-        }
-    }
-}
-
-// -----------------------------------------------------------------------------
-EscortSkill::EscortSkill(Visit const& p_visit,
+EscortSkill::EscortSkill(PlanarBase& p_base,
+                         Visit const& p_visit,
                          Settings const& p_settings,
                          bool p_return)
-    : m_visit(p_visit), m_settings(p_settings), m_return(p_return)
+    : m_base(p_base), m_visit(p_visit), m_settings(p_settings), m_return(p_return)
 {
 }
 
@@ -108,100 +38,130 @@ void EscortSkill::reset()
 }
 
 // -----------------------------------------------------------------------------
+//! Capture the visitor once. A later registration must not redirect this trip.
+bool EscortSkill::selectRoute()
+{
+    if (m_return)
+    {
+        m_path = &m_settings.return_path;
+        return true;
+    }
+    auto const route = m_settings.routes.find(m_visit.room);
+    if (m_visit.person.empty() || route == m_settings.routes.end())
+    {
+        return false;
+    }
+    m_person = m_visit.person;
+    m_path = &route->second;
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+//! SUCCESS means the guide may move. RUNNING holds the base for the visitor.
+robotik::Status EscortSkill::checkVisitor(robotik::RobotContext const& p_context,
+                                          robotik::Seconds p_dt,
+                                          robotik::Vector3& p_visitor)
+{
+    auto const* person = p_context.beliefs.findPerson(m_person);
+    bool const fresh = person && p_context.time >= person->seen &&
+                       p_context.time - person->seen <= m_settings.fresh_for;
+    if (!fresh)
+    {
+        // Start the timeout at the first missed observation.
+        if (m_unseen_since < robotik::Seconds{})
+        {
+            m_unseen_since = p_context.time;
+        }
+        m_wait_time += p_dt;
+        m_waiting = p_context.time - m_unseen_since < m_settings.lost_timeout;
+        if (!m_waiting)
+        {
+            return fail("visitor_lost", "the escorted visitor is no longer seen");
+        }
+        return robotik::Status::RUNNING;
+    }
+
+    // Reception stores tracks in the base frame. Compare both positions
+    // in the world frame and keep the previous state between the thresholds.
+    m_unseen_since = robotik::Seconds(-1.0);
+    auto const& pose = p_context.robot.getBase().pose;
+    p_visitor = pose * person->position;
+    auto const delta = p_visitor - pose.position;
+    robotik::Length const gap(std::hypot(delta.x, delta.y));
+    if (gap > m_settings.stop_distance)
+    {
+        m_waiting = true;
+    }
+    else if (gap <= m_settings.resume_distance)
+    {
+        m_waiting = false;
+    }
+    if (m_waiting)
+    {
+        m_wait_time += p_dt;
+        return robotik::Status::RUNNING;
+    }
+    return robotik::Status::SUCCESS;
+}
+
+// -----------------------------------------------------------------------------
+//! Skip reached points and cap the last step so it cannot overshoot the next.
+bool EscortSkill::followRoute(robotik::Vector3 const& p_position,
+                              robotik::Seconds p_dt)
+{
+    while (m_waypoint < m_path->size())
+    {
+        auto const delta = (*m_path)[m_waypoint].position - p_position;
+        robotik::Length const distance(std::hypot(delta.x, delta.y));
+        if (distance <= m_settings.tolerance)
+        {
+            ++m_waypoint;
+            continue;
+        }
+        robotik::LinearVelocity const speed =
+            std::min(m_settings.speed, robotik::LinearVelocity(distance / p_dt));
+        m_base.drive(speed * (delta.x / distance.value()),
+                     speed * (delta.y / distance.value()));
+        return false;
+    }
+    return true;
+}
+
+// -----------------------------------------------------------------------------
 robotik::Status EscortSkill::tick(robotik::RobotContext& p_context,
                                   robotik::Seconds p_dt)
 {
-    auto* base = p_context.robot.getActuators().findFirst<PlanarBase>();
-    if (base == nullptr)
+    // Every early exit leaves a zero command.
+    m_base.stop();
+    if (!m_path && !selectRoute())
     {
-        return fail("no_navigation", "no mobile platform actuator");
-    }
-    // Stop first: every early exit leaves a zero command.
-    base->drive(robotik::LinearVelocity(0.0), robotik::LinearVelocity(0.0));
-    if (m_path == nullptr)
-    {
-        if (m_return)
-        {
-            m_path = &m_settings.return_path;
-        }
-        else
-        {
-            auto route = m_settings.routes.find(m_visit.room);
-            if (m_visit.person.empty() || route == m_settings.routes.end())
-            {
-                return fail("no_visit",
-                            "no registered visitor with a configured route");
-            }
-            m_person = m_visit.person;
-            m_path = &route->second;
-        }
+        return fail("no_visit", "no registered visitor with a configured route");
     }
     if (m_path->empty())
     {
         return fail("empty_route", "the configured route is empty");
     }
-    robotik::Vector3 const position = p_context.robot.getBase().pose.position;
-    robotik::Vector3 visitor;
+
+    // The robot returns to the desk alone.
+    robotik::Vector3 visitor{};
     if (!m_return)
     {
-        auto const* person = p_context.beliefs.findPerson(m_person);
-        bool const fresh =
-            person != nullptr && p_context.time >= person->seen &&
-            p_context.time - person->seen <= m_settings.fresh_for;
-        if (!fresh)
+        auto const status = checkVisitor(p_context, p_dt, visitor);
+        if (status != robotik::Status::SUCCESS)
         {
-            if (m_unseen_since.value() < 0.0)
-            {
-                m_unseen_since = p_context.time;
-            }
-            m_waiting = true;
-            m_wait_time += p_dt;
-            if (p_context.time - m_unseen_since >= m_settings.lost_timeout)
-            {
-                m_waiting = false;
-                return fail("visitor_lost",
-                            "the escorted visitor is no longer seen");
-            }
-            return robotik::Status::RUNNING;
-        }
-        m_unseen_since = robotik::Seconds(-1.0);
-        // Reception has one robot: person beliefs are in its base frame.
-        visitor = p_context.robot.getBase().pose * person->position;
-        double const gap =
-            std::hypot(visitor.x - position.x, visitor.y - position.y);
-        if (gap > m_settings.stop_distance.value())
-        {
-            m_waiting = true;
-        }
-        if (gap <= m_settings.resume_distance.value())
-        {
-            m_waiting = false;
-        }
-        if (m_waiting)
-        {
-            m_wait_time += p_dt;
-            return robotik::Status::RUNNING;
+            return status;
         }
     }
-    while (m_waypoint < m_path->size())
+    if (!followRoute(p_context.robot.getBase().pose.position, p_dt))
     {
-        auto const delta = (*m_path)[m_waypoint].position - position;
-        double const distance = std::hypot(delta.x, delta.y);
-        if (distance <= m_settings.tolerance.value())
-        {
-            ++m_waypoint;
-            continue;
-        }
-        double const speed =
-            std::min(m_settings.speed.value(), distance / p_dt.value());
-        base->drive(robotik::LinearVelocity(speed * delta.x / distance),
-                    robotik::LinearVelocity(speed * delta.y / distance));
         return robotik::Status::RUNNING;
     }
+
+    // Wait at the room until the visitor has also arrived.
     if (!m_return)
     {
         auto const delta = m_path->back().position - visitor;
-        if (std::hypot(delta.x, delta.y) > m_settings.arrival_distance.value())
+        if (robotik::Length(std::hypot(delta.x, delta.y)) > m_settings.arrival_distance)
         {
             m_waiting = true;
             m_wait_time += p_dt;
@@ -213,14 +173,12 @@ robotik::Status EscortSkill::tick(robotik::RobotContext& p_context,
 }
 
 // -----------------------------------------------------------------------------
-void EscortSkill::cancel(robotik::RobotContext& p_context)
+void EscortSkill::cancel(robotik::RobotContext& /*p_context*/)
 {
     m_waiting = false;
-    if (auto* base = p_context.robot.getActuators().findFirst<PlanarBase>())
-    {
-        base->drive(robotik::LinearVelocity(0.0), robotik::LinearVelocity(0.0));
-    }
+    m_base.stop();
 }
+
 // -----------------------------------------------------------------------------
 bool EscortSkill::isWaiting() const
 {
@@ -243,20 +201,17 @@ readPath(robotik::ConfigNode const& p_node)
             "escort: a route must contain at least one [x, y, z] point");
     }
     std::vector<robotik::Pose> path;
+    path.reserve(p_node.items().size());
     for (auto const& point : p_node.items())
     {
-        robotik::ConfigNode wrapper;
-        wrapper.put("point", point);
-        robotik::Vector3 position;
-        ROBOTIK_TRY_ASSIGN(position,
-                           wrapper.vector3("point", robotik::Vector3::ZERO));
-        if (!std::isfinite(position.x) || !std::isfinite(position.y) ||
-            !std::isfinite(position.z))
+        auto const position = point.asVector3();
+        if (!position || !std::isfinite(position->x) ||
+            !std::isfinite(position->y) || !std::isfinite(position->z))
         {
-            return robotik::failure("escort: route coordinates must be finite");
+            return robotik::failure("escort: expected a finite [x, y, z] point");
         }
         robotik::Pose pose;
-        pose.position = position;
+        pose.position = *position;
         path.push_back(pose);
     }
     return path;

@@ -11,12 +11,12 @@ A plugin is the package of one robot project: a folder with a C++ library (`src/
 `src/Plugin.cpp` is the entry point. Most plugins only say which scenario logic runs their scenarios. This is all the Painter needs:
 
 ```cpp
-using PainterPlugin = robotik::LogicPlugin<PainterLogic, "robotik.painter">;
+using PainterPlugin = robotik::LogicPlugin<PainterScenario, "robotik.painter">;
 
 ROBOTIK_EXPORT_PLUGIN(PainterPlugin)     // exports the C functions the host looks for
 ```
 
-The text is the `plugin.id` of `plugin.yaml`. Every scenario of the plugin gets a `PainterLogic`: its two scenarios differ by their files, a behavior tree in one and a goal in the other. To add a third one, write a YAML file and its line in `plugin.yaml`.
+The text is the `plugin.id` of `plugin.yaml`. Every scenario of the plugin gets a `PainterScenario`: its two scenarios differ by their files, a behavior tree in one and a goal in the other. To add a third one, write a YAML file and its line in `plugin.yaml`.
 
 When some scenarios need another logic, derive from `ScenarioPlugin`. It takes the logic of every scenario, then the exceptions:
 
@@ -32,8 +32,8 @@ public:
     }
 
     MachineTendingPlugin()
-        : ScenarioPlugin(robotik::logic<TendingLogic>(),
-                         { { "johnson", robotik::logic<JobsLogic>() } })
+        : ScenarioPlugin(robotik::logic<TendingScenario>(),
+                         { { "johnson", robotik::logic<JobsScenario>() } })
     {
     }
 };
@@ -99,7 +99,7 @@ The border between the host and the plugin is C, so that compilers and versions 
         p_canvas.text("updates=" + std::to_string(m_updates) +
                       " keys=" + std::to_string(m_keys) +
                       " homes=" + std::to_string(m_homes));
-        if (ReachLogic const* reach = logic<ReachLogic>())
+        if (ReachScenario const* reach = logic<ReachScenario>())
         {
             p_canvas.text("reach error " + std::to_string(reach->error().value()) + " m");
         }

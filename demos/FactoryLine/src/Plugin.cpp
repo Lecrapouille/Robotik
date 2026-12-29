@@ -5,13 +5,13 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "StationLogic.hpp"
+#include "StationScenario.hpp"
 
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 
 //! The plugin: the same station logic for both cells; the scenario parameters
 //! give each its pace.
 using FactoryLinePlugin =
-    robotik::LogicPlugin<StationLogic, "robotik.factory_line">;
+    robotik::LogicPlugin<StationScenario, "robotik.factory_line">;
 
 ROBOTIK_EXPORT_PLUGIN(FactoryLinePlugin)

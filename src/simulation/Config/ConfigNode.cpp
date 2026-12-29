@@ -276,6 +276,24 @@ Result<bool> ConfigNode::flag(std::string_view p_key, bool p_default) const
 }
 
 // -----------------------------------------------------------------------------
+//! Use the same shape check for anonymous points and named vectors.
+std::optional<Vector3> ConfigNode::asVector3() const
+{
+    if (!isSequence() || items().size() != 3U)
+    {
+        return std::nullopt;
+    }
+    auto const x = items()[0].asNumber();
+    auto const y = items()[1].asNumber();
+    auto const z = items()[2].asNumber();
+    if (!x || !y || !z)
+    {
+        return std::nullopt;
+    }
+    return Vector3{ *x, *y, *z };
+}
+
+// -----------------------------------------------------------------------------
 Result<Vector3> ConfigNode::vector3(std::string_view p_key,
                                     Vector3 p_default) const
 {
@@ -284,20 +302,11 @@ Result<Vector3> ConfigNode::vector3(std::string_view p_key,
     {
         return p_default;
     }
-    std::optional<double> x;
-    std::optional<double> y;
-    std::optional<double> z;
-    if (value.isSequence() && value.items().size() == 3U)
+    if (auto const point = value.asVector3())
     {
-        x = value.items()[0].asNumber();
-        y = value.items()[1].asNumber();
-        z = value.items()[2].asNumber();
+        return *point;
     }
-    if (!x || !y || !z)
-    {
-        return failure("'" + std::string(p_key) + "' must be [x, y, z]");
-    }
-    return Vector3{ *x, *y, *z };
+    return failure("'" + std::string(p_key) + "' must be [x, y, z]");
 }
 
 // -----------------------------------------------------------------------------

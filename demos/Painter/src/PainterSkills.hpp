@@ -80,6 +80,8 @@ public:
 
 private:
 
+    void prepareStroke(std::vector<robotik::Pose> const& p_points);
+
     Stroke* m_stroke = nullptr;
     Strokes m_strokes;
     std::string m_color = "red";

@@ -5,11 +5,11 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "PainterLogic.hpp"
+#include "PainterScenario.hpp"
 
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 
 //! The plugin: the same skills, called by a behavior tree or by a planner.
-using PainterPlugin = robotik::LogicPlugin<PainterLogic, "robotik.painter">;
+using PainterPlugin = robotik::LogicPlugin<PainterScenario, "robotik.painter">;
 
 ROBOTIK_EXPORT_PLUGIN(PainterPlugin)
