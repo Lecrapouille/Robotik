@@ -243,7 +243,8 @@ public:
     //!
     //! @code
     //! auto const raise = mission.skills().add<robotik::MoveJointSkill>(
-    //!     { .name = "Raise" }, "joint2", robotik::Radians(0.5));
+    //!     { .name = "Raise", .resources = { resources.require("arm") } },
+    //!     "joint2", robotik::Radians(0.5));
     //! mission.run(raise, robotik::Seconds(10.0));   // SkillState::Succeeded
     //! @endcode
     //!

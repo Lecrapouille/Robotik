@@ -42,6 +42,8 @@ namespace robotik
 
 class Robot;
 class RobotRuntime;
+template <typename Base>
+class DeviceSet;
 
 // ****************************************************************************
 //! Base class of the actuators.
@@ -66,6 +68,9 @@ class RobotRuntime;
 // ****************************************************************************
 class Actuator
 {
+    // Gives the actuator its resource, before bind.
+    friend class DeviceSet<Actuator>;
+
 public:
 
     virtual ~Actuator() = default;
@@ -104,6 +109,18 @@ public:
         return m_name;
     }
 
+    // -------------------------------------------------------------------------
+    //! @return True when the caller may command the actuator now: code outside
+    //!   the skills asks before it uses a device that a skill may hold, and
+    //!   waits (the answers of a dialog wait for the end of the skill that
+    //!   speaks).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool isFree() const noexcept
+    {
+        return m_resources == nullptr ||
+               m_resources->mayWrite(std::span(&m_resource, 1U));
+    }
+
 protected:
 
     // -------------------------------------------------------------------------
@@ -111,10 +128,44 @@ protected:
     // -------------------------------------------------------------------------
     explicit Actuator(std::string p_name) : m_name(std::move(p_name)) {}
 
+    // -------------------------------------------------------------------------
+    //! Checks that the caller may command this actuator: call it first in each
+    //! method that is a command, before anything changes. An actuator that only
+    //! commands joints does not need it: the @ref JointSet checks each one.
+    //!
+    //! Why each command and not one place: an actuator has its own commands
+    //! (@c setSuction, @c say, @c drive), so the base class cannot see them.
+    //! Test it: @c tests/Robot/TestActuatorRights.cpp does it for the actuators
+    //! of RobotIK.
+    //! @throws std::logic_error when the writer has no right to it (see
+    //!   @ref ResourceManager::checkWrite).
+    // -------------------------------------------------------------------------
+    void checkWriter() const
+    {
+        if (m_resources != nullptr)
+        {
+            m_resources->checkWrite(std::span(&m_resource, 1U), m_name);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    //! Says that this actuator moves a joint: call it in @ref bind. A command to
+    //! this joint then needs the resource of this actuator. When another
+    //! actuator moves the same joint, the two resources overlap
+    //! (@ref ResourceManager::overlap): two skills cannot hold them together.
+    //! @param p_joints Joints of the robot.
+    //! @param p_joint One of them.
+    // -------------------------------------------------------------------------
+    void guard(JointSet& p_joints, JointId p_joint) const;
+
 private:
 
     //! Actuator and resource name.
     std::string m_name;
+    //! Manager of @ref m_resource; null before the actuator is on a robot.
+    ResourceManager* m_resources = nullptr;
+    //! Resource of the actuator.
+    ResourceId m_resource = NO_RESOURCE;
 };
 
 // ****************************************************************************
@@ -377,10 +428,7 @@ public:
     // -------------------------------------------------------------------------
     void setSuction(bool p_on)
     {
-        if (m_resources != nullptr)
-        {
-            m_resources->checkWrite(m_resource, getName());
-        }
+        checkWriter();
         m_suction = p_on;
     }
 
@@ -450,10 +498,6 @@ private:
     Length m_length;
     //! Pump commanded on.
     bool m_suction = false;
-    //! Manager of the resource of the gripper, set by @ref bind.
-    ResourceManager const* m_resources = nullptr;
-    //! Resource of the gripper.
-    ResourceId m_resource = NO_RESOURCE;
     //! Vacuum measured.
     bool m_holding = false;
     //! What the program says it holds.
@@ -511,6 +555,8 @@ public:
     //! Says a sentence: the speaker is busy for the time of its words (one
     //! second at least). A sentence said while busy is said too; it does
     //! not wait.
+    //! @throws std::logic_error when another skill holds the speaker (see
+    //!   @ref ResourceManager::checkWrite); nothing is said.
     //! @param p_id Id of the sentence.
     //! @param p_text The words.
     //! @param p_to Whom it is said to, or empty.

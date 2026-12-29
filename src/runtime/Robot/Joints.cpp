@@ -44,8 +44,26 @@ JointSet::append(std::string p_name, JointType p_type, Bounds const& p_bounds)
     m_biases.push_back(0.0);
     // The matrix is rebuilt at each add: joints are added at load only.
     m_mass_matrix.assign(m_names.size() * m_names.size(), 0.0);
-    m_guards.push_back(NO_RESOURCE);
+    m_guards.emplace_back();
     return static_cast<JointId>(m_names.size() - 1U);
+}
+
+// -----------------------------------------------------------------------------
+void JointSet::guard(JointId p_id,
+                     ResourceManager& p_resources,
+                     ResourceId p_resource)
+{
+    m_arbiter = &p_resources;
+    std::vector<ResourceId>& guards = m_guards[p_id];
+    if (std::ranges::find(guards, p_resource) != guards.end())
+    {
+        return;
+    }
+    for (ResourceId const other : guards)
+    {
+        p_resources.overlap(p_resource, other);
+    }
+    guards.push_back(p_resource);
 }
 
 // -----------------------------------------------------------------------------

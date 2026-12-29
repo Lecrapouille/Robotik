@@ -168,18 +168,11 @@ TEST_F(RobotSetup, ARefusedActuatorSaysWhy)
                   "actuator 'cup': unknown link 'hand'");
     expectRefused({ "drive", ActuatorDesc::MobileBase{ layout, { turning } } },
                   "2 wheels need as many joints, not 1");
-    robotik::RobotSetup twice;
-    twice.actuators = { { "motor", ActuatorDesc::Motor{ turning } },
-                        { "drive",
-                          ActuatorDesc::MobileBase{ layout, wheels } } };
-    expectRefused(twice, "already driven by another actuator");
     // Also against what the robot has already.
     robotik::require(robotik::configure(
         robot,
         { .actuators = { { "motor", ActuatorDesc::Motor{ turning } } } }));
     expectRefused({ "motor", ActuatorDesc::Speaker{} }, "duplicated device");
-    expectRefused({ "drive", ActuatorDesc::MobileBase{ layout, wheels } },
-                  "already driven by another actuator");
 }
 
 // -----------------------------------------------------------------------------

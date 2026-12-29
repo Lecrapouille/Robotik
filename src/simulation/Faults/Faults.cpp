@@ -7,8 +7,11 @@
 
 #include "RobotIK/Simulation/Faults/Faults.hpp"
 
+#include "runtime/Common/Text.hpp"
+
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 
 namespace robotik
 {
@@ -21,6 +24,43 @@ FaultInjector::FaultInjector(std::vector<Fault> p_scheduled,
     std::ranges::stable_sort(m_scheduled,
                              [](Fault const& p_a, Fault const& p_b) noexcept
                              { return p_a.at < p_b.at; });
+}
+
+// -----------------------------------------------------------------------------
+Result<void> FaultInjector::check(ResourceManager const& p_resources) const
+{
+    std::vector<std::string_view> names;
+    for (Fault const& fault : m_scheduled)
+    {
+        names.push_back(fault.resource);
+    }
+    for (RandomFault const& fault : m_random_faults)
+    {
+        names.push_back(fault.resource);
+    }
+    std::vector<std::string_view> known;
+    for (std::size_t i = 0; i < p_resources.countResources(); ++i)
+    {
+        std::string_view const full =
+            p_resources.getName(static_cast<ResourceId>(i));
+        known.push_back(full);
+        known.push_back(full.substr(full.find('.') + 1U));
+    }
+    for (std::string_view const name : names)
+    {
+        if (p_resources.find(name) != NO_RESOURCE)
+        {
+            continue;
+        }
+        std::string const close = closestWord(name, known);
+        return failure("faults: no resource '" + std::string(name) + "'" +
+                       (close.empty()   ? std::string()
+                        : close == name ? " alone: several robots have one, "
+                                          "write <robot>." +
+                                              close
+                                        : " (did you mean '" + close + "'?)"));
+    }
+    return {};
 }
 
 // -----------------------------------------------------------------------------

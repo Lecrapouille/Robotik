@@ -20,6 +20,7 @@
 
 static constexpr int SKILL_PRIORITY = 100;
 static constexpr int STOP_PRIORITY = 1000;
+static constexpr int EMERGENCY_PRIORITY = 2000;
 
 namespace robotik
 {
@@ -65,6 +66,13 @@ void addStandardSkills(SkillScheduler& p_skills, RobotTeam& p_team)
         }
         if (!everything.empty())
         {
+            // TODO: go home after a stop. The rest state of a robot is its home
+            // posture, but a robot that moves by itself just after "stop" is a
+            // danger: today it freezes, and a person asks for Home. The GEMMA
+            // (guide of the start and stop modes of a machine) names each
+            // state: stop asked (A2) or emergency (D1), preparation (A5), back
+            // to the initial state (A6), then rest at home (A1). Follow it
+            // when the mission gets these modes.
             SkillSpec stop = describe(scope + "Stop", everything);
             stop.priority = STOP_PRIORITY;
             stop.urgent = true;
@@ -73,6 +81,16 @@ void addStandardSkills(SkillScheduler& p_skills, RobotTeam& p_team)
             stop.description = "Stop at once.";
             stop.keywords = { "stop", "halt", "arrête", "stoppe" };
             p_skills.add<StopSkill>(std::move(stop));
+
+            // The button. It has no description: nobody asks for it in words,
+            // because it also ends the balance of a walking robot.
+            SkillSpec emergency =
+                describe(scope + "EmergencyStop", std::move(everything));
+            emergency.priority = EMERGENCY_PRIORITY;
+            emergency.urgent = true;
+            emergency.emergency = true;
+            emergency.robot = robot->robot().getId();
+            p_skills.add<StopSkill>(std::move(emergency));
         }
     }
 }

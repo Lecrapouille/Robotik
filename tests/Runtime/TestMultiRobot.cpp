@@ -242,7 +242,7 @@ public:
 // -----------------------------------------------------------------------------
 TEST(Simulation, EveryRobotHasItsEmergencyStop)
 {
-    // The red button of the simulator requests each urgent skill: with two
+    // The red button of the simulator requests each emergency skill: with two
     // robots, no skill is named "Stop".
     auto opened =
         robotik::require(robotik::StandaloneSimulation::open(twoArms()));
@@ -252,7 +252,7 @@ TEST(Simulation, EveryRobotHasItsEmergencyStop)
     std::vector<robotik::SkillId> stops;
     for (robotik::SkillId id = 0; id < skills.size(); ++id)
     {
-        if (skills.description(id).urgent)
+        if (skills.description(id).emergency)
         {
             stops.push_back(id);
         }

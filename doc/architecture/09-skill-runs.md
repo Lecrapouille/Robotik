@@ -8,7 +8,7 @@ At a doctor, you take a ticket, you wait for your turn, and an emergency can pas
 
 `request(skill)` returns a ticket, a `RunId`: the skill and the number of the request. Each caller follows and cancels its own run only. Before tickets, two callers of the same skill watched the same run, and one could cancel the run of the other.
 
-A skill has one run at a time. A second request waits in a queue, in the order of the requests, with the reason `Queued`. When the current run ends, the next ticket becomes the run of the skill. `cancel(run)` removes a queued ticket at once, and cancels the current run at the next step. `cancelAll(skill)` cancels every run of one skill: the emergency button of the simulator uses it.
+A skill has one run at a time. A second request waits in a queue, in the order of the requests, with the reason `Queued`. When the current run ends, the next ticket becomes the run of the skill. `cancel(run)` removes a queued ticket at once, and cancels the current run at the next step. `cancelAll(skill)` cancels every run of one skill: the emergency button of the simulator releases its stop this way.
 
 ![A requested skill is Waiting, then Running, then Succeeded, Failed, or Stopping then Cancelled; a preempted skill that may wait goes back to Waiting.](../concepts/images/skill-states.svg)
 
@@ -22,7 +22,7 @@ Three cases end a run at once, without this phase:
 |------|-----|
 | A lost resource (`ResourceLost`) | The resource is gone; a stopping phase could not use it. |
 | `reset()` and `cancelAll()` | A new episode, a new plan or an emergency must not wait. |
-| A preemption by an urgent skill (`SkillSpec::urgent`) | The built-in `Stop` must never wait for a slow stop. |
+| A preemption by an urgent skill (`SkillSpec::urgent`) | The built-in `Stop` must never wait for a slow stop. It also starts when a device failed: a broken gripper is no reason to let the arm move. |
 
 ## ✋ Who may end a skill
 
@@ -33,9 +33,12 @@ Four callers want to end a run, and they do not have the same right. The schedul
 | Its author: the tree leaves the node, the GRAFCET leaves the step, the program cancels its ticket | `cancel(run)` | ends |
 | A skill of higher priority that needs its resources | preemption | goes on, the other one waits |
 | A person who says stop | `Mission::stop`, which calls `stopAll()` | goes on, even when the tree that asked for it is dropped by the same stop |
-| A new episode, or the emergency button of the simulator | `reset()`, `cancelAll()` | ends at once |
+| The emergency button of the simulator | preemption by the skill `EmergencyStop` (`SkillSpec::emergency`) | ends at once, whatever its priority |
+| A new episode | `reset()`, `cancelAll()` | ends at once |
 
-So a robot that walks keeps its balance when somebody says "stop", whether a tree, a plan, a GRAFCET or a program started it. `isStopping()` tells whether a cancelled run still moves to a safe state: `Mission::run(goal, limit)` waits before it returns, for the runs that stop at that moment (`getStopping()`) and not for those that somebody cancels later. Each run has its own limit, `SkillSpec::stop_timeout`. While an operator holds the robot (`Mission::suspend`), no skill advances: `run` returns without this wait, and the skills end when the operator is done.
+So a robot that walks keeps its balance when somebody says "stop", whether a tree, a plan, a GRAFCET or a program started it. The emergency button ends the balance too, and the robot may fall: a person chooses it. Neither is a safety function. A real robot needs a button that cuts the power without this code.
+
+After a stop, the robot stays where it is. Its rest state is its home posture, but it does not go there by itself, because a robot that moves just after "stop" is a danger. A person asks for `Home`. Later, the start and stop modes of a [GEMMA](../reference/glossary.md) could name these states: stop asked, emergency, preparation, back to the initial state, rest. `isStopping()` tells whether a cancelled run still moves to a safe state: `Mission::run(goal, limit)` waits before it returns, for the runs that stop at that moment (`getStopping()`) and not for those that somebody cancels later. Each run has its own limit, `SkillSpec::stop_timeout`. While an operator holds the robot (`Mission::suspend`), no skill advances: `run` returns without this wait, and the skills end when the operator is done.
 
 ## 🥇 Preemption: all or nothing
 

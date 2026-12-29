@@ -21,17 +21,9 @@ namespace reception
 PlanarBase::PlanarBase(std::string p_name) : Actuator(std::move(p_name)) {}
 
 // -----------------------------------------------------------------------------
-robotik::Result<void> PlanarBase::bind(robotik::Robot& p_robot)
-{
-    m_resources = &p_robot.getResources();
-    m_resource = p_robot.getActuators().getResource(*this);
-    return {};
-}
-
-// -----------------------------------------------------------------------------
 void PlanarBase::drive(robotik::LinearVelocity p_x, robotik::LinearVelocity p_y)
 {
-    m_resources->checkWrite(m_resource, getName());
+    checkWriter();
     m_x = p_x;
     m_y = p_y;
 }

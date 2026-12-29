@@ -46,19 +46,11 @@ Result<void> MobileBase::bind(Robot& p_robot)
             return failure("Mobile base '" + getName() +
                            "': no revolute joint '" + name + "'");
         }
-        // A joint keeps its first guard: a second owner would be ignored
-        // in silence, and two skills would drive the same wheel.
-        if (m_set->getGuard(id) != NO_RESOURCE)
-        {
-            return failure("Mobile base '" + getName() + "': joint '" + name +
-                           "' is already driven by another actuator");
-        }
         m_joints.push_back(id);
     }
-    ResourceId const resource = p_robot.getActuators().getResource(*this);
     for (JointId const id : m_joints)
     {
-        m_set->guard(id, p_robot.getResources(), resource);
+        guard(*m_set, id);
     }
     return {};
 }

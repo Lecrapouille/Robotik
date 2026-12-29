@@ -77,6 +77,15 @@ enum class Access : std::uint8_t
 };
 
 // ****************************************************************************
+//! What a failed resource means for a request.
+// ****************************************************************************
+enum class Faults : std::uint8_t
+{
+    Refuse, //!< The request is refused.
+    Accept, //!< The request takes it anyway: a stop must hold what still works.
+};
+
+// ****************************************************************************
 //! One resource a skill needs, with its access mode.
 //!
 //! Build it with @ref ResourceManager::require, which checks the name.
@@ -177,7 +186,7 @@ class ResourceLease: private compages::NotCopiable
 public:
 
     //! Maximum number of resources held by one reservation.
-    static constexpr std::size_t CAPACITY = 8U;
+    static constexpr std::size_t CAPACITY = 16U;
 
     //! An empty reservation that holds no resources.
     ResourceLease() = default;
@@ -247,6 +256,11 @@ private:
 //! @ref SkillScheduler does). With several robots, one manager holds the
 //! resources of the whole world: two robots may both have an @c arm.
 //!
+//! Two resources may overlap (@ref overlap): the group @c body holds the joints
+//! of the group @c head. A lease on one is then a conflict for the other, and
+//! a fault of one makes the other unavailable. This is not transitive: @c head
+//! and @c left_arm both overlap @c body, and two skills may hold them together.
+//!
 //! @code
 //! robotik::ResourceManager resources;
 //! resources.add("arm");
@@ -271,12 +285,14 @@ public:
     //! @param p_requirements Resources wanted (at most
     //!   @ref ResourceLease::CAPACITY different ones).
     //! @param p_owner Who holds the lease (a skill id).
+    //! @param p_faults Whether a failed resource is a reason to refuse.
     //! @return The lease; an empty lease on conflict (ask
     //!   @ref findConflict why).
     // -------------------------------------------------------------------------
     [[nodiscard]] ResourceLease
     acquire(std::span<ResourceRequirement const> p_requirements,
-            OwnerId p_owner = ANONYMOUS);
+            OwnerId p_owner = ANONYMOUS,
+            Faults p_faults = Faults::Refuse);
 
     // -------------------------------------------------------------------------
     //! @copydoc acquire(std::span<ResourceRequirement const>, OwnerId)
@@ -312,28 +328,58 @@ public:
     //! Tells why requirements cannot be acquired now, without acquiring
     //! them: the scheduler shows it while a skill waits.
     //! @param p_requirements Resources wanted.
-    //! @return The first reason; an empty conflict when all are free.
+    //! @param p_faults Whether a failed resource is a reason.
+    //! @return The first reason; an empty conflict when all are free. Its
+    //!   resource is the one that blocks: @c head for a request of @c body,
+    //!   when a skill holds the head.
     // -------------------------------------------------------------------------
     [[nodiscard]] Conflict
-    findConflict(std::span<ResourceRequirement const> p_requirements) const;
+    findConflict(std::span<ResourceRequirement const> p_requirements,
+                 Faults p_faults = Faults::Refuse) const;
 
     // -------------------------------------------------------------------------
-    //! Checks that the current @ref getWriter may command resource @p_id:
-    //! the resource is free, or held exclusively by the writer. An actuator
-    //! calls it before each command. One compare when the resource is free.
-    //! @param p_id Resource of the actuator, or @ref NO_RESOURCE (no check).
-    //! @param p_what What is written, for the message ("joint 'joint1'").
-    //! @throws std::logic_error when another owner holds the resource: a
-    //!   command that bypasses the scheduler is a mistake in the code.
+    //! Checks that the current @ref getWriter may command a part of the robot.
+    //! An actuator calls it before each command (@ref Actuator::checkWriter).
+    //!
+    //! | Writer | May command |
+    //! |--------|-------------|
+    //! | A skill | what it holds alone, nothing else: a free resource that it did not declare is refused too |
+    //! | @ref ANONYMOUS, the code outside the skills | what nobody else holds |
+    //! | @ref SAFETY | everything |
+    //!
+    //! Why a skill may not use a free resource: the same command would fail on
+    //! the day when another skill holds it. The mistake is thus found at the
+    //! first test, whatever runs beside.
+    //! @param p_ids The resources that this part belongs to: a joint may be in
+    //!   the group @c head and in the group @c body, and the holder of either
+    //!   may command it. Empty: nothing guards the part, no check.
+    //! @param p_what What is written, for the message ("joint1").
+    //! @throws std::logic_error when the writer has no right: a command that
+    //!   bypasses the scheduler is a mistake in the code.
     // -------------------------------------------------------------------------
-    void checkWrite(ResourceId p_id, std::string_view p_what) const
+    void checkWrite(std::span<ResourceId const> p_ids,
+                    std::string_view p_what) const
     {
-        if (p_id < m_owners.size() && m_owners[p_id] != NO_OWNER &&
-            m_owners[p_id] != m_writer && m_writer != SAFETY)
+        if (!mayWrite(p_ids))
         {
-            raise<std::logic_error>(describeRefusal(p_id, p_what));
+            raise<std::logic_error>(describeRefusal(p_ids, p_what));
         }
     }
+
+    // -------------------------------------------------------------------------
+    //! @return False when @ref checkWrite would throw.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool
+    mayWrite(std::span<ResourceId const> p_ids) const noexcept;
+
+    // -------------------------------------------------------------------------
+    //! Says that two resources share a part of the robot. The actuators call it
+    //! when they find that they move the same joint; a scenario logic may call
+    //! it for two zones of a table. At setup, not in the cycle.
+    //! @param p_a A resource.
+    //! @param p_b Another one. Twice the same pair changes nothing.
+    // -------------------------------------------------------------------------
+    void overlap(ResourceId p_a, ResourceId p_b);
 
     // -------------------------------------------------------------------------
     //! Marks a resource failed: the skills that need it stop or cannot
@@ -353,13 +399,24 @@ public:
 
     // -------------------------------------------------------------------------
     //! @copydoc fail(ResourceId, FaultCause)
+    //! @throws std::invalid_argument for an unknown name: a fault that touches
+    //!   nothing would make a test pass for nothing.
     // -------------------------------------------------------------------------
-    void fail(std::string_view p_name, FaultCause p_cause = FaultCause::INJECTED);
+    void fail(std::string_view p_name,
+              FaultCause p_cause = FaultCause::INJECTED)
+    {
+        fail(require(p_name).id, p_cause);
+    }
 
     // -------------------------------------------------------------------------
     //! @copydoc restore(ResourceId, FaultCause)
+    //! @throws std::invalid_argument for an unknown name.
     // -------------------------------------------------------------------------
-    void restore(std::string_view p_name, FaultCause p_cause = FaultCause::INJECTED);
+    void restore(std::string_view p_name,
+                 FaultCause p_cause = FaultCause::INJECTED)
+    {
+        restore(require(p_name).id, p_cause);
+    }
 
     // -------------------------------------------------------------------------
     //! Ends the faults of @p_cause on every resource (a reset of the
@@ -397,12 +454,20 @@ public:
     [[nodiscard]] ResourceId find(std::string_view p_name) const;
 
     // -------------------------------------------------------------------------
-    //! @return False when resource @p_id failed or is unknown: a skill that
-    //!   needs it cannot start.
+    //! @return False when resource @p_id failed or is unknown, or when a
+    //!   resource that overlaps it failed (@ref overlap): a skill that needs it
+    //!   cannot start.
     // -------------------------------------------------------------------------
-    [[nodiscard]] bool isAvailable(ResourceId p_id) const
+    [[nodiscard]] bool isAvailable(ResourceId p_id) const;
+
+    // -------------------------------------------------------------------------
+    //! @return True when resource @p_id itself failed: its device goes to its
+    //!   safe state. The devices that overlap it do not: a broken head does not
+    //!   release the arms.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool hasFailed(ResourceId p_id) const
     {
-        return p_id < m_failed.size() && m_failed[p_id] == 0U;
+        return p_id < m_failed.size() && m_failed[p_id] != 0U;
     }
 
     // -------------------------------------------------------------------------
@@ -428,6 +493,15 @@ public:
     [[nodiscard]] OwnerId getOwner(ResourceId p_id) const
     {
         return m_owners[p_id];
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return The resources that share a part with @p_id (@ref overlap),
+    //!   without itself.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::span<ResourceId const> getOverlaps(ResourceId p_id) const
+    {
+        return m_overlaps[p_id];
     }
 
     // -------------------------------------------------------------------------
@@ -473,11 +547,16 @@ private:
     void release(ResourceLease& p_lease);
 
     // -------------------------------------------------------------------------
-    //! @return The message of @ref checkWrite: who holds @p_id and who
-    //!   wrote.
+    //! @return The message of @ref checkWrite: who holds what, and who wrote.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string describeRefusal(ResourceId p_id,
+    [[nodiscard]] std::string describeRefusal(std::span<ResourceId const> p_ids,
                                               std::string_view p_what) const;
+
+    // -------------------------------------------------------------------------
+    //! @return Who holds resource @p_id itself against @p_access, or an empty
+    //!   conflict.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Conflict findHolder(ResourceId p_id, Access p_access) const;
 
     // -------------------------------------------------------------------------
     //! @return The message of @ref require for an unknown name, with the
@@ -501,6 +580,8 @@ private:
     std::vector<std::uint8_t> m_failed;
     //! Exclusive holder of each resource.
     std::vector<OwnerId> m_owners;
+    //! The other resources that share a part with each one.
+    std::vector<std::vector<ResourceId>> m_overlaps;
     //! Number of shared holders of each resource.
     std::vector<std::uint16_t> m_users;
     //! Who sends the commands now (see @ref WriterScope).

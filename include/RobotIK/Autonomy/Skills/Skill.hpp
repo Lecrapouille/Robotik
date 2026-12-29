@@ -112,7 +112,9 @@ struct SkillSpec
 {
     //! Unique name, also the behavior tree action name.
     std::string name{};
-    //! Resources reserved for the whole run.
+    //! Resources reserved for the whole run. The skill may command these only:
+    //! an actuator that is not here refuses it, even when nobody uses it (see
+    //! @ref ResourceManager::checkWrite).
     std::vector<ResourceRequirement> resources{};
     //! Higher runs first and may preempt lower.
     Priority priority = 0;
@@ -124,11 +126,18 @@ struct SkillSpec
     //! False for a skill that only its author may end, such as the balance
     //! of a walking robot: neither a skill of higher priority nor
     //! @c Mission::stop ends it, whoever asked for it. The tree, the GRAFCET
-    //! or the program that asked for it still can.
+    //! or the program that asked for it still can, and an @ref emergency
+    //! skill does.
     bool cancellable = true;
-    //! True for an emergency skill (Stop): the skills it preempts end at
-    //! once, without their @ref Skill::stopping phase, so it never waits.
+    //! True for a skill that stops a robot (@c Stop): the skills it preempts
+    //! end at once, without their @ref Skill::stopping phase. It also starts
+    //! and goes on when one of its resources failed: a broken gripper is no
+    //! reason to let the arm move.
     bool urgent = false;
+    //! True for the emergency button (@c EmergencyStop): it also preempts the
+    //! skills that are not @ref cancellable. A walking robot may fall. Set
+    //! @ref urgent with it.
+    bool emergency = false;
     //! Longest @ref Skill::stopping phase; after it the run ends anyway and
     //! the trace says the stop was forced.
     Seconds stop_timeout{ 1.0 };

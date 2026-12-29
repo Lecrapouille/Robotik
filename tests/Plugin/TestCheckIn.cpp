@@ -47,7 +47,12 @@ appointments:
     std::deque<reception::CheckInSkill::Said> said;
     robotik::SkillId const check_in =
         mission.skills().add<reception::CheckInSkill>(
-            { .name = "CheckIn" }, attention, visitors, nullptr, &said);
+            { .name = "CheckIn",
+              .resources = { team.getResources().require("voice") } },
+            attention,
+            visitors,
+            nullptr,
+            &said);
     mission.start();
 
     // Alice and Bob both gave their details; Bob is in front of the robot.

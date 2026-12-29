@@ -1,4 +1,21 @@
 Next version:
+    * A skill may command only the actuators of its SkillSpec::resources: a free
+      one that it did not declare throws std::logic_error. The code outside the
+      skills keeps its rights
+    * Two groups of joints with a common joint (head and body) are arbitrated:
+      two skills cannot hold them together, the holder of either may move the
+      joint, a fault of one makes the other unavailable. The wheels of a mobile
+      base may be in a group too. JointSet::getGuard is now getGuards
+    * Speaker::say refuses a caller without the right to the voice. The answers
+      of a dialog wait for the end of the skill that speaks
+    * Actuator::checkWriter, guard and isFree: an actuator of a plugin checks its
+      commands with one line
+    * The skill EmergencyStop (the button of the simulator) ends every skill, those
+      with cancellable = false too. Stop, said by a person, spares them. Both
+      start when a device failed
+    * MachineTending: the skills that carry a part declare the gripper
+    * faults: a name that no device has is a load error. ResourceManager::fail and
+      restore throw for an unknown name
     * RobotSetup (Robot/RobotSetup.hpp): what a robot has besides its model, as
       data. robotik::configure(robot, setup) gives it its posture, the limits of
       its joints and its actuators, or gives a Result and changes nothing: an

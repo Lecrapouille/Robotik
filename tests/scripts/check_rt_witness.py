@@ -455,7 +455,10 @@ int main(int argc, char** argv)
     robotik::Mission mission(team, spec);
     robotik::SkillId const raise =
         mission.skills().add<robotik::MoveJointSkill>(
-            { .name = "Raise" }, "revolute_joint", 0.5_rad);
+            { .name = "Raise",
+              .resources = { team.getResources().require("joints") } },
+            "revolute_joint",
+            0.5_rad);
     mission.start();
     robotik::SkillState const state = mission.run(raise, 5.0_s);
     bool const done = state == robotik::SkillState::Succeeded;

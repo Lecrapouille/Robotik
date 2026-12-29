@@ -18,7 +18,15 @@ A `ResourceLease` is the right to use a set of resources, like a key that opens 
 
 The `SkillScheduler` decides who has the right to act. At each step it stops the runs that lost a resource, admits the waiting requests by priority, and runs the admitted skills. It only answers and records. It never chooses what to do next: that is the job of the tree or the plan.
 
-The actuators refuse a command without that right. While the scheduler runs a skill, it opens a `WriterScope` with the id of the skill. A `JointGroup` or a `Motor` guards its joints with its resource, and a `VacuumGripper` guards its pump. Before each command (`moveTo`, `spin`, `push`, `release`, `suction`), `ResourceManager::checkWrite` compares the owner of the resource with the current writer. When another owner holds the resource, the command throws `std::logic_error`.
+The actuators refuse a command without that right. While the scheduler runs a skill, it opens a `WriterScope` with the id of the skill. A `JointGroup`, a `Motor` or a `MobileBase` guards its joints with its resource. The other actuators call `Actuator::checkWriter` first in each command: a `VacuumGripper` for its pump, a `Speaker` for its words, an actuator of a plugin for what it does. Each check goes to `ResourceManager::checkWrite`, which compares the holder of the resource with the current writer:
+
+| Writer | May command |
+|--------|-------------|
+| A skill | What it holds alone. A free resource that it did not declare is refused, and a shared one too |
+| The code outside the skills (`ANONYMOUS`): a scenario logic, a test, a teach pendant | What nobody else holds |
+| The robot that puts a failed actuator in its safe state (`SAFETY`) | Everything |
+
+A refusal is a `std::logic_error`. Why does a skill not use a resource that is free? Suppose a skill `Inspect` declares the camera only, and moves the arm to see better. In a test, nobody uses the arm. On the robot, `Grasp` holds the arm on the same day, and the command fails. The check finds the mistake at the first test, and the message names `SkillSpec::resources`.
 
 An exception is the right answer here, and not a `Result`. A command that goes around the scheduler is a mistake in the code, like an unknown joint name written in C++. Before this check, the leases were only advice: the scenario logic writes after the scheduler in a step, so its command replaced the command of the skill without any message.
 
@@ -26,12 +34,25 @@ An exception is the right answer here, and not a `Result`. A command that goes a
 
 Some writes are free on purpose:
 
-- A free resource stays writable. `WaveLogic` commands its joint from `act` and needs no lease, because no skill holds the arm.
+- A free resource stays writable for the code outside the skills. `WaveLogic` commands its joint from `act` and needs no lease, because no skill holds the arm. Such code asks `Actuator::isFree` when a skill may hold the device: the answers of a dialog wait for the end of the skill that speaks.
+- A joint that no actuator drives has no resource, so nothing guards it.
 - A scenario logic that wants to keep the joints for a while takes a lease itself (`resources.acquire`, owner `ANONYMOUS`). The skills that need them then wait with the reason `Busy`.
 - The safe state of a failed actuator is written by the robot under the writer `SAFETY`, whoever holds the actuator.
 - The measures (`measureJoint`, `measureHolding`) and the reset are written by the `RobotRuntime`. They are not commands.
 
-The check costs one compare of two integers when the resource is free, and reads no name. A joint keeps the first resource that guards it: one actuator per joint.
+The check costs a few compares of integers, and reads no name.
+
+## 🧩 A part and its whole
+
+The robot of Reception has two groups of joints. `body` holds every joint, and `head` holds the two joints of the neck, so that the robot can look at a person without taking its whole body. A joint of the neck is then in two resources.
+
+When an actuator guards a joint that another one guards too, their resources **overlap** (`ResourceManager::overlap`). Three rules follow:
+
+- A lease on `head` is a conflict for `body`, and the other way round. A higher priority on `body` preempts the skill that holds `head`.
+- The skill that holds `head`, or the one that holds `body`, may command the neck.
+- A fault of `head` makes `body` unavailable. Only the head goes to its safe state: the arms keep their motors.
+
+An overlap does not go further. `head` and `left_arm` both overlap `body`, and two skills may hold them together. One skill may also ask for a part and its whole: the skill `Stop` asks for every actuator.
 
 ## 🔍 Who answers what
 
@@ -47,7 +68,9 @@ Resources, beliefs and preconditions answer different questions. A decision that
 
 ## 🚧 Limits
 
-- No composite resources yet: a group such as `upper_body`, made of two arms and a torso, is planned (see `ROADMAP.md`).
+- A group of joints is a resource, but a list of devices has no name yet: a skill that needs two arms and a gripper gives the three.
+- All or nothing: a skill cannot ask for an arm only if it is free, and go on without it.
+- A lease taken outside the scheduler is never preempted, by the emergency button neither. RobotIK itself takes none.
 - No mix of commands: two skills cannot share a joint, even with compatible commands.
 - The write check runs when the program runs, not when it compiles. A lease that gives a writable view of its joints would let the compiler refuse the mistake. It is planned if the check at run time is not enough.
 

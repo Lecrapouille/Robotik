@@ -689,8 +689,8 @@ bool SkillScheduler::victims(SkillId p_by, ResourceId& p_blocker)
         // A stopping skill gives its resources back soon, whoever waits.
         return victim.run.state == SkillState::Stopping ||
                (victim.run.state == SkillState::Running &&
-                victim.spec.cancellable &&
-                victim.spec.priority < wanted.priority);
+                (wanted.emergency || (victim.spec.cancellable &&
+                                      victim.spec.priority < wanted.priority)));
     };
     // Adds a holder of the resource; false when it cannot be preempted.
     auto const add = [&](SkillId p_victim, ResourceId p_resource)
@@ -706,19 +706,14 @@ bool SkillScheduler::victims(SkillId p_by, ResourceId& p_blocker)
         }
         return true;
     };
-    // Adds every holder of the resource; false when one of them stays.
-    auto const addHolders = [&](ResourceRequirement const& p_wanted)
+    // Adds every holder of the resource itself; false when one of them stays.
+    auto const addHoldersOf = [&](ResourceId p_id, Access p_access)
     {
-        ResourceId const id = p_wanted.id;
-        if (!m_resources.isAvailable(id))
+        if (OwnerId const owner = m_resources.getOwner(p_id); owner != NO_OWNER)
         {
-            return false;
+            return add(static_cast<SkillId>(owner), p_id);
         }
-        if (OwnerId const owner = m_resources.getOwner(id); owner != NO_OWNER)
-        {
-            return add(static_cast<SkillId>(owner), id);
-        }
-        if (p_wanted.access == Access::Shared)
+        if (p_access == Access::Shared)
         {
             return true;
         }
@@ -729,17 +724,27 @@ bool SkillScheduler::victims(SkillId p_by, ResourceId& p_blocker)
         for (SkillId holder = 0; holder < m_entries.size(); ++holder)
         {
             auto const held = m_entries[holder].lease.getResources();
-            if (std::ranges::find(held, id, &ResourceRequirement::id) !=
+            if (std::ranges::find(held, p_id, &ResourceRequirement::id) !=
                 held.end())
             {
-                if (!add(holder, id))
+                if (!add(holder, p_id))
                 {
                     return false;
                 }
                 ++found;
             }
         }
-        return found >= m_resources.countUsers(id);
+        return found >= m_resources.countUsers(p_id);
+    };
+
+    // The same for the resource and those that share a part with it.
+    auto const addHolders = [&](ResourceRequirement const& p_wanted)
+    {
+        return addHoldersOf(p_wanted.id, p_wanted.access) &&
+               std::ranges::all_of(
+                   m_resources.getOverlaps(p_wanted.id),
+                   [&](ResourceId p_other)
+                   { return addHoldersOf(p_other, p_wanted.access); });
     };
 
     // Phase 1 only: find every holder of every conflict, stop nobody.
@@ -781,9 +786,12 @@ void SkillScheduler::admit(SkillId p_id)
         }
     };
 
+    // A broken gripper must not refuse the stop of the arm: an urgent skill
+    // takes what failed too, already in its safe state.
+    Faults const faults = spec.urgent ? Faults::Accept : Faults::Refuse;
     for (ResourceRequirement const& requirement : spec.resources)
     {
-        if (!m_resources.isAvailable(requirement.id))
+        if (!spec.urgent && !m_resources.isAvailable(requirement.id))
         {
             block(SkillReason::Unavailable, requirement.id, false);
             return;
@@ -803,7 +811,7 @@ void SkillScheduler::admit(SkillId p_id)
     // Preemption is all or nothing: the victims are stopped only when every
     // holder of every conflict can be preempted.
     // An urgent skill (Stop) stops them at once; the others let them stop.
-    if (m_resources.findConflict(spec.resources))
+    if (m_resources.findConflict(spec.resources, faults))
     {
         ResourceId blocker = NO_RESOURCE;
         if (!victims(p_id, blocker))
@@ -823,7 +831,7 @@ void SkillScheduler::admit(SkillId p_id)
                  SkillReason::Preempted,
                  spec.urgent);
         }
-        if (m_resources.findConflict(spec.resources))
+        if (m_resources.findConflict(spec.resources, faults))
         {
             // Some victims are still stopping: wait for them.
             block(SkillReason::Preempting, m_victims.front().resource, true);
@@ -831,7 +839,7 @@ void SkillScheduler::admit(SkillId p_id)
         }
     }
 
-    entry.lease = m_resources.acquire(spec.resources, p_id);
+    entry.lease = m_resources.acquire(spec.resources, p_id, faults);
     run.state = SkillState::Running;
     run.reason = SkillReason::None;
     run.blocker = NO_RESOURCE;
@@ -907,10 +915,11 @@ void SkillScheduler::update(CellContext& p_cell,
     for (SkillId id = 0; id < m_entries.size(); ++id)
     {
         Entry& entry = m_entries[id];
-        if (entry.run.state != SkillState::Running &&
-            entry.run.state != SkillState::Stopping)
+        if ((entry.run.state != SkillState::Running &&
+             entry.run.state != SkillState::Stopping) ||
+            entry.spec.urgent)
         {
-            continue;
+            continue; // Not a run, or a stop: it holds what still works.
         }
         for (ResourceRequirement const& requirement : entry.spec.resources)
         {

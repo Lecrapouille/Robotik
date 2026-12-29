@@ -465,11 +465,17 @@ void MoveLinearSkill::cancel(RobotContext& p_context)
 // -----------------------------------------------------------------------------
 Status StopSkill::tick(RobotContext& p_context, Seconds /*p_dt*/)
 {
-    if (!m_held)
+    JointSet& joints = p_context.robot.getJoints();
+    for (JointId id = 0; id < joints.countJoints(); ++id)
     {
-        p_context.robot.getJoints().hold();
-        m_held = true;
+        // Once per joint: a hold at each step would follow a joint that
+        // falls. Again for a motor that was cut by a fault and works now.
+        if (!m_held || !isPositionMode(joints.getMode(id)))
+        {
+            joints.hold(id);
+        }
     }
+    m_held = true;
     return Status::RUNNING;
 }
 

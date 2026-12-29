@@ -77,18 +77,6 @@ struct Check
                 return failure("unknown joint '" + joint + "'");
             }
         }
-        // A group without name takes them all.
-        for (JointId id = 0; id < joints.countJoints(); ++id)
-        {
-            if (p_group.joints.empty())
-            {
-                driven.insert(id);
-            }
-        }
-        for (std::string const& joint : p_group.joints)
-        {
-            driven.insert(joints.find(joint));
-        }
         return success();
     }
 
@@ -96,7 +84,7 @@ struct Check
     Result<void> operator()(ActuatorDesc::Motor const& p_motor) const
     {
         ROBOTIK_TRY_LET(id, findJoint(joints, p_motor.joint, false));
-        driven.insert(id);
+        (void)id;
         return success();
     }
 
@@ -128,20 +116,13 @@ struct Check
         for (std::string const& joint : p_base.joints)
         {
             ROBOTIK_TRY_LET(id, findJoint(joints, joint, false));
-            // Two skills would drive the same wheel.
-            if (joints.getGuard(id) != NO_RESOURCE || !driven.insert(id).second)
-            {
-                return failure("joint '" + joint +
-                               "' is already driven by another actuator");
-            }
+            (void)id;
         }
         return success();
     }
 
     Robot const& robot;
     JointSet const& joints;
-    //! Joints that the actuators before this one drive.
-    std::set<JointId>& driven;
 };
 
 // -----------------------------------------------------------------------------
@@ -159,7 +140,6 @@ Result<void> checkSetup(RobotRuntime const& p_robot, RobotSetup const& p_setup)
     ROBOTIK_TRY(checkJoints(joints, home.lengths, rates.lengths, true));
 
     std::set<std::string_view> names;
-    std::set<JointId> driven;
     for (ActuatorDesc const& actuator : p_setup.actuators)
     {
         if (actuator.name.empty())
@@ -173,9 +153,8 @@ Result<void> checkSetup(RobotRuntime const& p_robot, RobotSetup const& p_setup)
         {
             return failure("duplicated device '" + actuator.name + "'");
         }
-        ROBOTIK_TRY(
-            within("actuator '" + actuator.name + "'",
-                   std::visit(Check{ robot, joints, driven }, actuator.kind)));
+        ROBOTIK_TRY(within("actuator '" + actuator.name + "'",
+                           std::visit(Check{ robot, joints }, actuator.kind)));
     }
     return success();
 }

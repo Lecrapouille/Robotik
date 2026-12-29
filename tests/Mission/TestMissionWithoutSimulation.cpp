@@ -114,7 +114,10 @@ TEST(MissionWithoutSimulation, ASkillRunsOnARobotWithoutPhysics)
     robotik::Mission mission(team, spec);
     robotik::SkillId const raise =
         mission.skills().add<robotik::MoveJointSkill>(
-            { .name = "Raise" }, "revolute_joint", 0.5_rad);
+            { .name = "Raise",
+              .resources = { team.getResources().require("joints") } },
+            "revolute_joint",
+            0.5_rad);
     mission.start();
 
     EXPECT_EQ(mission.run(raise, 5.0_s), robotik::SkillState::Succeeded);
@@ -305,4 +308,47 @@ TEST(MissionWithoutSimulation, APersonTalksThroughTheMicrophone)
     }
     EXPECT_EQ(mission.requireQuery("skill_started", { "Home" }), 1.0)
         << said.front();
+}
+
+// -----------------------------------------------------------------------------
+//! A skill speaks: the answer of the dialog waits for its end. It does not
+//! stop the mission, nor cut the words.
+TEST(MissionWithoutSimulation, TheAnswerWaitsForTheSkillThatSpeaks)
+{
+    robotik::RobotTeam team;
+    robotik::RobotRuntime& arm = addArm(team);
+    robotik::Microphone& ear =
+        arm.addSensor<robotik::Microphone>("ear", robotik::MicrophoneDesc{});
+    auto& voice = arm.addActuator<robotik::Speaker>("voice");
+    arm.connect(std::make_unique<ServoDriver>());
+
+    robotik::MissionSpec spec;
+    spec.id = "hall";
+    spec.dialog = robotik::DialogSpec{};
+    spec.dialog->script = { { .heard = "Go home", .call = "home" } };
+    robotik::Mission mission(team, spec);
+    mission.start();
+    auto speech = team.getResources().acquire(
+        { team.getResources().require("voice") }, 7U);
+    ASSERT_TRUE(speech);
+    ear.hear(robotik::Microphone::Heard{ .time = team.time(),
+                                         .speaker = "visitor",
+                                         .id = "s1",
+                                         .text = "Go home",
+                                         .to = {},
+                                         .tells = {},
+                                         .asks = {} });
+    for (int i = 0; i < 200; ++i)
+    {
+        ASSERT_NO_THROW(mission.step(0.01_s));
+    }
+    EXPECT_FALSE(voice.hasSaid());
+    EXPECT_FALSE(mission.dialog().isIdle(mission));
+
+    speech.release();
+    mission.step(0.01_s);
+    auto const said = voice.takeSaid();
+    ASSERT_EQ(said.size(), 1U);
+    EXPECT_EQ(said[0].id, "acknowledge");
+    EXPECT_GT(said[0].time.value(), 1.9) << "when it is said, not decided";
 }

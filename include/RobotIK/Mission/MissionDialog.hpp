@@ -52,6 +52,7 @@
 #include "RobotIK/Common/Status.hpp"
 #include "RobotIK/Mission/Agenda.hpp"
 #include "RobotIK/Mission/MissionSpec.hpp"
+#include "RobotIK/Robot/Actuators.hpp"
 
 #include "Compages/Core/NotCopiable.hpp"
 
@@ -66,7 +67,6 @@ namespace robotik
 class Mission;
 class Microphone;
 class RobotTeam;
-class Speaker;
 
 //! Name of the skill that runs while the language model thinks: its delay
 //! shows in the timeline and the events, as the time of any skill.
@@ -306,9 +306,12 @@ private:
     void launchGoal(Mission& p_mission, Goal const& p_goal);
     //! Requests skills, and remembers that the dialog did.
     void request(Mission& p_mission, std::vector<SkillId> const& p_ids);
-    //! The robot says words, to the person who asked.
+    //! The robot says words, to the person who asked. When a skill holds the
+    //! speaker, they wait for its end.
     void say(Mission& p_mission, std::string p_id, std::string p_text,
              std::vector<std::string> p_asks = {});
+    //! Says what waited for the speaker, when no skill holds it.
+    void speak(Mission& p_mission);
     //! Objects the robot knows, by PDDL type; by kind without a domain.
     [[nodiscard]] ObjectsByType objects(Mission const& p_mission) const;
 
@@ -323,6 +326,8 @@ private:
     //! Devices owned by the robot and checked in start().
     Microphone const* m_microphone = nullptr;
     Speaker* m_voice = nullptr;
+    //! Sentences that wait for the speaker, in order.
+    std::vector<Speaker::Sentence> m_unsaid;
     //! Sentences of the microphone already read.
     std::size_t m_heard = 0U;
     //! Who asked the request in progress.

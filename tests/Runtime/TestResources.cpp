@@ -117,6 +117,103 @@ TEST(ResourceManager, FailedResourceIsUnavailable)
     EXPECT_THROW((void)resources.require("unknown"), std::invalid_argument);
 }
 
+// ****************************************************************************
+//! A body whose joints are also those of a head and of an arm.
+// ****************************************************************************
+class Overlap: public ::testing::Test
+{
+protected:
+
+    // -------------------------------------------------------------------------
+    Overlap()
+    {
+        resources.overlap(body.id, head.id);
+        resources.overlap(arm.id, body.id);
+        resources.overlap(body.id, arm.id); // Said twice: once.
+    }
+
+    ResourceManager resources;
+    robotik::ResourceRequirement body{ resources.add("body") };
+    robotik::ResourceRequirement head{ resources.add("head") };
+    robotik::ResourceRequirement arm{ resources.add("arm") };
+};
+
+// -----------------------------------------------------------------------------
+TEST_F(Overlap, APartAndItsWholeAreNotHeldTogether)
+{
+    EXPECT_EQ(resources.getOverlaps(body.id).size(), 2U);
+    {
+        auto const lease = resources.acquire({ head }, 1U);
+        ASSERT_TRUE(lease);
+        EXPECT_FALSE(resources.acquire({ body }, 2U));
+        // The conflict names the part that blocks, and who holds it.
+        auto const conflict = resources.findConflict(std::vector{ body });
+        EXPECT_EQ(conflict.resource, head.id);
+        EXPECT_EQ(conflict.owner, 1U);
+        // Two parts of one whole do not block each other.
+        EXPECT_TRUE(resources.acquire({ arm }, 2U));
+    }
+    {
+        auto const lease = resources.acquire({ body }, 1U);
+        EXPECT_FALSE(resources.acquire({ head }, 2U));
+    }
+    // One skill may ask for both, and shared leases go together.
+    EXPECT_TRUE(resources.acquire({ body, head, arm }, 1U));
+    auto const seen = resources.acquire({ { head.id, Access::Shared } }, 1U);
+    EXPECT_TRUE(resources.acquire({ { body.id, Access::Shared } }, 2U));
+    EXPECT_FALSE(resources.acquire({ body }, 2U));
+}
+
+// -----------------------------------------------------------------------------
+TEST_F(Overlap, ABrokenPartBreaksTheWholeAndNotTheOtherParts)
+{
+    resources.fail("head");
+    EXPECT_FALSE(resources.isAvailable("head"));
+    EXPECT_FALSE(resources.isAvailable("body"));
+    EXPECT_TRUE(resources.isAvailable("arm"));
+    // Only the head goes to its safe state: the arm keeps its motors.
+    EXPECT_TRUE(resources.hasFailed(head.id));
+    EXPECT_FALSE(resources.hasFailed(body.id));
+    EXPECT_FALSE(resources.acquire({ body }));
+    EXPECT_TRUE(
+        resources.acquire(std::vector{ body }, 1U, robotik::Faults::Accept));
+    resources.restore("head");
+    EXPECT_TRUE(resources.isAvailable("body"));
+
+    resources.fail("body");
+    EXPECT_FALSE(resources.isAvailable("head"));
+    EXPECT_FALSE(resources.isAvailable("arm"));
+}
+
+// -----------------------------------------------------------------------------
+TEST(FaultInjector, AnUnknownNameIsRefused)
+{
+    ResourceManager resources;
+    resources.add("left.camera");
+    resources.add("left.arm");
+    auto const check = [&resources](char const* p_name)
+    {
+        robotik::Seconds const at(1.0);
+        auto const planned =
+            robotik::FaultInjector({ { at, p_name, true } }, {})
+                .check(resources);
+        auto const random =
+            robotik::FaultInjector({}, { { p_name, robotik::Frequency(0.1) } })
+                .check(resources);
+        EXPECT_EQ(static_cast<bool>(planned), static_cast<bool>(random));
+        return planned ? std::string() : planned.error();
+    };
+    EXPECT_EQ(check("camera"), "");
+    EXPECT_EQ(check("left.camera"), "");
+    EXPECT_EQ(check("camerra"),
+              "faults: no resource 'camerra' (did you mean 'camera'?)");
+    EXPECT_EQ(check("teapot"), "faults: no resource 'teapot'");
+    resources.add("right.camera");
+    EXPECT_THAT(check("camera"), HasSubstr("several robots have one"));
+    EXPECT_THROW(resources.fail("camerra"), std::invalid_argument);
+    EXPECT_THROW(resources.restore("camerra"), std::invalid_argument);
+}
+
 // -----------------------------------------------------------------------------
 TEST(FaultInjector, ScheduledAndRandomFaultsAreReplayable)
 {

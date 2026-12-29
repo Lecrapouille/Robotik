@@ -30,7 +30,7 @@ The measures are written only by `RobotRuntime`. The `Robot` that a skill gets h
 
 The truth is out of reach of the decisions. `RoboticCell` is in the simulation library, and `make check-layers` compiles `Autonomy/` and `Mission/` without its headers ([The layers](02-the-layers.md#-the-build-checks-the-floors)). A skill cannot call `requirePose`, because the function does not exist for it.
 
-The commands go through a holder. An actuator calls `ResourceManager::checkWrite` before each command: if another owner holds the resource, it throws `std::logic_error`. Only the skill that the scheduler admitted can move the arm. The safety writer (`SAFETY`, used by `RobotRuntime::secure`) passes in all cases, so a failed actuator always reaches its safe state ([Resources](08-resources.md)).
+The commands go through a holder. An actuator calls `ResourceManager::checkWrite` before each command: if another owner holds the resource, or if a skill did not reserve it, it throws `std::logic_error`. Only the skill that the scheduler admitted can move the arm. The safety writer (`SAFETY`, used by `RobotRuntime::secure`) passes in all cases, so a failed actuator always reaches its safe state ([Resources](08-resources.md)).
 
 Each belief says where it comes from. A `WorldObject` of the beliefs carries a `BeliefSource`: `Prior` (told by the scenario logic), `Sensed` (seen by the perception), `NoisyTruth` or `Truth` (a mock written by the simulation), `Carried` (moved by the skill of the robot that carries it: the robot knows where it put the object on itself, no sensor saw it there). A robot does not use it to decide, but a run report and a test can tell a real detection from a mock ([Truth and belief](10-truth-and-belief.md)).
 

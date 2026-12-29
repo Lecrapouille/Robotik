@@ -58,6 +58,7 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Pinocchio**: the library that computes kinematics.
 - **Pose**: a position plus a rotation.
 - **Quintic**: a curve given by a polynomial of degree 5. RobotIK used it as its time law before Ruckig; it stays as a fallback: see *Smooth move*. For a move of length Δ in a time T, the peaks are a speed of 1.875·Δ/T, an acceleration of about 5.77·Δ/T² and a jerk of 60·Δ/T³. A longer move time makes the peaks smaller.
+- **Overlap**: two resources that share a joint, such as the group `head` and the group `body`. Two skills cannot hold them together. See [A part and its whole](../architecture/08-resources.md#-a-part-and-its-whole).
 - **Resource**: something a skill reserves to run (the arm, the gripper, the camera). Two skills cannot hold the same resource. A failure makes a resource unavailable. A device is the resource `<robot>.<device>`: `left.arm` is the arm of the robot `left`.
 - **Robot clock**: the time of a robot, given by its backend after each step: the simulated time, or the stamp of the last reading on hardware. In a cell, the decisions read one *clock* for all the robots (see **Clock**).
 - **RobotIo**: what a backend reads and writes of one robot: the joint names, their commands, the measured positions and the base. A view on the arrays of the robot, without the robot class.

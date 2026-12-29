@@ -64,9 +64,12 @@ spec.id = "bench";
 robotik::Mission mission(team, spec);
 
 robotik::SkillId const raise = mission.skills().add<robotik::MoveJointSkill>(
-    { .name = "Raise" }, "revolute_joint", 0.5_rad);     // move one joint to 0.5 rad
+    { .name = "Raise", .resources = { team.getResources().require("joints") } },
+    "revolute_joint", 0.5_rad);                          // move one joint to 0.5 rad
 mission.start();                                         // activates the robots, adds Home and Stop
 ```
+
+The skill declares the resource `joints`, because it moves a joint of this group. Without this line, the first command throws, even when no other skill runs ([Two guards](../architecture/08-resources.md#-two-guards-who-may-act-who-may-write)).
 
 `start()` activates the team: from now on, the memory of the control loop is reserved and a step allocates nothing. It also adds the skills `Home` and `Stop`, as in a simulation.
 

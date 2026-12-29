@@ -219,12 +219,17 @@ Result<void> ExternalSession::step(ConfigNode const& p_message)
         return read;
     }
     world.setTime(Seconds(time));
-    for (Sentence& sentence : said)
     {
-        sentence.speaker->say(std::move(sentence.id),
-                              std::move(sentence.text),
-                              std::move(sentence.to),
-                              sentence.now);
+        // The other simulator said them already: a fact, not a command, so it needs
+        // no right to the speaker.
+        WriterScope const facts(m_simulation.cell().getResources(), SAFETY);
+        for (Sentence& sentence : said)
+        {
+            sentence.speaker->say(std::move(sentence.id),
+                                  std::move(sentence.text),
+                                  std::move(sentence.to),
+                                  sentence.now);
+        }
     }
     m_step(dt);
     return success();

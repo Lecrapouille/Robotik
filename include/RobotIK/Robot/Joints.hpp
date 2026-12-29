@@ -331,9 +331,7 @@ class JointSet
     // Runs the joint loops on a copy, in the thread of the motors.
     friend class ThreadedBackend;
     // The actuators say which resource guards their joints.
-    friend class Motor;
-    friend class JointGroup;
-    friend class MobileBase;
+    friend class Actuator;
 
 public:
 
@@ -802,16 +800,16 @@ public:
     // -------------------------------------------------------------------------
     //! @return Joint name from the model file, for messages and saved files.
     // -------------------------------------------------------------------------
-    //! @return The resource that guards joint @p_id (@ref guard), or
-    //!   @ref NO_RESOURCE when any writer may command it.
+    //! @return The resources of the actuators that move joint @p_id: a skill
+    //!   that holds one of them alone may command it. Empty: any writer may.
     // -------------------------------------------------------------------------
-    [[nodiscard]] ResourceId getGuard(JointId p_id) const
+    [[nodiscard]] std::span<ResourceId const> getGuards(JointId p_id) const
     {
         return m_guards[p_id];
     }
 
     // -------------------------------------------------------------------------
-    //! @return The manager of the resources of @ref getGuard, or null.
+    //! @return The manager of the resources of @ref getGuards, or null.
     // -------------------------------------------------------------------------
     [[nodiscard]] ResourceManager const* getArbiter() const
     {
@@ -936,29 +934,22 @@ private:
 
     // -------------------------------------------------------------------------
     //! Guards a joint by a resource: a command to it is then checked with
-    //! @ref ResourceManager::checkWrite. A joint keeps its first guard (one
-    //! actuator per joint; composite resources are not done yet).
+    //! @ref ResourceManager::checkWrite. A joint of two actuators (the groups
+    //! @c head and @c body) has two guards, whose resources overlap
+    //! (@ref ResourceManager::overlap).
     //! @param p_id Joint id.
     //! @param p_resources Manager of the resource.
     //! @param p_resource Resource of the actuator driving the joint.
     // -------------------------------------------------------------------------
-    void guard(JointId p_id,
-               ResourceManager const& p_resources,
-               ResourceId p_resource)
-    {
-        m_arbiter = &p_resources;
-        if (m_guards[p_id] == NO_RESOURCE)
-        {
-            m_guards[p_id] = p_resource;
-        }
-    }
+    void
+    guard(JointId p_id, ResourceManager& p_resources, ResourceId p_resource);
 
     // -------------------------------------------------------------------------
     //! Checks that the current writer may command joint @p_id.
     // -------------------------------------------------------------------------
     void checkWrite(JointId p_id) const
     {
-        if (m_arbiter != nullptr && m_guards[p_id] != NO_RESOURCE)
+        if (m_arbiter != nullptr)
         {
             m_arbiter->checkWrite(m_guards[p_id], m_names[p_id]);
         }
@@ -1062,8 +1053,8 @@ private:
     //! Gravity and Coriolis efforts, written by the backend; zero when it
     //! does not compensate.
     std::vector<double> m_biases;
-    //! Resource guarding each joint, or NO_RESOURCE.
-    std::vector<ResourceId> m_guards;
+    //! Resources guarding each joint.
+    std::vector<std::vector<ResourceId>> m_guards;
     //! Manager of the guards, or null when no actuator guards a joint.
     ResourceManager const* m_arbiter = nullptr;
 };

@@ -153,7 +153,7 @@ struct RobotSetup
 //! @return Nothing, or the first reason why not: the robot is already prepared
 //!   or active, a joint or a link that the model does not have, a joint given
 //!   in the wrong unit, a limit that is not positive, a name that is empty or
-//!   used twice, a wheel that another actuator drives.
+//!   used twice.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Result<void> checkSetup(RobotRuntime const& p_robot,
                                       RobotSetup const& p_setup);

@@ -172,19 +172,21 @@ TEST(MobileBase, AFailedBaseRollsFreely)
 // -----------------------------------------------------------------------------
 //! The base owns its wheels: a joint of another actuator, an unknown joint
 //! or a wrong number of joints is refused when the actuator is added.
-TEST(MobileBase, RefusesJointsItCannotOwn)
+TEST(MobileBase, AWheelOfAnotherActuatorHasOneDriverAtATime)
 {
     auto runtime = mecanumRobot();
     runtime.addActuator<robotik::Motor>("front_left", "front_left_joint");
-    EXPECT_THAT(
-        [&runtime]
-        {
-            runtime.addActuator<MobileBase>(
-                "drive", mecanumLayout(), MECANUM_JOINTS);
-        },
-        ThrowsMessage<std::invalid_argument>(
-            HasSubstr("'front_left_joint' is already driven")));
+    runtime.addActuator<MobileBase>("drive", mecanumLayout(), MECANUM_JOINTS);
+    auto& resources = runtime.getResources();
+    auto const turned =
+        resources.acquire({ resources.require("front_left") }, 1U);
+    ASSERT_TRUE(turned);
+    EXPECT_FALSE(resources.acquire({ resources.require("drive") }, 2U));
+}
 
+// -----------------------------------------------------------------------------
+TEST(MobileBase, RefusesAnUnknownJoint)
+{
     auto other = mecanumRobot();
     EXPECT_THROW(other.addActuator<MobileBase>(
                      "drive",

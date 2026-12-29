@@ -27,7 +27,7 @@ Robot const* findTeammate(RobotContext const&, std::string_view id); // a robot 
 
 `Status`: `IDLE`, `RUNNING`, `SUCCESS`, `FAILURE`.
 
-`SkillSpec`: `name`, `resources`, `priority`, `wait`, `cancellable`, `urgent`, `stop_timeout`, `preconditions` (`{ text, std::function<bool(RobotContext const&)> }`), `robot` (id of the robot it drives; empty: the first one).
+`SkillSpec`: `name`, `resources`, `priority`, `wait`, `cancellable`, `urgent`, `emergency`, `stop_timeout`, `preconditions` (`{ text, std::function<bool(RobotContext const&)> }`), `robot` (id of the robot it drives; empty: the first one).
 
 Built-in: `HomeSkill(group)`, `MoveJointSkill(joint, target)`, `MoveJointsSkill(posture)` (a [`JointPosture`](joints.md#-jointposture)), `MoveTCPSkill(frame, target)` + `setGoal(pose)`, `StopSkill`. See [Skills, the scheduler and behavior trees](../../concepts/07-skills-and-behavior-trees.md).
 

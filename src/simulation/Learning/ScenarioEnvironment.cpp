@@ -54,7 +54,8 @@ static Result<void> refuseHeldJoints(Mission const& p_mission,
             }
             for (JointId joint = 0; joint < joints.countJoints(); ++joint)
             {
-                if (joints.getGuard(joint) == need.id)
+                auto const guards = joints.getGuards(joint);
+                if (std::ranges::find(guards, need.id) != guards.end())
                 {
                     return failure("the controller of the scenario runs "
                                    "skills, and the skill '" +

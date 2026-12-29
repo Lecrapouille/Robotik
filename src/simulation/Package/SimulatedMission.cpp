@@ -256,6 +256,8 @@ SimulatedMission::~SimulatedMission() = default;
 // -----------------------------------------------------------------------------
 void SimulatedMission::started()
 {
+    // After the scenario logic, which may declare resources (a belt).
+    robotik::require(m_faults.check(m_cell.getResources()));
     // After the scenario logic and the controller: the story may name their
     // metrics and queries.
     bool const actors = std::ranges::any_of(

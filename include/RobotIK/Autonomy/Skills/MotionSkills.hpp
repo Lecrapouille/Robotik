@@ -102,7 +102,7 @@ private:
 //! @code
 //! using namespace robotik::literals;
 //! scheduler.add<robotik::MoveJointsSkill>(
-//!     { .name = "Ready" },
+//!     { .name = "Ready", .resources = { resources.require("arm") } },
 //!     robotik::JointPosture{ .angles = { { "joint1", 0.0_rad },
 //!                                        { "joint2", 0.6_rad } } });
 //! @endcode
@@ -151,7 +151,8 @@ private:
 //!
 //! @code
 //! auto const id = scheduler.add<robotik::MoveJointSkill>(
-//!     { .name = "Raise" }, "joint2", robotik::Radians(0.5));
+//!     { .name = "Raise", .resources = { resources.require("arm") } },
+//!     "joint2", robotik::Radians(0.5));
 //! static_cast<robotik::MoveJointSkill&>(scheduler.skill(id)).setGoal(robotik::Radians(0.8));
 //! scheduler.request(id);
 //! @endcode
@@ -213,7 +214,8 @@ private:
 //! robotik::Pose target;
 //! target.position = robotik::Vector3(0.4, 0.0, 0.3);
 //! target.rotation = robotik::Quaternion::fromRpy(Radians(3.1416), Radians(0.0), Radians(0.0));
-//! scheduler.add<robotik::MoveTCPSkill>({ .name = "Above" }, "", target);
+//! scheduler.add<robotik::MoveTCPSkill>(
+//!     { .name = "Above", .resources = { resources.require("arm") } }, "", target);
 //! @endcode
 // ****************************************************************************
 class MoveTCPSkill final: public Skill
@@ -306,7 +308,8 @@ private:
 //! @code
 //! robotik::Pose goal = robot.requireFramePose(robot.getTool());
 //! goal.position.z -= 0.05; // 5 cm straight down onto the object
-//! scheduler.add<robotik::MoveLinearSkill>({ .name = "Descend" }, "", goal);
+//! scheduler.add<robotik::MoveLinearSkill>(
+//!     { .name = "Descend", .resources = { resources.require("arm") } }, "", goal);
 //! @endcode
 // ****************************************************************************
 class MoveLinearSkill final: public Skill
@@ -371,12 +374,13 @@ private:
 
 // ****************************************************************************
 //! Holds every joint until cancelled. Give it the highest priority and all
-//! motion resources: it preempts whatever moves.
+//! motion resources: it preempts whatever moves. The robot stays where it is;
+//! it does not go home by itself (TODO in StandardSkills.cpp).
 //!
 //! @code
 //! scheduler.add<robotik::StopSkill>(
 //!     { .name = "Stop", .resources = { resources.require("arm") },
-//!       .priority = 1000, .cancellable = false });
+//!       .priority = 1000, .urgent = true });
 //! @endcode
 // ****************************************************************************
 class StopSkill final: public Skill
@@ -389,7 +393,8 @@ public:
         m_held = false;
     }
 
-    //! Holds every joint once, then keeps running.
+    //! Holds every joint once, then keeps running. A joint that lost its
+    //! motor during the stop is held again when the motor is back.
     Status tick(RobotContext& p_context, Seconds p_dt) override;
 
 private:

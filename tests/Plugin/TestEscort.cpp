@@ -59,6 +59,18 @@ protected:
 };
 
 // -----------------------------------------------------------------------------
+TEST_F(ReceptionEscort, ASkillDrivesTheBaseThatItHoldsOnly)
+{
+    robotik::ResourceManager& resources = platform.runtime().getResources();
+    robotik::WriterScope const skill(resources, 1U);
+    EXPECT_THROW(base.drive(0.1_mps, 0.0_mps), std::logic_error);
+    EXPECT_EQ(base.getX().value(), 0.0);
+    auto const lease =
+        resources.acquire({ resources.require("navigation") }, 1U);
+    EXPECT_NO_THROW(base.drive(0.1_mps, 0.0_mps));
+}
+
+// -----------------------------------------------------------------------------
 TEST_F(ReceptionEscort, StopsForADistantVisitorAndResumesWithHysteresis)
 {
     reception::EscortSkill guide(visit, settings, false);
