@@ -92,12 +92,12 @@ public:
             guide.name = "Guide";
             guide.resources = { resources.require("navigation") };
             auto guide_skill = std::make_unique<reception::EscortSkill>(
-                m_visit, m_escort_settings, false);
+                base, m_visit, m_escort_settings, false);
             m_guide = guide_skill.get();
             skills.add(guide, std::move(guide_skill));
             guide.name = "ReturnToDesk";
             skills.add<reception::EscortSkill>(
-                guide, m_visit, m_escort_settings, true);
+                guide, base, m_visit, m_escort_settings, true);
         }
         // No camera picture with the perception truth: nothing reads the
         // detectors, so their networks are not loaded.

@@ -135,6 +135,18 @@ template <typename Q>
 {
     return compages::Vector<Q, 3u>(Q(p_values.x), Q(p_values.y), Q(p_values.z));
 }
+// ----------------------------------------------------------------------------
+//! Displacement in metres at constant velocity, in the same frame.
+//! Convert to the plain coordinates of Pose only after multiplying by time.
+// ----------------------------------------------------------------------------
+[[nodiscard]] inline Vector3 displacement(Vector3mps const& p_velocity,
+                                          Seconds p_dt)
+{
+    return Vector3((p_velocity.x * p_dt).value(),
+                   (p_velocity.y * p_dt).value(),
+                   (p_velocity.z * p_dt).value());
+}
+
 //! Rotation as a unit quaternion (w, x, y, z).
 using Quaternion = compages::Quatd;
 //! Where a frame is and how it is turned, in its parent frame (position in m).

@@ -170,6 +170,23 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! Ideal position servos for kinematic test backends. Copy targets in
+    //! native joint units (rad or m). Keep other positions and report zero
+    //! speed, including for velocity commands. Never use on a motor driver.
+    // -------------------------------------------------------------------------
+    void followPositionTargets() noexcept
+    {
+        for (JointId id = 0; id < countJoints(); ++id)
+        {
+            if (isPositionMode(getMode(id)))
+            {
+                m_joints.positions[id] = getTarget(id);
+            }
+            m_joints.velocities[id] = 0.0;
+        }
+    }
+
+    // -------------------------------------------------------------------------
     //! Writes one term of the mass matrix at this posture (rotors included):
     //! the effort on joint @p_row per unit of acceleration of joint @p_col.
     //! The track mode multiplies the matrix by the reference accelerations.

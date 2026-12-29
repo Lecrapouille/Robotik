@@ -13,6 +13,7 @@ RobotIK-tests.TYPE := test
 RobotIK-tests.DESCRIPTION := Unit tests for RobotIK
 RobotIK-tests.SOURCES := **/*.cpp \
     ../demos/Reception/src/VisitorRegister.cpp ../demos/Reception/src/Escort.cpp \
+    ../demos/Reception/src/PlanarBase.cpp \
     ../demos/Reception/src/ReceptionSkills.cpp \
     ../demos/PickAndPlace/src/ColorDetector.cpp ../demos/PickAndPlace/src/PickPlaceLogic.cpp \
     ../demos/PickAndPlace/src/PickPlaceSkills.cpp ../demos/PickAndPlace/src/PickPlaceControl.cpp \
