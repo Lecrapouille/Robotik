@@ -9,10 +9,10 @@
 
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Story/Story.hpp"
 #include "RobotIK/Simulation/Story/StoryWorld.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
 
 #include "Compages/World/World.hpp"
 

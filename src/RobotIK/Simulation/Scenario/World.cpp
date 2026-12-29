@@ -8,10 +8,10 @@
 #include "RobotIK/Simulation/Scenario/World.hpp"
 
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Robot/Joints.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Scenario/FileRole.hpp"
 #include "RobotIK/Simulation/Scenario/PackagePath.hpp"
-#include "RobotIK/Robot/Joints.hpp"
 
 #include <algorithm>
 #include <cmath>

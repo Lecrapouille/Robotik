@@ -8,7 +8,7 @@
 #include "RobotIK/Simulation/Scenario/Trajectory.hpp"
 
 #include "RobotIK/Common/Text.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 
 #include <fstream>
 #include <iomanip>

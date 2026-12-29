@@ -139,7 +139,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
               passive rollers from the wheel table, ChainOptions::rollers), only Common and Hal
     Scene/    RobotScene, SceneFeed (what a view attaches to: world, steps, cameras waiting
               for pictures; no view known), StandaloneRobot, Components/ (ECS: the look as data)
-    Assets/   asset packs, resolver, Config (editable YAML tree)
+    Assets/   asset packs, resolver
+    Config/   ConfigNode (editable YAML tree, the only YAML reader)
     Cell/     CellDesc, RoboticCell (RobotTeam with objects, physics, scenes,
               truth and world queries), StandaloneCell, Grasp/
     Story/    actors, events, actions (`move_object`: somebody moves an object) and queries

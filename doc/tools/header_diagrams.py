@@ -375,7 +375,7 @@ d = Layers("", "RobotIK public headers",
            "Each folder is a layer. Dashed arrows show which layers use others. "
            "Each arrow says why: Viewer draws the world of Simulation; Simulation derives Mission, adds skills, builds the robots and reads their truth, and implements RobotBackend with MuJoCo; Mission runs skills and steps a RobotTeam; Autonomy has a restricted view of the robot, without truth. Every layer uses Common.")
 d.row(layer("Viewer", "RenderedScene, Viewer, Mosaic, OffscreenGpu", "viewer (OpenGL)"))
-d.row(layer("Simulation", "Backends, Scene, Assets, Cell, Story, Faults, Learning, Scenario, Package", "simulation"))
+d.row(layer("Simulation", "Backends, Scene, Assets, Config, Cell, Story, Faults, Learning, Scenario, Package", "simulation"))
 d.row(layer("Mission", "Mission, MissionSpec", "core"),
       layer("Autonomy", "Skills, Beliefs, Planning", "core"), gap=120)
 d.row(layer("Robot", "RobotTeam, RobotRuntime, Robot", "rt"),
@@ -708,7 +708,7 @@ d.save()
 # Simulation
 # ************************************************************************
 d = Packages("Simulation", "Simulation: the folders of librobotik-simulation",
-        "UML package diagram. Package uses Cell, Scenario, Story, Faults and Learning uses Package. Cell uses Scene, Backends and Assets. Scenario uses Assets and Cell. Backends implement the interfaces of Hal. Every folder uses Robot; Package also uses Mission.")
+        "UML package diagram. Package uses Cell, Scenario, Story, Faults and Learning uses Package. Cell uses Scene, Backends and Assets. Scenario uses Cell, Assets and Config. Assets uses Config. Backends implement the interfaces of Hal. Every folder uses Robot; Package also uses Mission.")
 d.row(P("Learning", ["Environment, EnvironmentPool"]))
 d.row(P("Mission", ["librobotik-core"]),
       P("Package", ["SimulatedMission, Simulation", "ScenarioLogic, Play, Plugin/"]),
@@ -717,8 +717,9 @@ d.row(P("Story", ["Story, StorySpec"]), P("Faults", ["FaultInjector"]),
       P("Cell", ["RoboticCell, CellDesc", "StandaloneCell, Grasp/"]))
 d.row(P("Scene", ["RobotScene, SceneFeed", "StandaloneRobot, Components/"]),
       P("Backends", ["MujocoBackend", "ExternalWorld"]),
-      P("Assets", ["AssetPack, AssetResolver", "ConfigNode"]))
-d.row(P("Robot", ["librobotik-rt"]), P("Hal", ["librobotik-rt"]), gap=200)
+      P("Assets", ["AssetPack, AssetResolver"]))
+d.row(P("Robot", ["librobotik-rt"]), P("Hal", ["librobotik-rt"]),
+      P("Config", ["ConfigNode"]), gap=130)
 d.entry("Package", "openScenario(file)", "Package/Play.hpp")
 d.link("Learning", "Package", "use", "an episode is a Simulation")
 d.link("Package", "Scenario", "use", "reads the files")
@@ -729,6 +730,7 @@ d.link("Scenario", "Cell", "use", "fills a CellDesc")
 d.link("Cell", "Scene", "use", "one RobotScene per robot")
 d.link("Cell", "Backends", "use", "shared physics")
 d.link("Cell", "Assets", "use", "model names")
+d.link("Assets", "Config", "use", "reads pack.yaml")
 d.link("Package", "Mission", "use", "derives Mission")
 d.link("Scene", "Robot", "use", "reads RobotRuntime")
 d.link("Backends", "Hal", "realize", "RobotBackend, PhysicsWorld")
@@ -821,16 +823,21 @@ d.link("writers", "Objects.hpp", "use")
 d.link("readers", "Objects.hpp", "use")
 d.save()
 
-d = Uml("Simulation/Assets", "Simulation/Assets: find the models, read the files",
-        "UML class diagram. An AssetResolver holds the search roots and the AssetPack of each pack.yaml it finds, and resolves a model name such as robotik.robots.generic.arm6 to a file. A ConfigNode is an editable tree of a YAML file: an experiment changes a value before the world or the scenario is read.")
+d = Uml("Simulation/Assets", "Simulation/Assets: find the models",
+        "UML class diagram. An AssetResolver holds the search roots and the AssetPack of each pack.yaml it finds, and resolves a model name such as robotik.robots.generic.arm6 to a file.")
 d.row(C("AssetResolver", ["+ standard()", "+ addRoot(path)", "+ resolveModel(name): Result", "+ resolveRobot(name): Result", "+ getPacks()"]),
       C("AssetPack", ["id, version, license", "models, robots"], stereo="struct"),
       C("pack.yaml", [], kind="file", stereo="file"))
-d.row(C("ConfigNode", ["+ load(path): Result", "+ child(key)", "+ read(where, keys): Result", "+ set(path, value)"]),
-      C("x.world.yaml, x.scenario.yaml", [], kind="file", stereo="file", id="yaml"))
 d.entry("AssetResolver", "AssetResolver::standard()", "AssetResolver.hpp")
 d.link("AssetResolver", "AssetPack", "compose", "*")
 d.link("AssetPack", "pack.yaml", "use", "loadAssetPack")
+d.save()
+
+d = Uml("Simulation/Config", "Simulation/Config: read the YAML files",
+        "UML class diagram. A ConfigNode is an editable tree of a YAML file: an experiment changes a value before the world or the scenario is read. Each typed read gives a Result.")
+d.row(C("ConfigNode", ["+ load(path): Result", "+ at(key)", "+ read(where, keys): Result", "+ set(path, value): Result"]),
+      C("x.world.yaml, x.scenario.yaml, pack.yaml", [], kind="file", stereo="file", id="yaml"))
+d.entry("ConfigNode", "ConfigNode::load(path)", "ConfigNode.hpp")
 d.link("ConfigNode", "yaml", "use", "reads")
 d.save()
 

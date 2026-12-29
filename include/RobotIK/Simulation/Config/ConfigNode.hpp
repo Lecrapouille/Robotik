@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file Config.hpp
+//! @file ConfigNode.hpp
 //! Reads the contents of a settings file and lets a program change them before
 //! use.
 //!

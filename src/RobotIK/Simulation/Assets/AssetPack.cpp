@@ -6,8 +6,8 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Simulation/Assets/AssetPack.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
 #include "RobotIK/Common/File.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 
 namespace robotik
 {

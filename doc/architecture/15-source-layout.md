@@ -28,7 +28,8 @@ external/                 third-party sources (downloaded)
 | `Robot/Motion/` | planned moves: `MotionLimits`, `Motion`, `planJointMove`, `planLinearMove` (`MotionPlanning.hpp`), `MotionPlayer`, `MotionMeter`; only `src/RobotIK/Robot/Motion/Ruckig/` includes Ruckig |
 | `Robot/Sensors/` | `Sensor`, `TypedSensor` (reading, latency, source: the part shared by the IMU, the range scanner and the force sensor), `Camera`, `Imu`, `RangeScanner`, `ForceTorqueSensor`, `Microphone`, noise models and `LatencyBuffer` (`Noise.hpp`), `Image` |
 | `Simulation/Scene/` | `RobotScene` (the robot drawn in the 3D world), `SceneFeed` (what a view attaches to: the world, the steps, the cameras that wait for pictures), `StandaloneRobot` (`StandaloneRobot::open`) |
-| `Simulation/Assets/` | `AssetPack` (a `pack.yaml`), `AssetResolver` (`robotik.tools.vacuum` → file), `Config.hpp` (editable YAML tree) |
+| `Simulation/Assets/` | `AssetPack` (a `pack.yaml`), `AssetResolver` (`robotik.tools.vacuum` → file) |
+| `Simulation/Config/` | `ConfigNode` (editable YAML tree) |
 | `Simulation/Scene/Components/` | Compages components for robots and objects |
 | `Simulation/Cell/` | `CellDesc` (entities, physics fidelity, assets: what exists), `RoboticCell` (a `RobotTeam` with objects, physics, scenes, truth, world queries) |
 | `Mission/` | `MissionSpec` (knowledge, role, planner, controller, perception, dialog: what to do), `Agenda` (the goals and their order), `Mission` (on a `RobotTeam`: controller, scheduler, beliefs, cameras; no truth), `MissionDialog` (microphone, language model, speaker); private, in `src/RobotIK/Mission/`: `MethodRunner` (one method at a time: a tree, a plan or a GRAFCET), `Supervisor` (which goal, by which method), `Inquiry` (which question is worth asking), `RoleCheck` (what is checked before the run), `CameraFeed` (pictures to beliefs), `MissionQueries`, `StandardSkills` |
@@ -54,7 +55,7 @@ Keep the `RobotIK/` prefix. Use the same paths for the public headers under `inc
 | Former path | Current path |
 |-------------|--------------|
 | `Backends/`, `Cell/` | `Simulation/Backends/`, `Simulation/Cell/` |
-| `Sim/Assets/`, `Sim/Config.hpp` | `Simulation/Assets/`, `Simulation/Assets/Config.hpp` |
+| `Sim/Assets/`, `Sim/Config.hpp` | `Simulation/Assets/`, `Simulation/Config/ConfigNode.hpp` |
 | Other files in `Sim/` | `Simulation/Scene/` |
 | `Package/Faults.hpp` | `Simulation/Faults/Faults.hpp` |
 | `Package/Story/`, `Package/Learning/`, `Package/Scenario/` | `Simulation/Story/`, `Simulation/Learning/`, `Simulation/Scenario/` |

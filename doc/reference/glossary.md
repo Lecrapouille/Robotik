@@ -12,7 +12,7 @@ The words of RobotIK, in simple English. The comments of the headers use them; e
 | **Mission** | A job for a team of robots, real or simulated: a controller, the skills, the beliefs, the dialog. No truth. | `include/RobotIK/Mission/` |
 | **Cell** | Robots and objects in one physics, and the true state of this world. | `include/RobotIK/Simulation/Cell/` |
 | **Autonomy** | What decides: skills, scheduler, beliefs, perception, planner. It never sees the truth. | `include/RobotIK/Autonomy/` |
-| **Sim** | Scenes, robot models and YAML data for the simulator. | `include/RobotIK/Simulation/Scene/` and `include/RobotIK/Simulation/Assets/` |
+| **Sim** | Scenes, robot models and YAML data for the simulator. | `include/RobotIK/Simulation/Scene/`, `Assets/` and `Config/` |
 | **Robot** | One robot: its joints, sensors, actuators and kinematics. | `include/RobotIK/Robot/` |
 | **Backends** | The engines that simulate the joints and the world (MuJoCo, another simulator). | `include/RobotIK/Simulation/Backends/` |
 | **Hal** | What a backend implements and sees: the hardware abstraction layer. | `include/RobotIK/Hal/` |

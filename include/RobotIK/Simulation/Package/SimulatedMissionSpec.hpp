@@ -26,12 +26,12 @@
 
 #pragma once
 
-#include "RobotIK/Simulation/Cell/CellDesc.hpp"
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Mission/MissionSpec.hpp"
+#include "RobotIK/Simulation/Cell/CellDesc.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Faults/Faults.hpp"
 #include "RobotIK/Simulation/Story/StorySpec.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
 
 #include <vector>
 

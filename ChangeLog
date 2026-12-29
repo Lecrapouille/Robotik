@@ -1,4 +1,7 @@
 Next version:
+    * RobotIK/Simulation/Assets/Config.hpp is now
+      RobotIK/Simulation/Config/ConfigNode.hpp: change the include of a plugin
+      that reads YAML by itself
     * robotik-gen --depfile: make generates a header again when any file of the
       robot changes, a robot file of a plugin too, and only then. --strict
       refuses a robot that the header would not hold whole; --namespace

@@ -7,7 +7,7 @@
 
 #include "RobotIK/Simulation/Scenario/Assertions.hpp"
 
-#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 
 #include <algorithm>
 #include <map>

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1016 924" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">Simulation: the folders of librobotik-simulation</title>
-<desc id="desc">UML package diagram. Package uses Cell, Scenario, Story, Faults and Learning uses Package. Cell uses Scene, Backends and Assets. Scenario uses Assets and Cell. Backends implement the interfaces of Hal. Every folder uses Robot; Package also uses Mission. Entry point: openScenario(file) in Package/Play.hpp.</desc>
+<desc id="desc">UML package diagram. Package uses Cell, Scenario, Story, Faults and Learning uses Package. Cell uses Scene, Backends and Assets. Scenario uses Cell, Assets and Config. Assets uses Config. Backends implement the interfaces of Hal. Every folder uses Robot; Package also uses Mission. Entry point: openScenario(file) in Package/Play.hpp.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
 <marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
 <marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
@@ -85,18 +85,21 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="464.4" y="654" class="small">MujocoBackend</text>
 <text x="464.4" y="674" class="small">ExternalWorld</text>
 <path d="M655.5999999999999 628V606Q655.5999999999999 602 659.5999999999999 602H755.5999999999999Q759.5999999999999 602 759.5999999999999 606V628" class="box"/>
-<rect x="655.5999999999999" y="628" width="224.0" height="58" rx="4" class="box"/>
+<rect x="655.5999999999999" y="628" width="224.0" height="38" rx="4" class="box"/>
 <text x="669.5999999999999" y="621" class="name">Assets</text>
 <text x="671.5999999999999" y="654" class="small">AssetPack, AssetResolver</text>
-<text x="671.5999999999999" y="674" class="small">ConfigNode</text>
-<path d="M272.0 796V774Q272.0 770 276.0 770H360.0Q364.0 770 364.0 774V796" class="box"/>
-<rect x="272.0" y="796" width="136.0" height="38" rx="4" class="box"/>
-<text x="286.0" y="789" class="name">Robot</text>
-<text x="288.0" y="822" class="small">librobotik-rt</text>
-<path d="M608.0 796V774Q608.0 770 612.0 770H672.0Q676.0 770 676.0 774V796" class="box"/>
-<rect x="608.0" y="796" width="136.0" height="38" rx="4" class="box"/>
-<text x="622.0" y="789" class="name">Hal</text>
-<text x="624.0" y="822" class="small">librobotik-rt</text>
+<path d="M176.8 796V774Q176.8 770 180.8 770H264.8Q268.8 770 268.8 774V796" class="box"/>
+<rect x="176.8" y="796" width="136.0" height="38" rx="4" class="box"/>
+<text x="190.8" y="789" class="name">Robot</text>
+<text x="192.8" y="822" class="small">librobotik-rt</text>
+<path d="M442.8 796V774Q442.8 770 446.8 770H506.8Q510.8 770 510.8 774V796" class="box"/>
+<rect x="442.8" y="796" width="136.0" height="38" rx="4" class="box"/>
+<text x="456.8" y="789" class="name">Hal</text>
+<text x="458.8" y="822" class="small">librobotik-rt</text>
+<path d="M708.8 796V774Q708.8 770 712.8 770H808.8Q812.8 770 812.8 774V796" class="box"/>
+<rect x="708.8" y="796" width="130.4" height="38" rx="4" class="box"/>
+<text x="722.8" y="789" class="name">Config</text>
+<text x="724.8" y="822" class="small">ConfigNode</text>
 <path d="M484.0 182V292" class="umld" marker-end="url(#open)"/>
 <path d="M588.0 311H736.0" class="umld" marker-end="url(#open)"/>
 <path d="M400.0 350V376H316.0V460" class="umld" marker-end="url(#open)"/>
@@ -106,9 +109,10 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <path d="M628.0 518V544H348.4V628" class="umld" marker-end="url(#open)"/>
 <path d="M649.3333333333334 518V556H555.6V602" class="umld" marker-end="url(#open)"/>
 <path d="M735.8 518V602" class="umld" marker-end="url(#open)"/>
+<path d="M774.0 666V770" class="umld" marker-end="url(#open)"/>
 <path d="M332.0 311H184.0" class="umld" marker-end="url(#open)"/>
-<path d="M332.2 686V770" class="umld" marker-end="url(#open)"/>
-<path d="M574.6666666666666 686V712H652.0V770" class="umld" marker-end="url(#tri)"/>
+<path d="M244.8 686V770" class="umld" marker-end="url(#open)"/>
+<path d="M513.5999999999999 686V796" class="umld" marker-end="url(#tri)"/>
 <text x="492.0" y="206.0" class="lbl">an episode is a Simulation</text>
 <text x="662.0" y="302.0" class="lbl" text-anchor="middle">reads the files</text>
 <text x="324.0" y="414.0" class="lbl" text-anchor="start">plays the people</text>
@@ -118,9 +122,10 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="356.4" y="582.0" class="lbl" text-anchor="start">one RobotScene per robot</text>
 <text x="563.6" y="582.0" class="lbl" text-anchor="start">shared physics</text>
 <text x="743.8" y="542.0" class="lbl">model names</text>
+<text x="782.0" y="690.0" class="lbl">reads pack.yaml</text>
 <text x="258.0" y="302.0" class="lbl" text-anchor="middle">derives Mission</text>
-<text x="340.2" y="710.0" class="lbl">reads RobotRuntime</text>
-<text x="644.0" y="750.0" class="lbl" text-anchor="end">RobotBackend, PhysicsWorld</text>
+<text x="252.8" y="710.0" class="lbl">reads RobotRuntime</text>
+<text x="521.6" y="710.0" class="lbl">RobotBackend, PhysicsWorld</text>
 <path d="M32 878H76" class="umld" marker-end="url(#open)"/>
 <text x="86" y="883" class="small">uses (dependency)</text>
 <path d="M256.0 878H300.0" class="umld" marker-end="url(#tri)"/>

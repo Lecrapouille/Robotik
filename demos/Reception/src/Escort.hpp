@@ -16,10 +16,10 @@
 #pragma once
 
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
 #include "RobotIK/Hal/RobotBackend.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Resources.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 
 #include <map>
 #include <string>

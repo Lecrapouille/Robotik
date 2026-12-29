@@ -66,7 +66,7 @@ LAYERS = {
 # inside Simulation too. A backend must still build without Robot.
 SIMULATION = {
     "Backends": ("Backends",),
-    "Sim": ("Scene", "Assets"),
+    "Sim": ("Scene", "Assets", "Config"),
     "Cell": ("Cell",),
     "Package": ("Package", "Story", "Faults", "Learning", "Scenario"),
 }

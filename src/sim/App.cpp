@@ -14,8 +14,8 @@
 
 #include "Compages/World/Components/Camera.hpp"
 #include "Compages/World/Controllers/Controls.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
 #include "RobotIK/Common/Math.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 
 #include <array>
 #include <fstream>

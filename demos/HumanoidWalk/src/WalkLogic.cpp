@@ -9,8 +9,8 @@
 
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Robot/Sensors/Image.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
 #include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 #include <cmath>

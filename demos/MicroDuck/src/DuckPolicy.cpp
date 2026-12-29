@@ -7,7 +7,7 @@
 
 #include "DuckPolicy.hpp"
 
-#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 
 #include "../../common/PolicyRuntime.hpp"
 

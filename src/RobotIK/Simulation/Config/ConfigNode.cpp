@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Common/Text.hpp"
 
 #include "BlackThorn/Builder/Yaml.hpp"
@@ -67,7 +67,8 @@ Result<ConfigNode> ConfigNode::load(std::filesystem::path const& p_path)
     auto parsed = bt::YamlDocument::parseFile(p_path.string());
     if (!parsed)
     {
-        return failure("Cannot read '" + p_path.string() + "': " + parsed.getError());
+        return failure("Cannot read '" + p_path.string() +
+                       "': " + parsed.getError());
     }
     return copy(parsed.getValue().root());
 }
@@ -243,7 +244,8 @@ Result<std::uint32_t> ConfigNode::count(std::string_view p_key,
     }
     std::optional<double> const parsed = value.asNumber();
     if (!parsed || *parsed < 0.0 || *parsed != std::floor(*parsed) ||
-        *parsed > static_cast<double>(std::numeric_limits<std::uint32_t>::max()))
+        *parsed >
+            static_cast<double>(std::numeric_limits<std::uint32_t>::max()))
     {
         return failure("'" + std::string(p_key) +
                        "' is not a whole number (0, 1, 2...): '" +
@@ -372,7 +374,8 @@ Result<Pose> ConfigNode::asPose() const
                 q[i] = quaternion.items()[i].asNumber();
             }
         }
-        if (std::ranges::any_of(q, [](auto const& p_v) noexcept { return !p_v; }))
+        if (std::ranges::any_of(q,
+                                [](auto const& p_v) noexcept { return !p_v; }))
         {
             return failure("'quaternion' must be [w, x, y, z]");
         }
@@ -381,8 +384,8 @@ Result<Pose> ConfigNode::asPose() const
     }
     Vector3 angles = Vector3::ZERO;
     ROBOTIK_TRY_ASSIGN(angles, vector3("rpy", Vector3::ZERO));
-    pose.rotation =
-        Quaternion::fromRpy(Radians(angles.x), Radians(angles.y), Radians(angles.z));
+    pose.rotation = Quaternion::fromRpy(
+        Radians(angles.x), Radians(angles.y), Radians(angles.z));
     return pose;
 }
 

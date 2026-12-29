@@ -10,7 +10,7 @@
 #include "RobotIK/Common/File.hpp"
 #include "RobotIK/Common/Os.hpp"
 #include "RobotIK/Simulation/Assets/AssetResolver.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Package/Plugin/PluginABI.h"
 #include "RobotIK/Simulation/Scenario/FileRole.hpp"
 

@@ -13,9 +13,9 @@
 
 #pragma once
 
-#include "RobotIK/Simulation/Assets/Config.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 
 #include "Compages/Core/NotCopiable.hpp"
 

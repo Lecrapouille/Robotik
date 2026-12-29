@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 #include "Ui.hpp"
 
-#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Scenario/FileRole.hpp"
 #include "RobotIK/Simulation/Scenario/Scenario.hpp"
 

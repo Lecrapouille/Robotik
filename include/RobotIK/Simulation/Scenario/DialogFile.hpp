@@ -61,8 +61,8 @@
 #pragma once
 
 #include "RobotIK/Common/Result.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Package/SimulatedMissionSpec.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
 
 #include <filesystem>
 #include <functional>

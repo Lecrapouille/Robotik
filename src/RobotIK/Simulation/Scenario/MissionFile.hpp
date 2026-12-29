@@ -38,7 +38,7 @@
 
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Mission/MissionSpec.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Faults/Faults.hpp"
 
 #include <filesystem>

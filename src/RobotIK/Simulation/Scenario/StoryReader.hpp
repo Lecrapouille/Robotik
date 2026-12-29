@@ -22,8 +22,8 @@
 #pragma once
 
 #include "RobotIK/Common/Result.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Story/StorySpec.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
 
 #include <string>
 #include <vector>
