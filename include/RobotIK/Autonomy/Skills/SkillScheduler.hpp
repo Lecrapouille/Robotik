@@ -154,6 +154,10 @@ struct SkillRun
     SkillReason reason = SkillReason::None;
     //! Resource behind @ref reason, or @ref NO_RESOURCE.
     ResourceId blocker = NO_RESOURCE;
+    //! The skill on the other side: the one that holds @ref blocker while this
+    //! one waits, or the one that preempted it. @ref NO_SKILL when nobody does,
+    //! or when it is not a skill (a lease outside the scheduler).
+    SkillId other = NO_SKILL;
     //! Time of the request (first update after it).
     Seconds start{};
     //! Time of the last update of this run.
@@ -526,6 +530,13 @@ public:
 
 private:
 
+    //! A skill to preempt, and the resource it is preempted for.
+    struct Victim
+    {
+        SkillId skill;       //!< Its holder.
+        ResourceId resource; //!< Resource wanted by the new skill.
+    };
+
     //! What is asked of a run by @ref cancel.
     enum class Cancel : std::uint8_t
     {
@@ -545,6 +556,8 @@ private:
         SkillReason reason = SkillReason::None;
         //! Resource behind the reason.
         ResourceId blocker = NO_RESOURCE;
+        //! Who holds it, or who preempted this run (@ref SkillRun::other).
+        SkillId other = NO_SKILL;
         //! Index of the false precondition of a waiting run.
         std::size_t precondition = 0U;
         Cancel cancel = Cancel::None;
@@ -623,7 +636,7 @@ private:
     //! stopping any. False, with @p_blocker set, when one of them cannot be
     //! preempted (higher priority, not cancellable, or outside the
     //! scheduler).
-    bool victims(SkillId p_by, ResourceId& p_blocker);
+    bool victims(SkillId p_by, Victim& p_blocker);
     //! Ends a run, releases its resources and records the phase.
     void finish(SkillId p_id,
                 SkillState p_state,
@@ -666,12 +679,6 @@ private:
     std::vector<SkillRun> m_trace;
     //! See @ref collect.
     std::vector<SkillId> m_queue;
-    //! A skill to preempt, and the resource it is preempted for.
-    struct Victim
-    {
-        SkillId skill;       //!< Running skill to stop.
-        ResourceId resource; //!< Resource wanted by the new skill.
-    };
     //! Skills to preempt for the admission in progress.
     std::vector<Victim> m_victims;
     //! Next request order.
@@ -700,5 +707,15 @@ struct SkillCall
 
 //! @return The one way to write a call: @c "Pick(cup, box)".
 [[nodiscard]] std::string toString(SkillCall const& p_call);
+
+// ----------------------------------------------------------------------------
+//! Says in words why a phase waited or ended, for a trace or a panel.
+//! @param p_run A phase of @ref SkillScheduler::trace.
+//! @param p_skills Scheduler that wrote it.
+//! @return "busy: robot.arm, held by Grasp", "preempted: robot.arm, by Stop",
+//!   "failed: not_seen", or the reason alone.
+// ----------------------------------------------------------------------------
+[[nodiscard]] std::string describeReason(SkillRun const& p_run,
+                                         SkillScheduler const& p_skills);
 
 } // namespace robotik

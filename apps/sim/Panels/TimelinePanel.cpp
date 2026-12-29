@@ -247,12 +247,7 @@ static std::string phaseSentence(robotik::Simulation const& p_simulation,
     }
     else if (run.reason != robotik::SkillReason::None)
     {
-        text += " · ";
-        text += robotik::toString(run.reason);
-        if (run.blocker != robotik::NO_RESOURCE)
-        {
-            text += ": " + resources.getName(run.blocker);
-        }
+        text += " · " + describeReason(run, skills);
     }
     double const end =
         phaseEnd(skills, run, lastPhase(skills.trace(), run.skill) == p_index,

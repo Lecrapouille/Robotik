@@ -33,7 +33,7 @@ void PainterLogic::setup(robotik::SimulatedMission& p_mission)
     {
         return robotik::SkillSpec{ .name = std::move(p_name),
                                    .resources = arm,
-                                   .priority = 100 };
+                                   .priority = robotik::priority::TASK };
     };
     robotik::SkillScheduler& skills = p_mission.skills();
     skills.add<painter::DipSkill>(describe("dip"), m_stroke);

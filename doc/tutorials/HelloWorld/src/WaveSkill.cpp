@@ -46,7 +46,7 @@ void SkillsLogic::setup(robotik::SimulatedMission& p_mission)
     robotik::SkillSpec wave;
     wave.name = "Wave";
     wave.resources = { p_mission.cell().robot().getResources().require("arm") };
-    wave.priority = 100;
+    wave.priority = robotik::priority::TASK;
     p_mission.skills().add<WaveSkill>(
         std::move(wave), p_mission.cell().robot().getJoints().requireRevolute("joint1"));
 }

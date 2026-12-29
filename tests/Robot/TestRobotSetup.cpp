@@ -185,3 +185,20 @@ TEST_F(RobotSetup, APreparedOrActiveRobotRefusesAnySetup)
     robot.activate();
     expectRefused(robotik::RobotSetup{}, "already prepared or active");
 }
+
+// -----------------------------------------------------------------------------
+TEST_F(RobotSetup, AGroupNamesActuatorsOfTheRobot)
+{
+    robotik::RobotSetup setup;
+    setup.actuators = { { "left", ActuatorDesc::Motor{ wheels[0] } },
+                        { "right", ActuatorDesc::Motor{ wheels[1] } } };
+    robotik::RobotSetup wrong = setup;
+    wrong.groups = { { "both", { "left", "middle" } } };
+    expectRefused(wrong, "group 'both': no actuator nor earlier group");
+    wrong.groups = { { "left", { "right" } } };
+    expectRefused(wrong, "a name that no device nor group has");
+
+    setup.groups = { { "both", { "left", "right" } } };
+    robotik::require(robotik::configure(robot, setup));
+    EXPECT_EQ(robot.robot().getResources().findAll("both").size(), 2U);
+}

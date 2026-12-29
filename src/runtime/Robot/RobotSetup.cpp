@@ -140,6 +140,15 @@ Result<void> checkSetup(RobotRuntime const& p_robot, RobotSetup const& p_setup)
     ROBOTIK_TRY(checkJoints(joints, home.lengths, rates.lengths, true));
 
     std::set<std::string_view> names;
+    auto const isTaken = [&](std::string const& p_name)
+    {
+        return p_name.empty() || names.contains(p_name) ||
+               robot.getActuators().find(p_name) != nullptr ||
+               robot.getSensors().find(p_name) != nullptr ||
+               !robot.getResources()
+                    .findAll(resourceName(robot.getId(), p_name))
+                    .empty();
+    };
     for (ActuatorDesc const& actuator : p_setup.actuators)
     {
         if (actuator.name.empty())
@@ -147,14 +156,32 @@ Result<void> checkSetup(RobotRuntime const& p_robot, RobotSetup const& p_setup)
             return failure("an actuator has no name");
         }
         // Two devices with one name would share one resource.
-        if (!names.insert(actuator.name).second ||
-            robot.getActuators().find(actuator.name) != nullptr ||
-            robot.getSensors().find(actuator.name) != nullptr)
+        if (isTaken(actuator.name))
         {
             return failure("duplicated device '" + actuator.name + "'");
         }
+        names.insert(actuator.name);
         ROBOTIK_TRY(within("actuator '" + actuator.name + "'",
                            std::visit(Check{ robot, joints }, actuator.kind)));
+    }
+    for (ResourceGroup const& group : p_setup.groups)
+    {
+        std::string const where = "group '" + group.name + "'";
+        if (group.members.empty() || isTaken(group.name))
+        {
+            return failure(where + ": it needs members, and a name that no "
+                                   "device nor group has");
+        }
+        for (std::string const& member : group.members)
+        {
+            if (!names.contains(member) &&
+                robot.getActuators().find(member) == nullptr)
+            {
+                return failure(where + ": no actuator nor earlier group '" +
+                               member + "'");
+            }
+        }
+        names.insert(group.name);
     }
     return success();
 }

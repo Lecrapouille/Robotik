@@ -6,6 +6,7 @@ Headers: `RobotIK/Robot/Resources.hpp`, `RobotIK/Simulation/Faults/Faults.hpp`.
 
 | `ResourceManager` | Does |
 |-------------------|------|
+| `requireAll({ names }, Access)` | The requirements on several resources, or on the members of a [group](../02-world-file.md#groups) |
 | `require(name, Access)` | A `ResourceRequirement` for a `SkillSpec`. `Access::Exclusive` (default) or `Access::Shared` |
 | `acquire(requirements)`, `findConflict(requirements)` | Reserve all or nothing; why not |
 | `fail(name, cause)`, `restore(name, cause)`, `restoreAll(cause)` | Inject / clear a fault. `FaultCause::INJECTED` (default: scenario, operator, test) or `FaultCause::LINK` (the runtime, when the backend loses the link). Each cause ends on its own; `restoreAll` (a reset) leaves a lost link failed |

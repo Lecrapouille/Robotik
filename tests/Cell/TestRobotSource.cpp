@@ -190,6 +190,8 @@ TEST(RobotSource, AnArmWithItsPostureItsLimitsAndItsDevices)
 {
     Twins twins(GENERATED, "arm", robots::arm::URDF, robots::arm::configure);
     expectSame(twins);
+    EXPECT_EQ(twins.compiled->getResources().findAll("arm.hand").size(), 2U);
+    EXPECT_EQ(twins.read->getResources().findAll("arm.hand").size(), 2U);
     robotik::JointSet const& joints = twins.compiled->getJoints();
     EXPECT_EQ(joints.getHome(joints.requireRevolute("joint3")).value(),
               1.2345678901234567);
@@ -209,6 +211,11 @@ TEST(RobotSource, SaysWhatIsMissing)
               std::string::npos);
     EXPECT_EQ(source.text.find("<visual"), std::string::npos);
     EXPECT_NE(source.text.find("<inertial"), std::string::npos);
+    // A group that needs the tool, which is not in the text.
+    robotik::CellDesc more = world(GENERATED);
+    more.entities.front().groups.push_back({ "far", { "arm", "drill" } });
+    EXPECT_THAT(robotik::writeRobotSource(more, "arm", "x").take().left_out,
+                Contains("group far"));
     // The same text each time: make does not build again for nothing.
     EXPECT_EQ(source.text,
               robotik::writeRobotSource(both, "arm", "x").take().text);

@@ -202,7 +202,7 @@ struct GripperSkillsSpec
     //! Gap left by @c Reach between the cup and the object.
     Length contact = Length(0.005);
     //! Priority of the skills.
-    int priority = 100;
+    Priority priority = priority::TASK;
 };
 
 // ----------------------------------------------------------------------------

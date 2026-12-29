@@ -1,4 +1,11 @@
 Next version:
+    * robotik::priority names the priorities: BACKGROUND, EXPRESSIVE, INTERACTION,
+      TASK (100, as before), OPERATOR, STOP, EMERGENCY. A skill that is not urgent
+      cannot reach STOP: add throws. The simulator shows the name
+    * groups: { both_arms: [left_arm, right_arm] } in a robot or in cell: of a
+      world file, and ResourceManager::requireAll: one name for several resources
+    * The trace names the two skills of a conflict: "preempted: robot.arm, by
+      Grasp", "busy: robot.arm, held by Grasp" (SkillRun::other, describeReason)
     * A skill may command only the actuators of its SkillSpec::resources: a free
       one that it did not declare throws std::logic_error. The code outside the
       skills keeps its rights

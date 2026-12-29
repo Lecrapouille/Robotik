@@ -181,7 +181,7 @@ void PollenLogic::setup(robotik::SimulatedMission& p_mission)
     readHead(parameters);
     robotik::SkillSpec skill;
     skill.name = "Walk";
-    skill.priority = 100;
+    skill.priority = robotik::priority::TASK;
     skill.resources = { runtime.getResources().require("pollen_drive") };
     p_mission.skills().add<PollenWalk>(skill, m_command, m_head, duration);
     addActivities(p_mission.skills(),

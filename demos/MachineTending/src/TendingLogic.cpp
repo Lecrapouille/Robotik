@@ -102,15 +102,6 @@ void TendingLogic::setup(robotik::SimulatedMission& p_mission)
     robotik::ResourceManager& resources = p_mission.cell().getResources();
     (void)resources.add("m1");
     (void)resources.add("m2");
-    auto const need = [&resources](std::initializer_list<char const*> p_names)
-    {
-        std::vector<robotik::ResourceRequirement> needs;
-        for (char const* name : p_names)
-        {
-            needs.push_back(resources.require(name));
-        }
-        return needs;
-    };
 
     robotik::RoboticCell& cell = p_mission.cell();
     m_machines = doorsOf(cell);
@@ -135,34 +126,46 @@ void TendingLogic::setup(robotik::SimulatedMission& p_mission)
     using tending::CarrySkill;
     using tending::GotoSkill;
     skills.add<CarrySkill>(
-        { .name = "Load", .resources = need({ "arm", "gripper", "m1" }) },
+        { .name = "Load",
+          .resources = resources.requireAll({ "arm_and_gripper", "m1" }) },
         "stock",
         "m1",
         parts,
         handle);
+    skills.add<CarrySkill>({ .name = "Transfer",
+                             .resources = resources.requireAll(
+                                 { "arm_and_gripper", "m1", "m2" }) },
+                           "m1",
+                           "m2",
+                           parts,
+                           handle);
     skills.add<CarrySkill>(
-        { .name = "Transfer",
-          .resources = need({ "arm", "gripper", "m1", "m2" }) },
-        "m1",
-        "m2",
-        parts,
-        handle);
-    skills.add<CarrySkill>(
-        { .name = "Unload", .resources = need({ "arm", "gripper", "m2" }) },
+        { .name = "Unload",
+          .resources = resources.requireAll({ "arm_and_gripper", "m2" }) },
         "m2",
         "output",
         parts,
         handle);
-    skills.add<GotoSkill>({ .name = "Goto(stock)", .resources = need({ "arm" }) },
-                          "stock", move);
-    skills.add<GotoSkill>({ .name = "Goto(m1)", .resources = need({ "arm" }) },
-                          "m1", move);
-    skills.add<GotoSkill>({ .name = "Goto(m2)", .resources = need({ "arm" }) },
-                          "m2", move);
+    skills.add<GotoSkill>(
+        { .name = "Goto(stock)", .resources = resources.requireAll({ "arm" }) },
+        "stock",
+        move);
+    skills.add<GotoSkill>(
+        { .name = "Goto(m1)", .resources = resources.requireAll({ "arm" }) },
+        "m1",
+        move);
+    skills.add<GotoSkill>(
+        { .name = "Goto(m2)", .resources = resources.requireAll({ "arm" }) },
+        "m2",
+        move);
     skills.add<tending::MachineSkill>(
-        { .name = "Machine(m1)", .resources = need({ "m1" }) }, m_machines[0], u1);
+        { .name = "Machine(m1)", .resources = resources.requireAll({ "m1" }) },
+        m_machines[0],
+        u1);
     skills.add<tending::MachineSkill>(
-        { .name = "Machine(m2)", .resources = need({ "m2" }) }, m_machines[1], u2);
+        { .name = "Machine(m2)", .resources = resources.requireAll({ "m2" }) },
+        m_machines[1],
+        u2);
 }
 
 // -----------------------------------------------------------------------------

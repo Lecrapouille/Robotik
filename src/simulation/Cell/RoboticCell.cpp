@@ -394,6 +394,13 @@ void RoboticCell::build()
     cell.sensors = m_desc.sensors;
     cell.actuators = m_desc.actuators;
     buildDevices(getDevices(), cell, nullptr);
+    for (ResourceGroup const& group : m_desc.groups)
+    {
+        robotik::require(within(
+            "cell",
+            getResources().addGroup(
+                { resourceName(CELL_DEVICES, group.name), group.members })));
+    }
 
     // --- Entities: one record each, in file order. ---------------------------
     m_frame = m_world.entity(WORLD_FRAME_ENTITY);
@@ -422,7 +429,9 @@ void RoboticCell::buildDevices(RobotRuntime& p_robot,
     p_robot.setStartPose(p_spec.attach ? resolveNominal(p_spec) : p_spec.pose);
     // Robot frames of the attachments are taken at home. The world reader
     // checked the names and the kinds against the model.
-    RobotSetup setup{ p_spec.home, p_spec.joint_rates, p_spec.actuators };
+    RobotSetup setup{
+        p_spec.home, p_spec.joint_rates, p_spec.actuators, p_spec.groups
+    };
     if (p_tool != nullptr)
     {
         setup.actuators.insert(setup.actuators.end(),

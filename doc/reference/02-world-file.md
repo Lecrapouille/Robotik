@@ -47,7 +47,7 @@ world:
 
 | Type | What it is | Physics |
 |------|------------|---------|
-| `robot` | A robot you control (one or more, see [Several robots](#-several-robots)). Keys: `home`, `joints`, `sensors`, `actuators` | Its chain, fixed at its `pose` |
+| `robot` | A robot you control (one or more, see [Several robots](#-several-robots)). Keys: `home`, `joints`, `sensors`, `actuators`, `groups` | Its chain, fixed at its `pose` |
 | `tool` | A tool. It keeps its identity once mounted and brings its own actuators and sensors | Hangs on the flange |
 | `body` | A simulated rigid body: a URDF model (`physics: free` or `fixed`) or a box (`free`, with `mass`) | Yes: gravity, contacts, friction |
 | `prop` | A kinematic object: it does not move, unless the robot grasps it. Shape `box` or `container` (open box) | No |
@@ -230,6 +230,7 @@ Rules:
 
 - The resource of a device of the cell is `cell.<device>`: `cell.top_camera`, next to `left.wrist_camera`. A fault, a skill and a condition name it this way.
 - Nothing of the cell moves: its sensors are `camera`, `range` and `microphone`, its actuators `speaker`. They have no `parent`: their pose (`position`, `rpy`) is in the world frame.
+- `groups` names several devices of the world together, with their full names: `groups: { both_arms: [left.arm, right.arm] }` gives the group `cell.both_arms`.
 - `cell` is reserved: no entity takes this id.
 - In C++, the devices of the cell are a robot without joints (`RoboticCell::getDevices()`), outside `robots()`. A skill reads them through `CellContext::devices`: `p_context.devices->requireSensor<robotik::Camera>("top_camera")`.
 
@@ -316,6 +317,16 @@ drive:
 ```
 
 **Noise.** A noise channel is a standard deviation (`noise: 0.01`) or a full model `{ sigma, bias, resolution, saturation: [min, max] }`, applied in this order. `latency` delays the delivery of a measure; the measure keeps its capture time. Every reading has a common header: time stamp, frame, sequence number, validity (false while the resource is in fault).
+
+### Groups
+
+A robot may give one name to several of its actuators, those of its mounted tool too:
+
+```yaml
+      groups: { arm_and_gripper: [arm, gripper] }
+```
+
+A member is an actuator or a group written before. A name that a device has, or a member that the robot does not have, is a load error. A skill asks for a group with `requireAll`, and `faults:` may name it: every member fails. See [A name for several resources](../concepts/07-skills-and-behavior-trees.md#-a-name-for-several-resources).
 
 ## 🔗 See also
 

@@ -312,8 +312,8 @@ static void skillView(App& p_app, robotik::SkillId p_id)
             itemLink(p_app, SelectionKind::Robot, robot);
         }
         factName("Priority");
-        ImGui::Text("%d, %s",
-                    static_cast<int>(description.priority),
+        ImGui::Text("%s, %s",
+                    robotik::describePriority(description.priority).c_str(),
                     description.cancellable
                         ? "a higher priority can take its resources"
                         : "never preempted");
@@ -420,15 +420,9 @@ static void skillView(App& p_app, robotik::SkillId p_id)
             {
                 ImGui::TextDisabled("-");
             }
-            else if (run.blocker != robotik::NO_RESOURCE)
-            {
-                ImGui::Text("%s: %s",
-                            robotik::toString(run.reason),
-                            resources.getName(run.blocker).c_str());
-            }
             else
             {
-                ImGui::TextUnformatted(robotik::toString(run.reason));
+                ImGui::TextUnformatted(describeReason(run, skills).c_str());
             }
         }
         endTable();
@@ -470,6 +464,7 @@ static void resourceView(App& p_app, robotik::ResourceId p_id)
     header(p_app, "RESOURCE", resources.getName(p_id), word, color);
 
     std::vector<robotik::SkillId> const held = holders(skills, resources, p_id);
+    auto const overlaps = resources.getOverlaps(p_id);
     std::vector<robotik::SkillId> waiting;
     std::vector<robotik::SkillId> needed;
     for (robotik::SkillId id = 0; id < skills.size(); ++id)
@@ -483,8 +478,11 @@ static void resourceView(App& p_app, robotik::ResourceId p_id)
             continue;
         }
         needed.push_back(id);
+        // The one that blocks may be a part of this one (a head, a body).
+        robotik::ResourceId const blocker = skills.blocker(id);
         if (skills.state(id) == robotik::SkillState::Waiting &&
-            skills.blocker(id) == p_id)
+            (blocker == p_id ||
+             std::ranges::find(overlaps, blocker) != overlaps.end()))
         {
             waiting.push_back(id);
         }

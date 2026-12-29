@@ -263,6 +263,9 @@ struct EntityDesc
     std::vector<SensorDesc> sensors;
     //! Actuators carried.
     std::vector<ActuatorDesc> actuators;
+    //! Names for several actuators of a robot, those of its mounted tool too
+    //! (@c groups:).
+    std::vector<ResourceGroup> groups;
     //! Links under a mobile base that slide on the floor, such as a ball
     //! (@c casters: of its actuator): with dynamic locomotion they get a low
     //! friction. The program of the real robot has no use for them.
@@ -370,6 +373,9 @@ struct CellDesc
     //! Actuators fixed to the cell (a speaker); a plugin adds its own in C++
     //! (@c RoboticCell::getDevices).
     std::vector<ActuatorDesc> actuators;
+    //! Names for several devices of the world, full names (@c cell: @c groups:
+    //! @c { both: [left.arm, right.arm] }).
+    std::vector<ResourceGroup> groups;
     //! Physics fidelity of the entities (the scenario chooses it).
     PhysicsSpec physics;
     //! Packs the models were resolved with; scenario logics resolve their own

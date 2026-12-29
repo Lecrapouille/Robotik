@@ -15,6 +15,7 @@ world:
         voice: { type: speaker }
         wrist: { type: motor, joint: joint6 }
         arm: { type: joint_group }
+      groups: { hand: [cup, wrist] }
     - id: cart-2
       type: robot
       model: robots/simple_diff_drive_robot.urdf

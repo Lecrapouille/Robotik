@@ -275,7 +275,7 @@ TEST_F(SchedulerTest, HigherPriorityPreempts)
     auto const low =
         skills.add<CountdownSkill>(describe("Low", { arm() }, 10), 100);
     auto const stop =
-        skills.add<CountdownSkill>(describe("Stop", { arm() }, 1000), 2);
+        skills.add<CountdownSkill>(describe("Stop", { arm() }, 900), 2);
     skills.request(low);
     update();
     skills.request(stop);
@@ -293,7 +293,7 @@ TEST_F(SchedulerTest, PreemptedSkillResumes)
     auto const low =
         skills.add<CountdownSkill>(describe("Low", { arm() }, 10), 100);
     auto const stop =
-        skills.add<CountdownSkill>(describe("Stop", { arm() }, 1000), 2);
+        skills.add<CountdownSkill>(describe("Stop", { arm() }, 900), 2);
     robotik::RunId const run = skills.request(low);
     update();
     skills.request(stop);
@@ -310,7 +310,7 @@ TEST_F(SchedulerTest, PreemptedSkillThatMustNotWaitIsCancelled)
     description.wait = false;
     auto const low = skills.add<CountdownSkill>(std::move(description), 100);
     auto const stop =
-        skills.add<CountdownSkill>(describe("Stop", { arm() }, 1000), 2);
+        skills.add<CountdownSkill>(describe("Stop", { arm() }, 900), 2);
     skills.request(low);
     update();
     skills.request(stop);
@@ -404,7 +404,7 @@ TEST_F(SchedulerTest, LeaseOutsideTheSchedulerIsNotPreempted)
         { robot.getResources().require("camera", robotik::Access::Shared) });
     ASSERT_TRUE(logic);
     auto const urgent = skills.add<CountdownSkill>(
-        describe("Urgent", { robot.getResources().require("camera") }, 1000),
+        describe("Urgent", { robot.getResources().require("camera") }, 900),
         1);
     skills.request(urgent);
     update();
@@ -532,10 +532,10 @@ TEST_F(SchedulerTest, UrgentSkillDoesNotWaitForStopping)
 
 // -----------------------------------------------------------------------------
 //! "Stop" said by a person keeps the balance of a walking robot. The button
-//! ends it too, whatever its priority.
+//! ends it too.
 TEST_F(SchedulerTest, OnlyTheEmergencyEndsASkillThatMustGoOn)
 {
-    auto balance = describe("Balance", { arm() }, 5000);
+    auto balance = describe("Balance", { arm() }, 999);
     balance.cancellable = false;
     auto const hold = skills.add<SlowStopSkill>(std::move(balance), 100);
     auto stop = describe("Stop", { arm() }, 1000);
@@ -584,6 +584,124 @@ TEST_F(SchedulerTest, AStopStartsAndGoesOnWithAFailedResource)
     skills.request(move);
     update(2);
     EXPECT_EQ(skills.state(move), SkillState::Waiting);
+}
+
+// -----------------------------------------------------------------------------
+TEST_F(SchedulerTest, APriorityHasANameAndStaysBelowTheStops)
+{
+    namespace priority = robotik::priority;
+    EXPECT_EQ(robotik::describePriority(priority::TASK), "task");
+    EXPECT_EQ(robotik::describePriority(priority::TASK + 5), "task + 5");
+    EXPECT_EQ(robotik::describePriority(-3), "background - 3");
+    EXPECT_EQ(robotik::SkillSpec{}.priority, priority::BACKGROUND);
+
+    // A plugin that wants to be the first cannot refuse a stop.
+    EXPECT_THAT(
+        [this]
+        {
+            skills.add<CountdownSkill>(
+                describe("Me first", { arm() }, priority::STOP), 1);
+        },
+        ThrowsMessage<std::invalid_argument>(HasSubstr("is for the stops")));
+    EXPECT_THROW(skills.add(describe("First(?cup)", {}, 99999),
+                            [](robotik::Args)
+                            { return std::make_unique<CountdownSkill>(1); }),
+                 std::invalid_argument);
+    EXPECT_NO_THROW(skills.add<CountdownSkill>(
+        describe("Now", { arm() }, priority::OPERATOR), 1));
+}
+
+// -----------------------------------------------------------------------------
+//! The trace of a preemption says who, whom and what for.
+TEST_F(SchedulerTest, TheTraceNamesTheTwoSkillsAndTheResource)
+{
+    auto const wave =
+        skills.add<SlowStopSkill>(describe("Wave", { arm() }, 0), 3);
+    auto const grasp =
+        skills.add<CountdownSkill>(describe("Grasp", { arm() }, 100), 50);
+    auto const point =
+        skills.add<CountdownSkill>(describe("Point", { arm() }, 100), 50);
+    auto const why = [this](robotik::SkillId p_id)
+    {
+        std::string last;
+        for (robotik::SkillRun const& run : skills.trace())
+        {
+            last =
+                run.skill == p_id ? robotik::describeReason(run, skills) : last;
+        }
+        return last;
+    };
+    skills.request(wave);
+    update();
+    skills.request(grasp);
+    update();
+    EXPECT_EQ(why(wave), "preempted: arm, by Grasp");
+    EXPECT_EQ(why(grasp), "preempting: arm, held by Wave");
+    update(5);
+    ASSERT_EQ(skills.state(grasp), SkillState::Running);
+    EXPECT_EQ(why(grasp), "");
+    robotik::RunId const run = skills.request(point);
+    update();
+    EXPECT_EQ(why(point), "busy: arm, held by Grasp");
+    // Cancelled: what it waited for is not why it ended.
+    skills.cancel(run);
+    update();
+    EXPECT_EQ(why(point), "cancelled");
+}
+
+// -----------------------------------------------------------------------------
+//! A skill made of steps holds everything, and its steps run in its name. A
+//! step has no lease of its own: nobody can take the arm of the step and leave
+//! the rest, and a second skill for the same step waits like any other.
+TEST_F(SchedulerTest, ACompositeSkillIsPreemptedWholeOrNotAtAll)
+{
+    class Fetch final: public robotik::Skill
+    {
+    public:
+
+        // ---------------------------------------------------------------------
+        void reset() override
+        {
+            step.reset();
+        }
+        // ---------------------------------------------------------------------
+        Status tick(robotik::RobotContext& p_context,
+                    robotik::Seconds p_dt) override
+        {
+            writer = p_context.robot.getResources().getWriter();
+            return step.tick(p_context, p_dt);
+        }
+        // ---------------------------------------------------------------------
+        void cancel(robotik::RobotContext& p_context) override
+        {
+            step.cancel(p_context);
+        }
+
+        CountdownSkill step{ 50 };
+        robotik::OwnerId writer = robotik::NO_OWNER;
+    };
+    robotik::ResourceManager const& resources = robot.getResources();
+    auto const gripper = resources.require("gripper");
+    auto const fetch =
+        skills.add<Fetch>(describe("Fetch", { arm(), gripper }, 100));
+    auto const& parent = static_cast<Fetch const&>(skills.skill(fetch));
+    auto const sibling =
+        skills.add<CountdownSkill>(describe("Move", { arm() }, 100), 2);
+    auto const stronger =
+        skills.add<CountdownSkill>(describe("Now", { gripper }, 200), 2);
+
+    skills.request(fetch);
+    skills.request(sibling);
+    update(3);
+    EXPECT_EQ(parent.writer, fetch) << "the step commands as its parent";
+    EXPECT_EQ(skills.reason(sibling), SkillReason::Busy);
+    EXPECT_EQ(parent.step.cancels, 0);
+
+    skills.request(stronger);
+    update();
+    EXPECT_EQ(parent.step.cancels, 1) << "the step stops with its parent";
+    EXPECT_NE(skills.state(fetch), SkillState::Running);
+    EXPECT_NE(resources.getOwner(arm().id), fetch) << "nothing is kept";
 }
 
 // -----------------------------------------------------------------------------

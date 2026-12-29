@@ -8,6 +8,7 @@
 #include "RobotIK/Robot/Resources.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <stdexcept>
 #include <string>
 
@@ -108,41 +109,104 @@ ResourceId ResourceManager::insert(std::string p_name)
 }
 
 // -----------------------------------------------------------------------------
-ResourceId ResourceManager::find(std::string_view p_name) const
+//! The place of a full name, else of the only name that ends with a short one.
+//! @param p_name_of Gives the name of an item.
+//! @return The number of items when no name matches, or when several do.
+template <class Items, class NameOf>
+static std::size_t
+placeOf(Items const& p_items, std::string_view p_name, NameOf p_name_of)
 {
-    for (std::size_t i = 0; i < m_names.size(); ++i)
+    std::size_t const none = p_items.size();
+    std::size_t found = none;
+    for (std::size_t i = 0; i < none; ++i)
     {
-        if (m_names[i] == p_name)
+        std::string_view const name = std::invoke(p_name_of, p_items[i]);
+        if (name == p_name)
         {
-            return static_cast<ResourceId>(i);
+            return i;
         }
     }
     if (p_name.empty() || p_name.find('.') != std::string_view::npos)
     {
-        return NO_RESOURCE;
+        return none;
     }
     // A short name: the device of the only robot that has one.
-    ResourceId found = NO_RESOURCE;
-    for (std::size_t i = 0; i < m_names.size(); ++i)
+    for (std::size_t i = 0; i < none; ++i)
     {
-        std::string_view const name = m_names[i];
+        std::string_view const name = std::invoke(p_name_of, p_items[i]);
         if (name.size() > p_name.size() && name.ends_with(p_name) &&
             name[name.size() - p_name.size() - 1U] == '.')
         {
-            if (found != NO_RESOURCE)
+            if (found != none)
             {
-                return NO_RESOURCE;
+                return none;
             }
-            found = static_cast<ResourceId>(i);
+            found = i;
         }
     }
     return found;
 }
 
 // -----------------------------------------------------------------------------
+ResourceId ResourceManager::find(std::string_view p_name) const
+{
+    std::size_t const place = placeOf(m_names, p_name, std::identity{});
+    return place < m_names.size() ? static_cast<ResourceId>(place)
+                                  : NO_RESOURCE;
+}
+
+// -----------------------------------------------------------------------------
+std::vector<ResourceId> ResourceManager::findAll(std::string_view p_name) const
+{
+    ResourceId const id = find(p_name);
+    std::size_t const group = placeOf(m_groups, p_name, &Members::name);
+    if (group == m_groups.size())
+    {
+        return id == NO_RESOURCE ? std::vector<ResourceId>{}
+                                 : std::vector{ id };
+    }
+    // The arm of a robot and the group of another one, with one short name.
+    return id == NO_RESOURCE ? m_groups[group].ids : std::vector<ResourceId>{};
+}
+
+// -----------------------------------------------------------------------------
+Result<void> ResourceManager::addGroup(ResourceGroup const& p_group)
+{
+    std::string const where = "group '" + p_group.name + "'";
+    if (p_group.name.empty() || p_group.members.empty())
+    {
+        return failure(where + ": it needs a name and members");
+    }
+    if (std::ranges::find(m_names, p_group.name) != m_names.end() ||
+        std::ranges::find(m_groups, p_group.name, &Members::name) !=
+            m_groups.end())
+    {
+        return failure(where + ": the name is taken");
+    }
+    std::vector<ResourceId> ids;
+    for (std::string const& member : p_group.members)
+    {
+        std::vector<ResourceId> const found = findAll(member);
+        if (found.empty())
+        {
+            return failure(where + ": no resource '" + member + "'");
+        }
+        ids.insert(ids.end(), found.begin(), found.end());
+    }
+    m_groups.push_back({ p_group.name, std::move(ids) });
+    return {};
+}
+
+// -----------------------------------------------------------------------------
 std::string ResourceManager::describeUnknown(std::string_view p_name) const
 {
     std::string message = "Unknown resource '" + std::string(p_name) + "'";
+    if (std::vector<ResourceId> const members = findAll(p_name);
+        !members.empty())
+    {
+        return "'" + std::string(p_name) + "' is a group of " +
+               std::to_string(members.size()) + " resources: use requireAll";
+    }
     std::string const suffix = "." + std::string(p_name);
     for (std::string const& name : m_names)
     {

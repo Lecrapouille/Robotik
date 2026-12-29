@@ -16,7 +16,6 @@
 //! Time between two points of the speed curves (s).
 #define SPEED_PERIOD_S 0.1
 //! Priority of the activities: above Walk, so they preempt it.
-#define ACTIVITY_PRIORITY_BOOST 50
 
 // ****************************************************************************
 //! Plays the moves of an activity: writes the command of each move, then
@@ -143,8 +142,8 @@ void DuckDriver::addActivities(robotik::SkillScheduler& p_skills,
     {
         robotik::SkillSpec spec = p_walk;
         spec.name = std::string(activity.name);
-        spec.priority = p_walk.priority + ACTIVITY_PRIORITY_BOOST;
-        // Started from the panel: it never waits behind Walk.
+        // Started from the panel: it takes the body from Walk, never waits.
+        spec.priority = robotik::priority::OPERATOR;
         spec.wait = false;
         p_skills.add<ActivitySkill>(spec,
                                     activity.moves,

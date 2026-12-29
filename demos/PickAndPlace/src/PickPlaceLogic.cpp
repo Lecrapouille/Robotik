@@ -28,7 +28,6 @@ static constexpr double APPROACH_CLEARANCE = 0.10;
 //! carry to the box cuts the corner (blending).
 static constexpr double LIFT_ZONE = 0.03;
 static constexpr double TRANSIT_CLEARANCE = 0.22;
-static constexpr int SKILL_PRIORITY = 100;
 
 // -----------------------------------------------------------------------------
 //! What a skill needs to use a device: its resource, or nothing for a device
@@ -101,7 +100,7 @@ void PickPlaceLogic::setup(robotik::SimulatedMission& p_mission)
     // One skill for every object: ?object is a cube, or the box.
     skills.add({ .name = "Detect(?object)",
                  .resources = camera,
-                 .priority = SKILL_PRIORITY },
+                 .priority = robotik::priority::TASK },
                [](Args p_args)
                { return std::make_unique<robotik::DetectSkill>(p_args[0]); });
     for (auto const& [name, clearance, zone] :
@@ -110,7 +109,9 @@ void PickPlaceLogic::setup(robotik::SimulatedMission& p_mission)
            std::tuple{ "Transit(?box)", TRANSIT_CLEARANCE, 0.0 } })
     {
         skills.add(
-            { .name = name, .resources = arm, .priority = SKILL_PRIORITY },
+            { .name = name,
+              .resources = arm,
+              .priority = robotik::priority::TASK },
             [boxes, clearance, zone](Args p_args)
             {
                 auto const box = boxes.find(p_args[0]);
@@ -124,14 +125,14 @@ void PickPlaceLogic::setup(robotik::SimulatedMission& p_mission)
     }
     skills.add({ .name = "Grasp(?object)",
                  .resources = gripper,
-                 .priority = SKILL_PRIORITY,
+                 .priority = robotik::priority::TASK,
                  .wait = false,
                  .preconditions = { { "gripper is empty", isGripperEmpty } } },
                [](Args p_args)
                { return std::make_unique<robotik::GraspSkill>(p_args[0]); });
     skills.add<robotik::ReleaseSkill>({ .name = "Release",
                                         .resources = gripper,
-                                        .priority = SKILL_PRIORITY });
+                                        .priority = robotik::priority::TASK });
 
     registerPlanning(p_mission.planning());
 }

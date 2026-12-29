@@ -25,7 +25,6 @@
 //! Height of the cup above a box when it lets a toy go (m): the toy hangs
 //! under the cup.
 #define OVER_BOX 0.10
-#define PRIORITY 100
 //! Side of the room, width of a board, radius of the carpet (m).
 #define ROOM 5.6
 #define BOARD 0.14
@@ -89,12 +88,12 @@ void TidyLogic::addSkills(robotik::SimulatedMission& p_mission)
                               arm,
                               { .hover = robotik::Length(HOVER),
                                 .contact = robotik::Length(0.0),
-                                .priority = PRIORITY });
+                                .priority = robotik::priority::TASK });
     robotik::ActuatorSet const& joints = arm.getActuators();
     skills.add({ .name = "Over(?box)",
                  .resources = { { joints.getResource(
                      *joints.findFirst<robotik::JointGroup>()) } },
-                 .priority = PRIORITY,
+                 .priority = robotik::priority::TASK,
                  .robot = "arm" },
                [](robotik::Args p_args)
                {
@@ -104,7 +103,7 @@ void TidyLogic::addSkills(robotik::SimulatedMission& p_mission)
     skills.add({ .name = "GoTo(?object)",
                  .resources = { { base.getResource(
                      *base.findFirst<robotik::MobileBase>()) } },
-                 .priority = PRIORITY,
+                 .priority = robotik::priority::TASK,
                  .robot = "base" },
                [](robotik::Args p_args)
                { return std::make_unique<GoToSkill>(p_args[0]); });

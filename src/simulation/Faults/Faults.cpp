@@ -48,7 +48,7 @@ Result<void> FaultInjector::check(ResourceManager const& p_resources) const
     }
     for (std::string_view const name : names)
     {
-        if (p_resources.find(name) != NO_RESOURCE)
+        if (!p_resources.findAll(name).empty())
         {
             continue;
         }
