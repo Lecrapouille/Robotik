@@ -14,7 +14,7 @@
 #include "FlyTrace.hpp"
 #include "ShiuNetwork.hpp"
 
-#include "FlyLogic.hpp"
+#include "FlyBrainScenario.hpp"
 
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scenario/Scenario.hpp"
@@ -159,13 +159,13 @@ TEST(FlyTrace, RoundTrip)
 }
 
 // -----------------------------------------------------------------------------
-TEST(FlyLogic, ReachesTheFoodAsARegularPlugin)
+TEST(FlyBrainScenario, ReachesTheFoodAsARegularPlugin)
 {
     robotik::Scenario const scenario = robotik::loadScenario(
         repoFile(
             "demos/FlyBrain/scenarios/fly_obstacle_avoidance.scenario.yaml"),
         testAssets()).take();
-    FlyLogic logic;
+    FlyBrainScenario logic;
     auto opened =
         robotik::require(robotik::StandaloneSimulation::open(scenario, &logic));
     robotik::Simulation& simulation = opened.simulation();

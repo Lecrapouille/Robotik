@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file FlyLogic.hpp
+//! @file FlyBrainScenario.hpp
 //! The fly as a regular plugin: its flight model is the backend of
 //! the robot, its brain is the agent the scenario logic runs.
 //!
@@ -14,7 +14,7 @@
 //! Simulation::step
 //!   ├── robot step ── FlyBackend: one FlyEnvironment step with the last
 //!   │                 command, then the thorax pose and the posture
-//!   └── step of the scenario logic ── FlyLogic: the brain reads the new observation
+//!   └── step of the scenario logic ── FlyBrainScenario: the brain reads the new observation
 //!                       and gives the next command
 //! @endcode
 // ****************************************************************************
@@ -25,7 +25,7 @@
 #include "FlyEnvironment.hpp"
 
 #include "RobotIK/Hal/RobotBackend.hpp"
-#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
 
 #include "Compages/World/Entity.hpp"
 
@@ -103,7 +103,7 @@ private:
 //! Builds the fly world from the scenario, plugs @ref FlyBackend and
 //! runs the brain. Draws the three eye beams and the trail when rendered.
 // ****************************************************************************
-class FlyLogic final: public robotik::ScenarioLogic
+class FlyBrainScenario final: public robotik::ScenarioHooks
 {
 public:
 

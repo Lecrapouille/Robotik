@@ -30,7 +30,7 @@ In the simulator, the **Humanoid** panel changes the command while the robot wal
 ## 🔍 How it works
 
 - The tree is two skills, `Stand` then `Walk` (`walk_circle.bt.yaml`). The policy is inside `Walk`: for the tree, a learned walk is a skill like the others.
-- `WalkLogic` plugs a MuJoCo backend with a **floating base** (the trunk is free in space, as for any robot that walks), without gravity compensation, with the joint gains of the policy on each joint.
+- `WalkScenario` plugs a MuJoCo backend with a **floating base** (the trunk is free in space, as for any robot that walks), without gravity compensation, with the joint gains of the policy on each joint.
 - The plugin owns the clock (`clock: plugin` in `plugin.yaml`): it steps the physics every 1 ms, and `Walk` runs the policy every 10 steps (100 Hz) on the **IMU and the joint encoders only**, as on the real robot. The truth only feeds the metrics (`humanoid.height_min`, `humanoid.turns`, `humanoid.radius`).
 - When the IMU is lost or the robot lies down, `Walk` fails and puts the joints in damping mode, as the real robot does: it falls, with its joints damped.
 

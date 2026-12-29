@@ -20,6 +20,6 @@ class PlanningDomain;
 
 // ----------------------------------------------------------------------------
 //! Observers of seen, holding, hand_empty and in; bindings of detect,
-//! pick and place to the skills of @ref PickPlaceLogic.
+//! pick and place to the skills of @ref PickPlaceScenario.
 // ----------------------------------------------------------------------------
 void registerPlanning(robotik::PlanningDomain& p_domain);

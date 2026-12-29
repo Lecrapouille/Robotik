@@ -6,17 +6,19 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file ConveyorLogic.hpp
-//! Two arms and a conveyor: the skills of each robot, the observers
-//! and bindings of the PDDL domain, and the belt.
+//! @file TrayScenario.hpp
+//! One arm supports a tray of glasses. The other drills a path on the tray.
+//! This file connects their skills to the timed planning actions.
 // ****************************************************************************
 
 #pragma once
 
-#include "Conveyor.hpp"
-
-#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
 #include "RobotIK/Robot/Robot.hpp"
+
+#include <set>
+#include <string>
+#include <vector>
 
 namespace robotik
 {
@@ -28,17 +30,17 @@ namespace dual_arm
 {
 
 // ****************************************************************************
-//! ScenarioLogic of the conveyor scenarios. Publishes @c dual_arm.overlap:
-//! simulated seconds during which both arms ran a skill.
+//! ScenarioLogic of the tray scenario. Publishes @c dual_arm.overlap
+//! (seconds during which both arms ran a skill) and @c dual_arm.contact
+//! (seconds during which a tool touched one of the entities it works on).
 // ****************************************************************************
-class ConveyorLogic final: public robotik::ScenarioLogic
+class TrayScenario final: public robotik::ScenarioHooks
 {
 public:
 
     void setup(robotik::SimulatedMission& p_mission) override;
     void reset(robotik::SimulatedMission& p_mission,
                robotik::Seed p_seed) override;
-    void simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt) override;
     void observe(robotik::SimulatedMission const& p_mission,
                  robotik::Seconds p_dt) override;
     void measure(robotik::SimulatedMission const& p_mission,
@@ -46,15 +48,22 @@ public:
 
 private:
 
-    static void addArmSkills(robotik::SkillScheduler& p_skills,
-                             robotik::Robot const& p_robot);
-    static void addPlanning(robotik::PlanningDomain& p_domain);
+    static void addCarrierSkills(robotik::SkillScheduler& p_skills,
+                                 robotik::Robot const& p_robot);
+    static void addDrillSkills(robotik::SimulatedMission& p_mission,
+                               robotik::Robot const& p_robot);
+    void addPlanning(robotik::PlanningDomain& p_domain);
 
 private:
 
-    Conveyor m_conveyor;
-    //! Time with both arms at work (s).
+    std::vector<std::string> m_trays;
+    //! Trays the drill followed its path on (its skill succeeded).
+    std::set<std::string, std::less<>> m_drilled;
+    //! Arguments of (touching tool workpiece), for each tool and what it
+    //! works on.
+    std::vector<std::vector<std::string>> m_touches;
     double m_overlap = 0.0;
+    double m_contact = 0.0;
 };
 
 } // namespace dual_arm

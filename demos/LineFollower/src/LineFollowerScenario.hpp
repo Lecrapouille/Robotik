@@ -13,7 +13,7 @@
 #include "Track.hpp"
 
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
-#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
 
 #include <optional>
 
@@ -26,11 +26,11 @@ class KinematicBase;
 #include <memory>
 #include <vector>
 
-class LineFollowerLogic final: public robotik::ScenarioLogic
+class LineFollowerScenario final: public robotik::ScenarioHooks
 {
 public:
 
-    explicit LineFollowerLogic(double p_laps = 1.0);
+    explicit LineFollowerScenario(double p_laps = 1.0);
 
     void setup(robotik::SimulatedMission& p_mission) override;
     void reset(robotik::SimulatedMission& p_mission,

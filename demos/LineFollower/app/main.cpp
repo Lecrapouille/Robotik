@@ -14,7 +14,7 @@
 // --save here to save the run map as a PNG image.
 
 #include "Floor.hpp"
-#include "LineFollowerLogic.hpp"
+#include "LineFollowerScenario.hpp"
 
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
@@ -149,7 +149,7 @@ int main(int argc, char** argv)
 
     try
     {
-        LineFollowerLogic logic(options.laps);
+        LineFollowerScenario logic(options.laps);
         auto opened =
             robotik::StandaloneSimulation::open(options.scenario, &logic);
         if (!opened)

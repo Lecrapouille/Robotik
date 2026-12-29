@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "TrayLogic.hpp"
+#include "TrayScenario.hpp"
 
 #include "TraySkills.hpp"
 
@@ -76,7 +76,7 @@ static robotik::ResourceId armOf(robotik::Robot const& p_robot)
 }
 
 // -----------------------------------------------------------------------------
-void TrayLogic::setup(robotik::SimulatedMission& p_mission)
+void TrayScenario::setup(robotik::SimulatedMission& p_mission)
 {
     for (robotik::EntityDesc const& entity :
          p_mission.cell().getDesc().entities)
@@ -114,7 +114,7 @@ void TrayLogic::setup(robotik::SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void TrayLogic::addCarrierSkills(robotik::SkillScheduler& p_skills,
+void TrayScenario::addCarrierSkills(robotik::SkillScheduler& p_skills,
                                  robotik::Robot const& p_robot)
 {
     using robotik::Args;
@@ -182,7 +182,7 @@ void TrayLogic::addCarrierSkills(robotik::SkillScheduler& p_skills,
 }
 
 // -----------------------------------------------------------------------------
-void TrayLogic::addDrillSkills(robotik::SimulatedMission& p_mission,
+void TrayScenario::addDrillSkills(robotik::SimulatedMission& p_mission,
                                robotik::Robot const& p_robot)
 {
     // The path is a trajectory of the scenario, drawn in the frame of the tray.
@@ -237,7 +237,7 @@ static robotik::Truth isAbove(robotik::CellContext const& p_context,
 }
 
 // -----------------------------------------------------------------------------
-void TrayLogic::addPlanning(robotik::PlanningDomain& p_domain)
+void TrayScenario::addPlanning(robotik::PlanningDomain& p_domain)
 {
     using robotik::Args;
     using robotik::CellContext;
@@ -267,7 +267,7 @@ void TrayLogic::addPlanning(robotik::PlanningDomain& p_domain)
 }
 
 // -----------------------------------------------------------------------------
-void TrayLogic::reset(robotik::SimulatedMission& /*p_mission*/,
+void TrayScenario::reset(robotik::SimulatedMission& /*p_mission*/,
                       robotik::Seed /*p_seed*/)
 {
     m_drilled.clear();
@@ -276,7 +276,7 @@ void TrayLogic::reset(robotik::SimulatedMission& /*p_mission*/,
 }
 
 // -----------------------------------------------------------------------------
-void TrayLogic::observe(robotik::SimulatedMission const& p_mission,
+void TrayScenario::observe(robotik::SimulatedMission const& p_mission,
                         robotik::Seconds p_dt)
 {
     // A tray is drilled once the drill followed its whole path on it.
@@ -325,7 +325,7 @@ void TrayLogic::observe(robotik::SimulatedMission const& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-void TrayLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
+void TrayScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
                         robotik::Metrics& p_metrics) const
 {
     p_metrics.set("dual_arm.overlap", m_overlap);

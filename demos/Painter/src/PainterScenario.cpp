@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "PainterLogic.hpp"
+#include "PainterScenario.hpp"
 
 #include "PainterScene.hpp"
 #include "PainterSkills.hpp"
@@ -19,7 +19,7 @@
 #include <cmath>
 
 // -----------------------------------------------------------------------------
-void PainterLogic::setup(robotik::SimulatedMission& p_mission)
+void PainterScenario::setup(robotik::SimulatedMission& p_mission)
 {
     // The world file creates the easel and canvas. Add the painting actions.
     auto& robot = p_mission.cell().robot();
@@ -56,6 +56,8 @@ void PainterLogic::setup(robotik::SimulatedMission& p_mission)
         parameters.quantity("stroke_tolerance", settings.tolerance));
     skills.add<painter::MarkSkill>(
         describe("mark"), m_stroke, std::move(strokes), settings);
+    // Apply optional tuning once, before the first stroke. Missing keys
+    // preserve each joint's own gains.
     robotik::ConfigNode const& gains = parameters.at("arm_gains");
     if (gains.isMap())
     {
@@ -84,7 +86,7 @@ void PainterLogic::setup(robotik::SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void PainterLogic::reset(robotik::SimulatedMission& /*p_mission*/,
+void PainterScenario::reset(robotik::SimulatedMission& /*p_mission*/,
                          robotik::Seed /*p_seed*/)
 {
     m_stroke.brush.clear();
@@ -94,7 +96,7 @@ void PainterLogic::reset(robotik::SimulatedMission& /*p_mission*/,
 }
 
 // -----------------------------------------------------------------------------
-void PainterLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
+void PainterScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
                            robotik::Metrics& p_metrics) const
 {
     p_metrics.set("painter.stroke_deviation", m_deviation);
@@ -104,7 +106,7 @@ void PainterLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
 // -----------------------------------------------------------------------------
 // The robot cannot see the paint. The planner uses the results saved by
 // the painting actions in Stroke::brush and Stroke::painted.
-void PainterLogic::registerPlanning(robotik::PlanningDomain& p_domain)
+void PainterScenario::registerPlanning(robotik::PlanningDomain& p_domain)
 {
     using robotik::Args;
     using robotik::CellContext;
@@ -124,7 +126,7 @@ void PainterLogic::registerPlanning(robotik::PlanningDomain& p_domain)
 }
 
 // -----------------------------------------------------------------------------
-void PainterLogic::simulate(robotik::RoboticCell& p_cell,
+void PainterScenario::simulate(robotik::RoboticCell& p_cell,
                             robotik::Seconds /*p_dt*/)
 {
     if (!m_stroke.painting)

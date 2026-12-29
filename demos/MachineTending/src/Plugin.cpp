@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "TendingLogic.hpp"
+#include "TendingScenario.hpp"
 
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 
@@ -27,8 +27,8 @@ public:
     // -----------------------------------------------------------------------------
     //! The same logic for every scenario, but one.
     MachineTendingPlugin()
-        : ScenarioPlugin(robotik::logic<TendingLogic>(),
-                         { { "johnson", robotik::logic<JobsLogic>() } })
+        : ScenarioPlugin(robotik::logic<TendingScenario>(),
+                         { { "johnson", robotik::logic<JobsScenario>() } })
     {
     }
 };

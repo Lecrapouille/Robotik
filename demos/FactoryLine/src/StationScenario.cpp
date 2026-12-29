@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "StationLogic.hpp"
+#include "StationScenario.hpp"
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Simulation/Package/Factory.hpp"
@@ -14,7 +14,7 @@
 #include <algorithm>
 
 // -----------------------------------------------------------------------------
-void StationLogic::reset(robotik::SimulatedMission& p_mission,
+void StationScenario::reset(robotik::SimulatedMission& p_mission,
                          robotik::Seed /*p_seed*/)
 {
     robotik::ConfigNode const& parameters = p_mission.getParameters();
@@ -36,13 +36,14 @@ static double factoryFact(robotik::Beliefs const& p_beliefs,
 }
 
 // -----------------------------------------------------------------------------
-void StationLogic::act(robotik::RobotContext& p_context, robotik::Seconds /*p_dt*/)
+void StationScenario::act(robotik::RobotContext& p_context, robotik::Seconds /*p_dt*/)
 {
     robotik::JointSet& joints = p_context.robot.getJoints();
     robotik::Radians const home = joints.getHome(m_base);
     robotik::Beliefs const& beliefs = p_context.beliefs;
     switch (m_phase)
     {
+        // Consume a part exactly once, when the upstream station has one.
         case Phase::Idle:
             joints.moveTo(m_base, home + m_swing);
             if (factoryFact(beliefs, robotik::Factory::WAITING) >= 1.0)
@@ -64,6 +65,7 @@ void StationLogic::act(robotik::RobotContext& p_context, robotik::Seconds /*p_dt
             }
             break;
         }
+        // Keep the finished part until the downstream buffer has room.
         case Phase::Blocked:
             if (factoryFact(beliefs, robotik::Factory::ROOM) >= 1.0)
             {
@@ -75,7 +77,7 @@ void StationLogic::act(robotik::RobotContext& p_context, robotik::Seconds /*p_dt
 }
 
 // -----------------------------------------------------------------------------
-void StationLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
+void StationScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
                            robotik::Metrics& p_metrics) const
 {
     p_metrics.set(robotik::Factory::PARTS_IN, m_parts_in);

@@ -225,7 +225,7 @@ story:
 ```
 
 ```cpp
-// demos/DualArm/src/ConveyorLogic.cpp, in setup
+// demos/DualArm/src/ConveyorScenario.cpp, in setup
 p_mission.addStoryAction(
     { .keyword = "jam",
       .check = [](robotik::ConfigNode const& p_options) -> robotik::Result<void>

@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
 
 class ColorDetector;
 
@@ -16,7 +16,7 @@ class ColorDetector;
 //! Release), the colour detector that names the objects in the pictures, and
 //! what the robot sees for a planner, a GRAFCET or a question.
 // ****************************************************************************
-class PickPlaceLogic final: public robotik::ScenarioLogic
+class PickPlaceScenario final: public robotik::ScenarioHooks
 {
 public:
 

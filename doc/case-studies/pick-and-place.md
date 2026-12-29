@@ -81,7 +81,7 @@ With the camera down for 1.5 s at the start, the arm finishes 1.5 s later: the f
 - `scenarios/pick_and_place.bt.yaml`: the tree (`UntilSuccess` around `Detect` waits for the camera);
 - `scenarios/pick_and_place.domain.pddl`: the domain of the planner;
 - `experiments/pick_and_place.experiment.yaml`: the four cases;
-- `src/`: `ColorDetector` (perception), the skills, `PickPlaceLogic`, `PickPlacePlanning`.
+- `src/`: `ColorDetector` (perception), the skills, `PickPlaceScenario`, `PickPlacePlanning`.
 
 ## 🔗 See also
 

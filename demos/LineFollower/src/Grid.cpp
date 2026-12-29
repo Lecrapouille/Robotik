@@ -49,7 +49,7 @@ constexpr unsigned SETTLE = 10;
 constexpr double STOPPED = 0.01;
 
 // -----------------------------------------------------------------------------
-//! Paint the metre lines. The goal is drawn by marks (GridLogic::simulate),
+//! Paint the metre lines. The goal is drawn by marks (GridScenario::simulate),
 //! so a new goal needs no new picture.
 static Image makeGridImage()
 {
@@ -322,13 +322,13 @@ private:
 };
 
 // -----------------------------------------------------------------------------
-GridLogic::GridLogic() = default;
+GridScenario::GridScenario() = default;
 
 // -----------------------------------------------------------------------------
-GridLogic::~GridLogic() = default;
+GridScenario::~GridScenario() = default;
 
 // -----------------------------------------------------------------------------
-void GridLogic::aim(GridGoal p_goal)
+void GridScenario::aim(GridGoal p_goal)
 {
     p_goal.column =
         std::clamp(p_goal.column, -GridGoal::EXTENT, GridGoal::EXTENT);
@@ -337,7 +337,7 @@ void GridLogic::aim(GridGoal p_goal)
 }
 
 // -----------------------------------------------------------------------------
-void GridLogic::setup(SimulatedMission& p_mission)
+void GridScenario::setup(SimulatedMission& p_mission)
 {
     m_goal = require(readGoal(p_mission.getParameters()));
     m_next.reset();
@@ -371,7 +371,7 @@ void GridLogic::setup(SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void GridLogic::reset(SimulatedMission&, Seed p_seed)
+void GridScenario::reset(SimulatedMission&, Seed p_seed)
 {
     // The real wheels are not the size of the robot file: each radius
     // within 2 %. The robot commands and estimates with the robot file, so
@@ -410,7 +410,7 @@ void GridLogic::reset(SimulatedMission&, Seed p_seed)
 }
 
 // -----------------------------------------------------------------------------
-void GridLogic::takeNextGoal(Pose const& p_pose)
+void GridScenario::takeNextGoal(Pose const& p_pose)
 {
     if (!m_next)
     {
@@ -423,7 +423,7 @@ void GridLogic::takeNextGoal(Pose const& p_pose)
 }
 
 // -----------------------------------------------------------------------------
-void GridLogic::act(RobotContext& p_context, Seconds p_dt)
+void GridScenario::act(RobotContext& p_context, Seconds p_dt)
 {
     if (&p_context.robot != &m_base->robot())
     {
@@ -514,7 +514,7 @@ void GridLogic::act(RobotContext& p_context, Seconds p_dt)
 }
 
 // -----------------------------------------------------------------------------
-void GridLogic::simulate(RoboticCell&, Seconds)
+void GridScenario::simulate(RoboticCell&, Seconds)
 {
     if (m_drawn && m_drawn->column == m_goal.column &&
         m_drawn->row == m_goal.row &&
@@ -538,7 +538,7 @@ void GridLogic::simulate(RoboticCell&, Seconds)
 }
 
 // -----------------------------------------------------------------------------
-void GridLogic::observe(SimulatedMission const&, Seconds)
+void GridScenario::observe(SimulatedMission const&, Seconds)
 {
     auto const& pose = m_base->getTrueBase().pose;
     auto const& p = pose.position;
@@ -573,7 +573,7 @@ void GridLogic::observe(SimulatedMission const&, Seconds)
 }
 
 // -----------------------------------------------------------------------------
-void GridLogic::measure(SimulatedMission const&, Metrics& p_metrics) const
+void GridScenario::measure(SimulatedMission const&, Metrics& p_metrics) const
 {
     auto const& pose = m_base->getTrueBase().pose;
     p_metrics.set("grid.distance",
@@ -594,14 +594,14 @@ void GridLogic::measure(SimulatedMission const&, Metrics& p_metrics) const
 }
 
 // -----------------------------------------------------------------------------
-Status GridLogic::status(RobotContext const&) const
+Status GridScenario::status(RobotContext const&) const
 {
     return m_phase == Phase::Done && !m_next ? Status::SUCCESS
                                              : Status::RUNNING;
 }
 
 // -----------------------------------------------------------------------------
-std::unique_ptr<robotik::ScenarioLogic> makeGrid()
+std::unique_ptr<robotik::ScenarioHooks> makeGrid()
 {
-    return std::make_unique<GridLogic>();
+    return std::make_unique<GridScenario>();
 }

@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "TendingLogic.hpp"
+#include "TendingScenario.hpp"
 
 #include "RobotIK/Autonomy/Skills/CellSkill.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
@@ -88,7 +88,7 @@ static void moveDoors(robotik::RoboticCell& p_cell,
 }
 
 // -----------------------------------------------------------------------------
-void TendingLogic::setup(robotik::SimulatedMission& p_mission)
+void TendingScenario::setup(robotik::SimulatedMission& p_mission)
 {
     robotik::ConfigNode const& parameters = p_mission.getParameters();
     robotik::Seconds const u1 = robotik::require(parameters.quantity("u1", 10.0_s));
@@ -171,14 +171,14 @@ void TendingLogic::setup(robotik::SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void TendingLogic::simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt)
+void TendingScenario::simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt)
 {
     moveDoors(p_cell, m_machines, p_dt);
     runBelt(p_cell, p_dt);
 }
 
 // -----------------------------------------------------------------------------
-void TendingLogic::runBelt(robotik::RoboticCell& p_cell, robotik::Seconds p_dt)
+void TendingScenario::runBelt(robotik::RoboticCell& p_cell, robotik::Seconds p_dt)
 {
     // The belt starts under the output place and runs along its length.
     robotik::Vector3 const start = p_cell.requireDescribedPose("output").position;
@@ -244,7 +244,7 @@ void TendingLogic::runBelt(robotik::RoboticCell& p_cell, robotik::Seconds p_dt)
 }
 
 // -----------------------------------------------------------------------------
-void TendingLogic::reset(robotik::SimulatedMission& /*p_mission*/,
+void TendingScenario::reset(robotik::SimulatedMission& /*p_mission*/,
                          robotik::Seed /*p_seed*/)
 {
     m_outputs.clear();
@@ -258,7 +258,7 @@ void TendingLogic::reset(robotik::SimulatedMission& /*p_mission*/,
 }
 
 // -----------------------------------------------------------------------------
-void TendingLogic::observe(robotik::SimulatedMission const& p_mission,
+void TendingScenario::observe(robotik::SimulatedMission const& p_mission,
                            robotik::Seconds)
 {
     robotik::SkillScheduler const& skills = p_mission.skills();
@@ -276,7 +276,7 @@ void TendingLogic::observe(robotik::SimulatedMission const& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-void TendingLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
+void TendingScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
                            robotik::Metrics& p_metrics) const
 {
     p_metrics.set("tending.parts", static_cast<double>(m_outputs.size()));
@@ -290,7 +290,7 @@ void TendingLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
 }
 
 // -----------------------------------------------------------------------------
-void JobsLogic::setup(robotik::SimulatedMission& p_mission)
+void JobsScenario::setup(robotik::SimulatedMission& p_mission)
 {
     robotik::ConfigNode const& parameters = p_mission.getParameters();
     robotik::ResourceManager& resources = p_mission.cell().getResources();
@@ -316,13 +316,13 @@ void JobsLogic::setup(robotik::SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void JobsLogic::simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt)
+void JobsScenario::simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt)
 {
     moveDoors(p_cell, m_machines, p_dt);
 }
 
 // -----------------------------------------------------------------------------
-void JobsLogic::measure(robotik::SimulatedMission const& p_mission,
+void JobsScenario::measure(robotik::SimulatedMission const& p_mission,
                         robotik::Metrics& p_metrics) const
 {
     // The trace dates a run by its last update: the machine is free one

@@ -24,7 +24,7 @@
 
 #include "RobotIK/Mission/MissionDialog.hpp"
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
-#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
 #include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 // ****************************************************************************
@@ -34,7 +34,7 @@
 //! attend to, remember what it did); the tree of the scenario says when.
 //! The logic also publishes what a test of the robot judges.
 // ****************************************************************************
-class ReceptionLogic final: public robotik::ScenarioLogic
+class ReceptionScenario final: public robotik::ScenarioHooks
 {
 public:
 
@@ -286,6 +286,6 @@ private:
 
 //! The plugin: its scenarios differ by their files only.
 using ReceptionPlugin =
-    robotik::LogicPlugin<ReceptionLogic, "robotik.reception">;
+    robotik::LogicPlugin<ReceptionScenario, "robotik.reception">;
 
 ROBOTIK_EXPORT_PLUGIN(ReceptionPlugin)

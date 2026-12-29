@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RlLogic.hpp"
+#include "RlScenario.hpp"
 
 #include "PickPlaceControl.hpp"
 
@@ -18,7 +18,7 @@
 #define RL_PAUSE_AFTER_S 1.2
 
 // -----------------------------------------------------------------------------
-void RlLogic::reset(robotik::SimulatedMission& p_mission, robotik::Seed p_seed)
+void RlScenario::reset(robotik::SimulatedMission& p_mission, robotik::Seed p_seed)
 {
     steps = 0;
     episode_return = 0.0F;
@@ -47,7 +47,7 @@ void RlLogic::reset(robotik::SimulatedMission& p_mission, robotik::Seed p_seed)
 
 // -----------------------------------------------------------------------------
 robotik::Status
-RlLogic::status(robotik::RobotContext const& /*p_context*/) const
+RlScenario::status(robotik::RobotContext const& /*p_context*/) const
 {
     if (!ready)
     {
@@ -61,7 +61,7 @@ RlLogic::status(robotik::RobotContext const& /*p_context*/) const
 }
 
 // -----------------------------------------------------------------------------
-void RlLogic::playPolicy(robotik::SimulatedMission& p_mission, double p_dt)
+void RlScenario::playPolicy(robotik::SimulatedMission& p_mission, double p_dt)
 {
     if (!ready)
     {

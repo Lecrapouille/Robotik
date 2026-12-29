@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "TidyLogic.hpp"
+#include "TidyScenario.hpp"
 
 #include "TidySkills.hpp"
 
@@ -70,7 +70,7 @@ static void paintFloor(robotik::RoboticCell& p_cell)
 }
 
 // -----------------------------------------------------------------------------
-void TidyLogic::setup(robotik::SimulatedMission& p_mission)
+void TidyScenario::setup(robotik::SimulatedMission& p_mission)
 {
     paintFloor(p_mission.cell());
     addSkills(p_mission);
@@ -78,7 +78,7 @@ void TidyLogic::setup(robotik::SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void TidyLogic::addSkills(robotik::SimulatedMission& p_mission)
+void TidyScenario::addSkills(robotik::SimulatedMission& p_mission)
 {
     // One line per skill, whatever the number of toys: ?object is any of them.
     robotik::SkillScheduler& skills = p_mission.skills();
@@ -110,7 +110,7 @@ void TidyLogic::addSkills(robotik::SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void TidyLogic::addPlanning(robotik::PlanningDomain& p_domain)
+void TidyScenario::addPlanning(robotik::PlanningDomain& p_domain)
 {
     using robotik::Args;
     using robotik::CellContext;

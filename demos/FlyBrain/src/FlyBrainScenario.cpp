@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "FlyLogic.hpp"
+#include "FlyBrainScenario.hpp"
 
 #include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
@@ -170,7 +170,7 @@ void FlyBackend::pose(robotik::RobotIo& p_robot) const
 // --- ScenarioLogic ----------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-void FlyLogic::setup(robotik::SimulatedMission& p_mission)
+void FlyBrainScenario::setup(robotik::SimulatedMission& p_mission)
 {
     m_simulation = &p_mission;
     // The FlyWire tables sit in the pack of the fly body (the plugin's own).
@@ -189,6 +189,7 @@ void FlyLogic::setup(robotik::SimulatedMission& p_mission)
     m_environment = std::make_unique<FlyEnvironment>(std::move(scenario), 0U);
     m_brain = std::make_unique<FlyBrain>(m_kind, cruise);
 
+    // The runtime owns the plant. Keep a handle for commands and observations.
     auto backend = std::make_unique<FlyBackend>(*m_environment);
     m_backend = backend.get();
     p_mission.cell().runtime().connect(std::move(backend));
@@ -228,7 +229,7 @@ void FlyLogic::setup(robotik::SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void FlyLogic::reset(robotik::SimulatedMission& p_mission, robotik::Seed p_seed)
+void FlyBrainScenario::reset(robotik::SimulatedMission& p_mission, robotik::Seed p_seed)
 {
     m_seed = p_seed;
     m_collided = false;
@@ -264,7 +265,7 @@ void FlyLogic::reset(robotik::SimulatedMission& p_mission, robotik::Seed p_seed)
 }
 
 // -----------------------------------------------------------------------------
-void FlyLogic::act(robotik::RobotContext& /*p_context*/,
+void FlyBrainScenario::act(robotik::RobotContext& /*p_context*/,
                    robotik::Seconds /*p_dt*/)
 {
     // The brain reads the senses of the fly model and chooses the next move.
@@ -275,21 +276,22 @@ void FlyLogic::act(robotik::RobotContext& /*p_context*/,
 }
 
 // -----------------------------------------------------------------------------
-void FlyLogic::simulate(robotik::RoboticCell& /*p_cell*/,
+void FlyBrainScenario::simulate(robotik::RoboticCell& /*p_cell*/,
                         robotik::Seconds /*p_dt*/)
 {
     drawBeamsAndTrail();
 }
 
 // -----------------------------------------------------------------------------
-void FlyLogic::observe(robotik::SimulatedMission const& /*p_mission*/,
+void FlyBrainScenario::observe(robotik::SimulatedMission const& /*p_mission*/,
                        robotik::Seconds /*p_dt*/)
 {
+    // A collision counts even if the fly clears the obstacle on the next step.
     m_collided = m_collided || m_environment->snapshot().collided;
 }
 
 // -----------------------------------------------------------------------------
-void FlyLogic::decide()
+void FlyBrainScenario::decide()
 {
     m_action = m_brain->update(FlyObservation::from(m_backend->observation()),
                                robotik::Seconds(m_dt));
@@ -297,7 +299,7 @@ void FlyLogic::decide()
 }
 
 // -----------------------------------------------------------------------------
-void FlyLogic::drawBeamsAndTrail()
+void FlyBrainScenario::drawBeamsAndTrail()
 {
     if (!m_beams[0])
     {
@@ -346,7 +348,7 @@ void FlyLogic::drawBeamsAndTrail()
 }
 
 // -----------------------------------------------------------------------------
-void FlyLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
+void FlyBrainScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
                        robotik::Metrics& p_metrics) const
 {
     FlySnapshot const& snapshot = m_environment->snapshot();
@@ -361,7 +363,7 @@ void FlyLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
 
 // -----------------------------------------------------------------------------
 robotik::Status
-FlyLogic::status(robotik::RobotContext const& /*p_context*/) const
+FlyBrainScenario::status(robotik::RobotContext const& /*p_context*/) const
 {
     if (m_environment->snapshot().reached)
     {
@@ -373,7 +375,7 @@ FlyLogic::status(robotik::RobotContext const& /*p_context*/) const
 
 // -----------------------------------------------------------------------------
 std::unique_ptr<FlyBrain>
-FlyLogic::buildBrain(bool p_connectome,
+FlyBrainScenario::buildBrain(bool p_connectome,
                      float p_cruise,
                      std::filesystem::path const& p_tables)
 {
@@ -386,13 +388,13 @@ FlyLogic::buildBrain(bool p_connectome,
 }
 
 // -----------------------------------------------------------------------------
-float FlyLogic::cruise() const
+float FlyBrainScenario::cruise() const
 {
     return static_cast<float>(m_environment->scenario().target.z);
 }
 
 // -----------------------------------------------------------------------------
-void FlyLogic::installBrain(std::unique_ptr<FlyBrain> p_brain)
+void FlyBrainScenario::installBrain(std::unique_ptr<FlyBrain> p_brain)
 {
     m_brain = std::move(p_brain);
     m_kind = FlyBrain::Kind::Shiu;
@@ -403,7 +405,7 @@ void FlyLogic::installBrain(std::unique_ptr<FlyBrain> p_brain)
 }
 
 // -----------------------------------------------------------------------------
-void FlyLogic::useConnectome(bool p_connectome)
+void FlyBrainScenario::useConnectome(bool p_connectome)
 {
     installBrain(buildBrain(p_connectome, cruise(), m_tables));
 }

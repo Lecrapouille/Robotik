@@ -9,7 +9,7 @@
 
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
-#include "PickPlaceLogic.hpp"
+#include "PickPlaceScenario.hpp"
 
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
@@ -21,7 +21,7 @@
 // ----------------------------------------------------------------------------
 TEST(SimulationEvents, ToldWhenSkillsEndAndAssertionsChange)
 {
-    PickPlaceLogic logic;
+    PickPlaceScenario logic;
     auto opened = robotik::require(robotik::StandaloneSimulation::open(
         robotik::loadScenario(
             repoFile(

@@ -1,4 +1,4 @@
-# Stand and Walk are skills of the plugin (DuckLogic).
+# Stand and Walk are skills of the plugin (DuckScenario).
 BehaviorTree:
   Sequence:
     name: Walk

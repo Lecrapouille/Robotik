@@ -3,7 +3,7 @@
 //
 // This file is part of RobotIK. See LICENSING.md for details.
 
-#include "PollenLogic.hpp"
+#include "PollenScenario.hpp"
 
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
@@ -131,7 +131,7 @@ private:
 };
 
 // -----------------------------------------------------------------------------
-void PollenLogic::setup(robotik::SimulatedMission& p_mission)
+void PollenScenario::setup(robotik::SimulatedMission& p_mission)
 {
     if (p_mission.cell().getDesc().physics.backend !=
         robotik::PhysicsSpec::Backend::External)
@@ -193,7 +193,7 @@ void PollenLogic::setup(robotik::SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void PollenLogic::reset(robotik::SimulatedMission& p_mission, robotik::Seed)
+void PollenScenario::reset(robotik::SimulatedMission& p_mission, robotik::Seed)
 {
     auto& world = *p_mission.cell().external();
     world.clear();
@@ -235,7 +235,7 @@ void PollenLogic::reset(robotik::SimulatedMission& p_mission, robotik::Seed)
 }
 
 // -----------------------------------------------------------------------------
-void PollenLogic::receive(robotik::SimulatedMission& p_mission,
+void PollenScenario::receive(robotik::SimulatedMission& p_mission,
                           PollenLink::Sample const& p_sample)
 {
     auto& world = *p_mission.cell().external();
@@ -248,7 +248,7 @@ void PollenLogic::receive(robotik::SimulatedMission& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-void PollenLogic::advance(robotik::Simulation& p_simulation,
+void PollenScenario::advance(robotik::Simulation& p_simulation,
                           robotik::Seconds /*p_dt*/)
 {
     if (p_simulation.finished())
@@ -324,7 +324,7 @@ void PollenLogic::advance(robotik::Simulation& p_simulation,
 }
 
 // -----------------------------------------------------------------------------
-void PollenLogic::loseLink(robotik::Simulation& p_simulation,
+void PollenScenario::loseLink(robotik::Simulation& p_simulation,
                            std::string p_error)
 {
     m_error = std::move(p_error);
@@ -337,13 +337,13 @@ void PollenLogic::loseLink(robotik::Simulation& p_simulation,
 }
 
 // -----------------------------------------------------------------------------
-void PollenLogic::stop() noexcept
+void PollenScenario::stop() noexcept
 {
     m_link.close();
 }
 
 // -----------------------------------------------------------------------------
-void PollenLogic::observe(robotik::SimulatedMission const& p_mission,
+void PollenScenario::observe(robotik::SimulatedMission const& p_mission,
                           robotik::Seconds)
 {
     if (!m_link.isOpen())
@@ -359,7 +359,7 @@ void PollenLogic::observe(robotik::SimulatedMission const& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-void PollenLogic::measure(robotik::SimulatedMission const&,
+void PollenScenario::measure(robotik::SimulatedMission const&,
                           robotik::Metrics& p_metrics) const
 {
     p_metrics.set("duck.height_min", m_min_height.value());
@@ -368,7 +368,7 @@ void PollenLogic::measure(robotik::SimulatedMission const&,
 }
 
 // -----------------------------------------------------------------------------
-PollenLogic::~PollenLogic()
+PollenScenario::~PollenScenario()
 {
     // The Pollen simulator lives on; only reap its launcher if it ended.
     if (m_launch > 0)
@@ -378,7 +378,7 @@ PollenLogic::~PollenLogic()
 }
 
 // -----------------------------------------------------------------------------
-robotik::Result<void> PollenLogic::openViewer()
+robotik::Result<void> PollenScenario::openViewer()
 {
     if (m_launch > 0)
     {
@@ -432,7 +432,7 @@ robotik::Result<void> PollenLogic::openViewer()
 }
 
 // -----------------------------------------------------------------------------
-std::string PollenLogic::pollViewer()
+std::string PollenScenario::pollViewer()
 {
     if (m_launch > 0)
     {
@@ -460,7 +460,7 @@ std::string PollenLogic::pollViewer()
 }
 
 // -----------------------------------------------------------------------------
-robotik::Result<void> PollenLogic::quack(std::string_view p_tag)
+robotik::Result<void> PollenScenario::quack(std::string_view p_tag)
 {
     if (!m_link.isOpen())
     {

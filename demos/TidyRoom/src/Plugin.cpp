@@ -5,12 +5,12 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "TidyLogic.hpp"
+#include "TidyScenario.hpp"
 
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 
 //! The plugin: a room to keep tidy. Its scenarios differ by their files only.
 using TidyRoomPlugin =
-    robotik::LogicPlugin<tidy_room::TidyLogic, "robotik.tidy_room">;
+    robotik::LogicPlugin<tidy_room::TidyScenario, "robotik.tidy_room">;
 
 ROBOTIK_EXPORT_PLUGIN(TidyRoomPlugin)

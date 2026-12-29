@@ -73,7 +73,7 @@ The scenario logic of a cell reads two facts of its beliefs and publishes two co
 | `factory.parts_in` | metric | Parts the cell took since the reset |
 | `factory.parts_out` | metric | Parts the cell put out since the reset |
 
-A side without a buffer reads `1e6` (`Factory::UNLIMITED`). The names are constants of `Factory.hpp` (`Factory::WAITING`, `ROOM`, `PARTS_IN`, `PARTS_OUT`). From `demos/FactoryLine/src/StationLogic.cpp`:
+A side without a buffer reads `1e6` (`Factory::UNLIMITED`). The names are constants of `Factory.hpp` (`Factory::WAITING`, `ROOM`, `PARTS_IN`, `PARTS_OUT`). From `demos/FactoryLine/src/StationScenario.cpp`:
 
 ```cpp
 if (factoryFact(beliefs, robotik::Factory::WAITING) >= 1.0)

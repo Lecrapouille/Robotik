@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "DuckLogic.hpp"
+#include "DuckScenario.hpp"
 #include "DuckSkills.hpp"
 
 #include "RobotIK/Common/Metrics.hpp"
@@ -28,7 +28,7 @@
 //! up a lag the simulation never catches up.
 #define MAX_LAG_S 0.05
 // ----------------------------------------------------------------------------
-void DuckLogic::setup(robotik::SimulatedMission& p_mission)
+void DuckScenario::setup(robotik::SimulatedMission& p_mission)
 {
     robotik::CellDesc const& cell = p_mission.cell().getDesc();
     m_base = robotik::onlyRobot(cell).id + "." + TRUNK;
@@ -127,7 +127,7 @@ void DuckLogic::setup(robotik::SimulatedMission& p_mission)
 }
 
 // ----------------------------------------------------------------------------
-void DuckLogic::reset(robotik::SimulatedMission& p_mission,
+void DuckScenario::reset(robotik::SimulatedMission& p_mission,
                       robotik::Seed /*p_seed*/)
 {
     m_policy->reset();
@@ -144,7 +144,7 @@ void DuckLogic::reset(robotik::SimulatedMission& p_mission,
 }
 
 // ----------------------------------------------------------------------------
-void DuckLogic::observe(robotik::SimulatedMission const& p_mission,
+void DuckScenario::observe(robotik::SimulatedMission const& p_mission,
                         robotik::Seconds /*p_dt*/)
 {
     robotik::Pose const base = p_mission.cell().requirePose(m_base);
@@ -161,7 +161,7 @@ void DuckLogic::observe(robotik::SimulatedMission const& p_mission,
 }
 
 // ----------------------------------------------------------------------------
-void DuckLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
+void DuckScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
                         robotik::Metrics& p_metrics) const
 {
     p_metrics.set("duck.height_min", m_height_min);
@@ -172,7 +172,7 @@ void DuckLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
 }
 
 // ----------------------------------------------------------------------------
-void DuckLogic::advance(robotik::Simulation& p_simulation,
+void DuckScenario::advance(robotik::Simulation& p_simulation,
                         robotik::Seconds p_dt)
 {
     m_lag = std::min(m_lag + p_dt.value(), MAX_LAG_S);

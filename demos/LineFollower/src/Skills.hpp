@@ -148,7 +148,7 @@ private:
     double m_laps;
     double m_speed;
     double m_progress = 0.0;
-    double m_last_s = 0.0;
+    robotik::Length m_last_s{};
     double m_elapsed = 0.0;
     double m_turn = 0.0;
     robotik::Seconds m_seen{ -1.0 };

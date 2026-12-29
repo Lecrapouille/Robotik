@@ -11,7 +11,7 @@
 #include "../../common/LimxWalk.hpp"
 
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
-#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
+#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
 
 #include <array>
 #include <memory>
@@ -41,7 +41,7 @@
 //! @li humanoid.commanded_radius: requested radius, vx / yaw_rate, in metres.
 //! @li navigation.*: see Cafe::measure (with a planner, instead of the radii).
 // ****************************************************************************
-class WalkLogic final: public robotik::ScenarioLogic
+class WalkScenario final: public robotik::ScenarioHooks
 {
 public:
 

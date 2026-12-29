@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 #include "Grid.hpp"
-#include "LineFollowerLogic.hpp"
+#include "LineFollowerScenario.hpp"
 #include "Reach.hpp"
 
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
@@ -31,11 +31,11 @@ public:
     // -----------------------------------------------------------------------------
     LineFollowerPlugin()
         : ScenarioPlugin(
-              { { "line_follower", robotik::logic<LineFollowerLogic>(1.0) },
+              { { "line_follower", robotik::logic<LineFollowerScenario>(1.0) },
                 { "grid_mecanum", makeGrid },
                 { "grid_kiwi", makeGrid },
                 { "grid_mecanum_arm", makeGrid },
-                { "grid_reach", robotik::logic<ReachLogic>() } })
+                { "grid_reach", robotik::logic<ReachScenario>() } })
     {
     }
 
@@ -69,7 +69,7 @@ private:
     //! crossing; after the end of a run, reset to drive again.
     void drawGrid(robotik::Canvas const& p_canvas) const
     {
-        GridLogic* grid = logic<GridLogic>();
+        GridScenario* grid = logic<GridScenario>();
         if (grid == nullptr)
         {
             p_canvas.text("Grid goal");
@@ -143,7 +143,7 @@ private:
     //! Fixes, laps and the estimate against the truth.
     void draw(robotik::Canvas const& p_canvas) const
     {
-        LineFollowerLogic const* line = logic<LineFollowerLogic>();
+        LineFollowerScenario const* line = logic<LineFollowerScenario>();
         if (line == nullptr)
         {
             p_canvas.text("Line follower");
