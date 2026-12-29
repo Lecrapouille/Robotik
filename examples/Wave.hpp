@@ -71,7 +71,7 @@ inline robotik::SkillId addWave(robotik::SimulatedMission& p_mission)
     robotik::SkillSpec spec;
     spec.name = "Wave";
     spec.resources = { arm.getResources().require("arm") };
-    spec.priority = 100;
+    spec.priority = robotik::priority::TASK;
     return p_mission.skills().add<Wave>(
         std::move(spec), arm.getJoints().requireRevolute("joint1"));
 }

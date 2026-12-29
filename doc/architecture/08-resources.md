@@ -52,6 +52,8 @@ When an actuator guards a joint that another one guards too, their resources **o
 - The skill that holds `head`, or the one that holds `body`, may command the neck.
 - A fault of `head` makes `body` unavailable. Only the head goes to its safe state: the arms keep their motors.
 
+A `groups:` of the world file is something else: a short way to write several names (`ResourceManager::addGroup`). It adds no resource, so there is nothing to arbitrate between the group and its members.
+
 An overlap does not go further. `head` and `left_arm` both overlap `body`, and two skills may hold them together. One skill may also ask for a part and its whole: the skill `Stop` asks for every actuator.
 
 ## 🔍 Who answers what
@@ -68,7 +70,6 @@ Resources, beliefs and preconditions answer different questions. A decision that
 
 ## 🚧 Limits
 
-- A group of joints is a resource, but a list of devices has no name yet: a skill that needs two arms and a gripper gives the three.
 - All or nothing: a skill cannot ask for an arm only if it is free, and go on without it.
 - A lease taken outside the scheduler is never preempted, by the emergency button neither. RobotIK itself takes none.
 - No mix of commands: two skills cannot share a joint, even with compatible commands.

@@ -41,8 +41,49 @@
 namespace robotik
 {
 
-//! Higher runs first and may preempt lower (e.g. stop = 1000).
+//! Who asks for a skill, as a number: higher runs first and may preempt lower.
+//! Write one of the names of @ref robotik::priority.
 using Priority = std::int32_t;
+
+// ****************************************************************************
+//! The bands of priority, from the least to the most important.
+//!
+//! Why names: two plugins that choose 100 and 150 by themselves give an order
+//! that nobody chose. A name says who asks, and a reader sees why one skill
+//! takes the arm of another one. The numbers leave room between two bands:
+//! @c priority::TASK @c + @c 1 passes before the other tasks.
+//!
+//! A priority says who asks, not how much the skill needs a resource.
+//!
+//! @code
+//! skills.add<PourSkill>({ .name = "Pour",
+//!                         .resources = { resources.require("arm") },
+//!                         .priority = robotik::priority::TASK });
+//! @endcode
+// ****************************************************************************
+namespace priority
+{
+//! What a robot does when nobody needs it: the eyes that follow a person. The
+//! default, so a skill whose priority was forgotten preempts nobody.
+inline constexpr Priority BACKGROUND = 0;
+//! A gesture that shows something: a wave, a laugh.
+inline constexpr Priority EXPRESSIVE = 25;
+//! An exchange with a person: a sentence, a question.
+inline constexpr Priority INTERACTION = 50;
+//! The work: grasp, carry, drive. @c Home too.
+inline constexpr Priority TASK = 100;
+//! Asked by the person who runs the robot, now: a button of a panel.
+inline constexpr Priority OPERATOR = 200;
+//! @c Stop. From here, for the @ref SkillSpec::urgent skills only.
+inline constexpr Priority STOP = 1000;
+//! @c EmergencyStop.
+inline constexpr Priority EMERGENCY = 2000;
+} // namespace priority
+
+// ----------------------------------------------------------------------------
+//! @return The band of a priority, for a person: "task", or "task + 5".
+// ----------------------------------------------------------------------------
+[[nodiscard]] std::string describePriority(Priority p_priority);
 
 // ****************************************************************************
 //! Why a run of a skill failed, for a tree and for a person.
@@ -105,7 +146,7 @@ struct Precondition
 //!     .resources = { resources.require("arm"),
 //!                    resources.require("gripper"),
 //!                    resources.require("camera", robotik::Access::Shared) },
-//!     .priority = 100 };
+//!     .priority = robotik::priority::TASK };
 //! @endcode
 // ****************************************************************************
 struct SkillSpec
@@ -116,8 +157,10 @@ struct SkillSpec
     //! an actuator that is not here refuses it, even when nobody uses it (see
     //! @ref ResourceManager::checkWrite).
     std::vector<ResourceRequirement> resources{};
-    //! Higher runs first and may preempt lower.
-    Priority priority = 0;
+    //! Higher runs first and may preempt lower: a name of
+    //! @ref robotik::priority. Only an @ref urgent skill may reach
+    //! @c priority::STOP, so that nothing can refuse a stop.
+    Priority priority = priority::BACKGROUND;
     //! Waits while a resource is busy or a precondition is false, instead of
     //! failing at once. A preempted run also waits for its resources again
     //! and starts again from @ref Skill::reset; false: it ends

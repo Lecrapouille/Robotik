@@ -87,7 +87,7 @@ grasp.name = "Grasp(red_cube)";                       // unique; also the BT act
 grasp.resources = { resources.require("arm"),
                     resources.require("gripper"),
                     resources.require("wrist_camera", robotik::Access::Shared) };
-grasp.priority = 100;                                 // higher runs first, may preempt
+grasp.priority = robotik::priority::TASK;             // higher runs first, may preempt
 grasp.wait = true;                                    // wait while busy (default)
 grasp.cancellable = true;                             // may be preempted (default)
 grasp.preconditions = {
@@ -103,7 +103,7 @@ Do this in `ScenarioLogic::setup`. The simulation then makes every skill a behav
 |-------|---------|
 | `name` | Unique name. The behavior tree calls the skill by this name |
 | `resources` | What the skill holds for its whole run. `Exclusive` (default) or `Shared` |
-| `priority` | Higher first. A higher-priority request may **preempt** a running skill |
+| `priority` | Who asks, by name ([below](#-who-asks-the-priority)). Higher first. A higher-priority request may **preempt** a running skill |
 | `wait` | `true`: wait while a resource is busy or a precondition is false. `false`: fail at once |
 | `cancellable` | `false` for a skill that only its author may end, such as the balance of a walking robot: neither a higher priority nor `Mission::stop` ends it. The tree, the GRAFCET or the program that asked for it still can |
 | `urgent` | `true` for a skill that stops a robot (`Stop`): the skills it preempts end at once, without their stopping phase, and a failed resource does not refuse it |
@@ -113,6 +113,33 @@ Do this in `ScenarioLogic::setup`. The simulation then makes every skill a behav
 | `robot` | Id of the robot the skill drives (`left`). The skill gets the `RobotContext` of that robot. Empty: the skill drives no robot (a belt) and reads the shared beliefs, or it drives the robot of a cell that has one |
 | `description` | What the skill does, for a person: "Go back to the rest pose." A skill with a description can be asked for by a person ([below](#-what-a-language-model-sees)) |
 | `keywords` | Words that start the skill at once, without the language model ("stop"); needs a `description` |
+
+### 🥇 Who asks: the priority
+
+A priority is a number, and two plugins that choose 100 and 150 alone give an order that nobody decided. So write a name of `robotik::priority`. It says who asks:
+
+| Name | Value | Who asks |
+|------|-------|----------|
+| `BACKGROUND` | 0 | Nobody: what the robot does when it is free, such as the eyes that follow a person. The default |
+| `EXPRESSIVE` | 25 | A gesture that shows something: a wave, a laugh |
+| `INTERACTION` | 50 | An exchange with a person: a sentence, a question |
+| `TASK` | 100 | The work: grasp, carry, drive, `Home` |
+| `OPERATOR` | 200 | The person who runs the robot, now: a button of a panel |
+| `STOP`, `EMERGENCY` | 1000, 2000 | `Stop` and `EmergencyStop` |
+
+A number between two names is accepted: `priority::TASK + 1` passes before the other tasks, and the simulator shows `task + 1`. A skill that is not `urgent` cannot reach `STOP`: `add` throws, because nothing may refuse a stop.
+
+The trace of a run (`--trace`) names both sides of a conflict: `preempted: robot.arm, by Grasp` for the skill that lost the arm, `busy: robot.arm, held by Grasp` for the one that waits.
+
+### 📦 A name for several resources
+
+A skill that carries needs the arm and the gripper. Give them one name in the world file, in the robot: `groups: { arm_and_gripper: [arm, gripper] }`. In C++, `requireAll` takes names of resources and of groups:
+
+```cpp
+carry.resources = resources.requireAll({ "arm_and_gripper", "m1" });
+```
+
+The group is not a resource. The skill holds the arm and the gripper, so it conflicts with a skill that holds the arm alone.
 
 ### 🧩 One skill for every object
 

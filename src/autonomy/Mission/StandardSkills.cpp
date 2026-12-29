@@ -18,10 +18,6 @@
 #include <utility>
 #include <vector>
 
-static constexpr int SKILL_PRIORITY = 100;
-static constexpr int STOP_PRIORITY = 1000;
-static constexpr int EMERGENCY_PRIORITY = 2000;
-
 namespace robotik
 {
 
@@ -34,7 +30,7 @@ void addStandardSkills(SkillScheduler& p_skills, RobotTeam& p_team)
         SkillSpec description;
         description.name = std::move(p_name);
         description.resources = std::move(p_resources);
-        description.priority = SKILL_PRIORITY;
+        description.priority = priority::TASK;
         return description;
     };
 
@@ -74,7 +70,7 @@ void addStandardSkills(SkillScheduler& p_skills, RobotTeam& p_team)
             // to the initial state (A6), then rest at home (A1). Follow it
             // when the mission gets these modes.
             SkillSpec stop = describe(scope + "Stop", everything);
-            stop.priority = STOP_PRIORITY;
+            stop.priority = priority::STOP;
             stop.urgent = true;
             stop.robot = robot->robot().getId();
             // A person who says "stop" never waits for the language model.
@@ -86,7 +82,7 @@ void addStandardSkills(SkillScheduler& p_skills, RobotTeam& p_team)
             // because it also ends the balance of a walking robot.
             SkillSpec emergency =
                 describe(scope + "EmergencyStop", std::move(everything));
-            emergency.priority = EMERGENCY_PRIORITY;
+            emergency.priority = priority::EMERGENCY;
             emergency.urgent = true;
             emergency.emergency = true;
             emergency.robot = robot->robot().getId();

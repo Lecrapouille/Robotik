@@ -239,11 +239,7 @@ static void report(robotik::Simulation const& p_simulation)
         std::cout << "  " << run.start.value() << " s "
                   << skills.name(run.skill) << ' '
                   << robotik::toString(run.state) << ' '
-                  << robotik::toString(run.reason)
-                  << (run.blocker != robotik::NO_RESOURCE
-                          ? " " + resources.getName(run.blocker)
-                          : "")
-                  << '\n';
+                  << describeReason(run, skills) << '\n';
     }
     // The failed assertions, and the count of the passed ones.
     std::size_t passed = 0;

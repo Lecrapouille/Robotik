@@ -92,7 +92,7 @@ static std::string detailOf(App const& p_app, std::string const& p_name)
     }
     robotik::SkillSpec const& description =
         mission.skills().description(id);
-    std::string text = "p" + std::to_string(description.priority);
+    std::string text = robotik::describePriority(description.priority);
     for (robotik::ResourceRequirement const& need : description.resources)
     {
         text += (&need == &description.resources.front() ? "  " : " ") +
@@ -597,7 +597,9 @@ static void skillCells(App& p_app, robotik::SkillId p_id)
     ImGui::TextColored(colorOf(state), "%s", robotik::toString(state));
     ImGui::TableNextColumn();
     ImGui::Text(
-        "%d%s", description.priority, description.cancellable ? "" : " locked");
+        "%s%s",
+        robotik::describePriority(description.priority).c_str(),
+        description.cancellable ? "" : " locked");
     ImGui::TableNextColumn();
     std::string needs;
     for (robotik::ResourceRequirement const& need : description.resources)

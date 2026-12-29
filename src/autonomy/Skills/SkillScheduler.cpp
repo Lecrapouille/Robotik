@@ -72,6 +72,64 @@ char const* toString(SkillReason p_reason)
 }
 
 // -----------------------------------------------------------------------------
+std::string describePriority(Priority p_priority)
+{
+    static constexpr std::pair<Priority, char const*> BANDS[] = {
+        { priority::EMERGENCY, "emergency" },
+        { priority::STOP, "stop" },
+        { priority::OPERATOR, "operator" },
+        { priority::TASK, "task" },
+        { priority::INTERACTION, "interaction" },
+        { priority::EXPRESSIVE, "expressive" },
+        { priority::BACKGROUND, "background" }
+    };
+    for (auto const& [first, name] : BANDS)
+    {
+        if (p_priority >= first)
+        {
+            return p_priority == first ? std::string(name)
+                                       : std::string(name) + " + " +
+                                             std::to_string(p_priority - first);
+        }
+    }
+    return "background - " + std::to_string(-p_priority);
+}
+
+// -----------------------------------------------------------------------------
+std::string describeReason(SkillRun const& p_run,
+                           SkillScheduler const& p_skills)
+{
+    std::string text = toString(p_run.reason);
+    if (p_run.reason == SkillReason::Failed && !p_run.failure.code.empty())
+    {
+        return text + ": " + p_run.failure.code;
+    }
+    if (p_run.blocker != NO_RESOURCE)
+    {
+        text += ": " + p_skills.getResources().getName(p_run.blocker);
+    }
+    if (p_run.other != NO_SKILL)
+    {
+        text += p_run.reason == SkillReason::Preempted ? ", by " : ", held by ";
+        text += p_skills.name(p_run.other);
+    }
+    return text;
+}
+
+// -----------------------------------------------------------------------------
+//! The stops stay above everything: a skill of a plugin cannot refuse them.
+static void checkPriority(SkillSpec const& p_spec)
+{
+    if (p_spec.priority >= priority::STOP && !p_spec.urgent)
+    {
+        throw std::invalid_argument(
+            "Skill '" + p_spec.name + "': the priority " +
+            std::to_string(p_spec.priority) +
+            " is for the stops (urgent), use priority::OPERATOR or less");
+    }
+}
+
+// -----------------------------------------------------------------------------
 SkillMaker instantAction(std::function<bool(Args)> p_action)
 {
     if (!p_action)
@@ -123,6 +181,7 @@ SkillId SkillScheduler::add(SkillSpec p_description,
         throw std::invalid_argument("Duplicated skill '" + p_description.name +
                                     "'");
     }
+    checkPriority(p_description);
     p_description.resources = normalize(p_description.resources);
     if (p_description.resources.size() > ResourceLease::CAPACITY)
     {
@@ -203,6 +262,7 @@ void SkillScheduler::add(SkillSpec p_description, SkillMaker p_maker)
             "': a skill that serves every object names its variables, as in "
             "Pick(?cup)");
     }
+    checkPriority(p_description);
     if (!p_description.description.empty())
     {
         throw std::invalid_argument(
@@ -507,6 +567,9 @@ void SkillScheduler::reset()
 void SkillScheduler::record(SkillId p_id, Seconds p_now)
 {
     Run& run = m_entries[p_id].run;
+    // A run that stops says why at once, not only when it has ended.
+    SkillReason const reason =
+        run.state == SkillState::Stopping ? run.stop_reason : run.reason;
     // Keep the waiting interval on the timeline. The next phase starts here.
     bool const waited = run.phase &&
                         m_trace[*run.phase].state == SkillState::Waiting &&
@@ -518,14 +581,20 @@ void SkillScheduler::record(SkillId p_id, Seconds p_now)
     if (!run.phase || waited)
     {
         run.phase = m_trace.size();
-        m_trace.push_back(
-            { p_id, run.state, run.reason, run.blocker, p_now, p_now });
+        m_trace.push_back({ p_id,
+                            run.state,
+                            reason,
+                            run.blocker,
+                            run.other,
+                            p_now,
+                            p_now });
         return;
     }
     SkillRun& phase = m_trace[*run.phase];
     phase.state = run.state;
-    phase.reason = run.reason;
+    phase.reason = reason;
     phase.blocker = run.blocker;
+    phase.other = run.other;
     phase.end = p_now;
     if (run.reason == SkillReason::Failed)
     {
@@ -543,6 +612,12 @@ void SkillScheduler::finish(SkillId p_id,
     Run& run = entry.run;
     entry.lease.release();
     run.cancel = Cancel::None;
+    if (p_reason == SkillReason::Cancelled)
+    {
+        // What it waited for before does not say why it ended.
+        run.blocker = NO_RESOURCE;
+        run.other = NO_SKILL;
+    }
     if (p_reason == SkillReason::Preempted && entry.spec.wait)
     {
         // The run is not over: it waits for its resources again, at its
@@ -710,7 +785,7 @@ void SkillScheduler::stopping(SkillId p_id)
 }
 
 // -----------------------------------------------------------------------------
-bool SkillScheduler::victims(SkillId p_by, ResourceId& p_blocker)
+bool SkillScheduler::victims(SkillId p_by, Victim& p_blocker)
 {
     SkillSpec const& wanted = m_entries[p_by].spec;
     auto const isPreemptible = [&](SkillId p_victim)
@@ -731,6 +806,8 @@ bool SkillScheduler::victims(SkillId p_by, ResourceId& p_blocker)
     {
         if (!isPreemptible(p_victim))
         {
+            p_blocker = { p_victim < m_entries.size() ? p_victim : NO_SKILL,
+                          p_resource };
             return false;
         }
         if (std::ranges::find(m_victims, p_victim, &Victim::skill) ==
@@ -768,6 +845,7 @@ bool SkillScheduler::victims(SkillId p_by, ResourceId& p_blocker)
                 ++found;
             }
         }
+        p_blocker = { NO_SKILL, p_id };
         return found >= m_resources.countUsers(p_id);
     };
 
@@ -787,7 +865,6 @@ bool SkillScheduler::victims(SkillId p_by, ResourceId& p_blocker)
     {
         if (!addHolders(requirement))
         {
-            p_blocker = requirement.id;
             return false;
         }
     }
@@ -806,9 +883,10 @@ void SkillScheduler::admit(SkillId p_id)
 
     // The run cannot start now: it waits, or fails when it may not wait.
     auto const block =
-        [&](SkillReason p_reason, ResourceId p_blocker, bool p_wait)
+        [&](SkillReason p_reason, Victim const& p_blocker, bool p_wait)
     {
-        run.blocker = p_blocker;
+        run.blocker = p_blocker.resource;
+        run.other = p_blocker.skill;
         if (p_wait)
         {
             run.reason = p_reason;
@@ -827,7 +905,8 @@ void SkillScheduler::admit(SkillId p_id)
     {
         if (!spec.urgent && !m_resources.isAvailable(requirement.id))
         {
-            block(SkillReason::Unavailable, requirement.id, false);
+            block(
+                SkillReason::Unavailable, { NO_SKILL, requirement.id }, false);
             return;
         }
     }
@@ -837,7 +916,9 @@ void SkillScheduler::admit(SkillId p_id)
         if (precondition.holds && !precondition.holds(robotContextOf(p_id)))
         {
             run.precondition = i;
-            block(SkillReason::Precondition, NO_RESOURCE, spec.wait);
+            block(SkillReason::Precondition,
+                  { NO_SKILL, NO_RESOURCE },
+                  spec.wait);
             return;
         }
     }
@@ -847,7 +928,7 @@ void SkillScheduler::admit(SkillId p_id)
     // An urgent skill (Stop) stops them at once; the others let them stop.
     if (m_resources.findConflict(spec.resources, faults))
     {
-        ResourceId blocker = NO_RESOURCE;
+        Victim blocker{ NO_SKILL, NO_RESOURCE };
         if (!victims(p_id, blocker))
         {
             block(SkillReason::Busy, blocker, spec.wait);
@@ -859,6 +940,7 @@ void SkillScheduler::admit(SkillId p_id)
             if (stopped.state == SkillState::Running)
             {
                 stopped.blocker = victim.resource;
+                stopped.other = p_id;
             }
             stop(victim.skill,
                  SkillState::Cancelled,
@@ -868,7 +950,7 @@ void SkillScheduler::admit(SkillId p_id)
         if (m_resources.findConflict(spec.resources, faults))
         {
             // Some victims are still stopping: wait for them.
-            block(SkillReason::Preempting, m_victims.front().resource, true);
+            block(SkillReason::Preempting, m_victims.front(), true);
             return;
         }
     }
@@ -877,6 +959,7 @@ void SkillScheduler::admit(SkillId p_id)
     run.state = SkillState::Running;
     run.reason = SkillReason::None;
     run.blocker = NO_RESOURCE;
+    run.other = NO_SKILL;
     {
         WriterScope const writer(m_resources, p_id);
         entry.skill->reset();
@@ -961,6 +1044,7 @@ void SkillScheduler::update(CellContext& p_cell,
             {
                 // The resource is gone: no stopping phase can use it.
                 entry.run.blocker = requirement.id;
+                entry.run.other = NO_SKILL;
                 stop(id, SkillState::Failed, SkillReason::ResourceLost, true);
                 break;
             }

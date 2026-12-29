@@ -102,15 +102,6 @@ void TendingScenario::setup(robotik::SimulatedMission& p_mission)
     robotik::ResourceManager& resources = p_mission.cell().getResources();
     (void)resources.add("m1");
     (void)resources.add("m2");
-    auto const need = [&resources](std::initializer_list<char const*> p_names)
-    {
-        std::vector<robotik::ResourceRequirement> needs;
-        for (char const* name : p_names)
-        {
-            needs.push_back(resources.require(name));
-        }
-        return needs;
-    };
 
     robotik::RoboticCell& cell = p_mission.cell();
     m_machines = doorsOf(cell);
@@ -140,26 +131,30 @@ void TendingScenario::setup(robotik::SimulatedMission& p_mission)
     auto const transfer = [&](char const* p_name,
                               char const* p_from,
                               char const* p_to,
-                              std::initializer_list<char const*> p_resources)
+                              std::initializer_list<std::string_view> p_resources)
     {
-        skills.add<CarrySkill>({ .name = p_name, .resources = need(p_resources) },
+        skills.add<CarrySkill>({ .name = p_name, .resources = resources.requireAll(p_resources) },
                                cup, std::string(p_from), std::string(p_to), parts, handle);
     };
-    transfer("Load", "stock", "m1", { "arm", "gripper", "m1" });
-    transfer("Transfer", "m1", "m2", { "arm", "gripper", "m1", "m2" });
-    transfer("Unload", "m2", "output", { "arm", "gripper", "m2" });
+    transfer("Load", "stock", "m1", { "arm_and_gripper", "m1" });
+    transfer("Transfer", "m1", "m2", { "arm_and_gripper", "m1", "m2" });
+    transfer("Unload", "m2", "output", { "arm_and_gripper", "m2" });
 
     // Empty moves reserve only the arm, so both machines can keep working.
     for (std::string const station : { "stock", "m1", "m2" })
     {
         skills.add<GotoSkill>({ .name = "Goto(" + station + ")",
-                                .resources = need({ "arm" }) },
+                                .resources = resources.requireAll({ "arm" }) },
                               station, move);
     }
     skills.add<tending::MachineSkill>(
-        { .name = "Machine(m1)", .resources = need({ "m1" }) }, m_machines[0], u1);
+        { .name = "Machine(m1)", .resources = resources.requireAll({ "m1" }) },
+        m_machines[0],
+        u1);
     skills.add<tending::MachineSkill>(
-        { .name = "Machine(m2)", .resources = need({ "m2" }) }, m_machines[1], u2);
+        { .name = "Machine(m2)", .resources = resources.requireAll({ "m2" }) },
+        m_machines[1],
+        u2);
 }
 
 // -----------------------------------------------------------------------------

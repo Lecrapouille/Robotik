@@ -380,7 +380,7 @@ private:
 //! @code
 //! scheduler.add<robotik::StopSkill>(
 //!     { .name = "Stop", .resources = { resources.require("arm") },
-//!       .priority = 1000, .urgent = true });
+//!       .priority = robotik::priority::STOP, .urgent = true });
 //! @endcode
 // ****************************************************************************
 class StopSkill final: public Skill

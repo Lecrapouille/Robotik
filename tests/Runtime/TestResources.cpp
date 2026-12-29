@@ -186,6 +186,48 @@ TEST_F(Overlap, ABrokenPartBreaksTheWholeAndNotTheOtherParts)
 }
 
 // -----------------------------------------------------------------------------
+TEST(ResourceManager, AGroupIsAShortWayToWriteItsMembers)
+{
+    ResourceManager resources;
+    auto const left = resources.add("robot.left_arm");
+    auto const right = resources.add("robot.right_arm");
+    auto const voice = resources.add("robot.voice");
+    robotik::require(resources.addGroup(
+        { "robot.arms", { "robot.left_arm", "robot.right_arm" } }));
+    // A group in a group, by its short name.
+    robotik::require(resources.addGroup({ "robot.show", { "arms", "voice" } }));
+
+    EXPECT_THAT(resources.findAll("arms"), ElementsAre(left, right));
+    EXPECT_THAT(resources.findAll("robot.show"),
+                ElementsAre(left, right, voice));
+    EXPECT_THAT(resources.findAll("voice"), ElementsAre(voice));
+    // Not a resource of its own: it cannot be held beside its members.
+    EXPECT_EQ(resources.countResources(), 3U);
+    EXPECT_THROW((void)resources.require("arms"), std::invalid_argument);
+
+    auto const lease =
+        resources.acquire(resources.requireAll({ "arms", "left_arm" }), 1U);
+    ASSERT_TRUE(lease);
+    EXPECT_EQ(lease.getResources().size(), 2U);
+    EXPECT_EQ(resources.getOwner(right), 1U);
+    EXPECT_EQ(resources.getOwner(voice), robotik::NO_OWNER);
+    // A fault may name it too.
+    resources.fail("arms");
+    EXPECT_FALSE(resources.isAvailable(left));
+    EXPECT_FALSE(resources.isAvailable(right));
+    resources.restore("arms");
+    EXPECT_TRUE(resources.isAvailable(right));
+
+    EXPECT_FALSE(resources.addGroup({ "robot.arms", { "voice" } }));
+    EXPECT_FALSE(resources.addGroup({ "robot.voice", { "arms" } }));
+    EXPECT_FALSE(resources.addGroup({ "empty", {} }));
+    EXPECT_THAT(resources.addGroup({ "legs", { "left_leg" } }).error(),
+                HasSubstr("no resource 'left_leg'"));
+    EXPECT_THROW((void)resources.requireAll({ "voice", "legs" }),
+                 std::invalid_argument);
+}
+
+// -----------------------------------------------------------------------------
 TEST(FaultInjector, AnUnknownNameIsRefused)
 {
     ResourceManager resources;

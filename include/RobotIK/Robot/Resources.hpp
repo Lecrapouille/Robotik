@@ -26,6 +26,7 @@
 #pragma once
 
 #include "RobotIK/Common/Raise.hpp"
+#include "RobotIK/Common/Result.hpp"
 
 #include "Compages/Core/NotCopiable.hpp"
 
@@ -130,6 +131,20 @@ struct Conflict
     {
         return resource != NO_RESOURCE || invalid;
     }
+};
+
+// ****************************************************************************
+//! A name for several resources, as data: @c both_arms for @c left_arm and
+//! @c right_arm.
+//!
+//! In a world file: @c groups: @c { both_arms: [left_arm, right_arm] }.
+// ****************************************************************************
+struct ResourceGroup
+{
+    //! Its name, which no resource has.
+    std::string name{};
+    //! Its resources, or groups declared before it.
+    std::vector<std::string> members{};
 };
 
 // ----------------------------------------------------------------------------
@@ -261,6 +276,10 @@ private:
 //! a fault of one makes the other unavailable. This is not transitive: @c head
 //! and @c left_arm both overlap @c body, and two skills may hold them together.
 //!
+//! A group (@ref addGroup) is a short way to write several names. It is not a
+//! resource: a skill that asks for @c both_arms holds the two arms, and
+//! conflicts with a skill that holds one of them.
+//!
 //! @code
 //! robotik::ResourceManager resources;
 //! resources.add("arm");
@@ -322,6 +341,38 @@ public:
             raise<std::invalid_argument>(describeUnknown(p_name));
         }
         return { id, p_access };
+    }
+
+    // -------------------------------------------------------------------------
+    //! Builds the requirements on several resources, or on the members of a
+    //! group.
+    //! @code
+    //! spec.resources = resources.requireAll({ "both_arms", "voice" });
+    //! @endcode
+    //! @param p_names Names of resources and of groups.
+    //! @param p_access Alone or shared, for all of them.
+    //! @return One requirement per resource; an arm named twice is there twice,
+    //!   which changes nothing (@ref normalize).
+    //! @throws std::invalid_argument for an unknown name.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<ResourceRequirement>
+    requireAll(std::initializer_list<std::string_view> p_names,
+               Access p_access = Access::Exclusive) const
+    {
+        std::vector<ResourceRequirement> all;
+        for (std::string_view const name : p_names)
+        {
+            std::vector<ResourceId> const ids = findAll(name);
+            if (ids.empty())
+            {
+                raise<std::invalid_argument>(describeUnknown(name));
+            }
+            for (ResourceId const id : ids)
+            {
+                all.push_back({ id, p_access });
+            }
+        }
+        return all;
     }
 
     // -------------------------------------------------------------------------
@@ -398,24 +449,30 @@ public:
     void restore(ResourceId p_id, FaultCause p_cause = FaultCause::INJECTED);
 
     // -------------------------------------------------------------------------
-    //! @copydoc fail(ResourceId, FaultCause)
+    //! Same, by name; the name of a group fails its members.
     //! @throws std::invalid_argument for an unknown name: a fault that touches
     //!   nothing would make a test pass for nothing.
     // -------------------------------------------------------------------------
     void fail(std::string_view p_name,
               FaultCause p_cause = FaultCause::INJECTED)
     {
-        fail(require(p_name).id, p_cause);
+        for (ResourceRequirement const& one : requireAll({ p_name }))
+        {
+            fail(one.id, p_cause);
+        }
     }
 
     // -------------------------------------------------------------------------
-    //! @copydoc restore(ResourceId, FaultCause)
+    //! Same, by name; the name of a group restores its members.
     //! @throws std::invalid_argument for an unknown name.
     // -------------------------------------------------------------------------
     void restore(std::string_view p_name,
                  FaultCause p_cause = FaultCause::INJECTED)
     {
-        restore(require(p_name).id, p_cause);
+        for (ResourceRequirement const& one : requireAll({ p_name }))
+        {
+            restore(one.id, p_cause);
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -452,6 +509,23 @@ public:
     //! @return Its id, or @ref NO_RESOURCE when none or several match.
     // -------------------------------------------------------------------------
     [[nodiscard]] ResourceId find(std::string_view p_name) const;
+
+    // -------------------------------------------------------------------------
+    //! Finds a resource or the members of a group, full or short name.
+    //! @param p_name Name read in a file.
+    //! @return The resource alone, the members of the group, or nothing when no
+    //!   name matches or when several do.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<ResourceId>
+    findAll(std::string_view p_name) const;
+
+    // -------------------------------------------------------------------------
+    //! Names several resources together. At setup, after them.
+    //! @param p_group The name, and names of resources or of earlier groups.
+    //! @return Nothing, or why not: a member that does not exist, no member, or
+    //!   a name that a resource or another group has.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<void> addGroup(ResourceGroup const& p_group);
 
     // -------------------------------------------------------------------------
     //! @return False when resource @p_id failed or is unknown, or when a
@@ -573,8 +647,17 @@ private:
 
 private:
 
+    //! A group, its members found.
+    struct Members
+    {
+        std::string name;            //!< Name of the group.
+        std::vector<ResourceId> ids; //!< Its resources.
+    };
+
     //! Resource names.
     std::vector<std::string> m_names;
+    //! Names for several resources.
+    std::vector<Members> m_groups;
     //! The causes of the faults of each resource (@ref FaultCause bits);
     //! 0 when it works.
     std::vector<std::uint8_t> m_failed;

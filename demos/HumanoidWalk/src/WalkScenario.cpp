@@ -24,7 +24,6 @@
 //! Link whose ground truth pose feeds the metrics.
 #define BASE_LINK "base_link"
 //! Skill priority, as the other plugins.
-#define SKILL_PRIORITY 100
 //! The walked path is sampled at this period (s) for the circle fit.
 #define PATH_PERIOD_S 0.05
 //! Painted ground in the simulator: side and tile (m).
@@ -98,7 +97,7 @@ void WalkScenario::setup(robotik::SimulatedMission& p_mission)
     m_policy = std::make_unique<WalkPolicy>(model, std::move(contract));
 
     robotik::SkillSpec describe;
-    describe.priority = SKILL_PRIORITY;
+    describe.priority = robotik::priority::TASK;
     describe.resources = { robot.getResources().require("body") };
     m_drive = std::make_unique<WalkDrive>(body, *m_policy, period);
     describe.name = "Stand";

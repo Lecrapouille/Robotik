@@ -23,7 +23,6 @@
 //! Link whose ground truth pose feeds the metrics.
 #define TRUNK "trunk_base"
 //! Skill priority, as the other plugins.
-#define SKILL_PRIORITY 100
 //! Largest host time simulated in one update (s): a slow frame does not pile
 //! up a lag the simulation never catches up.
 #define MAX_LAG_S 0.05
@@ -128,7 +127,7 @@ void DuckScenario::setup(robotik::SimulatedMission& p_mission)
     m_policy = std::make_unique<DuckPolicy>(model, std::move(contract));
 
     robotik::SkillSpec describe;
-    describe.priority = SKILL_PRIORITY;
+    describe.priority = robotik::priority::TASK;
     describe.resources = { robot.getResources().require("body") };
     robotik::SkillScheduler& skills = p_mission.skills();
     describe.name = "Stand";

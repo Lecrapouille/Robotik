@@ -45,7 +45,6 @@ static constexpr double RAISE_TIME = 2.0;
 static constexpr double CARRY_TIME = 20.0;
 static constexpr double LOWER_TIME = 2.0;
 static constexpr double RETREAT_TIME = 1.0;
-static constexpr int PRIORITY = 100;
 //! Joint servo gains of the arms: stiff enough to carry the tray and its
 //! glasses (0.7 kg) without sagging (the gravity compensation of the drive
 //! does not know the payload).
@@ -62,7 +61,7 @@ static void addSkill(robotik::SkillScheduler& p_skills,
 {
     p_skills.add({ .name = p_robot.getId() + "." + p_name,
                    .resources = { { p_resource } },
-                   .priority = PRIORITY,
+                   .priority = robotik::priority::TASK,
                    .robot = p_robot.getId() },
                  std::move(p_maker));
 }
@@ -170,14 +169,14 @@ void TrayScenario::addCarrierSkills(robotik::SkillScheduler& p_skills,
     {
         p_skills.add<PathSkill>({ .name = p_robot.getId() + "." + name,
                                   .resources = { { arm } },
-                                  .priority = PRIORITY,
+                                  .priority = robotik::priority::TASK,
                                   .robot = p_robot.getId() },
                                 Vector3(0.0, 0.0, height),
                                 Seconds(time));
     }
     p_skills.add<robotik::ReleaseSkill>({ .name = p_robot.getId() + ".Release",
                                           .resources = { { cup } },
-                                          .priority = PRIORITY,
+                                          .priority = robotik::priority::TASK,
                                           .robot = p_robot.getId() });
 }
 

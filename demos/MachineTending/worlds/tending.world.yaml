@@ -25,6 +25,8 @@ world:
     # tool points down at the start.
     - id: arm
       use: robotik.robots.generic.arm6.arm_6axis
+      # One name for a skill that carries: the joints and the suction cup.
+      groups: { arm_and_gripper: [arm, gripper] }
     # The suction cup on the flange: it holds a part when it touches its
     # top and the vacuum is on.
     - id: cup

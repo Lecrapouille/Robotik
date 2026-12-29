@@ -36,19 +36,6 @@
 #include <vector>
 
 // -----------------------------------------------------------------------------
-//! "busy: gripper", "precondition", or the reason alone.
-static std::string reasonText(robotik::ResourceManager const& p_resources,
-                              robotik::SkillRun const& p_run)
-{
-    std::string text = robotik::toString(p_run.reason);
-    if (p_run.blocker != robotik::NO_RESOURCE)
-    {
-        text += ": " + p_resources.getName(p_run.blocker);
-    }
-    return text;
-}
-
-// -----------------------------------------------------------------------------
 //! The phases of the skills: a wait, a start, an end.
 static void skillEvents(robotik::Simulation const& p_simulation,
                         std::vector<RunEvent>& p_events)
@@ -96,7 +83,7 @@ static void skillEvents(robotik::Simulation const& p_simulation,
                     name + " waits" +
                         (run.reason == robotik::SkillReason::None
                              ? std::string()
-                             : " (" + reasonText(resources, run) + ")"));
+                             : " (" + describeReason(run, skills) + ")"));
                 continue;
             case robotik::SkillState::Idle:
                 continue;
@@ -131,7 +118,7 @@ static void skillEvents(robotik::Simulation const& p_simulation,
                 break;
             case robotik::SkillState::Failed:
             {
-                std::string why = reasonText(resources, run);
+                std::string why = describeReason(run, skills);
                 if (!run.failure.why.empty())
                 {
                     why = run.failure.why;
@@ -144,7 +131,7 @@ static void skillEvents(robotik::Simulation const& p_simulation,
                 add(run.end.value(),
                     run.reason == robotik::SkillReason::ResourceLost,
                     GREY,
-                    name + " cancelled (" + reasonText(resources, run) + ")");
+                    name + " cancelled (" + describeReason(run, skills) + ")");
                 break;
             case robotik::SkillState::Idle:
             case robotik::SkillState::Waiting:

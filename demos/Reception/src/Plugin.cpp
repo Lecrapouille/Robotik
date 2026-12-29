@@ -51,6 +51,7 @@ public:
         auto const* ear = robot.getSensors().findFirst<robotik::Microphone>();
         robotik::SkillSpec look;
         look.name = "LookAt";
+        look.priority = robotik::priority::BACKGROUND;
         look.resources = { resources.require("head") };
         skills.add<reception::LookAtSkill>(look, m_attention,
                                            reception::LookAtSkill::Settings{});
@@ -61,7 +62,7 @@ public:
             robotik::SkillSpec say;
             say.name = "Say(" + id + ")";
             say.resources = { resources.require("voice") };
-            say.priority = 10;
+            say.priority = robotik::priority::INTERACTION;
             skills.add<reception::SaySkill>(
                 say, voice, m_attention, id, text.scalar());
         }
@@ -70,7 +71,7 @@ public:
         robotik::SkillSpec check_in;
         check_in.name = "CheckIn";
         check_in.resources = { resources.require("voice") };
-        check_in.priority = 10;
+        check_in.priority = robotik::priority::INTERACTION;
         auto const& escort = p_mission.getParameters().at("escort");
         bool const mobile = !escort.isNull();
         bool const dialog = p_mission.findDialog() != nullptr;
@@ -96,6 +97,7 @@ public:
                 std::make_unique<reception::PlanarBackend>(base));
             robotik::SkillSpec guide;
             guide.name = "Guide";
+            guide.priority = robotik::priority::TASK;
             guide.resources = { resources.require("navigation") };
             auto guide_skill = std::make_unique<reception::EscortSkill>(
                 base, m_visit, m_escort_settings, false);

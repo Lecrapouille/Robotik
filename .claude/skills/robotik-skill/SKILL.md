@@ -69,7 +69,7 @@ held is truth: `RoboticCell::held(cup)`, for metrics and the simulator only.
 One skill for every object, never a loop over the world:
 
 ```cpp
-skills.add({ .name = "Pour(?cup)", .resources = { { arm } }, .priority = 100 },
+skills.add({ .name = "Pour(?cup)", .resources = { { arm } }, .priority = robotik::priority::TASK },
            [this](robotik::Args a) { return std::make_unique<PourSkill>(a[0]); }); // null: cannot serve it
 ```
 
@@ -84,7 +84,7 @@ robotik::SkillSpec d;
 d.name = "Wave";                                       // = BT Action name, unique
 d.resources = { p_sim.robot().getResources().require("arm"),
                 p_sim.robot().getResources().require("cam", robotik::Access::Shared) };
-d.priority = 100;          // higher admitted first, may preempt (Stop = highest)
+d.priority = robotik::priority::TASK; // BACKGROUND < EXPRESSIVE < INTERACTION < TASK < OPERATOR < STOP (urgent only)
 d.wait = true;             // wait when busy/precondition false (else fail at once)
 d.cancellable = true;      // false: neither preempted nor stopped by Mission::stop, only by its author
 d.urgent = false;          // true: victims end at once, no stopping phase (built-in Stop)

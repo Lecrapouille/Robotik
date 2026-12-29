@@ -32,7 +32,6 @@ static constexpr double OVER_BIN = 0.12;
 //! Height of a part (m): an arm waits over its pick zone at the height it
 //! takes the next part from, HOVER above its top.
 static constexpr double PART_HEIGHT = 0.04;
-static constexpr int PRIORITY = 100;
 
 // -----------------------------------------------------------------------------
 void ConveyorScenario::setup(robotik::SimulatedMission& p_mission)
@@ -61,7 +60,7 @@ void ConveyorScenario::setup(robotik::SimulatedMission& p_mission)
     p_mission.skills().add(
         { .name = "Convey(?part, ?feeder, ?zone)",
           .resources = { { cell.getResources().add(Conveyor::RESOURCE) } },
-          .priority = PRIORITY },
+          .priority = robotik::priority::TASK },
         [this](robotik::Args p_args)
         {
             return std::make_unique<ConveySkill>(
@@ -85,7 +84,7 @@ void ConveyorScenario::addArmSkills(robotik::SkillScheduler& p_skills,
                               { .prefix = scope,
                                 .hover = robotik::Length(HOVER),
                                 .contact = robotik::Length(CONTACT),
-                                .priority = PRIORITY });
+                                .priority = robotik::priority::TASK });
     robotik::ActuatorSet const& actuators = p_robot.getActuators();
     robotik::ResourceId const arm =
         actuators.requireFirstResource<robotik::JointGroup>();
@@ -96,7 +95,7 @@ void ConveyorScenario::addArmSkills(robotik::SkillScheduler& p_skills,
     {
         p_skills.add({ .name = scope + name,
                        .resources = { { arm } },
-                       .priority = PRIORITY,
+                       .priority = robotik::priority::TASK,
                        .robot = p_robot.getId() },
                      [height](robotik::Args p_args)
                      {

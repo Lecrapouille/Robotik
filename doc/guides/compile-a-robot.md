@@ -99,6 +99,7 @@ The fourth argument of `ROBOTIK_GENERATE` gives other options:
 |-------------------|---------------|
 | `home`, `joints` (acceleration, jerk) | Yes |
 | `actuators`: `joint_group`, `motor`, `vacuum`, `speaker`, `mobile_base` | Yes. A mobile base gives one line of numbers per wheel, `reversed` already applied |
+| `groups` | Yes, but not a group that names a device of the tool |
 | `sensors`, a mounted tool | No: `robotik-gen` names them on the console and at the top of the header. A real camera has a driver, not a field of view |
 | `pose`, `casters`, `physics`, other entities | No: only a simulation uses them |
 | The URDF of the robot | Yes, as a text without its shapes. The program reads this text at the start, with the same code as a file |

@@ -326,23 +326,13 @@ void writeTrace(Simulation const& p_simulation, std::ostream& p_out)
         }
     }
     SkillScheduler const& skills = p_simulation.mission().skills();
-    ResourceManager const& resources = p_simulation.cell().getResources();
     for (SkillRun const& run : skills.trace())
     {
         p_out << "  " << run.start << "  " << skills.name(run.skill) << "  "
               << toString(run.state);
         if (run.reason != SkillReason::None)
         {
-            p_out << " (" << toString(run.reason);
-            if (run.blocker != NO_RESOURCE)
-            {
-                p_out << ": " << resources.getName(run.blocker);
-            }
-            else if (!run.failure.code.empty())
-            {
-                p_out << ": " << run.failure.code;
-            }
-            p_out << ')';
+            p_out << " (" << describeReason(run, skills) << ')';
             if (!run.failure.why.empty())
             {
                 p_out << "  " << run.failure.why;

@@ -414,6 +414,30 @@ static Result<void> readDevices(std::string const& p_where,
 }
 
 // -----------------------------------------------------------------------------
+//! Reads the names given to several devices. The members are checked when the
+//! robot and its tool are built.
+static Result<void> readGroups(std::string const& p_where,
+                               ConfigNode const& p_node,
+                               std::vector<ResourceGroup>& p_groups)
+{
+    for (auto const& [name, members] : p_node.at("groups").entries())
+    {
+        ResourceGroup group{ name, {} };
+        for (ConfigNode const& member : members.items())
+        {
+            group.members.push_back(member.scalar());
+        }
+        if (group.members.empty())
+        {
+            return fail(p_where + ", group '" + name + "'",
+                        "write its members: [left_arm, right_arm]");
+        }
+        p_groups.push_back(std::move(group));
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
 //! Reads the @c actor: block of an entity of type actor.
 static Result<ActorDesc> actorOf(std::string const& p_where,
                                  ConfigNode const& p_entity)
@@ -662,6 +686,7 @@ static Result<void> readEntity(EntityDesc& p_spec,
                               "joints",
                               "sensors",
                               "actuators",
+                              "groups",
                               { "touches", spec.touches },
                               { "words", spec.words },
                               "actor" }));
@@ -701,8 +726,13 @@ static Result<void> readEntity(EntityDesc& p_spec,
                             { "z", spec.randomize[2] } }));
     ROBOTIK_TRY(readHome(spec, p_node.at("home")));
     ROBOTIK_TRY(readJointRates(spec, where, p_node.at("joints")));
-    return readDevices(
-        where, p_node, spec.sensors, spec.actuators, spec.casters);
+    ROBOTIK_TRY(
+        readDevices(where, p_node, spec.sensors, spec.actuators, spec.casters));
+    if (p_node.has("groups") && spec.type != Type::Robot)
+    {
+        return fail(where, "'groups' is for a robot, or for the cell");
+    }
+    return readGroups(where, p_node, spec.groups);
 }
 
 // -----------------------------------------------------------------------------
@@ -813,7 +843,8 @@ expandRobot(std::filesystem::path const& p_file,
                              "home",
                              "joints",
                              "sensors",
-                             "actuators" }));
+                             "actuators",
+                             "groups" }));
     if (use.empty() == model.empty())
     {
         return fail(where, "give either a model or a robot to 'use:'");
@@ -954,10 +985,12 @@ Result<CellDesc> readWorld(ConfigNode const& p_world,
     }
     // The devices fixed to the cell: a camera above the table.
     ConfigNode const& cell = p_world.at("cell");
-    ROBOTIK_TRY(cell.read(where + ", cell", { "sensors", "actuators" }));
+    ROBOTIK_TRY(
+        cell.read(where + ", cell", { "sensors", "actuators", "groups" }));
     std::vector<std::string> casters; // Nothing rolls there: see validate.
     ROBOTIK_TRY(readDevices(
         where + ", cell", cell, world.sensors, world.actuators, casters));
+    ROBOTIK_TRY(readGroups(where + ", cell", cell, world.groups));
     // No entities: a cell of devices only (validate asks for one of them).
     ConfigNode const& entities = p_world.at("entities");
     if (!entities.isNull() && !entities.isSequence())

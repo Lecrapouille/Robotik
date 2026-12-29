@@ -26,7 +26,6 @@
 #define FOLLOW_SPEED 0.30
 #define CROSS_TRACK_SETTLE_S 2.0
 #define CAMERA_PITCH_DEG 40.0
-#define SKILL_PRIORITY 100
 
 // -----------------------------------------------------------------------------
 LineFollowerScenario::LineFollowerScenario(double p_laps) : m_laps(p_laps)
@@ -116,7 +115,7 @@ void LineFollowerScenario::setup(robotik::SimulatedMission& p_mission)
 
     robotik::ResourceManager& resources = p_mission.cell().getResources();
     robotik::SkillSpec describe;
-    describe.priority = SKILL_PRIORITY;
+    describe.priority = robotik::priority::TASK;
     describe.resources = { resources.require("drive"),
                            resources.require("front_camera",
                                              robotik::Access::Shared) };

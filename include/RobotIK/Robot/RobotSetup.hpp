@@ -144,6 +144,9 @@ struct RobotSetup
     JointRateLimits joint_rates{};
     //! Its actuators, in the order of its resources.
     std::vector<ActuatorDesc> actuators{};
+    //! Names for several of its actuators (@ref ResourceManager::addGroup):
+    //! @c { "both_arms", { "left_arm", "right_arm" } }.
+    std::vector<ResourceGroup> groups{};
 };
 
 // ----------------------------------------------------------------------------
@@ -153,7 +156,7 @@ struct RobotSetup
 //! @return Nothing, or the first reason why not: the robot is already prepared
 //!   or active, a joint or a link that the model does not have, a joint given
 //!   in the wrong unit, a limit that is not positive, a name that is empty or
-//!   used twice.
+//!   used twice, a group with a member that is no actuator.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Result<void> checkSetup(RobotRuntime const& p_robot,
                                       RobotSetup const& p_setup);
@@ -221,6 +224,16 @@ struct RobotSetup
     for (ActuatorDesc const& actuator : p_setup.actuators)
     {
         std::visit(Add{ p_robot, actuator.name }, actuator.kind);
+    }
+    std::string const& id = p_robot.robot().getId();
+    for (ResourceGroup const& group : p_setup.groups)
+    {
+        ResourceGroup full{ resourceName(id, group.name), {} };
+        for (std::string const& member : group.members)
+        {
+            full.members.push_back(resourceName(id, member));
+        }
+        ROBOTIK_TRY(p_robot.getResources().addGroup(full));
     }
     return success();
 }
