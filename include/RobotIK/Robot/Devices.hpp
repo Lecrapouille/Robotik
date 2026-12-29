@@ -300,7 +300,9 @@ private:
         m_devices.push_back(std::move(device));
         if constexpr (std::is_same_v<Base, Actuator>)
         {
-            Actuator& actuator = added;
+            // Keep the type dependent until the compiler checks friendship
+            // for DeviceSet<Actuator>. The sensor specialization has no access.
+            Base& actuator = added;
             actuator.m_resources = &m_resources;
             actuator.m_resource = m_ids.back();
         }

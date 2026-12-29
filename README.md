@@ -162,6 +162,8 @@ What RobotIK does not do yet: drive physical motors, draw without a window or ru
 
 ## 👀 What a RobotIK plugin looks like
 
+[Learn RobotIK through the demos](demos/README.md). Follow a part through a factory, then test how a guide reacts when its visitor stops.
+
 A **plugin** is the package of one robot project: a folder with its C++ skills (built into a shared library), its world and scenario files, and a `plugin.yaml` manifest that lists them. RobotIK itself knows no robot task. The simulator and `robotik-run` find the built plugins, load their library and show their scenarios in the menus. Every demo is a plugin, and so is your own project ([Plugins](doc/reference/01-plugin.md), [Your first plugin](doc/tutorials/04-your-first-plugin.md)).
 
 Take the [PickAndPlace demo](demos/PickAndPlace): a camera on the wrist locates a cube and a suction cup picks it up.

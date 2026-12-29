@@ -73,10 +73,13 @@ The scenario logic of a cell reads two facts of its beliefs and publishes two co
 | `factory.parts_in` | metric | Parts the cell took since the reset |
 | `factory.parts_out` | metric | Parts the cell put out since the reset |
 
-A side without a buffer reads `1e6` (`Factory::UNLIMITED`). The names are constants of `Factory.hpp` (`Factory::WAITING`, `ROOM`, `PARTS_IN`, `PARTS_OUT`). From `demos/FactoryLine/src/StationScenario.cpp`:
+A side without a buffer reads `1e6` (`Factory::UNLIMITED`). The names are constants of `Factory.hpp` (`Factory::WAITING`, `ROOM`, `PARTS_IN`, `PARTS_OUT`). In a standalone station the facts can be absent. `Factory::hasPart` and
+`Factory::hasRoom` treat a missing fact as unlimited and an explicit zero as
+a reason to wait. See the [station walkthrough](../../demos/FactoryLine/README.md)
+and [its implementation](../../demos/FactoryLine/src/StationScenario.cpp).
 
 ```cpp
-if (factoryFact(beliefs, robotik::Factory::WAITING) >= 1.0)
+if (robotik::Factory::hasPart(beliefs))
 {
     m_phase = Phase::Working;
     m_since = p_context.time;

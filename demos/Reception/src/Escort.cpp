@@ -201,20 +201,17 @@ readPath(robotik::ConfigNode const& p_node)
             "escort: a route must contain at least one [x, y, z] point");
     }
     std::vector<robotik::Pose> path;
+    path.reserve(p_node.items().size());
     for (auto const& point : p_node.items())
     {
-        robotik::ConfigNode wrapper;
-        wrapper.put("point", point);
-        robotik::Vector3 position;
-        ROBOTIK_TRY_ASSIGN(position,
-                           wrapper.vector3("point", robotik::Vector3::ZERO));
-        if (!std::isfinite(position.x) || !std::isfinite(position.y) ||
-            !std::isfinite(position.z))
+        auto const position = point.asVector3();
+        if (!position || !std::isfinite(position->x) ||
+            !std::isfinite(position->y) || !std::isfinite(position->z))
         {
-            return robotik::failure("escort: route coordinates must be finite");
+            return robotik::failure("escort: expected a finite [x, y, z] point");
         }
         robotik::Pose pose;
-        pose.position = position;
+        pose.position = *position;
         path.push_back(pose);
     }
     return path;

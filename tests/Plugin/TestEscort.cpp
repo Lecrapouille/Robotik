@@ -192,7 +192,11 @@ TEST(ReceptionEscortSettings, RejectsInvalidRoutesAndLimits)
 routes: {A: [[0, 1.8, 0], [2, 6, 0]]}
 return_path: [[0, 0, 0]]
 )"));
-    ASSERT_TRUE(reception::readEscortSettings(config));
+    auto const settings = robotik::require(reception::readEscortSettings(config));
+    auto const& route = settings.routes.at("A");
+    ASSERT_EQ(route.size(), 2U);
+    EXPECT_DOUBLE_EQ(route.front().position.y, 1.8);
+    EXPECT_DOUBLE_EQ(route.back().position.x, 2.0);
     for (auto const& [key, text] :
          std::vector<std::pair<std::string, std::string>>{
              { "speed", "-1" },
@@ -201,6 +205,9 @@ return_path: [[0, 0, 0]]
              { "resume_distance", "3" },
              { "routes.A", "[]" },
              { "routes.A", "[[1, 2]]" },
+             { "routes.A", "[[1, wrong, 3]]" },
+             { "routes.A", "[[1, 2, 3, 4]]" },
+             { "routes.A", "[null]" },
              { "return_path", "[]" },
              { "typo", "1" } })
     {
