@@ -119,13 +119,6 @@ static bool servo(robotik::RobotContext& p_context, robotik::Vector3 const& p_po
 }
 
 // -----------------------------------------------------------------------------
-//! The vacuum cup of the arm.
-static robotik::VacuumGripper* cupOf(robotik::RobotContext& p_context)
-{
-    return p_context.robot.getActuators().findFirst<robotik::VacuumGripper>();
-}
-
-// -----------------------------------------------------------------------------
 //! True when @p p_point is over the footprint of @p p_station.
 static bool over(robotik::WorldObject const& p_station, robotik::Vector3 const& p_point)
 {
@@ -188,11 +181,13 @@ void GotoSkill::cancel(robotik::RobotContext& p_context)
 }
 
 // ----------------------------------------------------------------------------
-CarrySkill::CarrySkill(std::string p_from,
+CarrySkill::CarrySkill(robotik::VacuumGripper* p_cup,
+                       std::string p_from,
                        std::string p_to,
                        std::vector<std::string> p_parts,
                        robotik::Seconds p_duration)
-    : m_from(std::move(p_from)),
+    : m_cup(p_cup),
+      m_from(std::move(p_from)),
       m_to(std::move(p_to)),
       m_parts(std::move(p_parts)),
       m_duration(p_duration)
@@ -211,8 +206,7 @@ void CarrySkill::reset()
 Status CarrySkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 {
     robotik::Robot& robot = p_context.robot;
-    robotik::VacuumGripper* cup = cupOf(p_context);
-    if (cup == nullptr)
+    if (m_cup == nullptr)
     {
         return fail("no_gripper", "no vacuum cup on the arm");
     }
@@ -263,7 +257,7 @@ Status CarrySkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
     {
         // Down to the part, the suction on: it holds as soon as the cup
         // touches the part.
-        cup->setSuction(!m_part.empty());
+        m_cup->setSuction(!m_part.empty());
         target = around(m_start, m_take, smooth(s / TAKEN));
     }
     else if (s < LIFTED)
@@ -282,12 +276,12 @@ Status CarrySkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
     else
     {
         // The part is in place: the suction off, the cup goes up.
-        cup->setSuction(false);
+        m_cup->setSuction(false);
         target = line(m_put, hover(m_put), smooth((s - PUT) / (1.0 - PUT)));
     }
-    if (cup->isHolding() && !m_part.empty())
+    if (m_cup->isHolding() && !m_part.empty())
     {
-        cup->setLabel(m_part);
+        m_cup->setLabel(m_part);
     }
     (void)servo(p_context, target);
     return s >= 1.0 - 1e-9 ? Status::SUCCESS : Status::RUNNING;

@@ -132,10 +132,13 @@ void TendingLogic::setup(robotik::SimulatedMission& p_mission)
 
     std::vector<std::string> const parts(PARTS.begin(), PARTS.end());
     robotik::SkillScheduler& skills = p_mission.skills();
+    // All three transfers use the same cup for the life of this cell.
+    auto* cup = cell.requireRobot("arm").getActuators().findFirst<robotik::VacuumGripper>();
     using tending::CarrySkill;
     using tending::GotoSkill;
     skills.add<CarrySkill>(
         { .name = "Load", .resources = need({ "arm", "gripper", "m1" }) },
+        cup,
         "stock",
         "m1",
         parts,
@@ -143,12 +146,14 @@ void TendingLogic::setup(robotik::SimulatedMission& p_mission)
     skills.add<CarrySkill>(
         { .name = "Transfer",
           .resources = need({ "arm", "gripper", "m1", "m2" }) },
+        cup,
         "m1",
         "m2",
         parts,
         handle);
     skills.add<CarrySkill>(
         { .name = "Unload", .resources = need({ "arm", "gripper", "m2" }) },
+        cup,
         "m2",
         "output",
         parts,

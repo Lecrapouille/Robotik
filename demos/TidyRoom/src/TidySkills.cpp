@@ -56,10 +56,11 @@ static double flat(Vector3 const& p_a, Vector3 const& p_b)
 
 // -----------------------------------------------------------------------------
 //! The objects on the way: all but the one of the trip and the one held.
-static std::vector<Vector3> obstacles(robotik::RobotContext const& p_context,
-                                      std::string const& p_object)
+static void collectObstacles(robotik::RobotContext const& p_context,
+                             std::string const& p_object,
+                             std::vector<Vector3>& p_obstacles)
 {
-    std::vector<Vector3> result;
+    p_obstacles.clear();
     for (robotik::WorldObject const& other : p_context.beliefs.objects())
     {
         bool const held = std::ranges::any_of(
@@ -68,14 +69,16 @@ static std::vector<Vector3> obstacles(robotik::RobotContext const& p_context,
             { return robotik::heldObject(*p_robot) == other.name; });
         if (other.name != p_object && !held)
         {
-            result.push_back(other.position);
+            p_obstacles.push_back(other.position);
         }
     }
-    return result;
 }
 
 // -----------------------------------------------------------------------------
-GoToSkill::GoToSkill(std::string p_object) : m_object(std::move(p_object)) {}
+GoToSkill::GoToSkill(robotik::MobileBase& p_drive, std::string p_object)
+    : m_drive(p_drive), m_object(std::move(p_object))
+{
+}
 
 // -----------------------------------------------------------------------------
 void GoToSkill::reset()
@@ -90,11 +93,12 @@ Status GoToSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
     robotik::WorldObject const* object = p_context.beliefs.find(m_object);
     if (object == nullptr)
     {
+        m_drive.stop();
         return fail("unknown_object", m_object + " is not in the beliefs");
     }
-    auto& base = p_context.robot.requireActuator<robotik::MobileBase>("drive");
     robotik::Pose const pose = p_context.robot.getBase().pose;
-    std::vector<Vector3> const others = obstacles(p_context, m_object);
+    // The target stays fixed during this trip. Other toys can move.
+    collectObstacles(p_context, m_object, m_obstacles);
     if (!m_goal)
     {
         // The nearest place around the object with room for the base.
@@ -107,7 +111,7 @@ Status GoToSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
                                 object->position.y + away * std::sin(angle),
                                 pose.position.z);
             bool const room = std::ranges::none_of(
-                others,
+                m_obstacles,
                 [&place](Vector3 const& p_other)
                 { return flat(place, p_other) < KEEP_AWAY; });
             if (room && (!m_goal || flat(place, pose.position) <
@@ -118,6 +122,7 @@ Status GoToSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
         }
         if (!m_goal)
         {
+            m_drive.stop();
             return fail("no_room", "no free place around " + m_object);
         }
     }
@@ -132,12 +137,12 @@ Status GoToSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
         std::remainder(face - yaw.value(), 2.0 * std::numbers::pi);
     if (left < ARRIVED && std::abs(turn) < FACING)
     {
-        base.stop();
+        m_drive.stop();
         return Status::SUCCESS;
     }
     if (m_elapsed.value() > TRIP_TIMEOUT)
     {
-        base.stop();
+        m_drive.stop();
         return fail("no_way", "the base does not reach " + m_object);
     }
 
@@ -147,9 +152,15 @@ Status GoToSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
         std::atan2(m_goal->y - pose.position.y, m_goal->x - pose.position.x);
     double vx = speed * std::cos(heading);
     double vy = speed * std::sin(heading);
-    for (Vector3 const& other : others)
+    for (Vector3 const& other : m_obstacles)
     {
         double const apart = flat(pose.position, other);
+        // No outward normal exists at the centre of an obstacle.
+        if (apart == 0.0)
+        {
+            m_drive.stop();
+            return fail("no_way", "obstacle at the centre of the base");
+        }
         double const nx = (pose.position.x - other.x) / apart;
         double const ny = (pose.position.y - other.y) / apart;
         double const inward = vx * nx + vy * ny;
@@ -161,9 +172,10 @@ Status GoToSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
         vx += -inward * nx + side * AROUND * -ny;
         vy += -inward * ny + side * AROUND * nx;
     }
+    // The avoidance calculation uses the world axes. Drive in base axes.
     double const c = std::cos(yaw.value());
     double const s = std::sin(yaw.value());
-    base.drive(
+    m_drive.drive(
         { robotik::LinearVelocity(c * vx + s * vy),
           robotik::LinearVelocity(-s * vx + c * vy),
           robotik::AngularVelocity(std::clamp(GAIN * turn, -TURN, TURN)) });
@@ -171,9 +183,9 @@ Status GoToSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 }
 
 // -----------------------------------------------------------------------------
-void GoToSkill::cancel(robotik::RobotContext& p_context)
+void GoToSkill::cancel(robotik::RobotContext& /*p_context*/)
 {
-    p_context.robot.requireActuator<robotik::MobileBase>("drive").stop();
+    m_drive.stop();
 }
 
 } // namespace tidy_room

@@ -49,6 +49,8 @@ appointments:
         mission.skills().add<reception::CheckInSkill>(
             { .name = "CheckIn",
               .resources = { team.getResources().require("voice") } },
+            &voice,
+            nullptr,
             attention,
             visitors,
             nullptr,

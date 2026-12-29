@@ -25,7 +25,10 @@
 
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 
+#include "RobotIK/Robot/Mobility/MobileBase.hpp"
+
 #include <optional>
+#include <vector>
 #include <string>
 
 namespace tidy_room
@@ -38,7 +41,7 @@ class GoToSkill final: public robotik::Skill
 {
 public:
 
-    explicit GoToSkill(std::string p_object);
+    GoToSkill(robotik::MobileBase& p_drive, std::string p_object);
 
     void reset() override;
     robotik::Status tick(robotik::RobotContext& p_context,
@@ -47,7 +50,9 @@ public:
 
 private:
 
+    robotik::MobileBase& m_drive;
     std::string m_object;
+    std::vector<robotik::Vector3> m_obstacles;
     //! Where the base goes, chosen at the first tick.
     std::optional<robotik::Vector3> m_goal;
     robotik::Seconds m_elapsed{};

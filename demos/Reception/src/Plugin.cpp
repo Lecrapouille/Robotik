@@ -45,6 +45,10 @@ public:
     {
         robotik::ResourceManager const& resources = p_mission.cell().getResources();
         robotik::SkillScheduler& skills = p_mission.skills();
+        // Bind devices once. Text-only check-in can run without a microphone.
+        auto& robot = p_mission.cell().robot();
+        auto* voice = robot.getActuators().findFirst<robotik::Speaker>();
+        auto const* ear = robot.getSensors().findFirst<robotik::Microphone>();
         robotik::SkillSpec look;
         look.name = "LookAt";
         look.resources = { resources.require("head") };
@@ -59,7 +63,7 @@ public:
             say.resources = { resources.require("voice") };
             say.priority = 10;
             skills.add<reception::SaySkill>(
-                say, m_attention, id, text.scalar());
+                say, voice, m_attention, id, text.scalar());
         }
         robotik::require(
             m_visitors.configure(p_mission.getParameters().at("reception")));
@@ -71,6 +75,8 @@ public:
         bool const mobile = !escort.isNull();
         bool const dialog = p_mission.findDialog() != nullptr;
         skills.add<reception::CheckInSkill>(check_in,
+                                            voice,
+                                            ear,
                                             m_attention,
                                             m_visitors,
                                             mobile ? &m_visit : nullptr,

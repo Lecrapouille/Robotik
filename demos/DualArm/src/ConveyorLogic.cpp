@@ -88,7 +88,7 @@ void ConveyorLogic::addArmSkills(robotik::SkillScheduler& p_skills,
                                 .priority = PRIORITY });
     robotik::ActuatorSet const& actuators = p_robot.getActuators();
     robotik::ResourceId const arm =
-        actuators.getResource(*actuators.findFirst<robotik::JointGroup>());
+        actuators.requireFirstResource<robotik::JointGroup>();
     // Over a bin to drop a part; back over a pick zone, where the next arrives.
     for (auto const& [name, height] :
          { std::pair{ "Over(?bin)", OVER_BIN },

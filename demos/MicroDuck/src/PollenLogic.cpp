@@ -86,10 +86,11 @@ class PollenWalk final: public robotik::Skill
 public:
 
     // -----------------------------------------------------------------------------
-    PollenWalk(robotik::PlanarVelocity const& p_command,
+    PollenWalk(PollenDrive& p_drive,
+               robotik::PlanarVelocity const& p_command,
                DuckHead const& p_head,
                robotik::Seconds p_duration)
-        : m_command(p_command), m_head(p_head), m_duration(p_duration)
+        : m_drive(p_drive), m_command(p_command), m_head(p_head), m_duration(p_duration)
     {
     }
 
@@ -100,31 +101,29 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    robotik::Status tick(robotik::RobotContext& p_context,
+    robotik::Status tick(robotik::RobotContext& /*p_context*/,
                          robotik::Seconds p_dt) override
     {
-        auto& drive =
-            p_context.robot.requireActuator<PollenDrive>("pollen_drive");
         m_elapsed = m_elapsed + p_dt;
         if (m_duration.value() > 0.0 && m_elapsed >= m_duration)
         {
-            drive.setCommand({});
+            m_drive.setCommand({});
             return robotik::Status::SUCCESS;
         }
-        drive.setCommand(m_command);
-        drive.setHead(m_head);
+        m_drive.setCommand(m_command);
+        m_drive.setHead(m_head);
         return robotik::Status::RUNNING;
     }
 
     // -----------------------------------------------------------------------------
-    void cancel(robotik::RobotContext& p_context) override
+    void cancel(robotik::RobotContext& /*p_context*/) override
     {
-        p_context.robot.requireActuator<PollenDrive>("pollen_drive")
-            .setCommand({});
+        m_drive.setCommand({});
     }
 
 private:
 
+    PollenDrive& m_drive;
     robotik::PlanarVelocity const& m_command;
     DuckHead const& m_head;
     robotik::Seconds m_duration;
@@ -152,7 +151,7 @@ void PollenLogic::setup(robotik::SimulatedMission& p_mission)
             m_joints.emplace_back(PollenLink::JOINTS[i], i);
         }
     }
-    runtime.addActuator<PollenDrive>("pollen_drive");
+    auto& drive = runtime.addActuator<PollenDrive>("pollen_drive");
     auto const& parameters = p_mission.getParameters();
     m_socket = parameters.text("robot_socket",
                                ".cache/microduck-env/state/duck-a.sock");
@@ -183,13 +182,13 @@ void PollenLogic::setup(robotik::SimulatedMission& p_mission)
     skill.name = "Walk";
     skill.priority = 100;
     skill.resources = { runtime.getResources().require("pollen_drive") };
-    p_mission.skills().add<PollenWalk>(skill, m_command, m_head, duration);
+    p_mission.skills().add<PollenWalk>(skill, drive, m_command, m_head, duration);
     addActivities(p_mission.skills(),
                   skill,
-                  [this](robotik::PlanarVelocity const& p_command)
+                  [this, &drive](robotik::PlanarVelocity const& p_command)
                   {
                       return std::make_unique<PollenWalk>(
-                          p_command, m_head, robotik::Seconds{});
+                          drive, p_command, m_head, robotik::Seconds{});
                   });
 }
 

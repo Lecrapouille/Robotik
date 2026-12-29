@@ -72,7 +72,7 @@ static void addSkill(robotik::SkillScheduler& p_skills,
 static robotik::ResourceId armOf(robotik::Robot const& p_robot)
 {
     robotik::ActuatorSet const& actuators = p_robot.getActuators();
-    return actuators.getResource(*actuators.findFirst<robotik::JointGroup>());
+    return actuators.requireFirstResource<robotik::JointGroup>();
 }
 
 // -----------------------------------------------------------------------------
