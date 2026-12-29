@@ -8,7 +8,7 @@
 // ****************************************************************************
 //! @file main.cpp
 //! robotik-run: runs a scenario, an experiment or a factory without a
-//! window (Headless.hpp of src/host/). With --external, another simulator
+//! window (Headless.hpp of apps/host/). With --external, another simulator
 //! plays the scenario through a TCP port
 //! (doc/reference/10-external-simulator.md).
 //!

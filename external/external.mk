@@ -81,7 +81,7 @@ ruckig.CXXFLAGS := -w -D_USE_MATH_DEFINES
 
 ################################################################################
 ### cpp-httplib: HTTP client of the language models, header only, with
-### OpenSSL for https. Only src/llm/ (robotik-llm-http) includes it. Desktop
+### OpenSSL for https. Only extensions/llm-http/ includes it. Desktop
 ### only. License: MIT
 ifneq ($(TARGET_OS),Emscripten)
 TARGETS += cpp-httplib

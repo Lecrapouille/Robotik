@@ -19,7 +19,7 @@ Size: S is one session, M is two or three, L is more.
 | One tree for every object: `Detect(${object})` | `TreeFile`, `controller.arguments` |
 | What must stay true, one object at a time, the least work first | `keep:`, `PlanningDomain::estimate` |
 | A room to keep tidy: `tidy` is a rule, a toy in the wrong box is not tidy | `demos/TidyRoom` |
-| One place says whether a fact is true, for the planner, the role, the assertions, a GRAFCET and the language model; rules in PDDL, in C++ and in Prolog; unknown is not false | `Knowledge`, `PlanningDomain::derive`, `rules: x.pl`, `src/prolog/` |
+| One place says whether a fact is true, for the planner, the role, the assertions, a GRAFCET and the language model; rules in PDDL, in C++ and in Prolog; unknown is not false | `Knowledge`, `PlanningDomain::derive`, `rules: x.pl`, `extensions/prolog/` |
 | A program gives goals, follows them and cancels them | `Mission::submit`, `cancel`, `getGoalState`, `evaluate` |
 | Stop works with a behavior tree and a GRAFCET too; a pause keeps the goal of a role | `Mission::pause`, `MethodRunner` |
 | A fact about something else changes neither the plan nor the question; a cancelled goal takes back its question | `Supervisor::learnt`, `MissionDialog` |
@@ -169,7 +169,7 @@ How it fits:
 
 To prepare without a choice of product:
 
-- An interface `SentenceClassifier` in `Autonomy/Dialog`, beside `LanguageModel`: a text, a closed list of options, a probability per option. The transport stays in the hosts (`src/llm`), as for the language models.
+- An interface `SentenceClassifier` in `Autonomy/Dialog`, beside `LanguageModel`: a text, a closed list of options, a probability per option. The transport stays in the hosts (`extensions/llm-http`), as for the language models.
 - A scripted classifier for the tests, and one that asks the present language model, so that nothing changes without a new service.
 - The thresholds in `x.llm.yaml`, set from the sentences of step 1.
 

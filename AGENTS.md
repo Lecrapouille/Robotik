@@ -161,18 +161,18 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             Mosaic (one RenderedScene per tile: the first copies of a pool side by side),
             path of a frame (`RenderedScene::setTrail`, filled on `SceneFeed::stepped` after each step) and marks,
             RenderedCamera (pictures of a robot camera)
-src/sim/  robotik-sim (ImGui host over librobotik-viewer; --headless = robotik-run)  src/run/  robotik-run (CLI host)
-src/host/  robotik-host, shared by the hosts: command line and printing of the headless run (its loops: Package/Play.hpp),
+apps/sim/  robotik-sim (ImGui host over librobotik-viewer; --headless = robotik-run)  apps/run/  robotik-run (CLI host)
+apps/host/  robotik-host, shared by the hosts: command line and printing of the headless run (its loops: Package/Play.hpp),
              TCP socket of another simulator (--external)
-src/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`, and `URDF`, the model as a text without shapes for `Urdf`) from its world file, during the build;
+apps/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`, and `URDF`, the model as a text without shapes for `Urdf`) from its world file, during the build;
              the text is `writeRobotSource` (Simulation/Cell/RobotSource.hpp), make rule `ROBOTIK_GENERATE` (gen.mk; the files of a robot come from `EntityDesc::files`, written in a `.d`: a new file read for an entity goes there). No second YAML reader:
              it starts from `loadWorld`. What `RoboticCell::buildDevices` adds, it writes: change both (tests/Cell/TestRobotSource.cpp compares)
-src/llm/  robotik-llm-http (shared, desktop): language models over HTTP, `addHttpLanguageModels()` in the
+extensions/llm-http/  robotik-llm-http (shared, desktop): language models over HTTP, `addHttpLanguageModels()` in the
              hosts' main; a plugin never picks the transport (`addLanguageModelProvider`, LanguageModel.hpp)
-src/prolog/  robotik-prolog (shared, desktop, only when `pkg-config swipl` answers: `ROBOTIK_PROLOG` in prolog.mk,
+extensions/prolog/  robotik-prolog (shared, desktop, only when `pkg-config swipl` answers: `ROBOTIK_PROLOG` in prolog.mk,
              `ROBOTIK_HAS_PROLOG` in C++): `addPrologRules()` in the hosts' main reads `rules: x.pl`; three values by
              tabling and `undefined/0` (PrologProgram.hpp); one module and one thread per mission; no `->` nor `findall`
-src/capi/  robotik-c (shared, desktop): the C interface `robotik_c.h` (`rk_*`, opaque handles, RK_ERROR +
+bindings/c/  robotik-c (shared, desktop): the C interface `robotik_c.h` (`rk_*`, opaque handles, RK_ERROR +
              `rk_last_error`, no exception crosses it) over StandaloneRobot/Simulation and EnvironmentPool;
              loaded by PyRobotIK with ctypes; a change of a function raises RK_API_VERSION; tests in tests/CApi;
              the opens take an `rk_view_maker` (NULL: headless; `rk_pool_open` shows its first `p_shown` copies); `rk_run` plays a scenario as robotik-run
@@ -193,7 +193,7 @@ external/cmake/  CMake superbuild of MuJoCo + Pinocchio (+Eigen, Boost, urdfdom)
 
 Plugins: HelloWorld (tutorial + test fixture), Chatbot (tutorial: a
 language model answers and calls dialog tools; HTTP models in
-src/llm/, linked by the hosts), Sorter (tutorial 13: planner, rule in Prolog, dialog, 20 lines of C++; the shortest
+extensions/llm-http/, linked by the hosts), Sorter (tutorial 13: planner, rule in Prolog, dialog, 20 lines of C++; the shortest
 example of a mission), PickAndPlace (reference: BT,
 faults, RL scenario), Painter, LineFollower (+ grid_* scenarios: Mecanum/Kiwi
 holonomic bases, Grid goal panel, an arm on the base (attach), grid_reach:

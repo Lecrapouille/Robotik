@@ -43,16 +43,18 @@ plugin-dir = $(dir $(firstword $(foreach d,$(PLUGIN_DIRS),$(wildcard $d/$(1)/$(1
 $(foreach p,$(PLUGINS),$(if $(call plugin-dir,$p),,$(error plugin $p is not in PLUGIN_DIRS ($(PLUGIN_DIRS)))))
 
 ###############################################################################
-# The core library, its applications, the plugins and the tests, each
-# declared in the directory of its sources. Compages and BlackThorn are
+# The libraries (src/), what a program may add to them (extensions/), the
+# applications (apps/), the C interface (bindings/), the plugins and the tests,
+# each declared in the directory of its sources. Compages and BlackThorn are
 # compiled from their sources (external/external.mk).
 ###############################################################################
 
 # A plugin is its <Name>.mk, and its app/app.mk when it has a program of its
 # own.
-SUBMAKEFILES := external/external.mk src/libraries.mk src/runtime/runtime.mk \
-    src/autonomy/autonomy.mk src/simulation/simulation.mk src/viewer/viewer.mk \
-    src/llm/llm.mk src/prolog/prolog.mk src/sim/sim.mk src/host/host.mk src/run/run.mk src/gen/gen.mk src/capi/capi.mk \
+SUBMAKEFILES := external/external.mk \
+    src/libraries.mk src/runtime/runtime.mk src/autonomy/autonomy.mk src/simulation/simulation.mk src/viewer/viewer.mk \
+    extensions/llm-http/llm-http.mk extensions/prolog/prolog.mk \
+    apps/sim/sim.mk apps/host/host.mk apps/run/run.mk apps/gen/gen.mk bindings/c/c.mk \
     examples/examples.mk demos/plugin.mk \
     $(foreach p,$(PLUGINS),$(call plugin-dir,$p)$p.mk $(wildcard $(call plugin-dir,$p)app/app.mk)) \
     tests/tests.mk

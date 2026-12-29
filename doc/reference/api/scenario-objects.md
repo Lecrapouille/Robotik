@@ -32,5 +32,5 @@ robotik::Result<robotik::StandaloneSimulation> opened = robotik::openScenario(
 robotik::RunRecord const record = robotik::playRun(opened.value(), { .seed = 7U });
 ```
 
-The test `tests/Plugin/TestPlay.cpp` runs these calls. From C, `rk_run` ([robotik_c.h](../../../src/capi/robotik_c.h)) plays a scenario the same way and returns the report as JSON.
+The test `tests/Plugin/TestPlay.cpp` runs these calls. From C, `rk_run` ([robotik_c.h](../../../bindings/c/robotik_c.h)) plays a scenario the same way and returns the report as JSON.
 

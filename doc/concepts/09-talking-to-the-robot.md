@@ -118,7 +118,7 @@ The scripted model answers at once: it is a mock of a model without delay, and t
 
 - The words only: the microphone gives a perfect transcript of the story (`hearing: text`). Speech to text and text to speech (whisper.cpp, Piper) are future work (ROADMAP-HRI.md).
 - A real model is not the same at each run. Its scenarios are written so that any reasonable answer lets the story go on, and the tests use the script.
-- The HTTP providers (`openai`, `anthropic`) are in the library `robotik-llm-http` (`src/llm/`). The hosts link it, and a plugin does not choose the model: the `x.llm.yaml` and the host choose it. The core has no network code. The web page has no HTTP model: its Model list shows these models greyed.
+- The HTTP providers (`openai`, `anthropic`) are in the library `robotik-llm-http` (`extensions/llm-http/`). The hosts link it, and a plugin does not choose the model: the `x.llm.yaml` and the host choose it. The core has no network code. The web page has no HTTP model: its Model list shows these models greyed.
 - The model does not see the camera images. It knows what the beliefs say.
 - The questions of a dialog tool are written in C++ in one language. With a [role](13-roles.md), the language model puts into words what the robot asks or tells by itself.
 - A scenario cannot hide a dialog tool that the C++ offers: a visitor can always ask for `stop`. A list of hidden dialog tools is future work.
@@ -133,7 +133,7 @@ The scripted model answers at once: it is a mock of a model without delay, and t
 | `include/RobotIK/Autonomy/Dialog/Conversation.hpp` | the steps of the form: extract, ask, classify |
 | `include/RobotIK/Autonomy/Dialog/LanguageModel.hpp` | `LanguageModel`, `ScriptedLanguageModel` |
 | `include/RobotIK/Mission/MissionDialog.hpp` | the microphone, the speaker, and what a `Launch` starts |
-| `src/llm/HttpLanguageModels.hpp` | `addHttpLanguageModels`: the OpenAI and Anthropic formats over HTTP (library `robotik-llm-http`) |
+| `extensions/llm-http/HttpLanguageModels.hpp` | `addHttpLanguageModels`: the OpenAI and Anthropic formats over HTTP (library `robotik-llm-http`) |
 | `demos/PickAndPlace/scenarios/pick_and_place_chat.scenario.yaml` | a goal for the planner, asked in French |
 | `demos/Reception/scenarios/check_in_llm.scenario.yaml` | a visitor checks in; "I do not know the time" |
 | `demos/Reception/scenarios/two_visitors.scenario.yaml` | a second visitor speaks before the first one answered; each one gets their own answer |

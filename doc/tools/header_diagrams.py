@@ -580,7 +580,7 @@ d.row(C("KnowledgeSpec", ["domain, facts, rules"], stereo="struct"),
       C("Observers", ["isHolding, isInside..."], stereo="free functions"))
 d.row(C("PlannerSpec", ["method, replan, latency"], stereo="struct"),
       C("PlanExecutor", ["+ start(goal, seed)", "+ tick(context): Status", "+ stop()"]),
-      C("InferenceEngine", ["Prolog: src/prolog/"], stereo="interface", abstract=True),
+      C("InferenceEngine", ["Prolog: extensions/prolog/"], stereo="interface", abstract=True),
       C("Beliefs", ["Autonomy/Beliefs.hpp"]))
 d.row(C("Goal", ["literals, or PDDL"], stereo="struct"),
       C("PlanningEngine", ["src/ (private)"], stereo="private"),
@@ -750,7 +750,7 @@ d.link("MujocoBackend", "RobotBackend", "realize")
 d.link("MujocoBackend", "PhysicsWorld", "realize")
 d.link("ExternalWorld", "PhysicsWorld", "realize")
 d.link("MujocoBackend", "MuJoCo", "use")
-d.link("ext", "ExternalWorld", "use", "socket (src/host)")
+d.link("ext", "ExternalWorld", "use", "socket (apps/host)")
 d.save()
 
 d = Uml("Simulation/Backends/Mujoco", "Simulation/Backends/Mujoco: one MuJoCo world for all",

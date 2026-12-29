@@ -27,7 +27,7 @@ namespace robotik::host
 // ----------------------------------------------------------------------------
 //! Reads the command line and plays the runs it names (see the file).
 //! @code
-//! // src/run/main.cpp
+//! // apps/run/main.cpp
 //! int main(int argc, char** argv)
 //! {
 //!     return robotik::host::runHeadless(argc, argv, "robotik-run");

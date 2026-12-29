@@ -20,7 +20,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../../doc/tools/
 
 ## 🧭 Rules
 
-The interface does not know the network. A program chooses its providers with `addLanguageModelProvider`; the hosts add the HTTP models of `src/llm/` (robotik-llm-http). A plugin never picks the transport. A model can take seconds to answer, so the conversation never waits: `submit` then `poll` at each step.
+The interface does not know the network. A program chooses its providers with `addLanguageModelProvider`; the hosts add the HTTP models of `extensions/llm-http/` (robotik-llm-http). A plugin never picks the transport. A model can take seconds to answer, so the conversation never waits: `submit` then `poll` at each step.
 
 ## 🔗 See also
 
