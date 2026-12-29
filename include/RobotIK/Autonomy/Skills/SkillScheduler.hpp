@@ -54,8 +54,6 @@
 namespace robotik
 {
 
-class RobotTeam;
-
 //! Index of a skill in its @ref SkillScheduler.
 using SkillId = std::uint32_t;
 //! No skill (e.g. not found).
@@ -254,8 +252,9 @@ struct RunEnd
 //! known by its @ref SkillId, found once by name with @ref find.
 //!
 //! @code
-//! robotik::SkillScheduler skills(team.getResources());
-//! skills.setTeam(team);     // a skill then says itself what it reserves
+//! robotik::SkillScheduler skills(robot.getResources());
+//! // A skill then says itself what it reserves.
+//! skills.useRobots([&](std::string const&) { return &robot; });
 //! auto const home = skills.add<robotik::HomeSkill>({ .name = "Home" });
 //! skills.request(home);
 //! while (running) {
@@ -293,9 +292,10 @@ public:
     //! Gives the robots, so that a skill added without resources reserves what
     //! it says it needs (@ref Skill::getNeeds). @c Mission calls it; a
     //! scheduler used alone may not, and its skills then write their resources.
-    //! @param p_team The robots; it must outlive the scheduler.
+    //! @param p_find Gives a robot by its name, and the only robot for an empty
+    //!   name; null when there is none. Called by @ref add, not in the cycle.
     // -------------------------------------------------------------------------
-    void setTeam(RobotTeam const& p_team);
+    void useRobots(std::function<Robot const*(std::string const&)> p_find);
 
     // -------------------------------------------------------------------------
     //! Registers a skill built in place.
@@ -718,8 +718,8 @@ private:
 
     //! Resources the skills reserve.
     ResourceManager& m_resources;
-    //! The robots, asked by @ref add for the needs of a skill; may be null.
-    RobotTeam const* m_team = nullptr;
+    //! The robots, asked by @ref add for the needs of a skill; may be empty.
+    std::function<Robot const*(std::string const&)> m_find_robot;
     //! See @ref getTemplates.
     std::vector<SkillSpec> m_templates;
     //! How to make the skills of each template.

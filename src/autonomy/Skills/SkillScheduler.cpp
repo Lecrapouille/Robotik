@@ -7,8 +7,6 @@
 
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 
-#include "RobotIK/Robot/RobotTeam.hpp"
-
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 #include "runtime/Common/Text.hpp"
@@ -177,21 +175,10 @@ SkillScheduler::SkillScheduler(ResourceManager& p_resources)
 SkillScheduler::~SkillScheduler() = default;
 
 // -----------------------------------------------------------------------------
-void SkillScheduler::setTeam(RobotTeam const& p_team)
+void SkillScheduler::useRobots(
+    std::function<Robot const*(std::string const&)> p_find)
 {
-    m_team = &p_team;
-}
-
-// -----------------------------------------------------------------------------
-//! The robot that a skill drives: by its name, or the only one.
-static Robot const* robotOf(RobotTeam const& p_team, std::string const& p_name)
-{
-    if (!p_name.empty())
-    {
-        return p_team.findRobot(p_name);
-    }
-    auto const& robots = p_team.runtimes();
-    return robots.size() == 1U ? &robots.front()->robot() : nullptr;
+    m_find_robot = std::move(p_find);
 }
 
 // -----------------------------------------------------------------------------
@@ -209,9 +196,9 @@ SkillId SkillScheduler::add(SkillSpec p_description,
 
     // The author wrote no resource: the skill says what it commands.
     if (p_description.resources.empty() && cell_skill == nullptr &&
-        m_team != nullptr)
+        m_find_robot)
     {
-        if (Robot const* robot = robotOf(*m_team, p_description.robot))
+        if (Robot const* robot = m_find_robot(p_description.robot))
         {
             p_description.resources = p_skill->getNeeds(*robot);
         }

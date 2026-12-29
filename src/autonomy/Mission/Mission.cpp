@@ -50,7 +50,17 @@ Mission::Mission(RobotTeam& p_team,
       m_scheduler(std::make_unique<SkillScheduler>(m_team.getResources())),
       m_factory(std::make_unique<bt::NodeFactory>())
 {
-    m_scheduler->setTeam(m_team);
+    // A skill without a robot drives the only one; with several, it names it.
+    m_scheduler->useRobots(
+        [this](std::string const& p_name) -> Robot const*
+        {
+            if (!p_name.empty())
+            {
+                return m_team.findRobot(p_name);
+            }
+            auto const& robots = m_team.runtimes();
+            return robots.size() == 1U ? &robots.front()->robot() : nullptr;
+        });
     for (std::unique_ptr<RobotRuntime> const& robot : m_team.runtimes())
     {
         robot->setLocalization(m_spec.localization);
