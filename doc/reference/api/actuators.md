@@ -16,3 +16,5 @@ auto* group = p_cell.robot().getActuators().findFirst<robotik::JointGroup>();
 | `Speaker` | `speaker` | `say(id, text, to, now)`, `isSpeaking(now)` |
 
 A program adds one with `RobotRuntime::addActuator<T>(name, …)`; a skill only finds and commands them.
+
+A program can also describe them as data, as a world file does. `RobotSetup` ([RobotSetup.hpp](../../../include/RobotIK/Robot/RobotSetup.hpp)) holds the posture at the start, the acceleration of the joints and one `ActuatorDesc` per actuator; `configure(robot, setup)` applies it. The simulator and the header that `robotik-gen` writes both call this function, so a robot has the same actuators in the two cases.

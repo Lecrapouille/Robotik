@@ -60,26 +60,6 @@ static char const* typeOf(robotik::SensorDesc::Type p_type)
 }
 
 // -----------------------------------------------------------------------------
-//! Display name of an actuator type.
-static char const* typeOf(robotik::ActuatorDesc::Type p_type)
-{
-    switch (p_type)
-    {
-        case robotik::ActuatorDesc::Type::JointGroup:
-            return "joint group";
-        case robotik::ActuatorDesc::Type::Motor:
-            return "motor";
-        case robotik::ActuatorDesc::Type::Vacuum:
-            return "vacuum";
-        case robotik::ActuatorDesc::Type::Speaker:
-            return "speaker";
-        case robotik::ActuatorDesc::Type::MobileBase:
-            return "mobile base";
-    }
-    return "";
-}
-
-// -----------------------------------------------------------------------------
 //! Id of the entity this one is attached to, without the link.
 static std::string parentOf(robotik::EntityDesc const& p_entity)
 {
@@ -264,7 +244,7 @@ static void entityRow(App& p_app,
     }
     for (robotik::ActuatorDesc const& actuator : p_entity.actuators)
     {
-        leaf(actuator.name.c_str(), "actuator", typeOf(actuator.type));
+        leaf(actuator.name.c_str(), "actuator", toString(actuator.type));
         if (actuator.type == robotik::ActuatorDesc::Type::Vacuum)
         {
             // The level of a gripper says how it holds: the cell welds the

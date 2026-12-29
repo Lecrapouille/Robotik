@@ -76,68 +76,57 @@ static std::string names(std::vector<std::string> const& p_names)
 }
 
 // -----------------------------------------------------------------------------
-//! The posture at the start. In the order of the names: a table without order
-//! would give another text at each build.
-static std::string home(JointPosture const& p_home)
-{
-    if (isEmpty(p_home))
-    {
-        return "    p_robot.hold();\n";
-    }
-    auto const table = [](auto const& p_values, char const* p_type)
-    {
-        std::string text;
-        for (auto const& [joint, value] :
-             std::map(p_values.begin(), p_values.end()))
-        {
-            text += "            { " + jsonText(joint) + ", " +
-                    quantity(p_type, value.value()) + " },\n";
-        }
-        return text.empty() ? "{}" : "{\n" + text + "        }";
-    };
-    return "    p_robot.hold({\n        .angles = " +
-           table(p_home.angles, "Radians") +
-           ",\n        .lengths = " + table(p_home.lengths, "Length") +
-           ",\n    });\n";
-}
-
-// -----------------------------------------------------------------------------
-//! The acceleration and the jerk of the joints.
-static std::string rates(JointRateLimits const& p_rates)
+//! One line per joint of a table, "setup.<field>["joint1"] = <value>;". In the
+//! order of the names: a table without order would give another text at each
+//! build.
+template <class Table, class Write>
+static std::string
+perJoint(char const* p_field, Table const& p_table, Write const& p_write)
 {
     std::string text;
-    auto const write = [&text](auto const& p_values,
-                               std::string const& p_kind,
-                               std::string const& p_unit)
+    for (auto const& [joint, value] : std::map(p_table.begin(), p_table.end()))
     {
-        for (auto const& [joint, rate] :
-             std::map(p_values.begin(), p_values.end()))
-        {
-            text += "    joints.setRateLimits(joints.require" + p_kind + "(" +
-                    jsonText(joint) + "),\n        robotik::AccelerationOf<" +
-                    p_unit + ">(" + number(rate.acceleration.value()) +
-                    "),\n        robotik::JerkOf<" + p_unit + ">(" +
-                    number(rate.jerk.value()) + "));\n";
-        }
-    };
-    write(p_rates.angles, "Revolute", "robotik::Radians");
-    write(p_rates.lengths, "Prismatic", "robotik::Length");
-    return text.empty() ? text
-                        : "    robotik::JointSet& joints = "
-                          "p_robot.robot().getJoints();\n" +
-                              text;
+        text += "    setup." + std::string(p_field) + "[" + jsonText(joint) +
+                "] = " + p_write(value) + ";\n";
+    }
+    return text;
 }
 
 // -----------------------------------------------------------------------------
-//! The wheels of a mobile base, then the base.
-static std::string mobileBase(ActuatorDesc const& p_base)
+//! The posture at the start, and the acceleration and the jerk of the joints.
+static std::string joints(JointPosture const& p_home,
+                          JointRateLimits const& p_rates)
 {
-    WheelLayout const& layout = *p_base.wheels;
-    std::string text =
-        "    {\n        robotik::WheelLayout::Wheel const wheels[] = {\n";
-    for (std::size_t i = 0U; i < layout.countWheels(); ++i)
+    auto const in = [](char const* p_type)
     {
-        WheelLayout::Wheel const& wheel = layout.getWheel(i);
+        return [p_type](auto const& p_value)
+        { return quantity(p_type, p_value.value()); };
+    };
+    auto const rates = [](std::string const& p_unit)
+    {
+        return [p_unit](auto const& p_rate)
+        {
+            return "{ robotik::AccelerationOf<robotik::" + p_unit + ">(" +
+                   number(p_rate.acceleration.value()) +
+                   "),\n        robotik::JerkOf<robotik::" + p_unit + ">(" +
+                   number(p_rate.jerk.value()) + ") }";
+        };
+    };
+    return perJoint("home.angles", p_home.angles, in("Radians")) +
+           perJoint("home.lengths", p_home.lengths, in("Length")) +
+           perJoint("joint_rates.angles", p_rates.angles, rates("Radians")) +
+           perJoint("joint_rates.lengths", p_rates.lengths, rates("Length"));
+}
+
+// -----------------------------------------------------------------------------
+//! The wheels of a mobile base, one line of numbers each.
+static std::string wheels(WheelLayout const& p_layout)
+{
+    std::string text =
+        "        robotik::WheelLayout::Wheel const wheels[] = {\n";
+    for (std::size_t i = 0U; i < p_layout.countWheels(); ++i)
+    {
+        WheelLayout::Wheel const& wheel = p_layout.getWheel(i);
         bool const fixed = wheel.kind == WheelLayout::Wheel::Kind::Fixed;
         text += "            { .x = " + quantity("Length", wheel.x.value()) +
                 ",\n              .y = " + quantity("Length", wheel.y.value()) +
@@ -148,50 +137,69 @@ static std::string mobileBase(ActuatorDesc const& p_base)
                 ",\n              .kind = robotik::WheelLayout::Wheel::Kind::" +
                 (fixed ? "Fixed" : "Omni") + " },\n";
     }
-    return text +
-           "        };\n"
-           "        ROBOTIK_TRY_LET(layout, "
-           "robotik::WheelLayout::create(wheels));\n"
-           "        p_robot.addActuator<robotik::MobileBase>(\n            " +
-           jsonText(p_base.name) +
-           ",\n            layout,\n            std::vector<std::string>" +
-           names(p_base.joints) +
-           ",\n            robotik::MobileBase::Limits{\n"
-           "                .speed = " +
-           quantity("LinearVelocity", p_base.limits.speed.value()) +
-           ",\n                .turn = " +
-           quantity("AngularVelocity", p_base.limits.turn.value()) +
-           ",\n                .wheel = " +
-           quantity("AngularVelocity", p_base.limits.wheel.value()) +
-           " });\n    }\n";
+    return text + "        };\n"
+                  "        ROBOTIK_TRY_ASSIGN(one.wheels, "
+                  "robotik::WheelLayout::create(wheels));\n";
 }
 
 // -----------------------------------------------------------------------------
-//! One actuator, as RoboticCell::buildDevices adds it.
+//! The C++ name of a type of actuator: "mobile_base" gives "MobileBase". The
+//! compiler checks it when it compiles the header.
+static std::string enumerator(ActuatorDesc::Type p_type)
+{
+    std::string name;
+    bool first = true;
+    for (char const letter : std::string_view(toString(p_type)))
+    {
+        if (letter != '_')
+        {
+            name += first ? static_cast<char>(std::toupper(
+                                static_cast<unsigned char>(letter)))
+                          : letter;
+        }
+        first = letter == '_';
+    }
+    return name;
+}
+
+// -----------------------------------------------------------------------------
+//! One actuator: the fields that are not empty, whatever its type. What they
+//! mean is in RobotSetup.hpp alone. The casters are for a simulation.
 static std::string actuator(ActuatorDesc const& p_actuator)
 {
-    auto const add = [&](std::string const& p_type, std::string const& p_rest)
+    std::string text = "    {\n        robotik::ActuatorDesc one;\n";
+    auto const set = [&text](char const* p_field, std::string const& p_value)
     {
-        return "    p_robot.addActuator<robotik::" + p_type + ">(" +
-               jsonText(p_actuator.name) + p_rest + ");\n";
+        text += "        one." + std::string(p_field) + " = " + p_value + ";\n";
     };
-    switch (p_actuator.type)
+    auto const setNumber =
+        [&set](char const* p_field, char const* p_type, double p_value)
     {
-        case ActuatorDesc::Type::JointGroup:
-            return add("JointGroup",
-                       ", std::vector<std::string>" + names(p_actuator.joints));
-        case ActuatorDesc::Type::Motor:
-            return add("Motor", ", " + jsonText(p_actuator.joints.front()));
-        case ActuatorDesc::Type::Vacuum:
-            return add("VacuumGripper",
-                       ", " + jsonText(p_actuator.link) + ", " +
-                           quantity("Length", p_actuator.length.value()));
-        case ActuatorDesc::Type::Speaker:
-            return add("Speaker", "");
-        case ActuatorDesc::Type::MobileBase:
-            break;
+        if (p_value != 0.0)
+        {
+            set(p_field, quantity(p_type, p_value));
+        }
+    };
+    set("name", jsonText(p_actuator.name));
+    set("type", "robotik::ActuatorDesc::Type::" + enumerator(p_actuator.type));
+    if (!p_actuator.joints.empty())
+    {
+        set("joints", names(p_actuator.joints));
     }
-    return mobileBase(p_actuator);
+    if (!p_actuator.link.empty())
+    {
+        set("link", jsonText(p_actuator.link));
+    }
+    setNumber("length", "Length", p_actuator.length.value());
+    if (p_actuator.wheels)
+    {
+        text += wheels(*p_actuator.wheels);
+    }
+    MobileBase::Limits const& limits = p_actuator.limits;
+    setNumber("limits.speed", "LinearVelocity", limits.speed.value());
+    setNumber("limits.turn", "AngularVelocity", limits.turn.value());
+    setNumber("limits.wheel", "AngularVelocity", limits.wheel.value());
+    return text + "        setup.actuators.push_back(std::move(one));\n    }\n";
 }
 
 // -----------------------------------------------------------------------------
@@ -343,12 +351,9 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
                 joined(source.left_out, ", ") + ".\n";
     }
     text += "\n#pragma once\n\n"
-            "#include \"RobotIK/Common/Mobility/WheelLayout.hpp\"\n"
             "#include \"RobotIK/Common/Result.hpp\"\n"
-            "#include \"RobotIK/Robot/Actuators.hpp\"\n"
-            "#include \"RobotIK/Robot/Mobility/MobileBase.hpp\"\n"
-            "#include \"RobotIK/Robot/RobotRuntime.hpp\"\n\n"
-            "#include <limits>\n#include <string>\n#include <vector>\n\n"
+            "#include \"RobotIK/Robot/RobotSetup.hpp\"\n\n"
+            "#include <limits>\n#include <utility>\n\n"
             "namespace robots::" +
             name +
             "\n{\n\n"
@@ -368,15 +373,16 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
             "//! Call it before RobotTeam::activate. A joint that the model\n"
             "//! does not have is a mistake in the program, as everywhere.\n"
             "[[nodiscard]] inline robotik::Result<void>\n"
-            "configure(robotik::RobotRuntime& p_robot)\n{\n" +
-            home(robot->home) + rates(robot->joint_rates);
+            "configure(robotik::RobotRuntime& p_robot)\n{\n"
+            "    robotik::RobotSetup setup;\n" +
+            joints(robot->home, robot->joint_rates);
     for (ActuatorDesc const& one : robot->actuators)
     {
         text += actuator(one);
     }
-    text +=
-        "    return robotik::success();\n}\n\n} // namespace robots::" + name +
-        "\n";
+    text += "    robotik::configure(p_robot, setup);\n"
+            "    return robotik::success();\n}\n\n} // namespace robots::" +
+            name + "\n";
     return source;
 }
 

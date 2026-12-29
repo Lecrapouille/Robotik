@@ -420,54 +420,16 @@ void RoboticCell::buildDevices(RobotRuntime& p_robot,
     // A carried robot starts on the link of its carrier, which is built
     // before it (CellDesc validation).
     p_robot.setStartPose(p_spec.attach ? resolveNominal(p_spec) : p_spec.pose);
-    // Robot frames of the attachments are taken at home.
-    p_robot.hold(p_spec.home);
-    // The world reader checked the names and the kinds against the model.
-    JointSet& joints = p_robot.robot().getJoints();
-    for (auto const& [name, rates] : p_spec.joint_rates.angles)
-    {
-        joints.setRateLimits(
-            joints.requireRevolute(name), rates.acceleration, rates.jerk);
-    }
-    for (auto const& [name, rates] : p_spec.joint_rates.lengths)
-    {
-        joints.setRateLimits(
-            joints.requirePrismatic(name), rates.acceleration, rates.jerk);
-    }
-
-    // --- Actuators: the robot's, then those of the mounted tool. ------------
-    std::vector<ActuatorDesc> specs = p_spec.actuators;
+    // Robot frames of the attachments are taken at home. The world reader
+    // checked the names and the kinds against the model.
+    RobotSetup setup{ p_spec.home, p_spec.joint_rates, p_spec.actuators };
     if (p_tool != nullptr)
     {
-        specs.insert(
-            specs.end(), p_tool->actuators.begin(), p_tool->actuators.end());
+        setup.actuators.insert(setup.actuators.end(),
+                               p_tool->actuators.begin(),
+                               p_tool->actuators.end());
     }
-    for (ActuatorDesc const& actuator : specs)
-    {
-        switch (actuator.type)
-        {
-            case ActuatorDesc::Type::JointGroup:
-                p_robot.addActuator<JointGroup>(actuator.name, actuator.joints);
-                break;
-            case ActuatorDesc::Type::Motor:
-                p_robot.addActuator<Motor>(actuator.name,
-                                           actuator.joints.front());
-                break;
-            case ActuatorDesc::Type::Vacuum:
-                p_robot.addActuator<VacuumGripper>(
-                    actuator.name, actuator.link, actuator.length);
-                break;
-            case ActuatorDesc::Type::Speaker:
-                p_robot.addActuator<Speaker>(actuator.name);
-                break;
-            case ActuatorDesc::Type::MobileBase:
-                p_robot.addActuator<MobileBase>(actuator.name,
-                                                *actuator.wheels,
-                                                actuator.joints,
-                                                actuator.limits);
-                break;
-        }
-    }
+    configure(p_robot, setup);
 
     // --- Sensors: the pictures of the cameras come later (feedCameras). --
     std::vector<SensorDesc> sensors = p_spec.sensors;
