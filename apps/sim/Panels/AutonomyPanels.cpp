@@ -207,6 +207,8 @@ void perceptionPanel(App& p_app)
         return;
     }
     robotik::Simulation& simulation = *p_app.simulation;
+
+    // The camera that feeds the detector, once it has taken a picture.
     robotik::Camera const* camera =
         simulation.mission().getDiagnostics().detection_camera;
     if (camera == nullptr)
@@ -217,6 +219,8 @@ void perceptionPanel(App& p_app)
         ImGui::End();
         return;
     }
+
+    // Which picture is shown, and whether its camera still works.
     robotik::ResourceManager const& resources =
         std::as_const(simulation.cell()).getResources();
     robotik::ResourceId const resource = cameraResource(p_app, *camera);
@@ -240,6 +244,8 @@ void perceptionPanel(App& p_app)
         ImGui::End();
         return;
     }
+
+    // One row per detection of this picture.
     ImGuiTableFlags const flags =
         ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
         ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY;
@@ -258,6 +264,8 @@ void perceptionPanel(App& p_app)
             ImGui::TableNextColumn();
             ImGui::TextUnformatted(item.label.c_str());
             ImGui::TableNextColumn();
+
+            // Only a detector that reads markers gives an id.
             if (item.id >= 0)
             {
                 ImGui::Text("%d", item.id);
@@ -275,6 +283,8 @@ void perceptionPanel(App& p_app)
                         item.box[2],
                         item.box[3]);
             ImGui::TableNextColumn();
+
+            // A position needs a depth camera, or an object of known size.
             if (item.position)
             {
                 ImGui::Text("%.3f %.3f %.3f",

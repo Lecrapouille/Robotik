@@ -152,6 +152,8 @@ static void scenarioDetails(App& p_app, robotik::PluginPackage const* p_package)
     {
         return;
     }
+
+    // What is loaded: the scenario, its world and its robots.
     field("id", "%s", scenario.mission.id.c_str());
     field("world", "%s", scenario.cell.id.c_str());
     std::string models;
@@ -161,6 +163,8 @@ static void scenarioDetails(App& p_app, robotik::PluginPackage const* p_package)
                   robot->model_ref + ")";
     }
     field("robots", "%s", models.c_str());
+
+    // Who decides: the planner, a behavior tree or the plugin.
     std::string const controller =
         robotik::hasGoals(scenario.mission)
             ? "PDDL planner, " +
@@ -168,6 +172,8 @@ static void scenarioDetails(App& p_app, robotik::PluginPackage const* p_package)
         : scenario.mission.controller.behavior_tree.empty()
             ? std::string("scenario logic (C++)")
             : scenario.mission.controller.behavior_tree.filename().string();
+
+    // How the run starts and ends.
     field("controller", "%s", controller.c_str());
     field(
         "seed", "%llu", static_cast<unsigned long long>(scenario.mission.seed));
@@ -176,6 +182,8 @@ static void scenarioDetails(App& p_app, robotik::PluginPackage const* p_package)
     {
         field("stop when", "%s", scenario.stop_when.c_str());
     }
+
+    // What the simulator makes harder, or easier, than reality.
     field("faults",
           "%zu planned, %zu random",
           scenario.mission.faults.size(),
@@ -195,6 +203,8 @@ static void scenarioDetails(App& p_app, robotik::PluginPackage const* p_package)
               "%s (mobile bases outside the physics engine)",
               robotik::toString(robotik::locomotionOf(scenario.cell.physics)));
     }
+
+    // What the plugin asks of its host.
     if (p_package != nullptr)
     {
         field("clock",
@@ -214,6 +224,8 @@ static void dependencies(App& p_app, robotik::PluginPackage const& p_package)
     ImGui::SeparatorText("Dependencies");
     robotik::AssetResolver const& assets = p_app.plugins.assets();
     robotik::PluginCatalog const& catalog = p_app.plugins.catalog();
+
+    // Nothing declared: one sentence, no empty table.
     bool const none = p_package.resources.empty() && p_package.packs.empty() &&
                       p_package.plugins.empty() && p_package.system.empty() &&
                       p_package.thirdparties.empty();
@@ -222,6 +234,8 @@ static void dependencies(App& p_app, robotik::PluginPackage const& p_package)
         ImGui::TextDisabled("None: the package only uses the core.");
         return;
     }
+
+    // One table for every kind of dependency.
     ImGuiTableFlags const flags = ImGuiTableFlags_RowBg |
                                   ImGuiTableFlags_BordersInnerV |
                                   ImGuiTableFlags_SizingStretchProp;
@@ -235,6 +249,7 @@ static void dependencies(App& p_app, robotik::PluginPackage const& p_package)
         "License / status", ImGuiTableColumnFlags_WidthStretch, 1.0F);
     ImGui::TableHeadersRow();
 
+    // The packs inside the package: they always exist, show their license.
     if (!p_package.resources.empty())
     {
         for (robotik::AssetPack const& pack : assets.getPacks())
@@ -253,6 +268,8 @@ static void dependencies(App& p_app, robotik::PluginPackage const& p_package)
             }
         }
     }
+
+    // The packs it asks for: found in the version it wants, or missing.
     for (robotik::PackRequirement const& requirement : p_package.packs)
     {
         ImGui::TableNextRow();
@@ -275,6 +292,8 @@ static void dependencies(App& p_app, robotik::PluginPackage const& p_package)
             ImGui::SetItemTooltip("%s", why.c_str());
         }
     }
+
+    // The other plugins it needs.
     for (std::string const& plugin : p_package.plugins)
     {
         ImGui::TableNextRow();
@@ -286,6 +305,8 @@ static void dependencies(App& p_app, robotik::PluginPackage const& p_package)
         bool const found = catalog.findPackage(plugin) != nullptr;
         badge(found ? "found" : "missing", found ? GREEN : RED);
     }
+
+    // The libraries: the license is what a reader comes to check.
     auto libraries =
         [](std::vector<robotik::ThirdParty> const& p_list, char const* p_kind)
     {
@@ -587,6 +608,8 @@ static void experimentCases(App& p_app, robotik::Experiment const& p_experiment)
     ImGui::TableSetupColumn(
         "Changes", ImGuiTableColumnFlags_WidthStretch, 1.4F);
     ImGui::TableHeadersRow();
+
+    // One row per case: its scenario, its controller, and what it changes.
     for (robotik::ExperimentCase const& item : p_experiment.cases)
     {
         ImGui::PushID(item.id.c_str());
@@ -602,6 +625,8 @@ static void experimentCases(App& p_app, robotik::Experiment const& p_experiment)
             "%s\nClick to load it alone, without the changes of this case.",
             item.scenario.string().c_str());
         ImGui::TableNextColumn();
+
+        // A case may replace the behavior tree of its scenario.
         if (item.behavior_tree.empty())
         {
             ImGui::TextDisabled("the scenario's");
@@ -612,6 +637,8 @@ static void experimentCases(App& p_app, robotik::Experiment const& p_experiment)
             showFile(p_app, item.behavior_tree);
         }
         ImGui::TableNextColumn();
+
+        // The values it overrides and the faults it adds, as sentences.
         std::vector<std::string> changes;
         for (auto const& [path, value] : item.overrides)
         {
@@ -1129,6 +1156,7 @@ void assetsPanel(App& p_app)
         return;
     }
 
+    // The total, and the licenses that nobody checked yet.
     std::size_t models = 0;
     std::size_t unchecked = 0;
     for (robotik::AssetPack const& pack : assets.getPacks())
@@ -1153,6 +1181,7 @@ void assetsPanel(App& p_app)
         "<pack id>.<key>, e.g. robotik.tools.vacuum.\n\nPacks are searched in "
         "ROBOTIK_DATA, data/packs, then in the data/ folder of each plugin.");
 
+    // The filters: a text, or the packs of the loaded run.
     char* const filter = p_app.ui.asset_filter.data();
     ImGui::SetNextItemWidth(
         std::min(220.0F, ImGui::GetContentRegionAvail().x * 0.5F));
@@ -1164,6 +1193,7 @@ void assetsPanel(App& p_app)
     ImGui::Checkbox("Used by this run", &p_app.ui.assets_in_use);
     bool const only_used = p_app.ui.assets_in_use;
 
+    // The table leaves room below for the errors, when there are some.
     ImGuiTableFlags const flags =
         ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
         ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY;
@@ -1188,6 +1218,9 @@ void assetsPanel(App& p_app)
             {
                 continue;
             }
+
+            // A pack is shown when its name, its text or one of its models
+            // matches.
             bool model_match = false;
             for (auto const& [key, file] : pack.models)
             {
@@ -1227,6 +1260,8 @@ void assetsPanel(App& p_app)
             licenseBadge(pack);
             ImGui::TableNextColumn();
             ImGui::Text("%zu", pack.models.size());
+
+            // Unfolded: where the pack comes from, then its models.
             if (open)
             {
                 ImGui::TableNextRow();
@@ -1262,6 +1297,9 @@ void assetsPanel(App& p_app)
                                           ImGuiTreeNodeFlags_Bullet |
                                           ImGuiTreeNodeFlags_NoTreePushOnOpen |
                                           ImGuiTreeNodeFlags_SpanFullWidth);
+
+                    // A model opens in the preview; its id is what a world
+                    // file writes.
                     if (ImGui::IsItemClicked())
                     {
                         openPreview(p_app,
@@ -1289,6 +1327,8 @@ void assetsPanel(App& p_app)
         }
         endTable();
     }
+
+    // The packs that could not be read.
     if (!assets.getErrors().empty())
     {
         ImGui::SeparatorText("Problems");
@@ -1318,6 +1358,7 @@ void experimentView(App& p_app)
     }
     robotik::Experiment const& experiment = *ui.experiment;
 
+    // Its name, and the command that runs it: the simulator does not.
     ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.2F);
     ImGui::TextUnformatted(experiment.id.c_str());
     ImGui::PopFont();
@@ -1337,6 +1378,8 @@ void experimentView(App& p_app)
     {
         ImGui::TextWrapped("%s", experiment.description.c_str());
     }
+
+    // How many runs it makes: each case with each seed.
     if (beginFields("experiment"))
     {
         std::string seeds;
@@ -1363,6 +1406,7 @@ void experimentView(App& p_app)
     ImGui::SeparatorText("Cases");
     experimentCases(p_app, experiment);
 
+    // What each run must satisfy, and what it records.
     if (!experiment.assertions.empty() || !experiment.metrics.empty())
     {
         ImGui::SeparatorText("Evaluation");

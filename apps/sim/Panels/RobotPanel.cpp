@@ -302,11 +302,59 @@ positionCell(App& p_app, robotik::JointId p_id, JointInfo const& p_info)
 }
 
 // -----------------------------------------------------------------------------
+//! One end of the range of a joint, or a dash when it turns without end.
+static void limitCell(JointInfo const& p_info, double p_limit)
+{
+    ImGui::TableNextColumn();
+    ImGui::AlignTextToFramePadding();
+    if (p_info.bounded)
+    {
+        ImGui::TextDisabled(p_info.linear ? "%.3f" : "%.0f°",
+                            p_limit * p_info.unit);
+    }
+    else
+    {
+        ImGui::TextDisabled("-");
+    }
+}
+
+// -----------------------------------------------------------------------------
+//! A signed measure as a bar from its middle, with its limit when it has one.
+static void measureCell(double p_value,
+                        double p_limit,
+                        double p_unit,
+                        char const* p_unit_name,
+                        ImVec4 const& p_color)
+{
+    ImGui::TableNextColumn();
+    char label[64];
+    if (std::isfinite(p_limit))
+    {
+        std::snprintf(label,
+                      sizeof label,
+                      "%.1f / %.0f %s",
+                      p_value * p_unit,
+                      p_limit * p_unit,
+                      p_unit_name);
+    }
+    else
+    {
+        std::snprintf(
+            label, sizeof label, "%.1f %s", p_value * p_unit, p_unit_name);
+    }
+    // Without a limit, the bar is full at the value itself (at least 1).
+    double const range = finiteOr(p_limit, std::max(std::abs(p_value), 1.0));
+    rangeBar(p_value, -range, range, 0.0, false, label, p_color);
+}
+
+// -----------------------------------------------------------------------------
 //! Table of every joint: mode, position, velocity and plot toggle.
 static void jointsTable(App& p_app)
 {
     robotik::Robot& robot = shownRobot(p_app);
     robotik::JointSet& joints = robot.getJoints();
+
+    // Another robot: its first joint is plotted until the person chooses.
     if (p_app.ui.plotted.size() != joints.countJoints())
     {
         p_app.ui.plotted.assign(joints.countJoints(), false);
@@ -330,12 +378,16 @@ static void jointsTable(App& p_app)
         ImGui::PopID();
         return;
     }
+
+    // The names are never cut: the column takes the width of the longest.
     float name_width = ImGui::CalcTextSize("Joint").x;
     for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
     {
         name_width = std::max(
             name_width, ImGui::CalcTextSize(joints.getName(id).c_str()).x);
     }
+
+    // The last six columns are hidden until "Show details".
     ImGui::TableSetupScrollFreeze(2, 1);
     ImGui::TableSetupColumn("Plot", ImGuiTableColumnFlags_WidthFixed);
     ImGui::TableSetupColumn(
@@ -366,6 +418,8 @@ static void jointsTable(App& p_app)
         for (int column = 3; column < 9; ++column)
             ImGui::TableSetColumnEnabled(column, p_app.ui.joint_details);
     ImGui::TableHeadersRow();
+
+    // One row per joint; its cells follow the order of the columns.
     for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
     {
         JointInfo const info = infoOf(joints, id);
@@ -386,56 +440,20 @@ static void jointsTable(App& p_app)
         ImGui::TableNextColumn();
         positionCell(p_app, id, info);
 
-        ImGui::TableNextColumn();
-        ImGui::AlignTextToFramePadding();
-        if (info.bounded)
-        {
-            ImGui::TextDisabled(info.linear ? "%.3f" : "%.0f°",
-                                info.lower * info.unit);
-        }
-        else
-        {
-            ImGui::TextDisabled("-");
-        }
-        ImGui::TableNextColumn();
-        ImGui::AlignTextToFramePadding();
-        if (info.bounded)
-        {
-            ImGui::TextDisabled(info.linear ? "%.3f" : "%.0f°",
-                                info.upper * info.unit);
-        }
-        else
-        {
-            ImGui::TextDisabled("-");
-        }
+        limitCell(info, info.lower);
+        limitCell(info, info.upper);
 
-        char label[64];
-        ImGui::TableNextColumn();
+        // Orange just below the largest speed: the joint cannot go faster.
         double const velocity = joints.getVelocity(id);
-        double const vmax =
-            finiteOr(info.velocity, std::max(std::abs(velocity), 1.0));
-        if (std::isfinite(info.velocity))
-        {
-            std::snprintf(label,
-                          sizeof label,
-                          "%.1f / %.0f %s",
-                          velocity * info.unit,
-                          info.velocity * info.unit,
-                          info.velocity_unit);
-        }
-        else
-        {
-            std::snprintf(label,
-                          sizeof label,
-                          "%.1f %s",
-                          velocity * info.unit,
-                          info.velocity_unit);
-        }
         bool const fast = std::isfinite(info.velocity) &&
                           std::abs(velocity) >= 0.98 * info.velocity;
-        rangeBar(
-            velocity, -vmax, vmax, 0.0, false, label, fast ? ORANGE : GREEN);
+        measureCell(velocity,
+                    info.velocity,
+                    info.unit,
+                    info.velocity_unit,
+                    fast ? ORANGE : GREEN);
 
+        // No sample yet in the history: no acceleration to show.
         ImGui::TableNextColumn();
         ImGui::AlignTextToFramePadding();
         double const accel =
@@ -448,34 +466,23 @@ static void jointsTable(App& p_app)
                               "samples.\nNo limit is declared in the URDF.",
                               info.accel_unit);
 
-        ImGui::TableNextColumn();
+        // Red at the largest effort: the motor may no longer hold its load.
         double const effort = joints.getEffort(id);
-        double const emax =
-            finiteOr(info.effort, std::max(std::abs(effort), 1.0));
-        if (std::isfinite(info.effort))
-        {
-            std::snprintf(label,
-                          sizeof label,
-                          "%.1f / %.0f %s",
-                          effort,
-                          info.effort,
-                          info.effort_unit);
-        }
-        else
-        {
-            std::snprintf(
-                label, sizeof label, "%.1f %s", effort, info.effort_unit);
-        }
         bool const saturated =
             std::isfinite(info.effort) && std::abs(effort) >= info.effort;
-        rangeBar(
-            effort, -emax, emax, 0.0, false, label, saturated ? RED : GREEN);
+        measureCell(effort,
+                    info.effort,
+                    1.0,
+                    info.effort_unit,
+                    saturated ? RED : GREEN);
         if (saturated)
         {
             ImGui::SetItemTooltip("Saturated: the motor gives all it can.");
         }
 
         ImGui::TableNextColumn();
+
+        // Jog: small moves by hand. Not when a plugin advances the time.
         ImGui::BeginDisabled(p_app.owns_clock);
         double const step = info.linear
                                 ? static_cast<double>(p_app.teach.linear_step)

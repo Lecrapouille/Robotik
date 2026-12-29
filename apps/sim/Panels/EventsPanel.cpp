@@ -150,6 +150,8 @@ static void otherEvents(App const& p_app, std::vector<RunEvent>& p_events)
     robotik::ResourceManager const& resources =
         simulation.cell().getResources();
     TimelineMemory const& memory = p_app.ui.timeline_memory;
+
+    // A fault gives two events: its start and its end.
     for (FaultSpan const& span : memory.faults)
     {
         std::string const& name = resources.getName(span.resource);
@@ -163,12 +165,16 @@ static void otherEvents(App const& p_app, std::vector<RunEvent>& p_events)
                                  name });
         }
     }
+
+    // The nodes of the behavior tree that failed.
     for (TreeFailure const& failure : memory.tree_failures)
     {
         p_events.push_back({ failure.time, RunEventKind::Plan, true, RED,
                              failure.label + " of the tree failed",
                              SelectionKind::None, {} });
     }
+
+    // The plans, then their steps.
     if (robotik::PlanExecutor const* executor =
             simulation.mission().getDiagnostics().planner)
     {
@@ -205,6 +211,8 @@ static void otherEvents(App const& p_app, std::vector<RunEvent>& p_events)
                              text + word + ": " + mark.action,
                              SelectionKind::None, {} });
     }
+
+    // The assertions, once judged.
     for (robotik::Check const& check : simulation.checks())
     {
         if (check.verdict == robotik::Check::Verdict::Pending)
@@ -322,6 +330,8 @@ void eventsView(App& p_app)
         emptyState("No scenario loaded.");
         return;
     }
+
+    // Keep what the filters let pass.
     std::vector<RunEvent> const events = runEvents(p_app, true);
     EventsView& view = p_app.ui.events;
     std::vector<RunEvent const*> shown;
@@ -361,6 +371,8 @@ void eventsView(App& p_app)
     {
         view.follow = true;
     }
+
+    // Draw the visible rows only: a long run has thousands of events.
     ImGuiListClipper clipper;
     clipper.Begin(static_cast<int>(shown.size()));
     while (clipper.Step())
@@ -377,6 +389,8 @@ void eventsView(App& p_app)
                                        ImGui::GetColorU32(ImGuiCol_Header));
             }
             ImGui::TableNextColumn();
+
+            // The time leads to the timeline, the text to the inspector.
             char time[32];
             std::snprintf(time, sizeof time, "%.2f s", event.time);
             ImGui::PushStyleColor(ImGuiCol_Text,
@@ -391,6 +405,8 @@ void eventsView(App& p_app)
             ImGui::TableNextColumn();
             ImGui::PushStyleColor(ImGuiCol_Text, event.color);
             std::string text = event.text;
+
+            // The same event many times in a row is one line.
             if (event.count > 1U)
             {
                 char again[64];

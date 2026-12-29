@@ -574,6 +574,8 @@ static void ruler(TimeAxis const& p_axis,
     ImVec2 const at = ImGui::GetCursorScreenPos();
     float const full = ImGui::GetContentRegionAvail().x;
     ImDrawList* draw = ImGui::GetWindowDrawList();
+
+    // The smallest step that leaves room for its label.
     double const span = p_axis.t1 - p_axis.t0;
     p_step = 3600.0;
     for (double const step : { 0.05,
@@ -599,6 +601,8 @@ static void ruler(TimeAxis const& p_axis,
             break;
         }
     }
+
+    // The ticks and their times, cut to the axis.
     ImU32 const muted = ImGui::GetColorU32(ImGuiCol_TextDisabled);
     draw->AddRectFilled(at,
                         ImVec2(at.x + full, at.y + height),
@@ -621,6 +625,8 @@ static void ruler(TimeAxis const& p_axis,
                       muted,
                       formatTime(t, p_step).c_str());
     }
+
+    // A mark for now, and the time under the mouse.
     ImU32 const text = ImGui::GetColorU32(ImGuiCol_Text);
     float const now_x = xOf(p_axis, p_now);
     draw->AddTriangleFilled(ImVec2(now_x - 5.0F, at.y + height - 6.0F),
@@ -637,6 +643,8 @@ static void ruler(TimeAxis const& p_axis,
                             ImGui::GetColorU32(ImGuiCol_PopupBg));
         draw->AddText(ImVec2(x + 2.0F, at.y + 2.0F), text, label.c_str());
     }
+
+    // The time of the run, at the left, always visible.
     draw->PopClipRect();
     draw->AddText(ImVec2(at.x + 4.0F, at.y + 2.0F),
                   muted,
@@ -704,6 +712,8 @@ void sampleTimeline(App& p_app)
     robotik::Simulation const& simulation = *p_app.simulation;
     TimelineMemory& memory = p_app.ui.timeline_memory;
     double const now = simulation.time().value();
+
+    // The time went back: another run started, forget the last one.
     if (now + 1e-9 < memory.sampled)
     {
         memory = {};
@@ -713,6 +723,8 @@ void sampleTimeline(App& p_app)
     {
         memory.selected = NO_PHASE;
     }
+
+    // The same step drawn again: nothing new to note.
     if (now == memory.sampled)
     {
         return;
@@ -794,6 +806,9 @@ void sampleTimeline(App& p_app)
         memory.tree_failures.clear();
         return;
     }
+
+    // Walk the tree from its root, and note the control nodes that failed
+    // now.
     std::vector<std::string> labels;
     std::vector<bt::Node const*> stack{ &tree->getRoot() };
     while (!stack.empty())
@@ -829,6 +844,8 @@ void sampleTimeline(App& p_app)
             stack.push_back(nested);
         }
     }
+
+    // A failure seen before keeps its first time.
     std::vector<TreeFailure> next;
     next.reserve(labels.size());
     for (std::string const& label : labels)

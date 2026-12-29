@@ -56,6 +56,7 @@ RunRecord captureRun(Simulation const& p_simulation,
                      std::string p_case,
                      std::vector<std::string> const& p_metrics)
 {
+    // Which run: enough to play it again.
     RunRecord record;
     record.case_id = std::move(p_case);
     record.scenario = p_simulation.scenario().mission.id;
@@ -64,9 +65,14 @@ RunRecord captureRun(Simulation const& p_simulation,
     {
         record.inputs.emplace_back(name, value.text);
     }
+
+    // How it ended.
     record.outcome = toString(p_simulation.outcome());
     record.time = p_simulation.time();
     record.passed = p_simulation.passed();
+
+    // What was simulated, and what was given: a pass with true positions
+    // proves less than a pass with a camera.
     record.perception_mock = robotik::hasPerceptionMock(p_simulation.mission());
     record.perception = robotik::perceptionSummary(p_simulation.mission());
     record.localization =
@@ -83,6 +89,8 @@ RunRecord captureRun(Simulation const& p_simulation,
     {
         record.physics += ", " + id + ": " + toString(level);
     }
+
+    // The limits that no file gives, so that RobotIK chose.
     for (RobotRuntime const* runtime : p_simulation.cell().runtimes())
     {
         JointSet const& joints = runtime->robot().getJoints();
@@ -93,6 +101,8 @@ RunRecord captureRun(Simulation const& p_simulation,
         }
     }
     record.checks = p_simulation.checks();
+
+    // What the robot decided: its plans, then the goals it tried.
     Diagnostics const now = p_simulation.mission().getDiagnostics();
     if (PlanExecutor const* planner = now.planner)
     {
@@ -124,6 +134,9 @@ RunRecord captureRun(Simulation const& p_simulation,
     {
         record.story = story->log();
     }
+
+    // The measures asked by the experiment; one that does not exist stays
+    // empty.
     for (std::string const& name : p_metrics)
     {
         Evaluation const measured = p_simulation.evaluate(name);
@@ -150,6 +163,7 @@ bool passed(RunReport const& p_report)
 //! gather, and what the runs did not test.
 static void writeCoverage(RunReport const& p_report, std::ostream& p_out)
 {
+    // The values that each input took, and how the runs ended.
     struct Played
     {
         std::string value;
@@ -169,6 +183,8 @@ static void writeCoverage(RunReport const& p_report, std::ostream& p_out)
     };
     std::vector<Ignored> ignored;
     std::set<std::string> scenarios;
+
+    // Count over all the runs.
     for (RunRecord const& run : p_report.runs)
     {
         for (auto const& [name, value] : run.inputs)
@@ -213,6 +229,8 @@ static void writeCoverage(RunReport const& p_report, std::ostream& p_out)
                                                                        : 0U;
         }
     }
+
+    // Write the inputs that varied.
     bool title = false;
     for (auto const& [name, played] : inputs)
     {
@@ -233,6 +251,8 @@ static void writeCoverage(RunReport const& p_report, std::ostream& p_out)
         }
         p_out << '\n';
     }
+
+    // Write the assertions that some runs could not judge.
     for (Ignored const& assertion : ignored)
     {
         if (assertion.not_applicable == 0U)
@@ -253,6 +273,8 @@ void writeText(RunReport const& p_report, std::ostream& p_out)
     for (RunRecord const& run : p_report.runs)
     {
         passed_runs += run.passed ? 1U : 0U;
+
+        // The verdict, and what makes the run again: its case, seed, inputs.
         p_out << (run.passed ? "[PASS] " : "[FAIL] ") << std::left
               << std::setw(24) << run.case_id << " seed=" << std::setw(6)
               << run.seed;
@@ -260,11 +282,15 @@ void writeText(RunReport const& p_report, std::ostream& p_out)
         {
             p_out << ' ' << name << '=' << value;
         }
+
+        // The run never started: there is nothing more to say.
         if (!run.error.empty())
         {
             p_out << " error: " << run.error << '\n';
             continue;
         }
+
+        // The end of the run, with what differs from the usual settings.
         p_out << " " << run.outcome << " at " << run.time.value() << " s"
               << (run.perception_mock ? " (perception " + run.perception + ")"
                                       : "")
@@ -290,6 +316,8 @@ void writeText(RunReport const& p_report, std::ostream& p_out)
             }
         }
         p_out << '\n';
+
+        // Below, indented: what explains the line.
         if (!run.estimated_limits.empty())
         {
             p_out << "         estimated acceleration and jerk: "
@@ -306,6 +334,8 @@ void writeText(RunReport const& p_report, std::ostream& p_out)
             }
             p_out << '\n';
         }
+
+        // Only the assertions that a person must look at.
         for (Check const& check : run.checks)
         {
             if (check.verdict != Check::Verdict::Passed)
@@ -317,6 +347,8 @@ void writeText(RunReport const& p_report, std::ostream& p_out)
             }
         }
     }
+
+    // The summary of all the runs.
     writeCoverage(p_report, p_out);
     p_out << p_report.experiment << ": " << passed_runs << '/'
           << p_report.runs.size() << " runs passed\n";

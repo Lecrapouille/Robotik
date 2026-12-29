@@ -235,24 +235,16 @@ holders(robotik::SkillScheduler const& p_skills,
 // --- Skill ------------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-//! Everything about one skill: what it does now, then its settings, its
-//! resources, its preconditions and its last runs.
-static void skillView(App& p_app, robotik::SkillId p_id)
+//! What the skill does now, in one sentence, and why it waits or failed.
+static void skillSentence(robotik::Simulation const& p_simulation,
+                          robotik::SkillId p_id)
 {
-    robotik::Simulation const& simulation = *p_app.simulation;
-    robotik::SimulatedMission const& mission = simulation.mission();
-    robotik::SkillScheduler const& skills = mission.skills();
-    robotik::ResourceManager const& resources = mission.cell().getResources();
-    robotik::SkillSpec const& description = skills.description(p_id);
+    robotik::SkillScheduler const& skills = p_simulation.mission().skills();
+    robotik::ResourceManager const& resources =
+        p_simulation.cell().getResources();
     robotik::SkillState const state = skills.state(p_id);
-    double const now = simulation.time().value();
+    double const now = p_simulation.time().value();
     std::span<robotik::SkillRun const> const trace = skills.trace();
-
-    header(p_app,
-           "SKILL",
-           description.name,
-           robotik::toString(state),
-           ::colorOf(state));
 
     // Its last phase, for the sentence.
     robotik::SkillRun const* last = nullptr;
@@ -302,82 +294,110 @@ static void skillView(App& p_app, robotik::SkillId p_id)
                                      : "Idle.");
             break;
     }
+}
 
-    if (beginFacts("skill"))
+// -----------------------------------------------------------------------------
+//! What was asked when the skill was added: its robot, its priority, the
+//! resources it reserves (and who holds them now), its preconditions.
+static void skillFacts(App& p_app, robotik::SkillId p_id)
+{
+    if (!beginFacts("skill"))
     {
-        std::string const robot = robotOf(mission, p_id);
-        if (!robot.empty())
-        {
-            factName("Robot");
-            itemLink(p_app, SelectionKind::Robot, robot);
-        }
-        factName("Priority");
-        ImGui::Text("%s, %s",
-                    robotik::describePriority(description.priority).c_str(),
-                    description.cancellable
-                        ? "a higher priority can take its resources"
-                        : "never preempted");
-        factName("When busy");
-        ImGui::TextUnformatted(description.wait ? "waits for its resources"
-                                                : "fails at once");
-        for (robotik::ResourceRequirement const& need : description.resources)
-        {
-            ImGui::PushID(static_cast<int>(need.id));
-            factName(&need == &description.resources.front() ? "Resources"
-                                                             : "");
-            itemLink(
-                p_app, SelectionKind::Resource, resources.getName(need.id));
-            ImGui::SameLine();
-            ImGui::TextDisabled(need.access == robotik::Access::Shared
-                                    ? "shared,"
-                                    : "exclusive,");
-            ImGui::SameLine();
-            ImVec4 color;
-            char const* word = resourceState(resources, need.id, color);
-            std::vector<robotik::SkillId> const held =
-                holders(skills, resources, need.id);
-            bool const other = std::ranges::any_of(
-                held, [p_id](robotik::SkillId p_h) noexcept { return p_h != p_id; });
-            if (!resources.isAvailable(need.id) || !other)
-            {
-                ImGui::TextColored(color, "%s", word);
-            }
-            else
-            {
-                ImGui::TextColored(color, "held by");
-                for (robotik::SkillId const holder : held)
-                {
-                    if (holder != p_id)
-                    {
-                        ImGui::SameLine();
-                        skillLink(p_app, holder);
-                    }
-                }
-            }
-            ImGui::PopID();
-        }
-        if (description.resources.empty())
-        {
-            factName("Resources");
-            ImGui::TextDisabled("none");
-        }
-        robotik::Precondition const* failed = skills.precondition(p_id);
-        for (robotik::Precondition const& condition : description.preconditions)
-        {
-            factName(&condition == &description.preconditions.front() ? "Needs"
-                                                                      : "");
-            bool const is_failed = failed == &condition;
-            ImGui::PushStyleColor(
-                ImGuiCol_Text,
-                is_failed ? RED : ImGui::GetStyleColorVec4(ImGuiCol_Text));
-            ImGui::TextWrapped(
-                "%s%s", condition.text.c_str(), is_failed ? "  (false)" : "");
-            ImGui::PopStyleColor();
-        }
-        endTable();
+        return;
+    }
+    robotik::SimulatedMission const& mission = p_app.simulation->mission();
+    robotik::SkillScheduler const& skills = mission.skills();
+    robotik::ResourceManager const& resources = mission.cell().getResources();
+    robotik::SkillSpec const& description = skills.description(p_id);
+
+    std::string const robot = robotOf(mission, p_id);
+    if (!robot.empty())
+    {
+        factName("Robot");
+        itemLink(p_app, SelectionKind::Robot, robot);
     }
 
+    // The rules of the scheduler for this skill.
+    factName("Priority");
+    ImGui::Text("%s, %s",
+                robotik::describePriority(description.priority).c_str(),
+                description.cancellable
+                    ? "a higher priority can take its resources"
+                    : "never preempted");
+    factName("When busy");
+    ImGui::TextUnformatted(description.wait ? "waits for its resources"
+                                            : "fails at once");
+
+    // One line per resource: how it is used, and the skill that holds it.
+    for (robotik::ResourceRequirement const& need : description.resources)
+    {
+        ImGui::PushID(static_cast<int>(need.id));
+        factName(&need == &description.resources.front() ? "Resources" : "");
+        itemLink(p_app, SelectionKind::Resource, resources.getName(need.id));
+        ImGui::SameLine();
+        ImGui::TextDisabled(
+            need.access == robotik::Access::Shared ? "shared," : "exclusive,");
+        ImGui::SameLine();
+        ImVec4 color;
+        char const* word = resourceState(resources, need.id, color);
+        std::vector<robotik::SkillId> const held =
+            holders(skills, resources, need.id);
+
+        // The skill itself may be the holder: only another one is news.
+        bool const other = std::ranges::any_of(
+            held,
+            [p_id](robotik::SkillId p_h) noexcept { return p_h != p_id; });
+        if (!resources.isAvailable(need.id) || !other)
+        {
+            ImGui::TextColored(color, "%s", word);
+        }
+        else
+        {
+            ImGui::TextColored(color, "held by");
+            for (robotik::SkillId const holder : held)
+            {
+                if (holder != p_id)
+                {
+                    ImGui::SameLine();
+                    skillLink(p_app, holder);
+                }
+            }
+        }
+        ImGui::PopID();
+    }
+    if (description.resources.empty())
+    {
+        factName("Resources");
+        ImGui::TextDisabled("none");
+    }
+
+    // The start conditions; the one that blocks the skill is in red.
+    robotik::Precondition const* failed = skills.precondition(p_id);
+    for (robotik::Precondition const& condition : description.preconditions)
+    {
+        factName(&condition == &description.preconditions.front() ? "Needs"
+                                                                  : "");
+        bool const is_failed = failed == &condition;
+        ImGui::PushStyleColor(
+            ImGuiCol_Text,
+            is_failed ? RED : ImGui::GetStyleColorVec4(ImGuiCol_Text));
+        ImGui::TextWrapped(
+            "%s%s", condition.text.c_str(), is_failed ? "  (false)" : "");
+        ImGui::PopStyleColor();
+    }
+    endTable();
+}
+
+// -----------------------------------------------------------------------------
+//! The last phases of the skill, the newest first.
+static void lastRuns(App& p_app,
+                     robotik::SkillScheduler const& p_skills,
+                     robotik::SkillId p_id)
+{
+    std::span<robotik::SkillRun const> const trace = p_skills.trace();
     ImGui::SeparatorText("Last runs");
+
+    // The trace is in the order of time: read it from its end.
     std::vector<std::size_t> phases;
     for (std::size_t i = trace.size(); i > 0U && phases.size() < PHASES_SHOWN;
          --i)
@@ -403,6 +423,8 @@ static void skillView(App& p_app, robotik::SkillId p_id)
         {
             robotik::SkillRun const& run = trace[index];
             ImGui::TableNextRow();
+
+            // The phase chosen in the timeline.
             if (index == p_app.ui.timeline_memory.selected)
             {
                 ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1,
@@ -422,11 +444,30 @@ static void skillView(App& p_app, robotik::SkillId p_id)
             }
             else
             {
-                ImGui::TextUnformatted(describeReason(run, skills).c_str());
+                ImGui::TextUnformatted(describeReason(run, p_skills).c_str());
             }
         }
         endTable();
     }
+}
+
+// -----------------------------------------------------------------------------
+//! Everything about one skill: what it does now, then its settings, its
+//! resources, its preconditions and its last runs.
+static void skillView(App& p_app, robotik::SkillId p_id)
+{
+    robotik::Simulation const& simulation = *p_app.simulation;
+    robotik::SkillScheduler const& skills = simulation.mission().skills();
+    robotik::SkillState const state = skills.state(p_id);
+    header(p_app,
+           "SKILL",
+           skills.description(p_id).name,
+           robotik::toString(state),
+           ::colorOf(state));
+
+    skillSentence(simulation, p_id);
+    skillFacts(p_app, p_id);
+    lastRuns(p_app, skills, p_id);
 }
 
 // --- Resource ---------------------------------------------------------------
@@ -463,6 +504,7 @@ static void resourceView(App& p_app, robotik::ResourceId p_id)
     char const* word = resourceState(resources, p_id, color);
     header(p_app, "RESOURCE", resources.getName(p_id), word, color);
 
+    // Who holds it, who waits for it, who may ask for it one day.
     std::vector<robotik::SkillId> const held = holders(skills, resources, p_id);
     auto const overlaps = resources.getOverlaps(p_id);
     std::vector<robotik::SkillId> waiting;
@@ -487,6 +529,8 @@ static void resourceView(App& p_app, robotik::ResourceId p_id)
             waiting.push_back(id);
         }
     }
+
+    // In use, but by no skill: a plugin or the Teach Pendant took it.
     bool const outside =
         held.empty() && (resources.getOwner(p_id) != robotik::NO_OWNER ||
                          resources.countUsers(p_id) > 0U);
@@ -520,6 +564,8 @@ static void resourceView(App& p_app, robotik::ResourceId p_id)
         skillLinks(p_app, waiting);
         factName("Needed by");
         skillLinks(p_app, needed);
+
+        // The faults of this run, from the memory of the timeline.
         factName("Faults");
         bool any = false;
         for (FaultSpan const& span : p_app.ui.timeline_memory.faults)
@@ -736,6 +782,8 @@ static void objectView(App& p_app, std::string const& p_name)
             has_truth = false;
         }
     }
+
+    // No belief: the truth is the only thing to show.
     if (belief == nullptr)
     {
         sentence(GREY, "The robot has no belief about it.");
@@ -747,6 +795,8 @@ static void objectView(App& p_app, std::string const& p_name)
         }
         return;
     }
+
+    // Three bands for the error: a grasp works, may work, will miss.
     robotik::Vector3 const believed = robotik::beliefFrame(mission) * belief->position;
     double const error =
         has_truth ? 1000.0 * robotik::norm(believed - truth) : 0.0;
@@ -766,6 +816,8 @@ static void objectView(App& p_app, std::string const& p_name)
     {
         sentence(ORANGE, "Believed, but not in the world.");
     }
+
+    // The numbers behind the sentence.
     if (beginFacts("object"))
     {
         factName("Belief");
@@ -783,6 +835,8 @@ static void objectView(App& p_app, std::string const& p_name)
         }
         factName("Confidence");
         ImGui::Text("%.0f %%", static_cast<double>(belief->confidence) * 100.0);
+
+        // With a tracker, a belief has a life: tentative, confirmed, lost.
         if (mission.getBeliefs().getTracking())
         {
             static constexpr char const* STATES[] = { "tentative",
@@ -810,6 +864,8 @@ static void objectView(App& p_app, std::string const& p_name)
         {
             ImGui::TextDisabled("never");
         }
+
+        // A detector that measures no size leaves it at zero.
         if (belief->size.x > 0.0 || belief->size.y > 0.0 ||
             belief->size.z > 0.0)
         {
@@ -844,6 +900,7 @@ static void overview(App& p_app)
              "Click a skill, a resource, a robot or an object anywhere "
              "to see it here.");
 
+    // Sort the skills by what a person asks first.
     std::vector<robotik::SkillId> running;
     std::vector<robotik::SkillId> waiting;
     std::vector<robotik::SkillId> failed;
@@ -867,6 +924,8 @@ static void overview(App& p_app)
                 break;
         }
     }
+
+    // One line per question; each name opens its own page.
     if (!beginFacts("overview"))
     {
         return;
@@ -890,6 +949,8 @@ static void overview(App& p_app)
         skillLinks(p_app, failed);
     }
     factName("In fault");
+
+    // The resources in fault, in red.
     bool fault = false;
     for (robotik::ResourceId id = 0; id < resources.countResources(); ++id)
     {
@@ -910,6 +971,8 @@ static void overview(App& p_app)
     {
         ImGui::TextDisabled("none");
     }
+
+    // The objects the robot knows; grey when no sensor saw them yet.
     std::span<robotik::WorldObject const> const objects =
         mission.getBeliefs().objects();
     if (!objects.empty())
@@ -954,11 +1017,16 @@ void inspectorPanel(App& p_app, char const* p_key)
         ImGui::End();
         return;
     }
+
+    // A pinned item stays, whatever is selected elsewhere.
     UiState& ui = p_app.ui;
     bool const pinned = ui.pinned.kind != SelectionKind::None;
     Selection const shown = pinned ? ui.pinned : ui.selection;
 
     robotik::SimulatedMission const& mission = p_app.simulation->mission();
+
+    // The page of the item. A name of the run before may not exist in this
+    // scenario: say so.
     ImGui::PushID(static_cast<int>(shown.kind));
     ImGui::PushID(shown.name.c_str());
     switch (shown.kind)

@@ -209,6 +209,8 @@ static void facts(DescribeInput const& p_input, std::string& p_out)
 static void activity(DescribeInput const& p_input, std::string& p_out)
 {
     std::string text;
+
+    // The goal, and each step of its plan with its state.
     if (PlanExecutor const* planner = p_input.planner;
         planner != nullptr && planner->state() != PlanState::Idle)
     {
@@ -226,6 +228,8 @@ static void activity(DescribeInput const& p_input, std::string& p_out)
                     ": " + status + "\n";
         }
     }
+
+    // The skills that run now.
     if (SkillScheduler const* skills = p_input.skills)
     {
         std::string running;
@@ -240,6 +244,9 @@ static void activity(DescribeInput const& p_input, std::string& p_out)
         {
             text += "- running: " + running + "\n";
         }
+
+        // The last ones that ended: found from the newest, told in the order
+        // of time.
         std::vector<std::string> ended;
         for (auto it = skills->trace().rbegin();
              it != skills->trace().rend() && ended.size() < p_input.max_events;

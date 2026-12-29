@@ -172,11 +172,15 @@ bool isNumber(std::string_view p_token)
     {
         return false;
     }
+
+    // The words of YAML for what is no ordinary number.
     if (sameWord(body, ".inf") || sameWord(body, ".nan") ||
         sameWord(body, "inf") || sameWord(body, "nan"))
     {
         return true;
     }
+
+    // Hexadecimal: 0x, then hexadecimal digits only.
     if (body.size() > 2 && body[0] == '0' && (body[1] == 'x' || body[1] == 'X'))
     {
         for (std::size_t i = 2; i < body.size(); ++i)
@@ -188,37 +192,32 @@ bool isNumber(std::string_view p_token)
         }
         return true;
     }
+    // Steps over the digits from here; says how many there were.
     std::size_t i = 0;
-    bool digit = false;
-    if (body[i] == '.')
+    auto const digits = [&body, &i]
     {
-        ++i;
-        if (i >= body.size() ||
-            std::isdigit(static_cast<unsigned char>(body[i])) == 0)
-        {
-            return false;
-        }
-    }
-    while (i < body.size() &&
-           std::isdigit(static_cast<unsigned char>(body[i])) != 0)
-    {
-        digit = true;
-        ++i;
-    }
-    if (i < body.size() && body[i] == '.')
-    {
-        ++i;
+        std::size_t const from = i;
         while (i < body.size() &&
                std::isdigit(static_cast<unsigned char>(body[i])) != 0)
         {
-            digit = true;
             ++i;
         }
+        return i - from;
+    };
+
+    // 12, 12.5, 12. and .5 are numbers; a point alone is not.
+    std::size_t found = digits();
+    if (i < body.size() && body[i] == '.')
+    {
+        ++i;
+        found += digits();
     }
-    if (!digit)
+    if (found == 0U)
     {
         return false;
     }
+
+    // The power of ten needs its digits: 1e-3, not 1e.
     if (i < body.size() && (body[i] == 'e' || body[i] == 'E'))
     {
         ++i;
@@ -226,15 +225,9 @@ bool isNumber(std::string_view p_token)
         {
             ++i;
         }
-        if (i >= body.size() ||
-            std::isdigit(static_cast<unsigned char>(body[i])) == 0)
+        if (digits() == 0U)
         {
             return false;
-        }
-        while (i < body.size() &&
-               std::isdigit(static_cast<unsigned char>(body[i])) != 0)
-        {
-            ++i;
         }
     }
     return i == body.size();
@@ -446,6 +439,8 @@ void colorYamlCode(std::string_view p_line,
     while (i < p_line.size())
     {
         char const c = p_line[i];
+
+        // Spaces and comments.
         if (c == ' ' || c == '\t')
         {
             std::size_t j = i + 1;
@@ -462,6 +457,9 @@ void colorYamlCode(std::string_view p_line,
             pushSpan(p_spans, i, p_line.size(), Tone::Comment);
             break;
         }
+
+        // A quoted text. Left open, it goes on at the next line: the cursor
+        // remembers the quote.
         if (c == '"' || c == '\'')
         {
             std::size_t end = 0;
@@ -479,6 +477,8 @@ void colorYamlCode(std::string_view p_line,
             i = end;
             continue;
         }
+
+        // "|" or ">" after a key: the lines below are plain text.
         std::size_t mark = i;
         if (value_slot && p_cursor.flow == 0 &&
             readBlockIndicator(p_line, i, mark))
@@ -489,6 +489,8 @@ void colorYamlCode(std::string_view p_line,
             i = mark;
             continue;
         }
+
+        // Punctuation. Between [ ] or { }, a block of text cannot start.
         if (c == ':' || c == '(' || c == ')' || c == '[' || c == ']' ||
             c == '{' || c == '}' || c == ',' || c == '<' || c == '=' ||
             c == '|' || c == '>')
@@ -507,6 +509,8 @@ void colorYamlCode(std::string_view p_line,
             ++i;
             continue;
         }
+
+        // An anchor (&a), its use (*a), or a type (!name).
         if (c == '&' || c == '*' || c == '!')
         {
             std::size_t j = i + 1;
@@ -541,6 +545,8 @@ void colorYamlCode(std::string_view p_line,
             ++i;
             continue;
         }
+
+        // A word: the key before a colon, else a value.
         std::size_t j = i;
         while (j < p_line.size() && !isYamlBreak(p_line, j))
         {
@@ -578,6 +584,8 @@ void colorYamlCode(std::string_view p_line,
         value_slot = false;
         i = j;
     }
+
+    // The line ended on "|" or ">".
     if (block && p_cursor.flow == 0)
     {
         p_cursor.mode = SyntaxPainter::Mode::Block;
@@ -647,6 +655,8 @@ void colorPddl(std::string_view p_line, std::vector<Span>& p_spans)
     while (i < p_line.size())
     {
         char const c = p_line[i];
+
+        // Spaces, a comment to the end of the line, a text, parentheses.
         if (c == ' ' || c == '\t')
         {
             std::size_t j = i + 1;
@@ -677,6 +687,8 @@ void colorPddl(std::string_view p_line, std::vector<Span>& p_spans)
             ++i;
             continue;
         }
+
+        // A variable (?cup) or a section (:action).
         if (c == '?' || c == ':')
         {
             std::size_t j = i + 1;
@@ -691,6 +703,8 @@ void colorPddl(std::string_view p_line, std::vector<Span>& p_spans)
             i = j;
             continue;
         }
+
+        // A name: a number, a word of PDDL, or a name of the domain.
         if (isNameChar(c) || c == '.')
         {
             std::size_t j = i + 1;

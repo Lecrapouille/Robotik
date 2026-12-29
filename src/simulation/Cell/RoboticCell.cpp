@@ -1258,6 +1258,7 @@ std::vector<ConditionQuery> RoboticCell::builtinQueries() const
         [&queries](char const* p_name, std::size_t p_count, auto p_answer)
     { queries.push_back(makeQuery(p_name, p_count, std::move(p_answer))); };
 
+    // Positions: against the start of the run, or between two objects.
     add("pose_error",
         1U,
         [this](QueryArgs const& p_args)
@@ -1281,6 +1282,8 @@ std::vector<ConditionQuery> RoboticCell::builtinQueries() const
             return norm(requirePose(p_args[0]).position -
                         requirePose(p_args[1]).position);
         });
+
+    // Contacts between two objects.
     add("inside",
         2U,
         [this](QueryArgs const& p_args)
@@ -1298,10 +1301,15 @@ std::vector<ConditionQuery> RoboticCell::builtinQueries() const
         [this](QueryArgs const& p_args)
         {
             Record const& record = require(p_args[0]);
+
+            // A robot that goes through a prop counts as one more contact: a
+            // prop has no physics to stop it.
             bool const through = record.spec->type == EntityDesc::Type::Robot &&
                                  m_prop_penetration.contains(record.spec->id);
             return record.peak_contacts + (through ? 1 : 0);
         });
+
+    // The state of a robot and of its tool.
     add("tool_is_attached",
         2U,
         [this](QueryArgs const& p_args)

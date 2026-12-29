@@ -321,6 +321,8 @@ static void modelChooser(App& p_app, robotik::MissionDialog const& p_dialog)
     {
         return;
     }
+
+    // The choices that need no file.
     if (ImGui::Selectable("As the scenario says", p_app.llm.empty()))
     {
         chooseLlm(p_app, std::string());
@@ -331,6 +333,8 @@ static void modelChooser(App& p_app, robotik::MissionDialog const& p_dialog)
         chooseLlm(p_app, std::string(robotik::SCRIPTED_LLM));
     }
     ImGui::Separator();
+
+    // Then the models described in files.
     auto const files = robotik::findLlmFiles();
     if (files.empty())
     {
@@ -341,6 +345,9 @@ static void modelChooser(App& p_app, robotik::MissionDialog const& p_dialog)
     {
         robotik::Result<robotik::LlmSpec> const spec =
             robotik::readLlmFile(file);
+
+        // Why it cannot be used here, if so: a wrong file, no provider, no
+        // key. It stays in the list, greyed, with the reason.
         std::string why;
         std::string label = name;
         if (!spec)

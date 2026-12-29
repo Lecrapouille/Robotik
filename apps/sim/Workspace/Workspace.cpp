@@ -704,11 +704,15 @@ static void quit()
 static void shortcuts(App& p_app)
 {
     ImGuiIO const& io = ImGui::GetIO();
+
+    // A person who types a text gives no command.
     if (io.WantTextInput)
     {
         return;
     }
     bool const ctrl = io.KeyCtrl;
+
+    // Ctrl+1, Ctrl+2...: the workspaces.
     for (std::size_t i = 0; i < WORKSPACE_COUNT; ++i)
     {
         if (ctrl &&
@@ -718,6 +722,8 @@ static void shortcuts(App& p_app)
             selectWorkspace(p_app, static_cast<Workspace>(i));
         }
     }
+
+    // The file and the application.
     if (ctrl && ImGui::IsKeyPressed(ImGuiKey_O, false))
     {
         p_app.ui.show_open = true;
@@ -734,6 +740,9 @@ static void shortcuts(App& p_app)
     {
         p_app.ui.show_shortcuts = true;
     }
+
+    // Ctrl+Space: a panel takes the whole window; again, or Escape, puts it
+    // back.
     if (ctrl && ImGui::IsKeyPressed(ImGuiKey_Space, false))
     {
         if (!p_app.ui.maximized_window.empty())
@@ -744,6 +753,8 @@ static void shortcuts(App& p_app)
     if (!p_app.ui.maximized_window.empty() &&
         ImGui::IsKeyPressed(ImGuiKey_Escape, false))
         p_app.ui.pending_maximized = std::string();
+
+    // The rest commands a run: play, step, replay, emergency stop.
     if (!p_app.simulation)
     {
         return;
@@ -897,6 +908,8 @@ static void mainMenu(App& p_app)
     }
     ImGui::TextColored(ORANGE, "ROBOTIK");
     ImGui::SameLine(0.0F, 20.0F);
+
+    // What is run.
     if (ImGui::BeginMenu("File"))
     {
         if (ImGui::MenuItem("Open scenario...", "Ctrl+O"))
@@ -916,6 +929,8 @@ static void mainMenu(App& p_app)
         ImGui::EndMenu();
     }
     drawDemosMenu(p_app);
+
+    // What is shown.
     if (ImGui::BeginMenu("Windows"))
     {
         panelMenu(p_app);
@@ -929,6 +944,8 @@ static void mainMenu(App& p_app)
         }
         ImGui::EndMenu();
     }
+
+    // Where the panels are.
     if (ImGui::BeginMenu("Layout"))
     {
         for (std::size_t i = 0; i < WORKSPACE_COUNT; ++i)
@@ -949,6 +966,8 @@ static void mainMenu(App& p_app)
             arrangeWorkspace(p_app, true);
         ImGui::EndMenu();
     }
+
+    // The menus of the loaded plugin, then the help.
     drawPluginMenus(p_app);
     if (ImGui::BeginMenu("Help"))
     {
@@ -1035,6 +1054,88 @@ static bool barLink(char const* p_text, ImVec4 const& p_color)
 }
 
 // -----------------------------------------------------------------------------
+//! The run in one line: scenario, seed, assertions, faults, selection. A click
+//! opens the panel that explains it.
+static void runStatus(App& p_app)
+{
+    robotik::Simulation const& simulation = *p_app.simulation;
+    if (!p_app.scenario_title.empty())
+    {
+        ImGui::TextUnformatted(p_app.scenario_title.c_str());
+    }
+    ImGui::TextDisabled("seed %llu",
+                        static_cast<unsigned long long>(p_app.seed));
+
+    // The assertions: green when all hold, red as soon as one failed.
+    std::size_t passed = 0;
+    std::size_t failed = 0;
+    auto const& checks = simulation.checks();
+    for (robotik::Check const& check : checks)
+    {
+        passed += robotik::accepted(check) ? 1U : 0U;
+        failed += check.verdict == robotik::Check::Verdict::Failed ? 1U : 0U;
+    }
+    char text[64];
+    std::snprintf(text,
+                  sizeof text,
+                  "Assertions %zu/%zu%s",
+                  passed,
+                  checks.size(),
+                  failed > 0U ? "  failed" : "");
+    if (barLink(text,
+                failed > 0U               ? RED
+                : passed == checks.size() ? GREEN
+                                          : GREY))
+    {
+        showInMission(p_app, panelTitle("Assertions", "mission"));
+    }
+    ImGui::SetItemTooltip("Show the assertions.");
+
+    robotik::ResourceManager const& resources =
+        simulation.cell().getResources();
+    std::size_t faults = 0;
+    std::string first;
+    for (robotik::ResourceId id = 0; id < resources.countResources(); ++id)
+    {
+        if (!resources.isAvailable(id))
+        {
+            faults += 1U;
+            first = first.empty() ? resources.getName(id) : first;
+        }
+    }
+    if (faults > 0U)
+    {
+        std::snprintf(text, sizeof text, "%zu in fault", faults);
+        if (barLink(text, RED))
+        {
+            selectItem(p_app, SelectionKind::Resource, first);
+            showInspector(p_app);
+        }
+        ImGui::SetItemTooltip("Show the resource in the Inspector.");
+    }
+
+    // Shown until a person releases it.
+    if (emergencyEngaged(p_app))
+    {
+        badge("EMERGENCY STOP", RED);
+    }
+
+    // The item that the Inspector shows.
+    Selection const& chosen = p_app.ui.selection;
+    if (chosen.kind != SelectionKind::None)
+    {
+        ImGui::TextDisabled("|");
+        std::snprintf(text, sizeof text, "%s", chosen.name.c_str());
+        if (barLink(text, ImGui::GetStyleColorVec4(ImGuiCol_Text)))
+        {
+            showInspector(p_app);
+        }
+        ImGui::SetItemTooltip("The selection. Show it in the "
+                              "Inspector.");
+    }
+}
+
+// -----------------------------------------------------------------------------
 //! Bottom bar: scenario, seed, verdict, faults, selection; time and speed
 //! on the right. Every count is a link to where it is explained.
 static void statusBar(App& p_app)
@@ -1056,86 +1157,20 @@ static void statusBar(App& p_app)
             Outcome const outcome = outcomeOf(p_app);
             badge(outcome.text, outcome.color);
         }
-        if (p_app.simulation)
+        else
         {
-            robotik::Simulation const& simulation = *p_app.simulation;
-            if (!p_app.scenario_title.empty())
-            {
-                ImGui::TextUnformatted(p_app.scenario_title.c_str());
-            }
-            ImGui::TextDisabled("seed %llu",
-                                static_cast<unsigned long long>(p_app.seed));
-            std::size_t passed = 0;
-            std::size_t failed = 0;
-            auto const& checks = simulation.checks();
-            for (robotik::Check const& check : checks)
-            {
-                passed += robotik::accepted(check) ? 1U : 0U;
-                failed +=
-                    check.verdict == robotik::Check::Verdict::Failed ? 1U : 0U;
-            }
-            char text[64];
-            std::snprintf(text,
-                          sizeof text,
-                          "Assertions %zu/%zu%s",
-                          passed,
-                          checks.size(),
-                          failed > 0U ? "  failed" : "");
-            if (barLink(text,
-                        failed > 0U               ? RED
-                        : passed == checks.size() ? GREEN
-                                                  : GREY))
-            {
-                showInMission(p_app, panelTitle("Assertions", "mission"));
-            }
-            ImGui::SetItemTooltip("Show the assertions.");
-
-            robotik::ResourceManager const& resources =
-                simulation.cell().getResources();
-            std::size_t faults = 0;
-            std::string first;
-            for (robotik::ResourceId id = 0; id < resources.countResources();
-                 ++id)
-            {
-                if (!resources.isAvailable(id))
-                {
-                    faults += 1U;
-                    first = first.empty() ? resources.getName(id) : first;
-                }
-            }
-            if (faults > 0U)
-            {
-                std::snprintf(text, sizeof text, "%zu in fault", faults);
-                if (barLink(text, RED))
-                {
-                    selectItem(p_app, SelectionKind::Resource, first);
-                    showInspector(p_app);
-                }
-                ImGui::SetItemTooltip("Show the resource in the Inspector.");
-            }
-            if (emergencyEngaged(p_app))
-            {
-                badge("EMERGENCY STOP", RED);
-            }
-            Selection const& chosen = p_app.ui.selection;
-            if (chosen.kind != SelectionKind::None)
-            {
-                ImGui::TextDisabled("|");
-                std::snprintf(text, sizeof text, "%s", chosen.name.c_str());
-                if (barLink(text, ImGui::GetStyleColorVec4(ImGuiCol_Text)))
-                {
-                    showInspector(p_app);
-                }
-                ImGui::SetItemTooltip("The selection. Show it in the "
-                                      "Inspector.");
-            }
+            runStatus(p_app);
         }
+
+        // The last error, whatever is loaded.
         if (!p_app.error.empty())
         {
             ImGui::PushStyleColor(ImGuiCol_Text, RED);
             ImGui::TextUnformatted(p_app.error.c_str());
             ImGui::PopStyleColor();
         }
+
+        // On the right: does the simulation follow real time?
         if (p_app.simulation)
         {
             char right[96];
@@ -1153,6 +1188,31 @@ static void statusBar(App& p_app)
         ImGui::EndMenuBar();
     }
     ImGui::End();
+}
+
+// -----------------------------------------------------------------------------
+//! What is changed less often: the seed, and a speed between two presets.
+static void runOptions(App& p_app)
+{
+    if (ImGui::BeginPopup("run_options"))
+    {
+        ImGui::SeparatorText("Replay");
+        ImGui::SetNextItemWidth(150.0F);
+        ImGui::InputScalar("Seed", ImGuiDataType_U64, &p_app.seed);
+        ImGui::SetItemTooltip("Seed for the next replay: object layout, noise "
+                              "and random faults.");
+        if (ImGui::Button("Next seed and replay"))
+        {
+            p_app.reset(p_app.seed + 1U);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SetItemTooltip("Ctrl+N");
+        ImGui::SeparatorText("Speed");
+        ImGui::SetNextItemWidth(210.0F);
+        ImGui::SliderFloat(
+            "##continuous_speed", &p_app.speed, 0.1F, 4.0F, "x%.2f");
+        ImGui::EndPopup();
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -1178,6 +1238,8 @@ static void runBar(App& p_app)
         ImGui::End();
         return;
     }
+
+    // Nothing to run: say where to choose a scenario.
     if (!p_app.simulation)
     {
         ImGui::AlignTextToFramePadding();
@@ -1188,6 +1250,7 @@ static void runBar(App& p_app)
     }
     robotik::Simulation const& simulation = *p_app.simulation;
 
+    // Play or pause, then one step while paused.
     ImGui::PushStyleColor(ImGuiCol_Button,
                           p_app.playing ? ImVec4(0.42F, 0.31F, 0.14F, 1.0F)
                                         : ImVec4(0.20F, 0.36F, 0.27F, 1.0F));
@@ -1224,6 +1287,7 @@ static void runBar(App& p_app)
         (ImGui::GetFrameHeight() - ImGui::GetTextLineHeight() - 2.0F) * 0.5F);
     badge(outcome.text, outcome.color);
 
+    // Replay, and the speed.
     ImGui::SameLine(0.0F, 28.0F);
     if (ImGui::Button("Replay"))
     {
@@ -1255,25 +1319,9 @@ static void runBar(App& p_app)
     ImGui::SameLine();
     if (ImGui::Button("Run options..."))
         ImGui::OpenPopup("run_options");
-    if (ImGui::BeginPopup("run_options"))
-    {
-        ImGui::SeparatorText("Replay");
-        ImGui::SetNextItemWidth(150.0F);
-        ImGui::InputScalar("Seed", ImGuiDataType_U64, &p_app.seed);
-        ImGui::SetItemTooltip("Seed for the next replay: object layout, noise "
-                              "and random faults.");
-        if (ImGui::Button("Next seed and replay"))
-        {
-            p_app.reset(p_app.seed + 1U);
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::SetItemTooltip("Ctrl+N");
-        ImGui::SeparatorText("Speed");
-        ImGui::SetNextItemWidth(210.0F);
-        ImGui::SliderFloat(
-            "##continuous_speed", &p_app.speed, 0.1F, 4.0F, "x%.2f");
-        ImGui::EndPopup();
-    }
+    runOptions(p_app);
+
+    // Who advances the time, when it is not the simulator.
     if (p_app.owns_clock)
     {
         ImGui::SameLine();
@@ -1291,6 +1339,7 @@ static void runBar(App& p_app)
                               "port of --external.");
     }
 
+    // The emergency stop, always at the right edge.
     if (emergencyAvailable(p_app))
     {
         bool const engaged = emergencyEngaged(p_app);
