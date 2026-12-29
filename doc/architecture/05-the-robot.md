@@ -52,7 +52,7 @@ robotik::RobotScene scene(world, runtime);
 scene.step(robotik::Seconds(0.01));   // backend, joint states, kinematics, scene, sensors
 ```
 
-For a single robot, [`StandaloneRobot::open`](../../src/RobotIK/Simulation/Scene/StandaloneRobot.cpp) assembles these parts from a model name. Call `arm.step(dt)` on the standalone robot to update the drawing and the measurements together. A direct `runtime.step(dt)` moves the robot but leaves the drawing where it was.
+For a single robot, [`StandaloneRobot::open`](../../src/simulation/Scene/StandaloneRobot.cpp) assembles these parts from a model name. Call `arm.step(dt)` on the standalone robot to update the drawing and the measurements together. A direct `runtime.step(dt)` moves the robot but leaves the drawing where it was.
 
 ## 🔁 The life of a runtime
 

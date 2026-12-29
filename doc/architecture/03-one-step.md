@@ -47,13 +47,13 @@ The order is not a detail: it decides what each part can see. In the [camera exa
 - The sensors sample **after** the robots move. The next decision can use the new measurement. A sensor with a latency delivers it later ([Time](04-time.md)).
 - The assertions are judged **after** everything moved. They see the world as the robot left it.
 
-The [detection skill](../../src/RobotIK/Autonomy/Skills/ObjectSkills.cpp) also counts the observations it already has and waits for a new one. Without this, a reading from an earlier attempt could make the current attempt succeed.
+The [detection skill](../../src/autonomy/Skills/ObjectSkills.cpp) also counts the observations it already has and waits for a new one. Without this, a reading from an earlier attempt could make the current attempt succeed.
 
 The calls to the scenario logic of a plugin (`setup`, `reset`, `act`, `simulate`, `observe`, `status`, `measure`) are drawn in [ScenarioLogic](../reference/api/scenario-logic.md#-the-loop-of-one-run).
 
 ## 🦾 When several robots share one world
 
-If one arm holds a tray while another arm drills it, both must see the same instant of the world. `RobotTeam::step` ([RobotTeam.cpp](../../src/RobotIK/Robot/RobotTeam.cpp)) writes this order once, for any number of robots:
+If one arm holds a tray while another arm drills it, both must see the same instant of the world. `RobotTeam::step` ([RobotTeam.cpp](../../src/runtime/Robot/RobotTeam.cpp)) writes this order once, for any number of robots:
 
 1. Every robot puts its failed actuators in their safe state and sends its commands (`secure`, `write`).
 2. The shared physics advances once (`PhysicsWorld::advance`), if there is one.
@@ -66,7 +66,7 @@ A program with one robot and a 3D scene calls `StandaloneRobot::step`, which doe
 
 ## ✅ When a run ends
 
-After the mission step, [`Simulation::settle`](../../src/RobotIK/Simulation/Package/Simulation.cpp) judges the assertions of the current step. It then checks the result of the controller, a stop asked by the scenario logic, the end of a dialog and the timeout. When the run ends, `finish` judges the final assertions.
+After the mission step, [`Simulation::settle`](../../src/simulation/Package/Simulation.cpp) judges the assertions of the current step. It then checks the result of the controller, a stop asked by the scenario logic, the end of a dialog and the timeout. When the run ends, `finish` judges the final assertions.
 
 A controller can succeed while a final assertion fails: the arm may release the cube outside the box. The [scenario file](../reference/04-scenario-file.md#-assertions) says which results count as a pass.
 

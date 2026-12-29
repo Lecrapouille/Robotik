@@ -10,7 +10,7 @@
 //! The program of a robot in service: a Mecanum base whose wheels, joints and
 //! limits are compiled in it. robotik-gen wrote robots/MecanumBase.hpp from
 //! the world file of the simulation, during the build. The program links
-//! librobotik-rt alone: no YAML, no simulator.
+//! librobotik-runtime alone: no YAML, no simulator.
 //!
 //! It reads no file.
 // ****************************************************************************

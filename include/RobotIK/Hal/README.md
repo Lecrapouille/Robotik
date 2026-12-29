@@ -4,7 +4,7 @@
 
 A robot moves in MuJoCo today and on real motors tomorrow. The code above must not see the difference. Hal (hardware abstraction layer) is the small contract between the two sides: the robot writes joint commands and reads measurements, and a backend (a physics engine or a motor driver) does the rest.
 
-Hal knows neither the robot class nor the simulator. A backend sees a `RobotIo`, a view on the joint arrays, never the `RobotRuntime`. So a driver of real motors can go in librobotik-rt without any simulation code.
+Hal knows neither the robot class nor the simulator. A backend sees a `RobotIo`, a view on the joint arrays, never the `RobotRuntime`. So a driver of real motors can go in librobotik-runtime without any simulation code.
 
 ![UML class diagram of Hal: the interfaces RobotBackend, PhysicsWorld and Clock; RobotIo used by RobotBackend; SimulatedClock and SteadyClock derive from Clock; readings derive from Measurement.](architecture.svg)
 

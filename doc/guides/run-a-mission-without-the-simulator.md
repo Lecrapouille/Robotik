@@ -2,7 +2,7 @@
 
 [⏫ Guides](README.md)
 
-In the simulator, a plugin gets a `SimulatedMission`: a mission with a simulated world, a story and faults around it. On a real robot there is no simulated world. This guide builds the same kind of mission on a **robot team** (the robots that run together, with one clock), with a driver instead of a physics engine. The result links `librobotik-core` and `librobotik-rt` only: no MuJoCo, no 3D world, no YAML.
+In the simulator, a plugin gets a `SimulatedMission`: a mission with a simulated world, a story and faults around it. On a real robot there is no simulated world. This guide builds the same kind of mission on a **robot team** (the robots that run together, with one clock), with a driver instead of a physics engine. The result links `librobotik-autonomy` and `librobotik-runtime` only: no MuJoCo, no 3D world, no YAML.
 
 You need a built RobotIK ([Getting started](../tutorials/01-getting-started.md)) and a URDF file of your robot. The example uses `tests/data/robots/simple_revolute_robot.urdf`, an arm with one joint named `revolute_joint`.
 
@@ -92,19 +92,19 @@ while (mission.status() == robotik::Status::RUNNING || mission.status() == robot
 
 ## 🔨 5. Build and check
 
-Declare the program as a MyMakefile target that depends on `robotik-core`, in the same way as [the RL demo program](../../demos/PickAndPlace/app/app.mk) depends on `robotik-simulation`:
+Declare the program as a MyMakefile target that depends on `robotik-autonomy`, in the same way as [the RL demo program](../../demos/PickAndPlace/app/app.mk) depends on `robotik-simulation`:
 
 ```makefile
 TARGETS += my-bench
 my-bench.DESCRIPTION := A mission on a robot without the simulator
 my-bench.SOURCES := *.cpp
-my-bench.DEPENDS := robotik-core
+my-bench.DEPENDS := robotik-autonomy
 ```
 
-`make rt-witness` compiles and links this same program with `librobotik-core` and `librobotik-rt` alone, and runs it. Its last lines show the expected result:
+`make rt-witness` compiles and links this same program with `librobotik-autonomy` and `librobotik-runtime` alone, and runs it. Its last lines show the expected result:
 
 ```text
-== Mission linked with librobotik-core and librobotik-rt alone: ok
+== Mission linked with librobotik-autonomy and librobotik-runtime alone: ok
    run: exit 0
    mission on a robot without physics: Raise succeeded at 1.37 s
 ```

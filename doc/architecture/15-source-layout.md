@@ -5,16 +5,26 @@
 This page is a map of the folders. Use it to find the file of a class. The layers are explained in [The layers](02-the-layers.md).
 
 ```text
-include/RobotIK/          public headers (one umbrella: RobotIK.hpp)
-src/RobotIK/              implementation and private headers, same folders (four libraries: robotik-rt, robotik-core, robotik-simulation, robotik-viewer; see The layers)
-src/sim/                  robotik-sim (ImGui window, panels; --headless runs as robotik-run)
-src/run/                  robotik-run (a main of one line: the headless run of src/host/)
-src/host/                 robotik-host, shared by the hosts: the command line of the headless run and what it prints, and the TCP socket of another simulator (--external)
-src/llm/                  robotik-llm-http, linked by the hosts: the language models over HTTP (OpenAI chat format, Anthropic Messages)
-src/prolog/               robotik-prolog, linked by the hosts when SWI-Prolog is installed: the rules of a scenario (rules: x.pl)
+include/RobotIK/          public headers, one folder per layer (one umbrella: RobotIK.hpp)
+src/                      the four libraries: their code and their private headers
+  libraries.mk            what the four .mk files share
+  runtime/                robotik-runtime: Common/, Hal/, Robot/
+  autonomy/               robotik-autonomy: the layer Autonomy, and Mission/
+  simulation/             robotik-simulation: same folders as include/RobotIK/Simulation/
+  viewer/                 robotik-viewer
+extensions/               what a program may add to the libraries
+  llm-http/               robotik-llm-http: the language models over HTTP (OpenAI chat format, Anthropic Messages)
+  prolog/                 robotik-prolog, when SWI-Prolog is installed: the rules of a scenario (rules: x.pl)
+apps/                     the programs
+  sim/                    robotik-sim (ImGui window; --headless runs as robotik-run)
+  run/                    robotik-run (a main of one line: the headless run of host/)
+  gen/                    robotik-gen: writes the C++ of a robot from its world file, during the build
+  host/                   robotik-host, shared by sim and run: the command line of the headless run and what it prints, and the TCP socket of another simulator (--external)
+bindings/c/               robotik-c and robotik-viewer-c: the C interface for other languages
 demos/<Name>/             one plugin each; demos/plugin.mk is the shared build recipe
 data/packs/<id>/          shared asset packs (robots, tools)
-tests/                    unit tests (GoogleTest)
+examples/                 small programs over the libraries
+tests/                    unit tests (GoogleTest); tests/scripts/ holds the checks of the build
 external/                 third-party sources (downloaded)
 ```
 
@@ -25,19 +35,20 @@ external/                 third-party sources (downloaded)
 | `Simulation/Backends/Mujoco/` | `MujocoBackend`: a `RobotBackend` and the `PhysicsWorld` of its world; it sees `Hal/` only, never a robot class; `MujocoRollers` hangs the rollers on the wheels of a mobile base |
 | `Simulation/Backends/External/` | `ExternalWorld`: the world of another simulator that owns the physics and the time; each robot measures what it sends ([Another simulator](../reference/10-external-simulator.md)) |
 | `Robot/` | `Robot` (and `Robot::Model`), `RobotRuntime` (stages, steps), `RobotTeam` (the robots that run together: resources, devices, clock, order of a step), `JointSet`, `LinkRef`, `Kinematics` (Pinocchio), `Devices`, `Resources`, actuators (`Motor`, `JointGroup`, `VacuumGripper`, `Speaker`), `TeachPendant`, `Trajectory` (waypoints, `toCartesian`, `toJoint`), `TrajectoryPlayer`, `Fidelity` |
-| `Robot/Motion/` | planned moves: `MotionLimits`, `Motion`, `planJointMove`, `planLinearMove` (`MotionPlanning.hpp`), `MotionPlayer`, `MotionMeter`; only `src/RobotIK/Robot/Motion/Ruckig/` includes Ruckig |
+| `Robot/Motion/` | planned moves: `MotionLimits`, `Motion`, `planJointMove`, `planLinearMove` (`MotionPlanning.hpp`), `MotionPlayer`, `MotionMeter`; only `src/runtime/Robot/Motion/Ruckig/` includes Ruckig |
 | `Robot/Sensors/` | `Sensor`, `TypedSensor` (reading, latency, source: the part shared by the IMU, the range scanner and the force sensor), `Camera`, `Imu`, `RangeScanner`, `ForceTorqueSensor`, `Microphone`, noise models and `LatencyBuffer` (`Noise.hpp`), `Image` |
 | `Simulation/Scene/` | `RobotScene` (the robot drawn in the 3D world), `SceneFeed` (what a view attaches to: the world, the steps, the cameras that wait for pictures), `StandaloneRobot` (`StandaloneRobot::open`) |
-| `Simulation/Assets/` | `AssetPack` (a `pack.yaml`), `AssetResolver` (`robotik.tools.vacuum` → file), `Config.hpp` (editable YAML tree) |
+| `Simulation/Assets/` | `AssetPack` (a `pack.yaml`), `AssetResolver` (`robotik.tools.vacuum` → file) |
+| `Simulation/Config/` | `ConfigNode` (editable YAML tree) |
 | `Simulation/Scene/Components/` | Compages components for robots and objects |
 | `Simulation/Cell/` | `CellDesc` (entities, physics fidelity, assets: what exists), `RoboticCell` (a `RobotTeam` with objects, physics, scenes, truth, world queries) |
-| `Mission/` | `MissionSpec` (knowledge, role, planner, controller, perception, dialog: what to do), `Agenda` (the goals and their order), `Mission` (on a `RobotTeam`: controller, scheduler, beliefs, cameras; no truth), `MissionDialog` (microphone, language model, speaker); private, in `src/RobotIK/Mission/`: `MethodRunner` (one method at a time: a tree, a plan or a GRAFCET), `Supervisor` (which goal, by which method), `Inquiry` (which question is worth asking), `RoleCheck` (what is checked before the run), `CameraFeed` (pictures to beliefs), `MissionQueries`, `StandardSkills` |
+| `Mission/` | `MissionSpec` (knowledge, role, planner, controller, perception, dialog: what to do), `Agenda` (the goals and their order), `Mission` (on a `RobotTeam`: controller, scheduler, beliefs, cameras; no truth), `MissionDialog` (microphone, language model, speaker); private, in `src/autonomy/Mission/`: `MethodRunner` (one method at a time: a tree, a plan or a GRAFCET), `Supervisor` (which goal, by which method), `Inquiry` (which question is worth asking), `RoleCheck` (what is checked before the run), `CameraFeed` (pictures to beliefs), `MissionQueries`, `StandardSkills` |
 | `Autonomy/` | `Context.hpp` (`RobotContext`, `CellContext`), `Beliefs.hpp` (`Beliefs`) |
 | `Autonomy/Skills/` | `Skill`, `CellSkill`, `SkillScheduler`, `MotionSkills` (`Home`, `MoveJoint(s)`, `MoveTCP`, `Stop`), `ObjectSkills` (`Detect`, `Above`, `Grasp`, `Release`), `SkillNodes` (the only header that includes BlackThorn) |
 | `Autonomy/Perception/` | `CameraDetector` and `PerceptionPipeline` (`CameraDetector.hpp`), `Detection`, `Localization`, `PersonTracker` |
 | `Autonomy/Dialog/` | `Conversation`, `LanguageModel`, `Tools` (dialog tools), `DomainTools`, `Describe` |
 | `Autonomy/Grafcet/` | `GrafcetSpec`, `GrafcetController` |
-| `Autonomy/Planning/` | public: `Pddl` (symbols, goals, domain schema), `PlannerSpec` (`KnowledgeSpec`: the files; `PlannerSpec`: the settings), `PlanningDomain` (observers, bindings, questions), `Observers` (ready to use), `Knowledge` (is a fact true now), `InferenceEngine` (a language of rules), `PlanExecutor` (plan → behavior tree, checks, replans), `PlanTypes`; private, in `src/RobotIK/Autonomy/Planning/`: `PlanningEngine` (Kairos behind it), `PlanGraph`, `TreeText`, `ReactivePlan` and `Backchaining` (PA-BT), `Kairos/` |
+| `Autonomy/Planning/` | public: `Pddl` (symbols, goals, domain schema), `PlannerSpec` (`KnowledgeSpec`: the files; `PlannerSpec`: the settings), `PlanningDomain` (observers, bindings, questions), `Observers` (ready to use), `Knowledge` (is a fact true now), `InferenceEngine` (a language of rules), `PlanExecutor` (plan → behavior tree, checks, replans), `PlanTypes`; private, in `src/autonomy/Planning/`: `PlanningEngine` (Kairos behind it), `PlanGraph`, `TreeText`, `ReactivePlan` and `Backchaining` (PA-BT), `Kairos/` |
 | `Simulation/Cell/Grasp/` | `GraspModel`: how a gripper holds an object, per physics fidelity (`AbstractGrasp`, `RigidGrasp`); container geometry |
 | `Simulation/Story/` | Actors, events, queries and actions in a simulated mission |
 | `Simulation/Faults/` | `FaultInjector` changes the availability of resources during a scenario |
@@ -47,14 +58,41 @@ external/                 third-party sources (downloaded)
 | `Simulation/Scenario/` | `World`, `Scenario`, `Experiment`, `Assertions`, `Trajectory`, `PackagePath`, `FileRole` |
 | `Simulation/Package/Plugin/` | `PluginABI.h` (C border), `PluginAPI.hpp` (C++ helper), `PluginCatalog`, `PluginSession`, `PluginManager`, `PluginHost` |
 
-## 🔄 Update the includes of a plugin
+## 🖥 The folders of the simulator
 
-Keep the `RobotIK/` prefix. Use the same paths for the public headers under `include/` and the implementation under `src/`.
+`apps/sim/` holds `App` (the run, and the state of every panel), `MainLoop` and `main`. The other files are sorted by role.
+
+| Folder | Contents |
+|--------|----------|
+| `Panels/` | one file per panel or group of panels: `ScenePanel`, `RobotPanel`, `TimelinePanel`, … |
+| `Views/` | the drawings that a panel shows: `GraphView`, `GrafcetView`, `FlowshopView`, `SkillView` |
+| `Workspace/` | the menus, the run bar, the layouts and the place of the panels |
+| `Display/` | the window, the pictures of the cameras, the screenshots |
+| `UI/` | the shared widgets, the colors, the text editor, the menus of the plugins |
+| `web/` | the page of the web version |
+| `tests/` | the tests of the panels, without a window |
+
+## 🔒 Public and private headers
+
+A public header is included from `include/`: `"RobotIK/Robot/Robot.hpp"`. A private header is included from `src/`: `"runtime/Common/Text.hpp"`. The first word tells which one it is. A plugin and an application do not have `src/` in their include folders, so they cannot use a private header by mistake.
+
+Files of the same library, in the same folder, write the name alone: `"RoleCheck.hpp"`.
+
+## 🔄 Update a project after a move of the folders
+
+The public headers kept their paths when the libraries got their folders. The names of two libraries changed: a program that links them changes its build file.
+
+| Former name | Current name |
+|-------------|--------------|
+| `librobotik-rt` | `librobotik-runtime` |
+| `librobotik-core` | `librobotik-autonomy` |
+
+An older plugin may still use the former paths of the simulation headers. Keep the `RobotIK/` prefix.
 
 | Former path | Current path |
 |-------------|--------------|
 | `Backends/`, `Cell/` | `Simulation/Backends/`, `Simulation/Cell/` |
-| `Sim/Assets/`, `Sim/Config.hpp` | `Simulation/Assets/`, `Simulation/Assets/Config.hpp` |
+| `Sim/Assets/`, `Sim/Config.hpp` | `Simulation/Assets/`, `Simulation/Config/ConfigNode.hpp` |
 | Other files in `Sim/` | `Simulation/Scene/` |
 | `Package/Faults.hpp` | `Simulation/Faults/Faults.hpp` |
 | `Package/Story/`, `Package/Learning/`, `Package/Scenario/` | `Simulation/Story/`, `Simulation/Learning/`, `Simulation/Scenario/` |

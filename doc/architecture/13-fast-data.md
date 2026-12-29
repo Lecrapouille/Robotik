@@ -41,7 +41,7 @@ A loop that reads all the positions (the kinematics, a backend) reads one contig
 
 The 3D world of the simulator is stored as an **ECS** (entity, component, system), a storage used by many video games. An entity is only a number. A component is plain data put on an entity: a pose, a reading. A system is a loop over all the entities that have some components. The data of one kind sits side by side, so the loop is fast. Compages stores the world this way.
 
-The robot code (`librobotik-rt`) does not use the ECS: a robot on hardware has no 3D world. In a simulation, `RobotScene::publishReadings` copies each new reading to the entity of the sensor link (`ImuReading`, `RangeScanReading`…), only when its sequence number changed. The 3D view and the inspectors read the components; they do not ask the sensor.
+The robot code (`librobotik-runtime`) does not use the ECS: a robot on hardware has no 3D world. In a simulation, `RobotScene::publishReadings` copies each new reading to the entity of the sensor link (`ImuReading`, `RangeScanReading`…), only when its sequence number changed. The 3D view and the inspectors read the components; they do not ask the sensor.
 
 ### 🎭 4. Rare events and choices of the user: classes
 

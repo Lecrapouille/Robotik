@@ -13,7 +13,7 @@
 //!
 //! Why two descriptions: @ref robotik::MissionSpec must run on real robots,
 //! where faults are not injected and nobody plays a story. What only a
-//! simulation has stays here, so librobotik-core never needs it.
+//! simulation has stays here, so librobotik-autonomy never needs it.
 //!
 //! @par Contract
 //! - Promises: plain data and free functions; nothing here reads a file.
@@ -26,12 +26,12 @@
 
 #pragma once
 
-#include "RobotIK/Simulation/Cell/CellDesc.hpp"
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Mission/MissionSpec.hpp"
+#include "RobotIK/Simulation/Cell/CellDesc.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Faults/Faults.hpp"
 #include "RobotIK/Simulation/Story/StorySpec.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
 
 #include <vector>
 

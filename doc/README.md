@@ -42,7 +42,7 @@ The diagrams of the documentation use the same colours, so a colour tells what a
 |--------|---------|----------|
 | ![orange](images/colours/orange.svg) orange | the code that you write | a skill, a scenario logic, a plugin, a detector of a demo |
 | ![violet](images/colours/violet.svg) violet | the files that you write | a world, a scenario, a behavior tree, a PDDL domain, a goal |
-| ![green](images/colours/green.svg) green | RobotIK code that runs on the robot as in the simulator | the robot control (`librobotik-rt`), the decisions (`librobotik-core`) |
+| ![green](images/colours/green.svg) green | RobotIK code that runs on the robot as in the simulator | the robot control (`librobotik-runtime`), the decisions (`librobotik-autonomy`) |
 | ![blue](images/colours/blue.svg) blue | RobotIK; a box filled with blue exists only in simulation | the simulated world, the scenarios, the 3D view, the C interface |
 | ![grey](images/colours/grey.svg) grey | a library that RobotIK uses | MuJoCo, Pinocchio, Kairos, BlackThorn, Compages |
 | ![white](images/colours/white.svg) white | outside RobotIK | a person, a request, a program that uses RobotIK |

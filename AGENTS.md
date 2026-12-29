@@ -42,17 +42,18 @@ cannot call the truth nor reach the simulator. Mission (the job of a
 `RobotTeam`) sees Robot and Autonomy, never Cell, Sim nor Backends: it runs
 the same on real robots; `SimulatedMission` (Package) derives from it and
 adds the cell, the story, the faults and the scenario logic. Robot and
-Backends do not see each other either. Three shared libraries follow the
-layers (`src/RobotIK/robotik.mk`, linked with `--no-undefined`):
-librobotik-rt (Common, Hal, Robot: what runs on the robot; needs Pinocchio,
-no MuJoCo, no Compages World, no YAML), librobotik-core (Autonomy, Mission)
+Backends do not see each other either. Four shared libraries follow the
+layers, one folder of `src/` each (`src/libraries.mk` + one `.mk` per library,
+linked with `--no-undefined`):
+librobotik-runtime (Common, Hal, Robot: what runs on the robot; needs Pinocchio,
+no MuJoCo, no Compages World, no YAML), librobotik-autonomy (Autonomy, Mission)
 and librobotik-simulation (Backends, Sim, Cell, Package), which the hosts,
 the plugins and the tests link. librobotik-viewer (Viewer, the highest
 layer: `RenderedScene`, the view drawn by the Compages renderer that attaches to a `SceneFeed`,
 and `RenderedCamera`) is the only one with OpenGL; no other layer, and not
 librobotik-c, includes or links it. `make rt-witness` links a small program
-with librobotik-rt alone, and a mission with librobotik-core and
-librobotik-rt, and refuses OpenGL or Compages renderer symbols below the
+with librobotik-runtime alone, and a mission with librobotik-autonomy and
+librobotik-runtime, and refuses OpenGL or Compages renderer symbols below the
 viewer. Words: doc/reference/glossary.md.
 
 ```text
@@ -60,18 +61,21 @@ viewer. Words: doc/reference/glossary.md.
                   |
                 Package
                 /    \
-            Cell    Mission           core = Mission, Autonomy
+            Cell    Mission           autonomy = Mission, Autonomy
               |        |
               |     Autonomy
               |        |
              Sim       |              simulation = Package, Cell, Sim, Backends
             /   \      |
-     Backends    Robot                rt = Robot, Hal, Common
+     Backends    Robot                runtime = Robot, Hal, Common
             \    /
      Common < Hal
 
-include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementation and private headers
-             (seen by the core and its tests only: the libraries export include/ alone)
+include/RobotIK/<Layer>/...  public headers, `"RobotIK/<Layer>/x.hpp"`: a move of the sources never changes them
+src/<library>/...  implementation and private headers, `"runtime/Common/Text.hpp"` (path from src/; same folder: the name
+             alone), seen by the libraries and the tests only: the libraries export include/ alone
+             runtime/{Common,Hal,Robot}  autonomy/ (= Autonomy) + autonomy/Mission/  simulation/ (= Simulation)  viewer/ (= Viewer)
+             a new folder: `LIBRARIES` and `FOLDERS` of tests/scripts/check_layers.py
   Common/   Math (units, Pose, from Compages), Result (+ROBOTIK_TRY), Signal,
             Random (Seed), Version,
             PeriodicThread (a work at a fixed period, in its thread), LatestValue (between two threads, no lock),
@@ -102,7 +106,7 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             base velocity + joint speeds, weighted least squares, no allocation;
             Kinematics::getFrameJacobian for the arm columns),
             Motion/ (planned moves: MotionLimits, Motion, planJointMove, planLinearMove, MotionPlayer;
-            only src/RobotIK/Robot/Motion/Ruckig/ includes Ruckig),
+            only src/runtime/Robot/Motion/Ruckig/ includes Ruckig),
             Kinematics (Pinocchio)
   Autonomy/ what decides: Context (CellContext, RobotContext), Beliefs,
             Skills/ (Skill, CellSkill, SkillScheduler (one skill for every object: `add({ .name = "Grasp(?o)" }, maker)`,
@@ -139,7 +143,8 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
               passive rollers from the wheel table, ChainOptions::rollers), only Common and Hal
     Scene/    RobotScene, SceneFeed (what a view attaches to: world, steps, cameras waiting
               for pictures; no view known), StandaloneRobot, Components/ (ECS: the look as data)
-    Assets/   asset packs, resolver, Config (editable YAML tree)
+    Assets/   asset packs, resolver
+    Config/   ConfigNode (editable YAML tree, the only YAML reader)
     Cell/     CellDesc, RoboticCell (RobotTeam with objects, physics, scenes,
               truth and world queries), StandaloneCell, Grasp/
     Story/    actors, events, actions (`move_object`: somebody moves an object) and queries
@@ -160,18 +165,19 @@ include/RobotIK/<Layer>/...  public headers; src/RobotIK/<Layer>/... implementat
             Mosaic (one RenderedScene per tile: the first copies of a pool side by side),
             path of a frame (`RenderedScene::setTrail`, filled on `SceneFeed::stepped` after each step) and marks,
             RenderedCamera (pictures of a robot camera)
-src/sim/  robotik-sim (ImGui host over librobotik-viewer; --headless = robotik-run)  src/run/  robotik-run (CLI host)
-src/host/  robotik-host, shared by the hosts: command line and printing of the headless run (its loops: Package/Play.hpp),
+apps/sim/  robotik-sim (ImGui host over librobotik-viewer; --headless = robotik-run): App, MainLoop, Panels/, Views/, Workspace/, Display/, UI/, web/
+apps/run/  robotik-run (CLI host)
+apps/host/  robotik-host, shared by the hosts: command line and printing of the headless run (its loops: Package/Play.hpp),
              TCP socket of another simulator (--external)
-src/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`, and `URDF`, the model as a text without shapes for `Urdf`) from its world file, during the build;
+apps/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`, and `URDF`, the model as a text without shapes for `Urdf`) from its world file, during the build;
              the text is `writeRobotSource` (Simulation/Cell/RobotSource.hpp), make rule `ROBOTIK_GENERATE` (gen.mk; the files of a robot come from `EntityDesc::files`, written in a `.d`: a new file read for an entity goes there). No second YAML reader:
              it starts from `loadWorld`. What `RoboticCell::buildDevices` adds, it writes: change both (tests/Cell/TestRobotSource.cpp compares)
-src/llm/  robotik-llm-http (shared, desktop): language models over HTTP, `addHttpLanguageModels()` in the
+extensions/llm-http/  robotik-llm-http (shared, desktop): language models over HTTP, `addHttpLanguageModels()` in the
              hosts' main; a plugin never picks the transport (`addLanguageModelProvider`, LanguageModel.hpp)
-src/prolog/  robotik-prolog (shared, desktop, only when `pkg-config swipl` answers: `ROBOTIK_PROLOG` in prolog.mk,
+extensions/prolog/  robotik-prolog (shared, desktop, only when `pkg-config swipl` answers: `ROBOTIK_PROLOG` in prolog.mk,
              `ROBOTIK_HAS_PROLOG` in C++): `addPrologRules()` in the hosts' main reads `rules: x.pl`; three values by
              tabling and `undefined/0` (PrologProgram.hpp); one module and one thread per mission; no `->` nor `findall`
-src/capi/  robotik-c (shared, desktop): the C interface `robotik_c.h` (`rk_*`, opaque handles, RK_ERROR +
+bindings/c/  robotik-c (shared, desktop): the C interface `robotik_c.h` (`rk_*`, opaque handles, RK_ERROR +
              `rk_last_error`, no exception crosses it) over StandaloneRobot/Simulation and EnvironmentPool;
              loaded by PyRobotIK with ctypes; a change of a function raises RK_API_VERSION; tests in tests/CApi;
              the opens take an `rk_view_maker` (NULL: headless; `rk_pool_open` shows its first `p_shown` copies); `rk_run` plays a scenario as robotik-run
@@ -192,7 +198,7 @@ external/cmake/  CMake superbuild of MuJoCo + Pinocchio (+Eigen, Boost, urdfdom)
 
 Plugins: HelloWorld (tutorial + test fixture), Chatbot (tutorial: a
 language model answers and calls dialog tools; HTTP models in
-src/llm/, linked by the hosts), Sorter (tutorial 13: planner, rule in Prolog, dialog, 20 lines of C++; the shortest
+extensions/llm-http/, linked by the hosts), Sorter (tutorial 13: planner, rule in Prolog, dialog, 20 lines of C++; the shortest
 example of a mission), PickAndPlace (reference: BT,
 faults, RL scenario), Painter, LineFollower (+ grid_* scenarios: Mecanum/Kiwi
 holonomic bases, Grid goal panel, an arm on the base (attach), grid_reach:
@@ -218,8 +224,8 @@ make                         # core, hosts, the plugins of PLUGINS
 make <target>                # one plugin; stages build/linux-gcc-debug/lib/robotik/plugins/<Name>/
 make check                   # builds and runs build/linux-gcc-debug/bin/RobotIK-tests
 make check-layers            # compiler: no include upwards; Autonomy sees neither Cell, Backends, Sim nor RobotRuntime.hpp
-make check-no-exceptions     # every rt source and public header compiles with -fno-exceptions; no rt source calls raise
-make rt-witness              # a motor program linked with librobotik-rt alone (0 allocation per step, sensors too); a mission with core + rt; a learning environment + Agent (0 allocation per step)
+make check-no-exceptions     # every source and public header of robotik-runtime compiles with -fno-exceptions; no source of it calls raise
+make rt-witness              # a motor program linked with librobotik-runtime alone (0 allocation per step, sensors too); a mission with autonomy + runtime; a learning environment + Agent (0 allocation per step)
 make check-demos             # every scenario of the built plugins, headless (DEMOS="TidyRoom DualArm": only those)
 make check-links             # every relative link of the Markdown files resolves
 make check-asan              # tests with ASan (+UBSan if it links: SANITIZER=auto), then in a random order
@@ -244,7 +250,7 @@ sources. At run time the hosts find the built packages with
 
 ## Rules that are easy to break
 
-- No `#if` nor `#define` in the code, above all in librobotik-rt. What depends
+- No `#if` nor `#define` in the code, above all in librobotik-runtime. What depends
   on the system (Windows, macOS, web page) is a function of `Common/Os.hpp`,
   written in `Common/Os.cpp` alone; a number is a `static constexpr`; a macro
   a third party wants goes in the `.mk`. Left on purpose: `ROBOTIK_TRY*`
@@ -260,7 +266,7 @@ sources. At run time the hosts find the built packages with
   why: doc/architecture/14-the-real-time-core.md.
 
 - The core and the hosts stay agnostic of the demos: no demo object, joint,
-  tool or task in `src/` (core and hosts), `include/`. The demos
+  tool or task in `src/`, `include/`, `apps/`. The demos
   prove RobotIK fits any robot project. Known leaks and the rule:
   `robotik-plugin` skill, "Core stays agnostic". Report a new leak.
 
@@ -366,7 +372,7 @@ sources. At run time the hosts find the built packages with
   non-virtual view on the joint arrays of the robot (names, commands,
   `control(dt)` for the joint loops, measures to write), never
   `RobotRuntime`: a backend lives in `Simulation/Backends/`, beside Robot (a
-  hardware driver may then go in librobotik-rt).
+  hardware driver may then go in librobotik-runtime).
 - A thread on hardware is a `Common/PeriodicThread.hpp`: one per rhythm, never
   one per device, and no other class that sleeps in a loop. The motors:
   `Robot/ThreadedBackend.hpp`, a backend around the driver. Exchange by
@@ -402,7 +408,7 @@ sources. At run time the hosts find the built packages with
   and from the resources of its skills. Do not add ordering in C++.
 - Planner: the PDDL domain is the only place of actions and effects (no
   symbolic effects in C++); observers read beliefs, never the truth; only
-  `src/RobotIK/Autonomy/Planning/Kairos/` includes Kairos headers. An effect is
+  `src/autonomy/Planning/Kairos/` includes Kairos headers. An effect is
   done only when the beliefs show it (`verify: observed`: seen after the
   start of the step).
 - Names must match: target `robotik_x` → `librobotik_x.so` =
@@ -461,7 +467,7 @@ sources. At run time the hosts find the built packages with
   `std::logic_error` (a mistake in the code, one integer compare). `add` refuses a
   duplicate name (`@throws`). `robotik::require(result)` takes a value
   where throwing is the way (a plugin method, a test).
-- librobotik-rt (Common, Hal, Robot) must compile with `-fno-exceptions`
+- librobotik-runtime (Common, Hal, Robot) must compile with `-fno-exceptions`
   (`make check-no-exceptions`): its `.cpp` never `throw`, `try` nor call
   `raise`. A check for a mistake in the code is an `inline` header function
   calling `robotik::raise<E>(msg)` (Common/Raise.hpp: throws if the caller

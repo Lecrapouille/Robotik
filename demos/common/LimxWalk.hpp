@@ -38,7 +38,7 @@
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Robot/Sensors/Imu.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 
 #include <algorithm>
 #include <array>

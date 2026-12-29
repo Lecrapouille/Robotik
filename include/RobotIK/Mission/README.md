@@ -23,7 +23,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../doc/tools/hea
 
 ## 🧩 Who does what
 
-`Mission` holds the parts and gives the order of a step. The work is in classes of `src/RobotIK/Mission/`, private to the library:
+`Mission` holds the parts and gives the order of a step. The work is in classes of `src/autonomy/Mission/`, private to the library:
 
 | Class | Its question |
 |-------|--------------|

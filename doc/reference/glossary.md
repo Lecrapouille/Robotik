@@ -12,13 +12,13 @@ The words of RobotIK, in simple English. The comments of the headers use them; e
 | **Mission** | A job for a team of robots, real or simulated: a controller, the skills, the beliefs, the dialog. No truth. | `include/RobotIK/Mission/` |
 | **Cell** | Robots and objects in one physics, and the true state of this world. | `include/RobotIK/Simulation/Cell/` |
 | **Autonomy** | What decides: skills, scheduler, beliefs, perception, planner. It never sees the truth. | `include/RobotIK/Autonomy/` |
-| **Sim** | Scenes, robot models and YAML data for the simulator. | `include/RobotIK/Simulation/Scene/` and `include/RobotIK/Simulation/Assets/` |
+| **Sim** | Scenes, robot models and YAML data for the simulator. | `include/RobotIK/Simulation/Scene/`, `Assets/` and `Config/` |
 | **Robot** | One robot: its joints, sensors, actuators and kinematics. | `include/RobotIK/Robot/` |
 | **Backends** | The engines that simulate the joints and the world (MuJoCo, another simulator). | `include/RobotIK/Simulation/Backends/` |
 | **Hal** | What a backend implements and sees: the hardware abstraction layer. | `include/RobotIK/Hal/` |
 | **Common** | Small tools every layer uses: units, errors, signals, random, conditions, the equations of wheels and of filters (Kalman). | `include/RobotIK/Common/` |
 
-A layer only uses the layers under it; `make check-layers` checks it. Cell and Autonomy are side by side: they do not see each other, so a skill cannot read the truth. The layers are built into three shared libraries: Common, Hal and Robot form `librobotik-rt`; Autonomy and Mission form `librobotik-core`; Backends, Sim, Cell and Package form `librobotik-simulation`. Viewer, above them, forms `librobotik-viewer`: the 3D view ([The layers](../architecture/02-the-layers.md)).
+A layer only uses the layers under it; `make check-layers` checks it. Cell and Autonomy are side by side: they do not see each other, so a skill cannot read the truth. The layers are built into three shared libraries: Common, Hal and Robot form `librobotik-runtime`; Autonomy and Mission form `librobotik-autonomy`; Backends, Sim, Cell and Package form `librobotik-simulation`. Viewer, above them, forms `librobotik-viewer`: the 3D view ([The layers](../architecture/02-the-layers.md)).
 
 ## 🤖 Robot
 
@@ -82,12 +82,12 @@ A layer only uses the layers under it; `make check-layers` checks it. Cell and A
 - **Driver**: the code that talks to real hardware over a bus (serial, CAN, EtherCAT, USB): a backend that sends the commands to the motors and reads the joints, or the source of a sensor. Only the USB camera of the Webcam tutorial is written.
 - **Handle**: a small number that stands for a joint, a link or a resource, found once by its name (`JointId`, `Revolute`, `LinkRef`, `ResourceId`). Code that runs at every step uses the handle, because a search by name is slow and its time grows with the number of names.
 - **Real time**: a program is real time when its slowest step still finishes before the next control period. It is about the worst case, not the average speed. See [The real-time core](../architecture/14-the-real-time-core.md).
-- **Shared library**: a file of compiled code (`.so` on Linux) that several programs load at run time. RobotIK builds three for its layers: `librobotik-rt`, `librobotik-core` and `librobotik-simulation`; `librobotik-viewer` draws a simulation in 3D, `librobotik-c` gives them a C interface for other languages, and `librobotik-viewer-c` gives the view to that interface.
+- **Shared library**: a file of compiled code (`.so` on Linux) that several programs load at run time. RobotIK builds three for its layers: `librobotik-runtime`, `librobotik-autonomy` and `librobotik-simulation`; `librobotik-viewer` draws a simulation in 3D, `librobotik-c` gives them a C interface for other languages, and `librobotik-viewer-c` gives the view to that interface.
 - **Stage (of a runtime)**: where a `RobotRuntime` is in its life. `CONFIGURED`: devices and backend may be added. `PREPARED`: the memory of the loop is reserved, nothing may be added. `ACTIVE`: the robot runs, and a step allocates nothing. See [The robot](../architecture/05-the-robot.md#-the-life-of-a-runtime).
 - **Step**: one turn of the control loop: decide, send the commands, let the time pass, read the measures, sample the sensors. See [One step of a run](../architecture/03-one-step.md).
 - **Step status** (`StepStatus`): what one step of a robot answers instead of throwing: `OK`, `UNHEALTHY` (the backend lost the robot) or `INVALID_PERIOD` (a step of zero or negative time).
 - **Structure of arrays (SoA)**: storing one array per field (all the positions, then all the speeds) instead of one object per joint. The loop over the joints reads contiguous memory, which is fast. `JointSet` stores the joints this way.
-- **Witness program**: the small motor program that `make rt-witness` builds with `librobotik-rt` alone and runs, to prove that the robot code needs no simulator and that its loop does not allocate. See [Documentation tools](../tools/README.md#-check-the-build).
+- **Witness program**: the small motor program that `make rt-witness` builds with `librobotik-runtime` alone and runs, to prove that the robot code needs no simulator and that its loop does not allocate. See [Documentation tools](../tools/README.md#-check-the-build).
 
 ## 🔩 Motors and sizing
 

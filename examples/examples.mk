@@ -13,12 +13,12 @@ robotik-example-view.DESCRIPTION := Shows a scenario of a plugin in a window, wi
 robotik-example-view.SOURCES := ViewScenario.cpp
 robotik-example-view.DEPENDS := robotik-viewer robotik-simulation
 
-# The program of a robot in service: librobotik-rt alone, no YAML. The tests
+# The program of a robot in service: librobotik-runtime alone, no YAML. The tests
 # read the same header.
 TARGETS += robotik-example-compiled-robot
 robotik-example-compiled-robot.DESCRIPTION := A mobile base set up by generated C++, without YAML
 robotik-example-compiled-robot.SOURCES := CompiledRobot.cpp
-robotik-example-compiled-robot.DEPENDS := robotik-rt
+robotik-example-compiled-robot.DEPENDS := robotik-runtime
 robotik-example-compiled-robot.GENERATED_HEADERS := robots/MecanumBase.hpp
 $(eval $(call ROBOTIK_GENERATE,robots/MecanumBase.hpp,demos/LineFollower/worlds/grid_mecanum.world.yaml,base))
 endif

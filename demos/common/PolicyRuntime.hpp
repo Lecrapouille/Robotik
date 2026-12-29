@@ -15,7 +15,7 @@
 
 #pragma once
 
-#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include <onnxruntime_cxx_api.h>
 
 #include <cstdint>

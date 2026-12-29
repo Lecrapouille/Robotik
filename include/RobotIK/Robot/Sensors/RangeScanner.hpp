@@ -120,7 +120,7 @@ public:
     //!
     //! Limits: the query is a @c std::function called once per beam in the
     //! step. Calling it does not allocate, but it is a hook of the
-    //! simulation inside a sensor of librobotik-rt (ROADMAP-TEMPS-REEL.md).
+    //! simulation inside a sensor of librobotik-runtime (ROADMAP-TEMPS-REEL.md).
     //! Clear it with an empty function before destroying the objects it
     //! reads.
     // -------------------------------------------------------------------------

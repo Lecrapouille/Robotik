@@ -51,11 +51,11 @@ rect { stroke-width: 1.8; }
 <rect x="24" y="336" width="852" height="96" rx="10" class="core"/>
 <text x="450.0" y="363.0" class="label green" text-anchor="middle">Decisions</text>
 <text x="450.0" y="391.0" class="detail" text-anchor="middle">Choose the next action from the goal and the latest observations</text>
-<text x="450.0" y="419.0" class="detail" text-anchor="middle">librobotik-core</text>
+<text x="450.0" y="419.0" class="detail" text-anchor="middle">librobotik-autonomy</text>
 <rect x="24" y="460" width="636" height="96" rx="10" class="rt"/>
 <text x="342.0" y="487.0" class="label green" text-anchor="middle">Robot control</text>
 <text x="342.0" y="515.0" class="detail" text-anchor="middle">Send commands and read the sensors</text>
-<text x="342.0" y="543.0" class="detail" text-anchor="middle">librobotik-rt</text>
+<text x="342.0" y="543.0" class="detail" text-anchor="middle">librobotik-runtime</text>
 <rect x="676" y="460" width="200" height="96" rx="10" class="rtplanned"/>
 <text x="776.0" y="501.0" class="label green" text-anchor="middle">Physical robot</text>
 <text x="776.0" y="529.0" class="detail" text-anchor="middle">Drivers planned</text>

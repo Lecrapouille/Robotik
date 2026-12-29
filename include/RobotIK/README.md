@@ -4,7 +4,7 @@
 
 These folders hold the public headers of RobotIK. A program includes them as `RobotIK/<Layer>/<File>.hpp`. Each folder is one layer. A layer uses the layers below it and never the layers above it, so a program on a real robot takes the bottom layers only and needs no simulator, no 3D world and no window. `make check-layers` compiles every header where only the layers below it exist: an include upwards stops the build.
 
-The implementation and the private headers are in `src/RobotIK/<Layer>/`. The shared libraries export `include/` only.
+The implementation and the private headers are in `src/`, in one folder per library: `runtime/`, `autonomy/`, `simulation/` and `viewer/`. The shared libraries export `include/` only.
 
 ![UML package diagram of the layers: Viewer uses Simulation, Simulation uses Mission and Robot, Mission uses Autonomy and Robot, Autonomy uses Robot, Robot uses Hal, and every layer uses Common.](architecture.svg)
 
@@ -29,12 +29,12 @@ Four shared libraries follow the layers. A program links only the libraries of t
 
 | Library | Layers | Needs |
 |---------|--------|-------|
-| librobotik-rt | Common, Hal, Robot | Pinocchio; no MuJoCo, no Compages world, no YAML; compiles with `-fno-exceptions` |
-| librobotik-core | Autonomy, Mission | librobotik-rt, BlackThorn, Kairos |
-| librobotik-simulation | Simulation | librobotik-core, MuJoCo, Compages world, YAML |
+| librobotik-runtime | Common, Hal, Robot | Pinocchio; no MuJoCo, no Compages world, no YAML; compiles with `-fno-exceptions` |
+| librobotik-autonomy | Autonomy, Mission | librobotik-runtime, BlackThorn, Kairos |
+| librobotik-simulation | Simulation | librobotik-autonomy, MuJoCo, Compages world, YAML |
 | librobotik-viewer | Viewer | librobotik-simulation, OpenGL, the Compages renderer |
 
-Autonomy and the Simulation layer never see each other. A skill therefore cannot read the ground truth of the simulator, and the same decision code runs on a real robot. `make rt-witness` links a program with librobotik-rt alone and refuses any OpenGL symbol below the viewer.
+Autonomy and the Simulation layer never see each other. A skill therefore cannot read the ground truth of the simulator, and the same decision code runs on a real robot. `make rt-witness` links a program with librobotik-runtime alone and refuses any OpenGL symbol below the viewer.
 
 ## 🔗 See also
 

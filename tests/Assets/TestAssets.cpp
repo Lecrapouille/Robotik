@@ -8,7 +8,7 @@
 #include "main.hpp"
 
 #include "RobotIK/Simulation/Assets/AssetResolver.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 
 #include <sys/wait.h>
 

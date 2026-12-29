@@ -83,7 +83,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <path d="M572.1 326.0L572.1 242.0" class="umld" marker-end="url(#tri)"/>
 <path d="M313.7 454.0L313.7 538.0" class="umld" marker-end="url(#open)"/>
 <path d="M571.9 538.0L571.9 434.0" class="umld" marker-end="url(#open)"/>
-<text x="579.9" y="486.0" class="lbl">socket (src/host)</text>
+<text x="579.9" y="486.0" class="lbl">socket (apps/host)</text>
 <path d="M32 634H76" class="umld" marker-end="url(#tri)"/>
 <text x="86" y="639" class="small">implements (realization)</text>
 <path d="M312.0 634H356.0" class="umld" marker-end="url(#open)"/>

@@ -71,9 +71,9 @@
 
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMissionSpec.hpp"
 #include "RobotIK/Simulation/Assets/AssetResolver.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMissionSpec.hpp"
 
 #include <filesystem>
 

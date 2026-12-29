@@ -13,14 +13,14 @@
 //! works without the levels above it, so a program takes only what it needs.
 //! From the bottom (layers and libraries:
 //! doc/architecture/02-the-layers.md; words: doc/reference/glossary.md):
-//! @li Robot (librobotik-rt: layers Common, Hal, Robot): what runs on the
+//! @li Robot (librobotik-runtime: layers Common, Hal, Robot): what runs on the
 //!     robot at every control period. The robots of a team, their joints,
 //!     sensors, actuators, kinematics and planned moves, and the hardware
 //!     abstraction (HAL) that connects them to a simulator or to drivers.
 //!     No physics engine, no file reader. Open it with
 //!     @ref robotik::RobotTeam, or with @ref robotik::StandaloneRobot::open
 //!     for one simulated robot.
-//! @li Mission (librobotik-core: layers Autonomy, Mission): what decides.
+//! @li Mission (librobotik-autonomy: layers Autonomy, Mission): what decides.
 //!     Skills on a scheduler with resources, beliefs, a controller
 //!     (behavior tree, PDDL planner, GRAFCET) and the dialog. It reads the
 //!     beliefs, never the truth, so it runs the same on real robots. Open it

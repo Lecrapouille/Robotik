@@ -159,7 +159,7 @@ This is the correct behaviour: a skill that does not know where the object is mu
 ## 🔗 See also
 
 - `demos/Painter/src/PainterSkills.cpp` (`DipSkill`, `MarkSkill`, `RinseSkill`): skills built on `MoveTCPSkill` and trajectories.
-- `src/RobotIK/Autonomy/Skills/ObjectSkills.cpp`: the skills of the core to see, reach, take and release an object.
+- `src/autonomy/Skills/ObjectSkills.cpp`: the skills of the core to see, reach, take and release an object.
 - `demos/PickAndPlace/src/PickPlaceSkills.cpp`: an approach that also reaches into an open box.
 - [One skill for every object](../concepts/07-skills-and-behavior-trees.md#-one-skill-for-every-object): register it once, not in a loop.
 - [Truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief): the three sources of a position, and the levels of `perception`.

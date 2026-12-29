@@ -16,7 +16,7 @@
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
 #include "RobotIK/Common/Metrics.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Story/Story.hpp"

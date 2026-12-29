@@ -7,7 +7,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 
 #include <map>
 #include <string>

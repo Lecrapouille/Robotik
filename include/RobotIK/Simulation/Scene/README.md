@@ -2,7 +2,7 @@
 
 [⏫ Simulation](../README.md)
 
-A robot on hardware has no 3D world, and librobotik-rt must not need Compages. So the robot does not know how it is drawn: a `RobotScene` reads its runtime after each step and moves the entities of its links in the Compages world. A `SceneFeed` tells a view what to follow (the world, each step, the cameras that wait for pictures, the end) without the simulation ever calling a view.
+A robot on hardware has no 3D world, and librobotik-runtime must not need Compages. So the robot does not know how it is drawn: a `RobotScene` reads its runtime after each step and moves the entities of its links in the Compages world. A `SceneFeed` tells a view what to follow (the world, each step, the cameras that wait for pictures, the end) without the simulation ever calling a view.
 
 ![UML class diagram of Simulation/Scene: StandaloneRobot owns a RobotRuntime, a RobotScene and a SceneFeed; RobotScene reads the RobotRuntime and writes the Compages world; a RenderedScene attaches to the SceneFeed.](architecture.svg)
 

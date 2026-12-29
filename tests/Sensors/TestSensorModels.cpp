@@ -10,11 +10,11 @@
 
 #include "PickPlaceLogic.hpp"
 
-#include "RobotIK/Simulation/Assets/Config.hpp"
-#include "RobotIK/Simulation/Scenario/World.hpp"
-#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Robot/Sensors/Imu.hpp"
 #include "RobotIK/Robot/Sensors/Noise.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Scenario/World.hpp"
 
 #include "Compages/World/World.hpp"
 

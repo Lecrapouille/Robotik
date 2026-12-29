@@ -55,26 +55,26 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="1031.8" y="118" class="name" text-anchor="middle">Observers</text>
 <path d="M923.2 130H1140.4" class="box sep"/>
 <text x="937.2" y="156" class="member">isHolding, isInside...</text>
-<rect x="80.20000000000005" y="270" width="225.79999999999998" height="84" rx="4" class="box"/>
-<text x="193.10000000000002" y="290" class="small" text-anchor="middle">«struct»</text>
-<text x="193.10000000000002" y="310" class="name" text-anchor="middle">PlannerSpec</text>
-<path d="M80.20000000000005 322H306.0" class="box sep"/>
-<text x="94.20000000000005" y="348" class="member">method, replan, latency</text>
-<rect x="362.0" y="270" width="225.79999999999998" height="108" rx="4" class="box"/>
-<text x="474.9" y="294" class="name" text-anchor="middle">PlanExecutor</text>
-<path d="M362.0 306H587.8" class="box sep"/>
-<text x="376.0" y="332" class="member">+ start(goal, seed)</text>
-<text x="376.0" y="352" class="member">+ tick(context): Status</text>
-<text x="376.0" y="372" class="member">+ stop()</text>
-<rect x="643.8" y="270" width="192.0" height="84" rx="4" class="box"/>
+<rect x="50.40000000000009" y="270" width="225.79999999999998" height="84" rx="4" class="box"/>
+<text x="163.30000000000007" y="290" class="small" text-anchor="middle">«struct»</text>
+<text x="163.30000000000007" y="310" class="name" text-anchor="middle">PlannerSpec</text>
+<path d="M50.40000000000009 322H276.20000000000005" class="box sep"/>
+<text x="64.40000000000009" y="348" class="member">method, replan, latency</text>
+<rect x="332.20000000000005" y="270" width="225.79999999999998" height="108" rx="4" class="box"/>
+<text x="445.1" y="294" class="name" text-anchor="middle">PlanExecutor</text>
+<path d="M332.20000000000005 306H558.0" class="box sep"/>
+<text x="346.20000000000005" y="332" class="member">+ start(goal, seed)</text>
+<text x="346.20000000000005" y="352" class="member">+ tick(context): Status</text>
+<text x="346.20000000000005" y="372" class="member">+ stop()</text>
+<rect x="614.0" y="270" width="251.6" height="84" rx="4" class="box"/>
 <text x="739.8" y="290" class="small" text-anchor="middle">«interface»</text>
 <text x="739.8" y="310" class="abstract" text-anchor="middle">InferenceEngine</text>
-<path d="M643.8 322H835.8" class="box sep"/>
-<text x="657.8" y="348" class="member">Prolog: src/prolog/</text>
-<rect x="891.8" y="270" width="200.0" height="68" rx="4" class="box"/>
-<text x="991.8" y="294" class="name" text-anchor="middle">Beliefs</text>
-<path d="M891.8 306H1091.8" class="box sep"/>
-<text x="905.8" y="332" class="member">Autonomy/Beliefs.hpp</text>
+<path d="M614.0 322H865.6" class="box sep"/>
+<text x="628.0" y="348" class="member">Prolog: extensions/prolog/</text>
+<rect x="921.6" y="270" width="200.0" height="68" rx="4" class="box"/>
+<text x="1021.6" y="294" class="name" text-anchor="middle">Beliefs</text>
+<path d="M921.6 306H1121.6" class="box sep"/>
+<text x="935.6" y="332" class="member">Autonomy/Beliefs.hpp</text>
 <rect x="120.40000000000003" y="462" width="174.2" height="84" rx="4" class="box"/>
 <text x="207.50000000000003" y="482" class="small" text-anchor="middle">«struct»</text>
 <text x="207.50000000000003" y="502" class="name" text-anchor="middle">Goal</text>
@@ -106,23 +106,23 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="714.0" y="690" class="name" text-anchor="middle">Kairos</text>
 <path d="M303.6 96.0L231.6 96.0" class="umld" marker-end="url(#open)"/>
 <path d="M555.2 96.0L611.2 96.0" class="uml" marker-end="url(#open)"/>
-<path d="M522.5 186.0L522.5 212.0L659.8 212.0L659.8 270.0" class="uml" marker-start="url(#diam)"/>
-<path d="M801.4 186.0L801.4 225.0L910.2 225.0L910.2 270.0" class="umld" marker-end="url(#open)"/>
+<path d="M522.5 186.0L522.5 212.0L646.7 212.0L646.7 270.0" class="uml" marker-start="url(#diam)"/>
+<path d="M810.3 186.0L810.3 225.0L937.6 225.0L937.6 270.0" class="umld" marker-end="url(#open)"/>
 <path d="M923.2 96.0L828.4 96.0" class="umld" marker-end="url(#open)"/>
-<path d="M458.6 270.0L458.6 186.0" class="uml" marker-end="url(#open)"/>
-<path d="M362.0 288.0L306.0 288.0" class="uml" marker-start="url(#diam)"/>
-<path d="M394.7 378.0L394.7 404.0L278.6 404.0L278.6 462.0" class="umld" marker-end="url(#open)"/>
-<path d="M447.1 378.0L447.1 462.0" class="uml" marker-start="url(#diam)"/>
-<path d="M542.8 378.0L542.8 417.0L633.2 417.0L633.2 462.0" class="umld" marker-end="url(#open)"/>
-<path d="M571.8 378.0L571.8 430.0L886.0 430.0L886.0 462.0" class="uml" marker-end="url(#open)"/>
+<path d="M443.7 270.0L443.7 186.0" class="uml" marker-end="url(#open)"/>
+<path d="M332.2 288.0L276.2 288.0" class="uml" marker-start="url(#diam)"/>
+<path d="M373.8 378.0L373.8 404.0L278.6 404.0L278.6 462.0" class="umld" marker-end="url(#open)"/>
+<path d="M441.4 378.0L441.4 462.0" class="uml" marker-start="url(#diam)"/>
+<path d="M521.9 378.0L521.9 417.0L624.3 417.0L624.3 462.0" class="umld" marker-end="url(#open)"/>
+<path d="M542.0 378.0L542.0 430.0L886.0 430.0L886.0 462.0" class="uml" marker-end="url(#open)"/>
 <path d="M516.2 546.0L516.2 592.0L676.0 592.0L676.0 650.0" class="umld" marker-end="url(#open)"/>
 <path d="M420.0 650.0L420.0 605.0L278.6 605.0L278.6 546.0" class="umld" marker-end="url(#open)"/>
 <text x="241.6" y="89.0" class="lbl">reads</text>
-<text x="666.8" y="246.0" class="lbl">0..1</text>
-<text x="917.2" y="252.5" class="lbl">observers read</text>
+<text x="653.7" y="246.0" class="lbl">0..1</text>
+<text x="944.6" y="252.5" class="lbl">observers read</text>
 <text x="838.4" y="89.0" class="lbl">given to</text>
-<text x="466.6" y="228.0" class="lbl">true facts</text>
-<text x="640.2" y="444.5" class="lbl">fills</text>
+<text x="451.7" y="228.0" class="lbl">true facts</text>
+<text x="631.3" y="444.5" class="lbl">fills</text>
 <text x="893.0" y="451.0" class="lbl">requests</text>
 <path d="M32 798H76" class="umld" marker-end="url(#open)"/>
 <text x="86" y="803" class="small">uses (dependency)</text>

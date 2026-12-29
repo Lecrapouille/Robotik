@@ -130,17 +130,17 @@ Reading and writing are two moments. A step is `secure`, `write`, the physics (i
 
 ## 🧪 How it is checked
 
-`make rt-witness` ([check_rt_witness.py](../../tests/scripts/check_rt_witness.py)) builds a small program, the **witness**, that is what a motor program needs and nothing more: a team of one arm, an IMU with 20 ms of latency, a range scanner of 8 beams, a fake driver that loses the link for 10 steps in each 100, with a reason longer than the small buffer of a `std::string`, a planned move and an inverse kinematics search at each of 1000 steps. A second arm replays three waypoints in a loop with a `TrajectoryPlayer` for 5000 steps. The script compiles it with the include folders of rt only, links it with `librobotik-rt` alone, then runs it. The witness replaces `malloc` and counts the calls made after `activate()`:
+`make rt-witness` ([check_rt_witness.py](../../tests/scripts/check_rt_witness.py)) builds a small program, the **witness**, that is what a motor program needs and nothing more: a team of one arm, an IMU with 20 ms of latency, a range scanner of 8 beams, a fake driver that loses the link for 10 steps in each 100, with a reason longer than the small buffer of a `std::string`, a planned move and an inverse kinematics search at each of 1000 steps. A second arm replays three waypoints in a loop with a `TrajectoryPlayer` for 5000 steps. The script compiles it with the include folders of rt only, links it with `librobotik-runtime` alone, then runs it. The witness replaces `malloc` and counts the calls made after `activate()`:
 
 ```text
-== Link with librobotik-rt alone: ok
+== Link with librobotik-runtime alone: ok
 == Run: exit 0
    allocations in 1000 steps: 0 without sensors (a move played, 1000 inverse kinematics solved), 0 with an IMU and a range scanner; 0 in 5000 steps replaying a trajectory in a loop (9 moves switched)
-== Mission linked with librobotik-core and librobotik-rt alone: ok
+== Mission linked with librobotik-autonomy and librobotik-runtime alone: ok
    mission on a robot without physics: Raise succeeded at 1.37 s
 ```
 
-The second program links a `Mission` with core and rt, and runs the skill `Raise` on a robot without physics. It proves that a mission does not need the simulation. A third program counts the allocations of a learning environment driven by an agent (`SimulationEnvironment`, `Agent`): an agent writes its command into the memory of the caller, and the 3D world of Compages keeps the memory of its updates, so a step allocates nothing. [Documentation tools](../tools/README.md#-check-the-build) explains each step of the script.
+The second program links a `Mission` with `librobotik-autonomy` and `librobotik-runtime`, and runs the skill `Raise` on a robot without physics. It proves that a mission does not need the simulation. A third program counts the allocations of a learning environment driven by an agent (`SimulationEnvironment`, `Agent`): an agent writes its command into the memory of the caller, and the 3D world of Compages keeps the memory of its updates, so a step allocates nothing. [Documentation tools](../tools/README.md#-check-the-build) explains each step of the script.
 
 ## 🚧 Limits
 
@@ -153,7 +153,7 @@ The second program links a `Mission` with core and rt, and runs the skill `Raise
 - A planned move reaches the motors one step of the mission later: the motor thread goes from one reference to the next one.
 - A camera allocates its image at the first capture and when the size changes. A camera is not a sensor of the fast loop.
 - A simulated range scanner calls a `std::function` (`setObstacleQuery`) to see the objects of the 3D scene. It does not allocate, but it is a hook of the simulation inside a sensor of rt.
-- librobotik-rt is not compiled with `-fno-exceptions` yet: three files wait (see above). A write refused by the resource manager, inside the cycle, calls `raise`: without exceptions, it stops the program instead of returning a status.
+- librobotik-runtime is not compiled with `-fno-exceptions` yet: three files wait (see above). A write refused by the resource manager, inside the cycle, calls `raise`: without exceptions, it stops the program instead of returning a status.
 - Linux settings for real time (`PREEMPT_RT`, `SCHED_FIFO`, `mlockall`) are not part of RobotIK yet.
 
 ## 🔗 Next

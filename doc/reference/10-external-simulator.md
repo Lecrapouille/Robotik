@@ -26,7 +26,7 @@ The two programs talk over a TCP port with [JSON-RPC 2.0](https://www.jsonrpc.or
 flowchart LR
     other["Other simulator<br/>(physics, time, bodies)"]
     subgraph robotik["robotik-run / robotik-sim --external PORT"]
-        server["ExternalServer<br/>(src/host)"]
+        server["ExternalServer<br/>(apps/host)"]
         world["ExternalWorld<br/>(Simulation/Backends/External)<br/>last poses, joints, values, time"]
         mission["Mission<br/>story, beliefs, skills, assertions"]
     end

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1184 728" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">What a program sees, what stays inside</title>
-<desc id="desc">Four libraries, from the robot to the 3D view: librobotik-rt (Common, Hal, Robot), librobotik-core (Autonomy, Mission), librobotik-simulation (Backends, Sim, Cell, Package) and librobotik-viewer. Each library links the libraries on its left. A program includes the public headers of include/RobotIK. Four third parties are seen in these headers: Compages Core in rt, BlackThorn in one header of core, the Compages World in simulation and the Compages renderer in the viewer. The other third parties stay inside src/RobotIK: Pinocchio and Ruckig in rt, Kairos in core, MuJoCo and the YAML reader in simulation, OpenGL, EGL and GLFW in the viewer.</desc>
+<desc id="desc">Four libraries, from the robot to the 3D view: librobotik-runtime (Common, Hal, Robot), librobotik-autonomy (Autonomy, Mission), librobotik-simulation (Backends, Sim, Cell, Package) and librobotik-viewer. Each library links the libraries on its left. A program includes the public headers of include/RobotIK. Four third parties are seen in these headers: Compages Core in runtime, BlackThorn in one header of autonomy, the Compages World in simulation and the Compages renderer in the viewer. The other third parties stay inside src: Pinocchio and Ruckig in runtime, Kairos in autonomy, MuJoCo and the YAML reader in simulation, OpenGL, EGL and GLFW in the viewer.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker></defs>
 <style>
 text { font-family: 'DejaVu Sans', sans-serif; font-size: 19px; fill: #18334d; }
@@ -31,7 +31,7 @@ rect { stroke-width: 1.8; }
 <text x="160.0" y="98.0" text-anchor="middle">Robot program</text>
 <path d="M160 118V142" class="line"/>
 <rect x="24" y="142" width="272" height="80" rx="10" class="rt"/>
-<text x="160.0" y="175.0" class="label green" text-anchor="middle">librobotik-rt</text>
+<text x="160.0" y="175.0" class="label green" text-anchor="middle">librobotik-runtime</text>
 <text x="160.0" y="203.0" class="detail" text-anchor="middle">Common · Hal · Robot</text>
 <rect x="24" y="268" width="272" height="124" rx="10" class="rt"/>
 <text x="160.0" y="295.0" class="label green" text-anchor="middle">Public headers</text>
@@ -49,7 +49,7 @@ rect { stroke-width: 1.8; }
 <text x="448.0" y="98.0" text-anchor="middle">Mission on robots</text>
 <path d="M448 118V142" class="line"/>
 <rect x="312" y="142" width="272" height="80" rx="10" class="core"/>
-<text x="448.0" y="175.0" class="label green" text-anchor="middle">librobotik-core</text>
+<text x="448.0" y="175.0" class="label green" text-anchor="middle">librobotik-autonomy</text>
 <text x="448.0" y="203.0" class="detail" text-anchor="middle">Autonomy · Mission</text>
 <rect x="312" y="268" width="272" height="124" rx="10" class="core"/>
 <text x="448.0" y="295.0" class="label green" text-anchor="middle">Public headers</text>
@@ -101,6 +101,6 @@ rect { stroke-width: 1.8; }
 <text x="592" y="254" class="detail" text-anchor="middle">include/RobotIK/: what a program includes</text>
 <text x="592" y="418" class="detail" text-anchor="middle">Third parties that the public headers show</text>
 <path d="M24 538H1160" class="guide"/>
-<text x="592" y="564" class="detail" text-anchor="middle">src/RobotIK/: private headers, code and the third parties it hides</text>
+<text x="592" y="564" class="detail" text-anchor="middle">src/: private headers, code and the third parties it hides</text>
 <text x="1164" y="716" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

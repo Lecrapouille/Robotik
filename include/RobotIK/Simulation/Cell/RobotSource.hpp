@@ -49,7 +49,7 @@ namespace robotik
 // ****************************************************************************
 struct RobotSource
 {
-    //! The C++ text, in the namespace @c robots::<id>. It needs librobotik-rt
+    //! The C++ text, in the namespace @c robots::<id>. It needs librobotik-runtime
     //! alone: the model of the robot (@c URDF, for @ref Urdf) and the function
     //! @c configure(RobotRuntime&).
     std::string text;

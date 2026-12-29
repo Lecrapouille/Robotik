@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 336" role="img" aria-labelledby="title desc">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
+<title id="title">Simulation/Config: read the YAML files</title>
+<desc id="desc">UML class diagram. A ConfigNode is an editable tree of a YAML file: an experiment changes a value before the world or the scenario is read. Each typed read gives a Result. Entry point: ConfigNode::load(path) in ConfigNode.hpp.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
+<marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
+<marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
+<marker id="odiam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#fff" stroke="#52657a" stroke-width="1.4"/></marker>
+</defs>
+<style>
+text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
+.heading {font-size: 23px; font-weight: bold;}
+.small {font-size: 15px;}
+.note {font-size: 15px; fill: #52657a; font-style: italic;}
+.box {fill: #fff; stroke: #397baf; stroke-width: 2;}
+.yours {fill: #fff7e6; stroke: #c98a1b; stroke-width: 2;}
+.file {fill: #f4f0fb; stroke: #7d5bb5; stroke-width: 2;}
+.lib {fill: #eceff3; stroke: #7a8796; stroke-width: 2;}
+.future {fill: #f5f8fc; stroke: #7a8796; stroke-width: 2; stroke-dasharray: 6 4;}
+.fail {fill: #fdecee; stroke: #b5345a; stroke-width: 2;}
+.ok {fill: #e9f5ec; stroke: #3d8b57; stroke-width: 2;}
+.line {fill: none; stroke: #52657a; stroke-width: 2;}
+.dashed {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5;}
+.arrow {fill: none; stroke: #52657a; stroke-width: 2; marker-end: url(#arrow);}
+.darrow {fill: none; stroke: #52657a; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow);}
+
+.entry-title {font-size: 15px; font-weight: bold; fill: #11665e;}
+.entry .box {stroke: #15776e; fill: #eefaf7;}
+.entry .name {fill: #11665e;}
+.uml {fill: none; stroke: #52657a; stroke-width: 1.8;}
+.umld {fill: none; stroke: #52657a; stroke-width: 1.8; stroke-dasharray: 7 5;}
+.sep {stroke-width: 1.4;}
+.name {font-weight: bold;}
+.abstract {font-weight: bold; font-style: italic;}
+.member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
+.lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
+</style>
+<rect width="900" height="336" rx="16" fill="#f5f8fc"/>
+<text x="32" y="40" class="heading">Simulation/Config: read the YAML files</text>
+<rect x="32" y="60" width="836" height="36" rx="5" fill="#e0f2ef"/>
+<text x="46" y="83" class="entry-title">Entry point</text>
+<text x="166" y="83" class="member">ConfigNode::load(path)</text>
+<text x="854" y="83" class="small" text-anchor="end">ConfigNode.hpp</text>
+<g class="entry">
+<rect x="57.89999999999998" y="118" width="260.2" height="128" rx="4" class="box"/>
+<text x="187.99999999999997" y="142" class="name" text-anchor="middle">ConfigNode</text>
+<path d="M57.89999999999998 154H318.09999999999997" class="box sep"/>
+<text x="71.89999999999998" y="180" class="member">+ load(path): Result</text>
+<text x="71.89999999999998" y="200" class="member">+ at(key)</text>
+<text x="71.89999999999998" y="220" class="member">+ read(where, keys): Result</text>
+<text x="71.89999999999998" y="240" class="member">+ set(path, value): Result</text>
+</g>
+<rect x="390.09999999999997" y="118" width="452.0" height="52" rx="4" class="file"/>
+<text x="616.0999999999999" y="138" class="small" text-anchor="middle">«file»</text>
+<text x="616.0999999999999" y="158" class="name" text-anchor="middle">x.world.yaml, x.scenario.yaml, pack.yaml</text>
+<path d="M318.1 136.0L390.1 136.0" class="umld" marker-end="url(#open)"/>
+<text x="328.1" y="129.0" class="lbl">reads</text>
+<path d="M32 290H76" class="umld" marker-end="url(#open)"/>
+<text x="86" y="295" class="small">uses (dependency)</text>
+<rect x="672.8" y="24" width="18" height="18" rx="3" class="file"/>
+<text x="698.8" y="39" class="small">your YAML</text>
+<rect x="782.5999999999999" y="24" width="18" height="18" rx="3" class="box"/>
+<text x="808.5999999999999" y="39" class="small">RobotIK</text>
+<text x="880" y="324" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+</svg>

@@ -165,7 +165,7 @@ dialog, UI), say so in its `@par Contract`.
   return `robotik::Result<void>`: `return robotik::failure("unknown link
   'x'")`, never throw; look up with `find*` (`robot.findLink`,
   `joints.find`), not `require*`.
-- Code of librobotik-rt (Common, Hal, Robot): no `throw`, `try` nor `raise`
+- Code of librobotik-runtime (Common, Hal, Robot): no `throw`, `try` nor `raise`
   in a `.cpp`; a check for a mistake of the caller is an `inline` header
   function calling `robotik::raise<E>` (Common/Raise.hpp). Check with
   `make check-no-exceptions`.
@@ -177,7 +177,7 @@ dialog, UI), say so in its `@par Contract`.
 - A device or a robot is added while the runtime is `CONFIGURED` (a
   logic's `setup`); after `activate` it throws `std::logic_error`. Do not
   work around it.
-- Keep the simulation out of rt: Common/Hal/Robot see no MuJoCo, no
+- Keep the simulation out of robotik-runtime: Common/Hal/Robot see no MuJoCo, no
   Compages World, no YAML, no hook of the scene. A simulation-only
   behaviour goes through `PhysicsWorld` (null on hardware) or lives in
   `Simulation/`.
@@ -191,8 +191,8 @@ dialog, UI), say so in its `@par Contract`.
 ## Core stays agnostic of the demos
 
 The demo plugins exist to prove that RobotIK fits **any** robot project
-(arm, humanoid, fly, mobile robot, hexapod...). So the core (`src/RobotIK/`,
-`include/`) and the hosts (`src/sim/`, `src/run/`, `src/host/`) must not know a demo:
+(arm, humanoid, fly, mobile robot, hexapod...). So the core (`src/`,
+`include/`) and the hosts (`apps/sim/`, `apps/run/`, `apps/host/`) must not know a demo:
 
 - no demo name, object id, joint name, tool kind or task in core code
   (`red_cube`, `drill_spindle_joint`, "painting"...);
@@ -211,7 +211,7 @@ Known leaks (October 2026), to fix:
 | `Simulation/Cell/RoboticCell.cpp` `(holding g)` | only for `VacuumGripper` | a gripper interface (`holding`, `label`, `RoboticCell::held`) for any grasping actuator |
 | `Simulation/Cell/RoboticCell.hpp` `openCanvas`, `ink` (`ecs::Canvas`) | the Painter sheet as a component of the cell | a generic dynamic texture on an entity |
 | `Mission/Mission.cpp` built-in `Home` | needs an arm joint group; no sense for a humanoid or a fly | `Home` only when the robot declares a `home:` pose |
-| `src/sim/TeachPanel.cpp` `triggerTool` | knows vacuum, gripper, drill and `drill_spindle_joint` | each tool declares its trigger (actuator) in its pack |
+| `apps/sim/Panels/TeachPanel.cpp` `triggerTool` | knows vacuum, gripper, drill and `drill_spindle_joint` | each tool declares its trigger (actuator) in its pack |
 | `ecs::Shape` | box and container only | sphere, cylinder, mesh |
 | `Autonomy/Beliefs.cpp` monocular estimate | objects on a known top plane (tabletop) | a depth source or a declared support |
 

@@ -17,7 +17,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../../doc/tools/
 | [PlanExecutor.hpp](PlanExecutor.hpp) | plans, runs the steps as skills, checks the effects, plans again |
 | [PlanningDomain.hpp](PlanningDomain.hpp) | binds predicates to observers on the beliefs or to rules in C++, and actions to skills |
 | [Knowledge.hpp](Knowledge.hpp) | whether a fact is true for the robot now, rules included; the planner, the recipes and `keep` ask it |
-| [InferenceEngine.hpp](InferenceEngine.hpp) | what reads a file of rules (Prolog is in `src/prolog/`) |
+| [InferenceEngine.hpp](InferenceEngine.hpp) | what reads a file of rules (Prolog is in `extensions/prolog/`) |
 | [Observers.hpp](Observers.hpp) | the usual observers: what is held, an empty hand, an object in a place, an object seen |
 | [PlannerSpec.hpp](PlannerSpec.hpp) | plain data: `KnowledgeSpec` (domain, facts, rules) and `PlannerSpec` (how it searches) |
 | [Pddl.hpp](Pddl.hpp) | a `Goal`; reads the PDDL domain: types, predicates, actions, literals |
@@ -25,7 +25,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../../doc/tools/
 
 ## 🧭 Rules
 
-An observer reads the beliefs, never the truth. A rule keeps what is unknown: it never answers false for it. An effect is done only when the beliefs show it (`verify: observed`: seen after the start of the step). The search engine and the plan graph are private to the core (`src/RobotIK/Autonomy/Planning/`).
+An observer reads the beliefs, never the truth. A rule keeps what is unknown: it never answers false for it. An effect is done only when the beliefs show it (`verify: observed`: seen after the start of the step). The search engine and the plan graph are private to the core (`src/autonomy/Planning/`).
 
 ## 🔗 See also
 

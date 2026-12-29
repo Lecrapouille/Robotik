@@ -26,9 +26,9 @@
 
 #pragma once
 
-#include "RobotIK/Simulation/Cell/CellDesc.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
 #include "RobotIK/Common/Math.hpp"
+#include "RobotIK/Simulation/Cell/CellDesc.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 
 #include <array>
 #include <cstdint>

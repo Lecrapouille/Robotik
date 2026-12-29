@@ -8,14 +8,14 @@
 #include "main.hpp"
 
 #include "RobotIK/Mission/MissionDialog.hpp"
-#include "RobotIK/Simulation/Scenario/DialogFile.hpp"
-#include "RobotIK/Simulation/Scenario/Scenario.hpp"
+#include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Robot/Sensors/Microphone.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
-#include "RobotIK/Robot/Actuators.hpp"
-#include "RobotIK/Robot/Sensors/Microphone.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
+#include "RobotIK/Simulation/Scenario/DialogFile.hpp"
+#include "RobotIK/Simulation/Scenario/Scenario.hpp"
 
 #include <algorithm>
 #include <cstdlib>

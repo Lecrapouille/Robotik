@@ -25,7 +25,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../doc/tools/hea
 
 A skill sees only `RobotContext`: the API of its robot and the beliefs. Truth queries (`RoboticCell::requirePose`) are for metrics, assertions and rewards. When a scenario feeds the beliefs from the truth (`perception.fidelity: truth`), the simulated mission does it and writes it in the run report; a skill never does.
 
-Only `Skills/SkillNodes.hpp` includes BlackThorn, and only the private `src/RobotIK/Autonomy/Planning/Kairos/` includes Kairos.
+Only `Skills/SkillNodes.hpp` includes BlackThorn, and only the private `src/autonomy/Planning/Kairos/` includes Kairos.
 
 ## 🔗 See also
 

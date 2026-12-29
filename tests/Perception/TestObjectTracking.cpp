@@ -10,9 +10,9 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Autonomy/BeliefQueries.hpp"
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
+#include "autonomy/BeliefQueries.hpp"
 
 #include <cmath>
 #include <numbers>

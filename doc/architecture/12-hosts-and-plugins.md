@@ -12,11 +12,11 @@ Without this split, each demo would be its own program with its own window code,
 
 | Program | What it does | Source |
 |---------|--------------|--------|
-| `robotik-sim` | the window: 3D scene, panels, run bar; `--headless` runs as `robotik-run` | `src/sim/` |
-| `robotik-run` | the command line: a run, an experiment or a factory; prints the verdicts; exit code 0, 1 or 2 | `src/run/` (one line) and `src/host/` |
-| `robotik-host` (library) | what both hosts share: the command line of the headless run and what it prints, the socket for another simulator | `src/host/` |
-| `robotik-llm-http` (library) | the language models over HTTP | `src/llm/` |
-| `robotik-prolog` (library) | the rules in Prolog (`rules: x.pl`); only when SWI-Prolog is installed | `src/prolog/` |
+| `robotik-sim` | the window: 3D scene, panels, run bar; `--headless` runs as `robotik-run` | `apps/sim/` |
+| `robotik-run` | the command line: a run, an experiment or a factory; prints the verdicts; exit code 0, 1 or 2 | `apps/run/` (one line) and `apps/host/` |
+| `robotik-host` (library) | what both hosts share: the command line of the headless run and what it prints, the socket for another simulator | `apps/host/` |
+| `robotik-llm-http` (library) | the language models over HTTP | `extensions/llm-http/` |
+| `robotik-prolog` (library) | the rules in Prolog (`rules: x.pl`); only when SWI-Prolog is installed | `extensions/prolog/` |
 
 The loops of a run are not in a host. `playRun`, `playExperiment` and `playFactory` ([Play.hpp](../../include/RobotIK/Simulation/Package/Play.hpp)) are in `librobotik-simulation`: the step, the timeout, the safety net of 600 s and the wait for a language model. robotik-run calls them, and so does `rk_run` of the C interface, which PyRobotIK calls for `rk.run()`. A run gives the same record in the three programs.
 
@@ -55,19 +55,19 @@ A web browser cannot open a library at run time. For the [web version](../tutori
 
 ## 💬 Language models: an option of the program
 
-A dialog talks to a language model. The core knows only the interface (`LanguageModel`) and the scripted model. The program says which providers it has with `addLanguageModelProvider`. The two hosts link the library `robotik-llm-http` (`src/llm/`) and call `addHttpLanguageModels()` in their `main`: the providers `openai` and `anthropic`. cpp-httplib, OpenSSL and the threads stay in this library.
+A dialog talks to a language model. The core knows only the interface (`LanguageModel`) and the scripted model. The program says which providers it has with `addLanguageModelProvider`. The two hosts link the library `robotik-llm-http` (`extensions/llm-http/`) and call `addHttpLanguageModels()` in their `main`: the providers `openai` and `anthropic`. cpp-httplib, OpenSSL and the threads stay in this library.
 
 A plugin does not choose the transport. The same plugin thus runs with the script, with Ollama or with Claude, as the `x.llm.yaml` and the host choose. A plugin must not add a provider: when the host unloads the library of the plugin, the provider would point into freed code.
 
 ## 🌐 A third way in: another simulator
 
-The hosts can also let another simulator play a scenario, through a TCP socket (`--external`). The other simulator sends what it measures; RobotIK answers what the actors do and how the assertions stand (`ExternalSession`, `ExternalRuns`). The code is shared by the two hosts in `src/host/`. See [Another simulator](../reference/10-external-simulator.md) and [Backends](07-backends.md).
+The hosts can also let another simulator play a scenario, through a TCP socket (`--external`). The other simulator sends what it measures; RobotIK answers what the actors do and how the assertions stand (`ExternalSession`, `ExternalRuns`). The code is shared by the two hosts in `apps/host/`. See [Another simulator](../reference/10-external-simulator.md) and [Backends](07-backends.md).
 
 ## 🚧 Limits
 
 - A factory file (several cells) runs only in `robotik-run`, not in the window.
 - A plugin loads only in the RobotIK build that made it; there is no binary plugin to download.
-- A real robot program does not use the hosts: it links `librobotik-core` and builds its mission itself ([Run a mission without the simulator](../guides/run-a-mission-without-the-simulator.md)).
+- A real robot program does not use the hosts: it links `librobotik-autonomy` and builds its mission itself ([Run a mission without the simulator](../guides/run-a-mission-without-the-simulator.md)).
 
 ## 🔗 Next
 

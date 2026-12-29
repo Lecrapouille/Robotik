@@ -4,7 +4,7 @@
 
 A control loop runs at 1 kHz and must not search, solve or allocate. Computing a smooth move does all three. So a move is planned once, before the robot moves, into a table of positions, speeds and accelerations at a fixed time step. At each control period, a player only reads that table. A planning failure therefore arrives before the robot moves, never in the middle.
 
-The time law (the speed along the path) starts slowly, speeds up and stops without a jolt, under the largest speed, acceleration and jerk of each joint. Only the private code in `src/RobotIK/Robot/Motion/Ruckig/` includes the Ruckig library.
+The time law (the speed along the path) starts slowly, speeds up and stops without a jolt, under the largest speed, acceleration and jerk of each joint. Only the private code in `src/runtime/Robot/Motion/Ruckig/` includes the Ruckig library.
 
 ![UML class diagram of Robot/Motion: planJointMove and planLinearMove read MotionLimits and fill a Motion; sample gives a MotionState; MotionPlayer owns a Motion and writes the targets of a JointSet; MotionMeter reads the JointSet.](architecture.svg)
 

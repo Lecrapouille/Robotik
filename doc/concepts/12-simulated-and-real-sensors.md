@@ -109,7 +109,7 @@ The scenario `look` is "hardware in the loop": a simulated arm, in a simulated w
 
 ## 🤖 On a real robot
 
-On a real robot there is no simulated world, so there is no truth to give and nothing to draw. The perception levels belong to the simulation: only `SimulatedMission` (the Package layer) reads them. A real robot runs a `Mission` on a `RobotTeam` (librobotik-core and librobotik-rt), and each of its cameras gets its pictures from its driver, a `FrameSource` like the `UsbCamera` of the tutorial.
+On a real robot there is no simulated world, so there is no truth to give and nothing to draw. The perception levels belong to the simulation: only `SimulatedMission` (the Package layer) reads them. A real robot runs a `Mission` on a `RobotTeam` (librobotik-autonomy and librobotik-runtime), and each of its cameras gets its pictures from its driver, a `FrameSource` like the `UsbCamera` of the tutorial.
 
 | | Simulation, `sensed` | Simulation, `truth` | Real robot |
 |--|----------------------|---------------------|------------|

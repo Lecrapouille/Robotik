@@ -68,7 +68,7 @@ implot.DEPENDS := imgui
 
 ################################################################################
 ### Ruckig: time law of a move under velocity, acceleration and jerk
-### limits (community version). Only src/RobotIK/Robot/Motion/Ruckig/
+### limits (community version). Only src/runtime/Robot/Motion/Ruckig/
 ### includes it. License: MIT
 TARGETS += ruckig
 ruckig.GIT := https://github.com/pantor/ruckig.git
@@ -81,7 +81,7 @@ ruckig.CXXFLAGS := -w -D_USE_MATH_DEFINES
 
 ################################################################################
 ### cpp-httplib: HTTP client of the language models, header only, with
-### OpenSSL for https. Only src/llm/ (robotik-llm-http) includes it. Desktop
+### OpenSSL for https. Only extensions/llm-http/ includes it. Desktop
 ### only. License: MIT
 ifneq ($(TARGET_OS),Emscripten)
 TARGETS += cpp-httplib

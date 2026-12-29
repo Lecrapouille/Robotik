@@ -3,9 +3,9 @@
 //
 // This file is part of RobotIK. See LICENSING.md for details.
 
-#include "RobotIK/Simulation/Assets/Config.hpp"
 #include "RobotIK/Hal/Measurements.hpp"
 #include "RobotIK/Robot/Sensors/Noise.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "main.hpp"
 
 #include <type_traits>

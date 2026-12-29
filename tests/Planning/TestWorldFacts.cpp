@@ -14,8 +14,8 @@
 #include "RobotIK/Autonomy/Planning/Knowledge.hpp"
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
 #include "RobotIK/Autonomy/Planning/Resolution.hpp"
-#include "RobotIK/Autonomy/Planning/WorldFacts.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
+#include "autonomy/Planning/WorldFacts.hpp"
 
 #include <filesystem>
 #include <fstream>

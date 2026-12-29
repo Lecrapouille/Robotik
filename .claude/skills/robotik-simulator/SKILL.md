@@ -1,7 +1,7 @@
 ---
 name: robotik-simulator
 description: >-
-  Change the RobotIK simulator interface (src/sim/, Dear ImGui): add or move a panel, a workspace layout, a Files tab, a status color, or work toward editing scenarios from the interface. Use for any change under src/sim/*.cpp|hpp.
+  Change the RobotIK simulator interface (apps/sim/, Dear ImGui): add or move a panel, a workspace layout, a Files tab, a status color, or work toward editing scenarios from the interface. Use for any change under apps/sim/.
 ---
 
 # RobotIK simulator (ImGui host)
@@ -15,30 +15,34 @@ questions and wait for their answers before making changes that depend on them.
 Do not replace missing information with assumptions. Work that does not depend
 on those answers can continue.
 
-`src/sim/` is a host, not the library: it reads `robotik::Simulation`, it
+`apps/sim/` is a host, not the library: it reads `robotik::Simulation`, it
 never adds robot logic. Everything must also work headless, so a feature the
 operator needs in a run (faults, metrics, verdicts) belongs in the core or in
 scenario YAML, and the simulator only shows or triggers it.
 
 ## Map
 
+Folders of `apps/sim/`: `Panels/`, `Views/` (drawings a panel shows), `Workspace/`,
+`Display/` (window, pictures), `UI/` (widgets, colors), `web/`, `tests/`. An include
+starts at `apps/sim/` (`"UI/Ui.hpp"`); same folder: the name alone.
+
 | File | Holds |
 |------|-------|
 | App.hpp / App.cpp | `App` (load, reset, step loop, Manual mode), `UiState` (all panel state), `FileTab` |
-| Workspace.cpp | `PANELS` (every editor), the 4 workspaces (`defaultPanels`, `layout`, `dockRest`), `beginPanel`/`beginEditor` (expand icon in the corner), expand/restore, menu bar, tab alerts (red), run bar, status bar (links), shortcuts |
-| Ui.hpp | declaration of every panel and shared widget; read it first |
-| Widgets.cpp | `badge`, `helpMarker`, `emptyState`, `beginTable`, `textView`, `rangeBar`, `iconButton` / `drawIconBox` (Expand, Restore, Close drawn with lines: no icon font) |
-| ScenePanel.cpp | 3D scene and Execution graph editors, live 3D inset while another editor is expanded, 3D view, click to select (`Scene::pick`), boxes of the selected object (truth, belief), run frame color (`runColor`), emergency stop (`toggleEmergency`) |
-| PackagePanels.cpp / OverviewPanels.cpp | Plugin workspace: Plugin, Files (tabs), View, Assets, Assertions |
-| RobotPanel.cpp / TeachPanel.cpp | Joints (+ plots), Teach Pendant |
-| MissionPanels.cpp / PlannerPanel.cpp | Resources (one table: holders, needs, faults, inject), Planner (goal, Beliefs/History tabs, execution preview) |
-| InspectorPanel.cpp | Inspector (skill, resource, robot, object, overview), each view: `header` (kind, Pin, Overview, name, state), one `sentence` of what it does now, a `beginFacts` table; `selectItem` / `isSelected` / `itemLink` / `showInspector` |
-| UiScreenshot.cpp | `--screenshot-ui`: PNG of the whole window (check a change without a person: `--at`, `--workspace`, `--select`) |
-| EventsPanel.cpp | Events: the run as dated lines (skill phases, faults, plans and steps, tree failures, verdicts), filters, repeated lines merged; built each frame from the trace, the checks and `TimelineMemory` (steps of the plan recorded by `sampleTimeline`) |
-| GraphView.cpp | Execution graph: plan steps (or tree nodes) with their skills, as a folding list colored by state (priority, resources, why, Request/Cancel; default; replaces the old Skills panel) or as boxes and arrows (priority and resources after each skill) |
-| TimelinePanel.cpp | Timeline (time window, zoom, rows by robot, resource rows); `sampleTimeline` records faults and tree failures every frame |
-| AutonomyPanels.cpp / CameraPanel.cpp | World model (objects + symbolic beliefs), Perception, Cameras, the camera inset of the scene (`cameraInset`) |
-| PluginUi.cpp | Tutorials and Demos menus, plugin menus and panels (`RobotIKCanvas`) |
+| Workspace/Workspace.cpp | `PANELS` (every editor), the 4 workspaces (`defaultPanels`, `layout`, `dockRest`), `beginPanel`/`beginEditor` (expand icon in the corner), expand/restore, menu bar, tab alerts (red), run bar, status bar (links), shortcuts |
+| UI/Ui.hpp | declaration of every panel and shared widget; read it first |
+| UI/Widgets.cpp | `badge`, `helpMarker`, `emptyState`, `beginTable`, `textView`, `rangeBar`, `iconButton` / `drawIconBox` (Expand, Restore, Close drawn with lines: no icon font) |
+| Panels/ScenePanel.cpp | 3D scene and Execution graph editors, live 3D inset while another editor is expanded, 3D view, click to select (`Scene::pick`), boxes of the selected object (truth, belief), run frame color (`runColor`), emergency stop (`toggleEmergency`) |
+| Panels/PackagePanels.cpp / Panels/OverviewPanels.cpp | Plugin workspace: Plugin, Files (tabs), View, Assets, Assertions |
+| Panels/RobotPanel.cpp / Panels/TeachPanel.cpp | Joints (+ plots), Teach Pendant |
+| Panels/MissionPanels.cpp / Panels/PlannerPanel.cpp | Resources (one table: holders, needs, faults, inject), Planner (goal, Beliefs/History tabs, execution preview) |
+| Panels/InspectorPanel.cpp | Inspector (skill, resource, robot, object, overview), each view: `header` (kind, Pin, Overview, name, state), one `sentence` of what it does now, a `beginFacts` table; `selectItem` / `isSelected` / `itemLink` / `showInspector` |
+| Display/UiScreenshot.cpp | `--screenshot-ui`: PNG of the whole window (check a change without a person: `--at`, `--workspace`, `--select`) |
+| Panels/EventsPanel.cpp | Events: the run as dated lines (skill phases, faults, plans and steps, tree failures, verdicts), filters, repeated lines merged; built each frame from the trace, the checks and `TimelineMemory` (steps of the plan recorded by `sampleTimeline`) |
+| Views/GraphView.cpp | Execution graph: plan steps (or tree nodes) with their skills, as a folding list colored by state (priority, resources, why, Request/Cancel; default; replaces the old Skills panel) or as boxes and arrows (priority and resources after each skill) |
+| Panels/TimelinePanel.cpp | Timeline (time window, zoom, rows by robot, resource rows); `sampleTimeline` records faults and tree failures every frame |
+| Panels/AutonomyPanels.cpp / Panels/CameraPanel.cpp | World model (objects + symbolic beliefs), Perception, Cameras, the camera inset of the scene (`cameraInset`) |
+| UI/PluginUi.cpp | Tutorials and Demos menus, plugin menus and panels (`RobotIKCanvas`) |
 
 ## Rules
 

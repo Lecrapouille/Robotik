@@ -11,9 +11,9 @@
 #include "main.hpp"
 
 #include "RobotIK/Robot/Mobility/MobileBase.hpp"
-#include "RobotIK/Simulation/Assets/Config.hpp"
 #include "RobotIK/Simulation/Backends/Kinematic/KinematicBase.hpp"
 #include "RobotIK/Simulation/Cell/RoboticCell.hpp"
+#include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "Compages/World/World.hpp"

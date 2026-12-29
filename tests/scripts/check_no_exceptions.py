@@ -5,10 +5,10 @@
 # This file is part of RobotIK. It is available under the GNU GPL v3 or,
 # for users who cannot use the GPL, under a commercial license.
 # See LICENSING.md for details.
-"""Check that the robot library (librobotik-rt) compiles without exceptions.
+"""Check that the robot library (librobotik-runtime) compiles without exceptions.
 
 A hard real-time program is often built with -fno-exceptions: a throw has no
-bounded duration and needs memory. The sources of rt (Common, Hal, Robot)
+bounded duration and needs memory. The sources of runtime (Common, Hal, Robot)
 therefore never throw themselves. A mistake in the calling code is checked by
 an inline function of a header, which calls robotik::raise: it throws where
 the caller has exceptions (the simulator, the tests) and aborts where it has
@@ -16,9 +16,9 @@ none (doc/architecture/14-the-real-time-core.md).
 
 What it checks, with the flags of compile_commands.json (run make first):
 
-- every source file of rt, and every public header of rt compiled alone,
+- every source file of runtime, and every public header of runtime compiled alone,
   passes -fsyntax-only -fno-exceptions;
-- no source file of rt calls robotik::raise itself: the caller decides, so the
+- no source file of runtime calls robotik::raise itself: the caller decides, so the
   check belongs in a header.
 
 The files in WAIT still throw, or include a third party that throws; each one
@@ -38,14 +38,14 @@ from concurrent.futures import ThreadPoolExecutor
 LAYERS = ("Common", "Hal", "Robot")
 # Sources that keep exceptions for now, and why.
 WAIT = {
-    "src/RobotIK/Robot/Kinematics.cpp": "Pinocchio throws in its headers",
-    "src/RobotIK/Robot/Motion/Ruckig/RuckigLaw.cpp": "Ruckig throws in its headers",
-    "src/RobotIK/Robot/RobotModelFile.cpp": "an URDF that cannot be read throws",
+    "src/runtime/Robot/Kinematics.cpp": "Pinocchio throws in its headers",
+    "src/runtime/Robot/Motion/Ruckig/RuckigLaw.cpp": "Ruckig throws in its headers",
+    "src/runtime/Robot/RobotModelFile.cpp": "an URDF that cannot be read throws",
 }
 
 
 def compile_flags(root: pathlib.Path):
-    """The flags and folder of each rt source, from compile_commands.json."""
+    """The flags and folder of each source of runtime, from compile_commands.json."""
     database = root / "compile_commands.json"
     if not database.exists():
         sys.exit(f"{database} not found: run make first")
@@ -56,7 +56,7 @@ def compile_flags(root: pathlib.Path):
             relative = path.relative_to(root).as_posix()
         except ValueError:
             continue
-        if not any(relative.startswith(f"src/RobotIK/{layer}/") for layer in LAYERS):
+        if not relative.startswith("src/runtime/"):
             continue
         arguments = entry.get("arguments") or shlex.split(entry["command"])
         flags = []
@@ -95,12 +95,12 @@ def main() -> int:
     root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
     sources = compile_flags(root)
     if not sources:
-        sys.exit("no source of rt in compile_commands.json: run make first")
+        sys.exit("no source of runtime in compile_commands.json: run make first")
     jobs = []
     for name, (compiler, flags, folder) in sorted(sources.items()):
         if name not in WAIT:
             jobs.append((name, compiler, flags, folder, root / name, False))
-    # A header alone, with the flags of any rt source.
+    # A header alone, with the flags of any of its sources.
     compiler, flags, folder = next(iter(sources.values()))
     for layer in LAYERS:
         for header in sorted((root / "include/RobotIK" / layer).rglob("*.hpp")):

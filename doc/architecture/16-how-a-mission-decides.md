@@ -75,7 +75,7 @@ classDiagram
 | `Inquiry` | the question worth asking | one, in the supervisor | with the supervisor |
 | `MissionDialog` | ear, language model, voice | one | the mission has a dialog |
 
-The private classes are in `src/RobotIK/Mission/`. A program sees `Mission`, and reads the rest through `getDiagnostics()`: the agenda, the tries, the plan, the tree in progress. All of it is read only. So there is one way to give a goal, `submit`, and one way to take it back, `cancel`. The dialog uses the same two.
+The private classes are in `src/autonomy/Mission/`. A program sees `Mission`, and reads the rest through `getDiagnostics()`: the agenda, the tries, the plan, the tree in progress. All of it is read only. So there is one way to give a goal, `submit`, and one way to take it back, `cancel`. The dialog uses the same two.
 
 ## 🗣 From a sentence to a motion
 

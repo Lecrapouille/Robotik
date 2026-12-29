@@ -25,9 +25,9 @@ RobotIK is built as three shared libraries, and a fourth one on top for the 3D v
 
 | Library | What it does | What it needs | Who links it |
 |---------|--------------|---------------|--------------|
-| `librobotik-rt` | runs the robots: joints, sensors, actuators, kinematics, planned moves, the hardware interface | Pinocchio, Ruckig, the maths of Compages | a program that drives motors |
-| `librobotik-core` | decides: skills, beliefs, behavior trees, the PDDL planner, the dialog, the mission of a team | `librobotik-rt`, BlackThorn, Kairos | a program that drives motors and decides, on real robots |
-| `librobotik-simulation` | simulates and judges: physics, 3D scenes, cells, scenarios, assertions, plugins, learning | `librobotik-core`, MuJoCo, the 3D world of Compages | the simulator, the command line, the plugins, the tests |
+| `librobotik-runtime` | runs the robots: joints, sensors, actuators, kinematics, planned moves, the hardware interface | Pinocchio, Ruckig, the maths of Compages | a program that drives motors |
+| `librobotik-autonomy` | decides: skills, beliefs, behavior trees, the PDDL planner, the dialog, the mission of a team | `librobotik-runtime`, BlackThorn, Kairos | a program that drives motors and decides, on real robots |
+| `librobotik-simulation` | simulates and judges: physics, 3D scenes, cells, scenarios, assertions, plugins, learning | `librobotik-autonomy`, MuJoCo, the 3D world of Compages | the simulator, the command line, the plugins, the tests |
 | `librobotik-viewer` | draws: the 3D view of a simulation, in a window or without a screen | `librobotik-simulation`, the renderer of Compages, OpenGL | the simulator, `robotik-example-view` |
 
 The direction matters. The real-time library knows nothing about MuJoCo or the 3D world, so a program on a robot does not carry them. The simulation is a client of the two other libraries, in the same way that a motor driver will be. [The layers](02-the-layers.md) explains the parts inside each library. [The real-time core](14-the-real-time-core.md) explains what "runs on the robot" requires.
@@ -46,12 +46,12 @@ Good free libraries exist for most of the work. RobotIK does not write them agai
 
 | Library | Its job, in everyday words | RobotIK class in front of it | In which RobotIK library |
 |---------|----------------------------|------------------------------|--------------------------|
-| [Pinocchio](https://github.com/stack-of-tasks/pinocchio) | computes where the hand is from the angles of the joints, and the reverse (kinematics) | `Kinematics` | rt |
-| [Ruckig](https://github.com/pantor/ruckig) | plans a move that respects the limits of speed, acceleration and jerk | `planJointMove`, `MotionPlayer` | rt |
-| [BlackThorn](https://github.com/Lecrapouille/BlackThorn) | runs behavior trees: "do this, then that, and if it fails do this other thing" | `SkillNodes.hpp` | core |
-| [Kairos](https://github.com/PlanSys2/kairos) | finds a list of actions that reaches a goal (planner) | `PlanningEngine` | core |
+| [Pinocchio](https://github.com/stack-of-tasks/pinocchio) | computes where the hand is from the angles of the joints, and the reverse (kinematics) | `Kinematics` | runtime |
+| [Ruckig](https://github.com/pantor/ruckig) | plans a move that respects the limits of speed, acceleration and jerk | `planJointMove`, `MotionPlayer` | runtime |
+| [BlackThorn](https://github.com/Lecrapouille/BlackThorn) | runs behavior trees: "do this, then that, and if it fails do this other thing" | `SkillNodes.hpp` | autonomy |
+| [Kairos](https://github.com/PlanSys2/kairos) | finds a list of actions that reaches a goal (planner) | `PlanningEngine` | autonomy |
 | [MuJoCo](https://github.com/google-deepmind/mujoco) | moves the bodies as the real world would: weight, speed, contacts (physics) | `MujocoBackend` | simulation |
-| [Compages](https://github.com/Lecrapouille/Compages) | keeps the list of the objects of the world and draws them in 3D; its maths types are used everywhere | `RobotScene`, `SceneFeed` | simulation (maths: rt) |
+| [Compages](https://github.com/Lecrapouille/Compages) | keeps the list of the objects of the world and draws them in 3D; its maths types are used everywhere | `RobotScene`, `SceneFeed` | simulation (maths: runtime) |
 | OpenCV, ONNX Runtime | read images, run neural networks (only in some plugins) | the detectors and policies of the plugins | plugins |
 
 ## 📷 An example: one job, two camera failures
@@ -66,8 +66,8 @@ Three parts of RobotIK answer three different questions in this run:
 
 | Question | Who answers | From what | In which library |
 |----------|-------------|-----------|------------------|
-| Where should the arm reach? | the skill that moves the arm | the belief about the cube | core |
-| Where did the arm really move? | the backend (here MuJoCo) | the joint commands and the physics | rt sends, simulation computes |
+| Where should the arm reach? | the skill that moves the arm | the belief about the cube | autonomy |
+| Where did the arm really move? | the backend (here MuJoCo) | the joint commands and the physics | runtime sends, simulation computes |
 | Is the cube inside the box? | the assertion of the scenario | the true positions in the simulated world | simulation |
 
 The last row is why the test is worth something. The robot can finish every action and still drop the cube outside the box. The scenario checks the true position, which the robot program never reads. On a real robot, the first two rows stay the same and the third one disappears.
