@@ -7,11 +7,15 @@
 
 #include "RobotIK/Simulation/Cell/RobotSource.hpp"
 #include "RobotIK/Common/Text.hpp"
+#include "RobotIK/Robot/Urdf.hpp"
+
+#include <pugixml.hpp>
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <map>
+#include <sstream>
 
 namespace robotik
 {
@@ -191,9 +195,106 @@ static std::string actuator(ActuatorDesc const& p_actuator)
 }
 
 // -----------------------------------------------------------------------------
+//! The URDF of a robot without what it looks like: the program computes where
+//! the links are, it draws nothing and touches nothing.
+static Result<std::string> bareUrdf(std::filesystem::path const& p_file)
+{
+    pugi::xml_document document;
+    if (pugi::xml_parse_result const parsed =
+            document.load_file(p_file.string().c_str());
+        !parsed)
+    {
+        return failure("'" + p_file.string() + "': " + parsed.description());
+    }
+    pugi::xml_node robot = document.child("robot");
+    for (char const* const unused : { "material", "gazebo", "transmission" })
+    {
+        while (robot.remove_child(unused))
+        {
+        }
+    }
+    for (pugi::xml_node link : robot.children("link"))
+    {
+        for (char const* const shape : { "visual", "collision" })
+        {
+            while (link.remove_child(shape))
+            {
+            }
+        }
+    }
+    std::ostringstream text;
+    robot.print(text, "  ");
+    return text.str();
+}
+
+// -----------------------------------------------------------------------------
+//! Refuses a namespace that would not compile, or that two robots would share.
+//! @param p_robots Ids of the robots of the world.
+//! @param p_from_id The name comes from the id, not from the command line.
+static Result<void> checkNamespace(std::string const& p_name,
+                                   std::vector<std::string> const& p_robots,
+                                   std::string const& p_robot,
+                                   bool p_from_id)
+{
+    static constexpr std::string_view WORDS[] = {
+        "alignas",       "alignof",     "and",
+        "and_eq",        "asm",         "auto",
+        "bitand",        "bitor",       "bool",
+        "break",         "case",        "catch",
+        "char",          "char16_t",    "char32_t",
+        "char8_t",       "class",       "co_await",
+        "co_return",     "co_yield",    "compl",
+        "concept",       "const",       "const_cast",
+        "consteval",     "constexpr",   "constinit",
+        "continue",      "decltype",    "default",
+        "delete",        "do",          "double",
+        "dynamic_cast",  "else",        "enum",
+        "explicit",      "export",      "extern",
+        "false",         "float",       "for",
+        "friend",        "goto",        "if",
+        "inline",        "int",         "long",
+        "mutable",       "namespace",   "new",
+        "noexcept",      "not",         "not_eq",
+        "nullptr",       "operator",    "or",
+        "or_eq",         "private",     "protected",
+        "public",        "register",    "reinterpret_cast",
+        "requires",      "return",      "short",
+        "signed",        "sizeof",      "static",
+        "static_assert", "static_cast", "struct",
+        "switch",        "template",    "this",
+        "thread_local",  "throw",       "true",
+        "try",           "typedef",     "typeid",
+        "typename",      "union",       "unsigned",
+        "using",         "virtual",     "void",
+        "volatile",      "wchar_t",     "while",
+        "xor",           "xor_eq"
+    };
+    std::string const where = "namespace '" + p_name + "': ";
+    if (p_name != identifier(p_name))
+    {
+        return failure(where +
+                       "letters, digits and _ only, and no digit first");
+    }
+    if (std::ranges::find(WORDS, p_name) != std::end(WORDS))
+    {
+        return failure(where + "a word of C++, give another one");
+    }
+    for (std::string const& other : p_robots)
+    {
+        if (p_from_id && other != p_robot && identifier(other) == p_name)
+        {
+            return failure(where + "robots '" + p_robot + "' and '" + other +
+                           "' would share it, give another one");
+        }
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
 Result<RobotSource> writeRobotSource(CellDesc const& p_world,
                                      std::string_view p_robot,
-                                     std::string_view p_origin)
+                                     std::string_view p_origin,
+                                     std::string_view p_namespace)
 {
     std::vector<std::string> known;
     EntityDesc const* robot = nullptr;
@@ -215,7 +316,12 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
                                  ": " + choiceOf(known) + "?");
     }
 
+    std::string const name =
+        p_namespace.empty() ? identifier(robot->id) : std::string(p_namespace);
+    ROBOTIK_TRY(checkNamespace(name, known, robot->id, p_namespace.empty()));
+    ROBOTIK_TRY_LET(urdf, bareUrdf(robot->model));
     RobotSource source;
+    source.files = robot->files;
     for (SensorDesc const& sensor : robot->sensors)
     {
         source.left_out.push_back("sensor " + sensor.name);
@@ -228,7 +334,6 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
             source.left_out.push_back("tool " + entity.id);
         }
     }
-    std::string const name = identifier(robot->id);
     std::string& text = source.text;
     text = "// Generated by robotik-gen from " + std::string(p_origin) +
            ". Do not edit: change that file.\n";
@@ -251,11 +356,14 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
             "inline constexpr char const* ID = " +
             jsonText(robot->id) +
             ";\n"
-            "//! Its robot model, as the world names it. The program reads the "
-            "URDF.\n"
+            "//! Its robot model, as the world names it.\n"
             "inline constexpr char const* MODEL = " +
             jsonText(robot->model_ref) +
-            ";\n\n"
+            ";\n"
+            "//! The links and the joints of this model, without its shapes.\n"
+            "inline constexpr char const* URDF = R\"urdf(" +
+            urdf +
+            ")urdf\";\n\n"
             "//! Gives the robot its posture at the start and its actuators.\n"
             "//! Call it before RobotTeam::activate. A joint that the model\n"
             "//! does not have is a mistake in the program, as everywhere.\n"
@@ -270,6 +378,40 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
         "    return robotik::success();\n}\n\n} // namespace robots::" + name +
         "\n";
     return source;
+}
+
+// -----------------------------------------------------------------------------
+//! A path in a Makefile: a space, a # or a $ has a meaning there.
+static std::string inMakefile(std::filesystem::path const& p_file)
+{
+    std::string text;
+    for (char const letter : p_file.generic_string())
+    {
+        if (letter == ' ' || letter == '#')
+        {
+            text += '\\';
+        }
+        text += letter;
+        if (letter == '$')
+        {
+            text += '$';
+        }
+    }
+    return text;
+}
+
+// -----------------------------------------------------------------------------
+std::string writeMakeRule(std::filesystem::path const& p_target,
+                          std::vector<std::filesystem::path> const& p_files)
+{
+    std::string needs;
+    std::string alone; // A rule without command: a missing file is no error.
+    for (std::filesystem::path const& file : p_files)
+    {
+        needs += " \\\n  " + inMakefile(file);
+        alone += "\n" + inMakefile(file) + ":\n";
+    }
+    return inMakefile(p_target) + ":" + needs + "\n" + alone;
 }
 
 } // namespace robotik

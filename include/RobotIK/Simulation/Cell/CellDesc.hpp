@@ -277,8 +277,15 @@ struct EntityDesc
     //! Folder of the model in its package: the files beside it (a learned
     //! policy). @ref model may be a copy with absolute mesh paths, elsewhere.
     std::filesystem::path model_folder;
+    //! Files it was read from beside the world file: robot files, then the
+    //! model, before any copy.
+    std::vector<std::filesystem::path> files;
     //! Primitive geometry, when there is no model.
     std::optional<ShapeDesc> shape;
+    //! Color as the file writes it, red, green, blue in [0, 1]: what the
+    //! planner knows of it, @c (red ?x). Nothing when the file gives none:
+    //! @ref ShapeDesc::color is then only what a view draws.
+    std::optional<std::array<double, 3>> color;
     //! World pose; ignored when @ref attach is set.
     Pose pose{ Vector3::ZERO, Quaternion{} };
     //! Where it hangs from, or nothing (placed by @ref pose).

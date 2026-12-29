@@ -166,7 +166,7 @@ The robot looks when the scenario logic says how. An observer that answers `Trut
 domain.look("on", "(at {1})");   // is it on table2? go to table2 and see
 ```
 
-The planner reaches `(at table2)` as any other goal, then the robot reads the description again. It looks once at each place for one goal, in the order of the objects in the world, and stops as soon as one object fits. When nothing is left to look at, only a person can tell: "I do not know" then ends the goal, since the robot does not take an object that may be wrong. The line is checked when the mission starts.
+The planner reaches `(at table2)` as any other goal, then the robot reads the description again. It looks once at each place for one goal, in the order of the objects in the world, and stops as soon as one object fits. When nothing is left to look at, only a person can tell: "I do not know" then ends the goal, since the robot does not take an object that may be wrong. The line is checked when the mission starts. With a real camera, being there is not enough: give a goal that is true once the robot has looked, as `(watched {1})` in [the café](../case-studies/humanoid-coffee.md#which-cup-is-on-this-table).
 
 The reasoning alone is a function, `resolve(goal, knowledge, context)`: it answers `Found`, `Several`, `Unknown` with the facts that are missing, or `None`. It moves nothing, so a program or an interface may call it, and its tests need no robot.
 

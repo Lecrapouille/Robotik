@@ -180,7 +180,17 @@ static std::vector<PlanningEntity> namedEntities(CellDesc const& p_desc)
     std::vector<PlanningEntity> entities;
     for (EntityDesc const& entity : p_desc.entities)
     {
-        entities.push_back({ entity.id, entity.kind, entity.words });
+        PlanningEntity& named = entities.emplace_back();
+        named.id = entity.id;
+        named.kind = entity.kind;
+        named.words = entity.words;
+        named.color = entity.color;
+        if (entity.shape)
+        {
+            named.size = Vector3m(Length(entity.shape->size.x),
+                                  Length(entity.shape->size.y),
+                                  Length(entity.shape->size.z));
+        }
     }
     return entities;
 }

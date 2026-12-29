@@ -6,6 +6,7 @@
 // See LICENSING.md for details.
 
 #include "RobotIK/Simulation/Cell/CellPhysics.hpp"
+#include "../Scene/ModelFile.hpp"
 
 #include "RobotIK/Robot/Mobility/MobileBase.hpp"
 #include "RobotIK/Simulation/Cell/Grasp/GraspModel.hpp"
@@ -249,9 +250,10 @@ CellPhysics connectPhysics(CellDesc const& p_desc,
     if (p_team.runtimes().empty())
     {
         // No robot: the devices of the cell host the physics and the clock.
-        (void)physics->loadRobot(p_team.getDevices().robot().getModel().urdf,
-                                 ToolMount{},
-                                 ChainOptions{});
+        (void)physics->loadRobot(
+            modelFile(p_team.getDevices().robot().getModel()),
+            ToolMount{},
+            ChainOptions{});
     }
     std::map<std::string, std::string, std::less<>> chains;
     for (EntityDesc const* robot_spec : robots)

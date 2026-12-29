@@ -126,6 +126,14 @@ public:
                           ToolMount const& p_tool = {},
                           std::shared_ptr<ResourceManager> p_resources = {});
 
+    // -------------------------------------------------------------------------
+    //! Same, for a model that the program holds: no file is read, but the one
+    //! of the tool.
+    // -------------------------------------------------------------------------
+    explicit RobotRuntime(Urdf const& p_urdf,
+                          ToolMount const& p_tool = {},
+                          std::shared_ptr<ResourceManager> p_resources = {});
+
     ~RobotRuntime();
 
     // ************************************************************************

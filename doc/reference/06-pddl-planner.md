@@ -67,6 +67,21 @@ A scenario has one thing in charge: a `mission`, a `behavior_tree`, a `planner` 
 
 Beliefs older than `perception.max_age` (seconds, infinite by default) are unknown to the planner: an observer does not plan on what the robot saw long ago.
 
+## 🎨 What the world file says
+
+Some predicates need no observer and no fact. When the domain declares one of them and nothing else gives it, its value comes from the [world file](02-world-file.md):
+
+| Predicate | True when |
+|-----------|-----------|
+| `(red ?x)`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`, `brown`, `black`, `white`, `gray` | the `color` of the entity has this name |
+| `(bigger ?x ?y)` | the box around `?x` (`shape.size`) has a larger volume than the one of `?y` |
+
+An entity without `color`, or without `shape`, gives **unknown**, not false: a mug drawn from a mesh may be red. Write its `color` in the world file, beside `model`, to say it.
+
+Each color has one name, from its hue: red below 15° and above 345°, then orange to 45° (brown when it is dark), yellow to 70°, green to 165°, blue to 260°, purple to 300°, pink. A color with little hue is black, gray or white.
+
+Another source always wins: an observer, a `:derived` rule, a rule in Prolog, a fact of the scenario, a person (`ask`), or an action that changes the predicate. A robot that must see the colors has an observer for them. In another language, write a rule: `(:derived (rouge ?x) (red ?x))`.
+
 ## 🧮 Rules in Prolog
 
 `rules: scenarios/sorting.pl` computes predicates of the domain. It needs a program linked with `librobotik-prolog`, built when SWI-Prolog is installed (`apt install swi-prolog-nox`, then `make`). `robotik-run`, `robotik-sim` and the C interface link it when it exists. Without it, a scenario with `rules` is refused, and the message says why. When to use a rule, and which kind: [Rules](../concepts/08-pddl-planner.md#-rules-what-follows-from-what-the-robot-knows).
@@ -75,6 +90,7 @@ Beliefs older than `perception.max_age` (seconds, infinite by default) are unkno
 |-----------------|-------|
 | a predicate with an observer | what the robot sees |
 | a predicate of `facts`, or told by a person | true when it is known |
+| a color, `bigger` | what the world file says ([above](#-what-the-world-file-says)) |
 | `kind(Object, Kind)` | the `kind` of the entity in the world file |
 | `is_a(Object, Type)` | the kind, and each type above it in the domain |
 | a predicate that the files define | the result of its rules; true also when a fact or a person says it |

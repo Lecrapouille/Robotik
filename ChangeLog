@@ -1,6 +1,16 @@
 Next version:
+    * robotik-gen --depfile: make generates a header again when any file of the
+      robot changes, a robot file of a plugin too, and only then. --strict
+      refuses a robot that the header would not hold whole; --namespace
+    * robotik-gen refuses an id that is a word of C++, or that gives the
+      namespace of another robot
+    * RobotTeam::addRobot, RobotRuntime and Kinematics take a Urdf, the text of
+      a model, beside a file. A team writes no temporary file any more
+    * A domain may declare (red ?x), ten other colors and (bigger ?x ?y): the
+      world file gives their value, without an observer. An entity without a
+      color is unknown. An observer, a rule, a fact or an action wins
     * robotik-gen x.world.yaml --robot id --output X.hpp: writes the C++ that
-      sets up a robot (posture, joint limits, actuators, wheels), for a program
+      sets up a robot (links and joints, posture, joint limits, actuators, wheels), for a program
       that links librobotik-rt alone. ROBOTIK_GENERATE does it in make
       (doc/guides/compile-a-robot.md)
     * PlanningDomain::look("on", "(at {1})"): when (now ...) describes an object

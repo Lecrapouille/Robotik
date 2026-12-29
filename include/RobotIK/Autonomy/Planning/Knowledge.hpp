@@ -43,12 +43,14 @@
 
 #include "Compages/Core/NotCopiable.hpp"
 
+#include <array>
 #include <filesystem>
 #include <functional>
 #include <limits>
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -58,6 +60,7 @@ namespace robotik
 {
 
 class Beliefs;
+class WorldFacts;
 struct CellContext;
 
 // ****************************************************************************
@@ -78,6 +81,10 @@ struct PlanningEntity
     std::string kind;
     //! Words people use for it ("the bin"), for the dialog; may be empty.
     std::vector<std::string> words{};
+    //! Red, green, blue in [0, 1], for @c (red ?x); nothing: not known.
+    std::optional<std::array<double, 3>> color{};
+    //! Length along each axis, for @c (bigger ?x ?y); nothing: not known.
+    std::optional<Vector3m> size{};
 };
 
 // ****************************************************************************
@@ -356,6 +363,11 @@ private:
     //! Reads the files of rules and checks them against the domain.
     [[nodiscard]] Result<void>
     readRules(std::vector<std::filesystem::path> const& p_files);
+    //! Finds the predicates that the descriptions of the entities give, for want
+    //! of anything else: a color, @c bigger.
+    void readWorldFacts(std::span<PlanningEntity const> p_entities);
+    //! @return True for a predicate found by @ref readWorldFacts.
+    [[nodiscard]] bool isFromWorld(std::string_view p_predicate) const;
     //! Lists the predicates that nothing gives, or that two things give.
     void checkSources(std::vector<std::string>& p_errors) const;
     [[nodiscard]] Truth evaluate(Atom const& p_atom,
@@ -410,6 +422,9 @@ private:
     std::vector<PlanningObject> m_objects; //!< Of the world.
     std::vector<Literal> m_facts;          //!< Of the scenario.
     std::unique_ptr<RuleBook> m_rules;     //!< Of a file, or null.
+    std::unique_ptr<WorldFacts> m_world;   //!< Colors and sizes.
+    //! Predicates that @ref m_world answers.
+    std::set<std::string, std::less<>> m_from_world;
     std::filesystem::path m_file;          //!< See @ref getFile.
     std::string m_text;                    //!< See @ref getText.
     //! Id of each object, by name.

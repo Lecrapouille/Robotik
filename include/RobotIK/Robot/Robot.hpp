@@ -130,8 +130,10 @@ public:
     {
         //! Name in the robot model file, from @c <robot name="...">.
         std::string name;
-        //! Robot model file.
+        //! Robot model file; empty when the program holds the model.
         std::filesystem::path urdf;
+        //! The model itself (@ref Urdf::text).
+        std::string urdf_text;
         //! Model file for the tool mounted on the robot wrist; empty for no
         //! tool.
         std::filesystem::path tool_urdf;
@@ -524,7 +526,7 @@ private:
     //! @param p_tool Tool mounted on the robot, or none.
     //! @param p_resources Shared with other robots, or null for its own.
     // -------------------------------------------------------------------------
-    Robot(std::filesystem::path const& p_urdf,
+    Robot(Urdf const& p_urdf,
           ToolMount const& p_tool,
           std::shared_ptr<ResourceManager> p_resources);
 

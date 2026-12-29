@@ -98,6 +98,7 @@ private:
     class WalkTo;
     class Transfer;
     class Inspect;
+    class Watch;
 
     void drive(robotik::RobotContext& p_context, robotik::Seconds p_dt);
     [[nodiscard]] bool hasFault() const noexcept

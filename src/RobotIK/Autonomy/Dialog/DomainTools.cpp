@@ -17,20 +17,20 @@ ObjectsByType objectsByType(DomainSchema const& p_domain,
                             std::span<PlanningEntity const> p_entities)
 {
     ObjectsByType objects;
-    for (auto const& [id, kind, words] : p_entities)
+    for (auto const& entity : p_entities)
     {
-        if (kind.empty())
+        if (entity.kind.empty())
         {
             continue;
         }
         // The kind, then each parent up to the root; a guard against a loop.
-        std::string type = lowerCase(kind);
+        std::string type = lowerCase(entity.kind);
         for (std::size_t depth = 0U; depth < 32U && !type.empty(); ++depth)
         {
             std::vector<std::string>& ids = objects[type];
-            if (std::find(ids.begin(), ids.end(), id) == ids.end())
+            if (std::find(ids.begin(), ids.end(), entity.id) == ids.end())
             {
-                ids.push_back(id);
+                ids.push_back(entity.id);
             }
             auto const parent = p_domain.types.find(type);
             if (parent == p_domain.types.end() || parent->second == type)

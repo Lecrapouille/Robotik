@@ -14,15 +14,22 @@ ifneq ($(TARGET_OS),Emscripten)
     robotik-gen.DEPENDS := robotik-simulation
 endif
 
-# The C++ of a robot, made again when its world, a robot file or a model of
-# the asset packs changes.
+# The program that generates. To build for another processor, give the one built
+# for this computer: make ROBOTIK_GEN=/path/to/robotik-gen
+ROBOTIK_GEN ?= $(BUILD)/bin/robotik-gen$(EXE_EXT)
+
+# The C++ of a robot, made again when a file that it comes from changes: the
+# world, its robot files, its model, their pack.yaml. robotik-gen writes this
+# list beside the header (x.d). Without the list, the header is made again.
 #   $(1): header, in GEN_DIR    $(2): world file, from the root of the project
-#   $(3): id of the robot
+#   $(3): id of the robot       $(4): other options of robotik-gen (optional)
 #
 #   app.GENERATED_HEADERS := robots/Base.hpp
-#   $(eval $(call ROBOTIK_GENERATE,robots/Base.hpp,worlds/base.world.yaml,base))
+#   $(eval $(call ROBOTIK_GENERATE,robots/Base.hpp,worlds/base.world.yaml,base,--strict))
+.PHONY: robotik-gen-again
 define ROBOTIK_GENERATE
-$$(GEN_DIR)/$(1): $(2) $$(wildcard data/packs/*/*.yaml data/packs/*/*.urdf) $$(BUILD)/bin/robotik-gen$$(EXE_EXT)
+$$(GEN_DIR)/$(1): $(2) $$(ROBOTIK_GEN) $$(if $$(wildcard $$(GEN_DIR)/$(1:.hpp=.d)),,robotik-gen-again)
 	$$(call print-to,Generating,$(3),$$@)
-	$$(Q)$$(BUILD)/bin/robotik-gen$$(EXE_EXT) $$< --output $$@ --robot $(3)
+	$$(Q)$$(ROBOTIK_GEN) $$< --output $$@ --depfile $$(@:.hpp=.d) --robot $(3) $(4)
+-include $$(GEN_DIR)/$(1:.hpp=.d)
 endef

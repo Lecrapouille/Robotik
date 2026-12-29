@@ -548,6 +548,7 @@ static Result<void> readModel(EntityDesc& p_spec,
                            ? packageFile(p_directory, p_spec.model_ref)
                            : p_assets.resolveModel(p_spec.model_ref));
     p_spec.model_folder = p_spec.model.parent_path();
+    p_spec.files.push_back(p_spec.model); // Before a copy takes its place.
     if (p_spec.model.extension() == ".urdf")
     {
         // A joint that the URDF reader of the kinematics would refuse is a
@@ -666,6 +667,11 @@ static Result<void> readEntity(EntityDesc& p_spec,
     {
         ROBOTIK_TRY(readModel(spec, p_directory, p_assets));
     }
+    if (p_node.has("color"))
+    {
+        ROBOTIK_TRY_LET(color, p_node.vector3("color", Vector3::ZERO));
+        spec.color = { color.x, color.y, color.z };
+    }
     if (p_node.has("shape"))
     {
         ROBOTIK_TRY_ASSIGN(spec.shape, shape(where, p_node));
@@ -757,13 +763,16 @@ static ConfigNode without(ConfigNode const& p_node, std::string_view p_key)
 //! The robot @p_name of the robot file @p_file, with what its @c use: chain
 //! gives: a robot of the same file (a name) or of a pack (an id). An empty
 //! @p_name takes the only robot of the file. @p_chain holds the robots
-//! being read, to refuse a loop.
-static Result<ConfigNode> expandRobot(std::filesystem::path const& p_file,
-                                      std::string p_name,
-                                      bool p_in_pack,
-                                      AssetResolver const& p_assets,
-                                      std::vector<std::string>& p_chain)
+//! being read, to refuse a loop. @p_files gets the files read.
+static Result<ConfigNode>
+expandRobot(std::filesystem::path const& p_file,
+            std::string p_name,
+            bool p_in_pack,
+            AssetResolver const& p_assets,
+            std::vector<std::string>& p_chain,
+            std::vector<std::filesystem::path>& p_files)
 {
+    p_files.push_back(p_file);
     std::string const file_name = p_file.filename().string();
     ROBOTIK_TRY_LET(loaded, within(file_name, ConfigNode::load(p_file)));
     ConfigNode const& robots = loaded.at("robots");
@@ -822,7 +831,8 @@ static Result<ConfigNode> expandRobot(std::filesystem::path const& p_file,
     if (use.find('.') == std::string::npos)
     {
         ROBOTIK_TRY_ASSIGN(
-            base, expandRobot(p_file, use, p_in_pack, p_assets, p_chain));
+            base,
+            expandRobot(p_file, use, p_in_pack, p_assets, p_chain, p_files));
     }
     else
     {
@@ -832,7 +842,8 @@ static Result<ConfigNode> expandRobot(std::filesystem::path const& p_file,
                                        use.substr(use.rfind('.') + 1U),
                                        true,
                                        p_assets,
-                                       p_chain));
+                                       p_chain,
+                                       p_files));
     }
     p_chain.pop_back();
     return overlay(base, without(robot, "use"));
@@ -841,12 +852,13 @@ static Result<ConfigNode> expandRobot(std::filesystem::path const& p_file,
 // -----------------------------------------------------------------------------
 //! The entity @p_node laid over the robot it names with @c use: (a robot
 //! id of a pack, or the path of a robot file of the package that holds one
-//! robot); @p_node itself when it names none.
+//! robot); @p_node itself when it names none. @p_files gets the files read.
 static Result<ConfigNode>
 withRobotFile(std::string const& p_where,
               ConfigNode const& p_node,
               std::filesystem::path const& p_directory,
-              AssetResolver const& p_assets)
+              AssetResolver const& p_assets,
+              std::vector<std::filesystem::path>& p_files)
 {
     std::string const reference = p_node.text("use");
     if (reference.empty())
@@ -873,7 +885,8 @@ withRobotFile(std::string const& p_where,
     std::vector<std::string> chain;
     ROBOTIK_TRY_LET(
         robot,
-        within(p_where, expandRobot(file, name, !path, p_assets, chain)));
+        within(p_where,
+               expandRobot(file, name, !path, p_assets, chain, p_files)));
     ConfigNode merged = overlay(robot, without(p_node, "use"));
     if (type.empty())
     {
@@ -896,7 +909,8 @@ static Result<EntityDesc> entity(std::string const& p_world,
         return fail(p_world, "every entity needs an id without '.'");
     }
     std::string const where = p_world + ", entity '" + spec.id + "'";
-    ROBOTIK_TRY_LET(node, withRobotFile(where, p_node, p_directory, p_assets));
+    ROBOTIK_TRY_LET(
+        node, withRobotFile(where, p_node, p_directory, p_assets, spec.files));
     ROBOTIK_TRY(
         within(where, readEntity(spec, where, node, p_directory, p_assets)));
 

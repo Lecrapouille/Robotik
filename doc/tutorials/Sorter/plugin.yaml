@@ -19,4 +19,5 @@ scenarios:
   directory: scenarios
   entries:
     - { id: sort, name: Sort (planner), file: sort.scenario.yaml }
+    - { id: the_red_one, name: "The red one (color from the world file)", file: the_red_one.scenario.yaml }
     - { id: sort_and_talk, name: "Sort and talk (planner, Prolog, language model)", file: sort_and_talk.scenario.yaml }
