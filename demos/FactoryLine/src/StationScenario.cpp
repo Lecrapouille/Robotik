@@ -36,16 +36,31 @@ static double factoryFact(robotik::Beliefs const& p_beliefs,
 }
 
 // -----------------------------------------------------------------------------
+//! Sweep from input to output and hold the final target under back pressure.
+void StationScenario::advancePart(robotik::RobotContext& p_context)
+{
+    auto& joints = p_context.robot.getJoints();
+    auto const home = joints.getHome(m_base);
+    double const done = std::clamp(
+        (p_context.time - m_since).value() / m_work.value(), 0.0, 1.0);
+    joints.moveTo(m_base, home + m_swing * (1.0 - 2.0 * done));
+    if (done >= 1.0)
+    {
+        m_phase = Phase::Blocked;
+    }
+}
+
+// -----------------------------------------------------------------------------
 void StationScenario::act(robotik::RobotContext& p_context, robotik::Seconds /*p_dt*/)
 {
-    robotik::JointSet& joints = p_context.robot.getJoints();
-    robotik::Radians const home = joints.getHome(m_base);
     robotik::Beliefs const& beliefs = p_context.beliefs;
     switch (m_phase)
     {
         // Consume a part exactly once, when the upstream station has one.
         case Phase::Idle:
-            joints.moveTo(m_base, home + m_swing);
+        {
+            auto& joints = p_context.robot.getJoints();
+            joints.moveTo(m_base, joints.getHome(m_base) + m_swing);
             if (factoryFact(beliefs, robotik::Factory::WAITING) >= 1.0)
             {
                 m_phase = Phase::Working;
@@ -53,18 +68,10 @@ void StationScenario::act(robotik::RobotContext& p_context, robotik::Seconds /*p
                 m_parts_in += 1.0;
             }
             break;
-        case Phase::Working:
-        {
-            // From the input side to the output side, at a steady pace.
-            double const done = std::clamp(
-                (p_context.time - m_since).value() / m_work.value(), 0.0, 1.0);
-            joints.moveTo(m_base, home + m_swing * (1.0 - 2.0 * done));
-            if (done >= 1.0)
-            {
-                m_phase = Phase::Blocked;
-            }
-            break;
         }
+        case Phase::Working:
+            advancePart(p_context);
+            break;
         // Keep the finished part until the downstream buffer has room.
         case Phase::Blocked:
             if (factoryFact(beliefs, robotik::Factory::ROOM) >= 1.0)

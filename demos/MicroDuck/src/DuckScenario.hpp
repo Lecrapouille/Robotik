@@ -65,6 +65,10 @@ public:
 
 private:
 
+    void configurePhysics(robotik::SimulatedMission& p_mission,
+                          DuckContract const& p_contract);
+    void readCommands(robotik::ConfigNode const& p_parameters);
+
     std::unique_ptr<DuckPolicy> m_policy;
     //! Ground truth reference of the trunk: "<robot id>.trunk_base".
     std::string m_base;

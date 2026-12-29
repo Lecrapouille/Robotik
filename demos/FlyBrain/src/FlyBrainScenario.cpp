@@ -167,7 +167,7 @@ void FlyBackend::pose(robotik::RobotIo& p_robot) const
     p_robot.measureBase(robotik::BaseState{ pose, {} });
 }
 
-// --- ScenarioLogic ----------------------------------------------------------------
+// --- Scenario hooks ----------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
 void FlyBrainScenario::setup(robotik::SimulatedMission& p_mission)

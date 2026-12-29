@@ -33,7 +33,6 @@
 
 #include <deque>
 #include <functional>
-#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -189,6 +188,11 @@ public:
     void cancel(robotik::RobotContext& p_context) override;
 
 private:
+
+    robotik::Status checkAppointment(robotik::RobotContext& p_context);
+    std::string const* lastReply(robotik::RobotContext const& p_context,
+                                 char const* p_slot) const;
+    void ask(robotik::RobotContext& p_context, char const* p_slot, char const* p_text);
 
     //! Checks the agenda with the three slots and says the result.
     void answer(robotik::RobotContext& p_context,

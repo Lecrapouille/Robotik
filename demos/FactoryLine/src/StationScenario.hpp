@@ -41,6 +41,8 @@ public:
 
 private:
 
+    void advancePart(robotik::RobotContext& p_context);
+
     //! What the station does now.
     enum class Phase
     {

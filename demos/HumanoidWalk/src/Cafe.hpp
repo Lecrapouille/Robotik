@@ -95,6 +95,12 @@ public:
 
 private:
 
+    void readLayout(robotik::SimulatedMission& p_mission);
+    void addSkills(robotik::SimulatedMission& p_mission, robotik::SkillSpec p_spec);
+    void dressCups(robotik::SimulatedMission& p_mission);
+    void addPlanning(robotik::SimulatedMission& p_mission);
+    void addSearch(robotik::SimulatedMission& p_mission);
+
     class WalkTo;
     class Transfer;
     class Inspect;

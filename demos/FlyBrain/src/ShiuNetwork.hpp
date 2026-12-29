@@ -145,6 +145,11 @@ private:
     // ------------------------------------------------------------------------
     void substep();
 
+    void deliverSpikes();
+    void stimulateDrives();
+    void integrateAwake();
+    void scheduleSpikes();
+
     // ------------------------------------------------------------------------
     //! Puts @p_neuron in the active set. A resting cell is absent
     //! from it, so a quiet connectome does not walk every neuron.

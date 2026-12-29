@@ -505,11 +505,9 @@ private:
 };
 
 // -----------------------------------------------------------------------------
-void Cafe::setup(robotik::SimulatedMission& p_mission,
-                 robotik::SkillSpec p_spec,
-                 WalkDrive& p_drive)
+//! Index the stops and distinguish sensed cups from known props.
+void Cafe::readLayout(robotik::SimulatedMission& p_mission)
 {
-    m_drive = &p_drive;
     using namespace robotik;
     auto const& layout = p_mission.cell().getDesc();
     for (auto const& entity : layout.entities)
@@ -541,8 +539,13 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
               angle,
               centre + Vector3(0, 0, height + CUP_HALF_HEIGHT_M) });
     }
-    // One skill for every cup and every place. The vector of the stops is
-    // complete: the skills keep references to its elements.
+}
+
+// -----------------------------------------------------------------------------
+//! Bind the named actions after all stops have stable addresses.
+void Cafe::addSkills(robotik::SimulatedMission& p_mission, robotik::SkillSpec p_spec)
+{
+    using namespace robotik;
     auto& skills = p_mission.skills();
     auto const add = [&](char const* p_name, SkillMaker p_maker)
     {
@@ -593,7 +596,13 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
             return stop == nullptr ? nullptr
                                    : std::make_unique<Watch>(*this, *stop);
         });
+}
 
+// -----------------------------------------------------------------------------
+//! Attach visual models without changing the prop geometry.
+void Cafe::dressCups(robotik::SimulatedMission& p_mission)
+{
+    using namespace robotik;
     // The look of a cup: a mesh of a pack hung on its prop, as data of the
     // world (any view draws it; headless, nothing is read but the URDF).
     auto& cell = p_mission.cell();
@@ -617,10 +626,13 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
             .position({ 0.0F, 0.0F, 0.0F })
             .rotation({ 1.0F, 0.0F, 0.0F, 0.0F });
     }
+}
 
-    addEyes(p_mission);
-    addMoves(p_mission);
-
+// -----------------------------------------------------------------------------
+//! Relate physical observations to the predicates of the service domain.
+void Cafe::addPlanning(robotik::SimulatedMission& p_mission)
+{
+    using namespace robotik;
     auto& domain = p_mission.planning();
     domain.observe("ready",
                    [this](CellContext const&, Args) noexcept
@@ -662,43 +674,68 @@ void Cafe::setup(robotik::SimulatedMission& p_mission,
     domain.offer("on");
     // The other actions run the skill of the same name.
     domain.bind("walk", { "WalkTo({1})" });
-    // A cup found by the camera needs cafe_vision.domain.pddl: inspect,
-    // and search once the place told by the scenario failed.
+}
+
+// -----------------------------------------------------------------------------
+//! Only the vision domain tracks searches and accepts location corrections.
+void Cafe::addSearch(robotik::SimulatedMission& p_mission)
+{
+    using namespace robotik;
+    auto& domain = p_mission.planning();
+    domain.observe("looked",
+                   [](CellContext const& p_context, Args p_args)
+                   {
+                       return p_context.beliefs
+                                  .recall("looked_" + p_args[0] + "_" +
+                                          p_args[1])
+                                  .value_or(0.0) > 0.0;
+                   });
+    domain.observe("doubt",
+                   [](CellContext const& p_context, Args p_args)
+                   {
+                       return p_context.beliefs.recall("doubt_" + p_args[0])
+                                  .value_or(0.0) > 0.0;
+                   });
+    domain.observe("watched",
+                   [](CellContext const& p_context, Args p_args)
+                   {
+                       std::optional<double> const when =
+                           p_context.beliefs.recall("watched_" + p_args[0]);
+                       return when &&
+                              p_context.time.value() - *when < WATCHED_S;
+                   });
+    // "The cup of table2": go and see which one it is.
+    domain.look("on", "(watched {1})");
+    // A person may tell where a cup is. The robot then trusts this place
+    // again, even when it looked there before.
+    domain.ask("expected",
+               "I cannot find the {0}. Where is it?",
+               [](Beliefs& p_beliefs, Args p_args)
+               {
+                   p_beliefs.remember(
+                       "looked_" + p_args[0] + "_" + p_args[1], 0.0);
+               });
+}
+
+// -----------------------------------------------------------------------------
+void Cafe::setup(robotik::SimulatedMission& p_mission,
+                 robotik::SkillSpec p_spec,
+                 WalkDrive& p_drive)
+{
+    m_drive = &p_drive;
+
+    // Skills keep references into the layout. Finish growing it first.
+    readLayout(p_mission);
+    addSkills(p_mission, std::move(p_spec));
+    dressCups(p_mission);
+    addEyes(p_mission);
+    addMoves(p_mission);
+
+    // Known props need no search history.
+    addPlanning(p_mission);
     if (!m_sensed.empty())
     {
-        domain.observe("looked",
-                       [](CellContext const& p_context, Args p_args)
-                       {
-                           return p_context.beliefs
-                                      .recall("looked_" + p_args[0] + "_" +
-                                              p_args[1])
-                                      .value_or(0.0) > 0.0;
-                       });
-        domain.observe("doubt",
-                       [](CellContext const& p_context, Args p_args)
-                       {
-                           return p_context.beliefs.recall("doubt_" + p_args[0])
-                                      .value_or(0.0) > 0.0;
-                       });
-        domain.observe("watched",
-                       [](CellContext const& p_context, Args p_args)
-                       {
-                           std::optional<double> const when =
-                               p_context.beliefs.recall("watched_" + p_args[0]);
-                           return when &&
-                                  p_context.time.value() - *when < WATCHED_S;
-                       });
-        // "The cup of table2": go and see which one it is.
-        domain.look("on", "(watched {1})");
-        // A person may tell where a cup is. The robot then trusts this place
-        // again, even when it looked there before.
-        domain.ask("expected",
-                   "I cannot find the {0}. Where is it?",
-                   [](Beliefs& p_beliefs, Args p_args)
-                   {
-                       p_beliefs.remember(
-                           "looked_" + p_args[0] + "_" + p_args[1], 0.0);
-                   });
+        addSearch(p_mission);
     }
 }
 

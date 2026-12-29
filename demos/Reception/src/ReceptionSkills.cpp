@@ -13,7 +13,6 @@
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <map>
 
@@ -195,6 +194,95 @@ void CheckInSkill::reset()
 }
 
 // -----------------------------------------------------------------------------
+//! The latest reply wins. Borrow its text only until this tick ends.
+std::string const* CheckInSkill::lastReply(robotik::RobotContext const& p_context,
+                                          char const* p_slot) const
+{
+    if (m_ear == nullptr)
+    {
+        return nullptr;
+    }
+    auto const heard = m_ear->getHeard();
+    for (auto it = heard.rbegin(); it != heard.rend(); ++it)
+    {
+        if (it->speaker != m_person || it->to != p_context.robot.getId())
+        {
+            continue;
+        }
+        auto const reply = it->tells.find(p_slot);
+        if (reply != it->tells.end())
+        {
+            return &reply->second;
+        }
+    }
+    return nullptr;
+}
+
+// -----------------------------------------------------------------------------
+//! Ask once and hand over to reception staff if the visitor does not reply.
+void CheckInSkill::ask(robotik::RobotContext& p_context,
+                       char const* p_slot,
+                       char const* p_text)
+{
+    if (m_asked != p_slot)
+    {
+        m_asked = p_slot;
+        m_asked_at = p_context.time;
+        robotik::Speaker::Sentence question;
+        question.time = p_context.time;
+        question.id = std::string("ask_") + p_slot;
+        question.text = p_text;
+        question.to = m_person;
+        question.asks = { p_slot };
+        m_voice->say(std::move(question));
+        return;
+    }
+
+    // Repeated ticks must neither repeat the question nor restart the timer.
+    if (p_context.time - m_asked_at >= ANSWER_WAIT)
+    {
+        p_context.beliefs.remember("registered_" + m_person, 0.0);
+        m_voice->say("request_not_understood",
+                     "I could not understand your appointment details. Please "
+                     "ask the reception staff.",
+                     m_person,
+                     p_context.time);
+        m_done = true;
+    }
+}
+
+// -----------------------------------------------------------------------------
+//! Use the transcript directly without rebuilding a slot map every tick.
+robotik::Status CheckInSkill::checkAppointment(robotik::RobotContext& p_context)
+{
+    // Missing and explicitly empty answers differ. In particular a visitor
+    // can leave the time empty and let the agenda supply it.
+    auto const fill = [&](char const* p_slot, char const* p_question,
+                          std::string& p_value)
+    {
+        if (auto const* reply = lastReply(p_context, p_slot))
+        {
+            p_value = *reply;
+            return true;
+        }
+        ask(p_context, p_slot, p_question);
+        return false;
+    };
+
+    // Short-circuit at the first gap so we ask only one question at a time.
+    VisitorRegister::Request request;
+    if (!fill("name", "May I have your name, please?", request.visitor) ||
+        !fill("host", "Whom do you come to see?", request.host) ||
+        !fill("time", "At what time is your meeting?", request.time))
+    {
+        return robotik::Status::RUNNING;
+    }
+    answer(p_context, *m_voice, request);
+    m_done = true;
+    return robotik::Status::RUNNING;
+}
+
+// -----------------------------------------------------------------------------
 robotik::Status CheckInSkill::tick(robotik::RobotContext& p_context,
                                    robotik::Seconds /*p_dt*/)
 {
@@ -226,66 +314,8 @@ robotik::Status CheckInSkill::tick(robotik::RobotContext& p_context,
     {
         m_person = m_attention.person;
     }
-    // What the person told the robot, in every sentence heard: a later
-    // sentence corrects an earlier one.
-    std::map<std::string, std::string, std::less<>> told;
-    if (m_ear != nullptr)
-    {
-        for (auto const& heard : m_ear->getHeard())
-        {
-            if (heard.speaker == m_person &&
-                heard.to == p_context.robot.getId())
-            {
-                for (auto const& [slot, value] : heard.tells)
-                {
-                    told[slot] = value;
-                }
-            }
-        }
-    }
-    static constexpr std::array<char const*, 3> SLOTS = { "name",
-                                                          "host",
-                                                          "time" };
-    static constexpr std::array<char const*, 3> QUESTIONS = {
-        "May I have your name, please?",
-        "Whom do you come to see?",
-        "At what time is your meeting?"
-    };
-    for (std::size_t i = 0; i < SLOTS.size(); ++i)
-    {
-        if (told.contains(SLOTS[i]))
-        {
-            continue;
-        }
-        if (m_asked != SLOTS[i])
-        {
-            m_asked = SLOTS[i];
-            m_asked_at = p_context.time;
-            robotik::Speaker::Sentence question;
-            question.time = p_context.time;
-            question.id = std::string("ask_") + SLOTS[i];
-            question.text = QUESTIONS[i];
-            question.to = m_person;
-            question.asks = { SLOTS[i] };
-            m_voice->say(std::move(question));
-            return robotik::Status::RUNNING;
-        }
-        if (p_context.time - m_asked_at < ANSWER_WAIT)
-        {
-            return robotik::Status::RUNNING;
-        }
-        p_context.beliefs.remember("registered_" + m_person, 0.0);
-        m_voice->say("request_not_understood",
-                   "I could not understand your appointment details. Please "
-                   "ask the reception staff.",
-                   m_person,
-                   p_context.time);
-        m_done = true;
-        return robotik::Status::RUNNING;
-    }
-    answer(p_context, *m_voice, { told["name"], told["host"], told["time"] });
-    m_done = true;
-    return robotik::Status::RUNNING;
+
+    return checkAppointment(p_context);
 }
 
 // -----------------------------------------------------------------------------
