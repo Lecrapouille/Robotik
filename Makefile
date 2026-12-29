@@ -141,7 +141,7 @@ forge:
 
 #? Check the dependencies between the layers of the sources.
 .PHONY: check-layers
-check-layers:
+check-layers: compile-commands
 	@python3 tests/scripts/check_layers.py .
 
 #? Check that librobotik-runtime compiles without exceptions (-fno-exceptions).
@@ -155,7 +155,7 @@ check-no-exceptions: compile-commands
 #? librobotik-autonomy and librobotik-runtime alone (ROADMAP-TEMPS-REEL.md, P0-P7).
 #? A failed check fails the command, after the report.
 .PHONY: rt-witness
-rt-witness: robotik-autonomy
+rt-witness: robotik-simulation compile-commands
 	@python3 tests/scripts/check_rt_witness.py .
 
 #? Check that the relative links of the Markdown files resolve.
