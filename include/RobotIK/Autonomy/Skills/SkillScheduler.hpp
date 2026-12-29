@@ -169,6 +169,24 @@ struct SkillRun
 //! Makes a skill for these entities; null when it cannot serve them.
 using SkillMaker = std::function<std::unique_ptr<Skill>(Args)>;
 
+// -----------------------------------------------------------------------------
+//! Make a parameterized cell skill that finishes in one tick. Checking
+//! whether the skill exists never calls the action. Its arguments are
+//! copied when the scheduler creates the skill and live as long as it does.
+//! @code
+//! skills.add({ .name = "Go(?to)" }, instantAction([&place](Args p_args)
+//! {
+//!     place = p_args[0];
+//!     return true;
+//! }));
+//! @endcode
+//! @param p_action Nonblocking operation. Return true for success. Captured
+//!   references must outlive the skill. For motion that needs feedback or
+//!   cancellation, implement Skill instead.
+//! @throws std::invalid_argument for an empty callback.
+// -----------------------------------------------------------------------------
+[[nodiscard]] SkillMaker instantAction(std::function<bool(Args)> p_action);
+
 // ****************************************************************************
 //! How a run ended, kept to answer @ref SkillScheduler::state(RunId) const.
 // ****************************************************************************

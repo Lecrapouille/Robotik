@@ -54,7 +54,9 @@
 #include "Compages/Core/NotCopiable.hpp"
 #include "Compages/World/World.hpp"
 
+#include <filesystem>
 #include <functional>
+#include <string_view>
 #include <memory>
 
 namespace robotik
@@ -77,6 +79,32 @@ namespace robotik
 class StandaloneMission final: private compages::NotCopiable
 {
 public:
+
+    // -------------------------------------------------------------------------
+    //! Open one robot from the standard packs, with the id of the
+    //! robot set to "robot". Use open(CellDesc, ...) for custom devices.
+    //! @code
+    //! auto app = require(StandaloneMission::openRobot(
+    //!     "robotik.robots.generic.arm6.robot_6axis"));
+    //! auto& mission = app.mission();
+    //! @endcode
+    //! @param p_model Model id in a standard asset pack.
+    //! @return The mission, or the model or cell error.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static Result<StandaloneMission>
+    openRobot(std::string_view p_model);
+
+    // -------------------------------------------------------------------------
+    //! Load a world with the standard asset resolver, then call open.
+    //! @param p_path Path to the world YAML file.
+    //! @param p_spec Mission settings, with paths as supplied by the caller.
+    //! @param p_setup Optional setup before the controller starts.
+    //! @return The mission, or the world or cell error.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static Result<StandaloneMission>
+    openWorld(std::filesystem::path const& p_path,
+              SimulatedMissionSpec p_spec = {},
+              std::function<void(SimulatedMission&)> p_setup = {});
 
     // -------------------------------------------------------------------------
     //! Builds a cell and its world, headless.

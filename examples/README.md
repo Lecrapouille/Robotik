@@ -6,6 +6,31 @@ Start with [MoveJoint.cpp](MoveJoint.cpp). Each C++ program has its own `main`.
 You can change a target, run one program and inspect its output without
 opening a window or writing a plugin.
 
+## Start an application
+
+For a single simulated robot, these statements are the working part of
+[RunSkill.cpp](RunSkill.cpp). Keep the world alive while using its mission.
+
+```cpp
+using namespace robotik::literals;
+auto world = robotik::require(robotik::StandaloneMission::openRobot(
+    "robotik.robots.generic.arm6.robot_6axis"));
+auto& mission = world.mission();
+auto raise = mission.skills().add<robotik::MoveJointSkill>(
+    { .name = "Raise" }, "joint2", 0.5_rad);
+auto result = mission.run(raise, 10.0_s);
+```
+
+Use [openWorld](LearnFact.cpp) for an existing world file. Both shortcuts
+use standard asset packs. For a custom resolver or a cell built in C++,
+pass a `CellDesc` to `StandaloneMission::open`.
+
+[PlanAndReplan](PlanAndReplan.cpp) uses `Mission` directly. An empty team
+provides a clock for symbolic actions without loading a simulated robot.
+Use `instantAction` when a parameterized operation finishes in one tick.
+For motion that needs feedback, see the `tick` and `cancel` methods in
+[Wave.hpp](Wave.hpp).
+
 ## ▶ Run the 14 lessons
 
 From the repository root, after the [Linux build setup](../doc/tutorials/01-getting-started.md),

@@ -10,9 +10,7 @@
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Robot/Robot.hpp"
-#include "RobotIK/Simulation/Assets/AssetResolver.hpp"
 #include "RobotIK/Simulation/Package/StandaloneMission.hpp"
-#include "RobotIK/Simulation/Scenario/World.hpp"
 
 #include <utility>
 
@@ -63,13 +61,7 @@ private:
 };
 
 // -----------------------------------------------------------------------------
-//! The world declares the arm resource that Wave reserves while it runs.
-inline robotik::CellDesc loadArm()
-{
-    return robotik::require(robotik::loadWorld(
-        "doc/tutorials/HelloWorld/worlds/arm.world.yaml",
-        robotik::AssetResolver::standard()));
-}
+inline constexpr char ARM_WORLD[] = "doc/tutorials/HelloWorld/worlds/arm.world.yaml";
 
 // -----------------------------------------------------------------------------
 //! Resolve names once at setup. The scheduler calls tick with the typed handle.

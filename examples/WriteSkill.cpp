@@ -22,7 +22,7 @@ using namespace robotik::literals;
 int main()
 try
 {
-    auto world = robotik::require(robotik::StandaloneMission::open(lesson::loadArm()));
+    auto world = robotik::require(robotik::StandaloneMission::openWorld(lesson::ARM_WORLD));
     auto& mission = world.mission();
     auto const wave = lesson::addWave(mission);
 

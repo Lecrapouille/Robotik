@@ -27,8 +27,8 @@ try
         "doc/tutorials/HelloWorld/scenarios/skills.bt.yaml";
 
     // Register the custom action before the tree resolves its names.
-    auto world = robotik::require(robotik::StandaloneMission::open(
-        lesson::loadArm(), std::move(spec), [](robotik::SimulatedMission& p_mission)
+    auto world = robotik::require(robotik::StandaloneMission::openWorld(
+        lesson::ARM_WORLD, std::move(spec), [](robotik::SimulatedMission& p_mission)
         { lesson::addWave(p_mission); }));
 
     // A successful tree alone would also pass if someone removed Wave.

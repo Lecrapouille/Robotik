@@ -13,9 +13,7 @@
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Planning/Observers.hpp"
 #include "RobotIK/Autonomy/Skills/ObjectSkills.hpp"
-#include "RobotIK/Simulation/Assets/AssetResolver.hpp"
 #include "RobotIK/Simulation/Package/StandaloneMission.hpp"
-#include "RobotIK/Simulation/Scenario/World.hpp"
 
 #include <exception>
 #include <filesystem>
@@ -47,16 +45,14 @@ try
 {
     // Reuse the tutorial's table and domain without loading a plugin.
     std::filesystem::path const root = "doc/tutorials/Sorter";
-    auto cell = robotik::require(robotik::loadWorld(
-        root / "worlds/table.world.yaml", robotik::AssetResolver::standard()));
     robotik::SimulatedMissionSpec spec;
     spec.knowledge.domain = root / "scenarios/sorter.domain.pddl";
     spec.perception.fidelity = robotik::PerceptionFidelity::Truth;
     spec.knowledge.facts = {
         robotik::require(robotik::parseLiteral("(belongs apple fruit_box)"))
     };
-    auto world = robotik::require(robotik::StandaloneMission::open(
-        std::move(cell), std::move(spec), configureSorter));
+    auto world = robotik::require(robotik::StandaloneMission::openWorld(
+        root / "worlds/table.world.yaml", std::move(spec), configureSorter));
     auto& mission = world.mission();
 
     // First establish that the arm can sort an object with a known destination.

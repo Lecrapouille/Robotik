@@ -11,13 +11,11 @@
 // ****************************************************************************
 
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
-#include "RobotIK/Simulation/Assets/AssetResolver.hpp"
 #include "RobotIK/Simulation/Package/StandaloneMission.hpp"
 
 #include <cmath>
 #include <exception>
 #include <iostream>
-#include <utility>
 
 using namespace robotik::literals;
 
@@ -25,14 +23,8 @@ using namespace robotik::literals;
 int main()
 try
 {
-    robotik::EntityDesc arm;
-    arm.id = "arm";
-    arm.type = robotik::EntityDesc::Type::Robot;
-    arm.model = robotik::require(robotik::AssetResolver::standard().resolveModel(
+    auto world = robotik::require(robotik::StandaloneMission::openRobot(
         "robotik.robots.generic.arm6.robot_6axis"));
-    robotik::CellDesc cell;
-    cell.entities = { arm };
-    auto world = robotik::require(robotik::StandaloneMission::open(std::move(cell)));
     auto& mission = world.mission();
 
     // The scheduler steps the skill until it ends or the deadline expires.
