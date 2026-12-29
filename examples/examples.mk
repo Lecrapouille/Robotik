@@ -4,10 +4,35 @@
 # This file is part of RobotIK. See LICENSING.md for details.
 #
 # Small programs that use the RobotIK libraries as an application would. They
-# are built with the project, so that they keep compiling, and not run by the
-# tests. Paths are relative to this directory.
+# are built with the project. Run the five headless lessons with
+# make check-examples from the project root. Paths here are relative to examples/.
 
 ifeq ($(TARGET_OS),Linux)
+TARGETS += robotik-example-joint
+robotik-example-joint.DESCRIPTION := Move one joint and check its measured angle
+robotik-example-joint.SOURCES := MoveJoint.cpp
+robotik-example-joint.DEPENDS := robotik-simulation
+
+TARGETS += robotik-example-cell
+robotik-example-cell.DESCRIPTION := Drop a cube while the arm moves in a shared world
+robotik-example-cell.SOURCES := DropCube.cpp
+robotik-example-cell.DEPENDS := robotik-simulation
+
+TARGETS += robotik-example-skill
+robotik-example-skill.DESCRIPTION := Run a single skill with a deadline
+robotik-example-skill.SOURCES := RunSkill.cpp
+robotik-example-skill.DEPENDS := robotik-simulation
+
+TARGETS += robotik-example-scenario
+robotik-example-scenario.DESCRIPTION := Check the verdict of a packaged scenario
+robotik-example-scenario.SOURCES := RunScenario.cpp
+robotik-example-scenario.DEPENDS := robotik-simulation
+
+TARGETS += robotik-example-learn
+robotik-example-learn.DESCRIPTION := Teach the sorter a fact and retry a goal
+robotik-example-learn.SOURCES := LearnFact.cpp
+robotik-example-learn.DEPENDS := robotik-simulation
+
 TARGETS += robotik-example-view
 robotik-example-view.DESCRIPTION := Shows a scenario of a plugin in a window, with robotik::Viewer
 robotik-example-view.SOURCES := ViewScenario.cpp

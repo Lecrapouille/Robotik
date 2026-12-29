@@ -264,6 +264,10 @@ Restore the files with `cp` from `doc/tutorials/Sorter/` when you have finished.
 
 ## 📦 The same robot without a plugin
 
+[LearnFact.cpp](../../examples/LearnFact.cpp) is a complete program for this section.
+From the repository root on Linux, build it with `make robotik-example-learn`.
+[Run the example](../../examples/README.md) to compare the same goal before and after the arm learns where the pear belongs.
+
 A plugin lets the simulator and `robotik-run` find your robot. A C++ program can do without it. It gives the same `setup` as a function, then goals, and waits. From `tests/Examples/TestReasoningRobot.cpp`:
 
 ```cpp

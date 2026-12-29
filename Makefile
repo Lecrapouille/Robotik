@@ -163,6 +163,19 @@ rt-witness: robotik-simulation compile-commands
 check-links:
 	@python3 tests/scripts/check_links.py .
 
+ifeq ($(TARGET_OS),Linux)
+#? Build and run the five headless C++ lessons from examples/ (needs HelloWorld).
+.PHONY: check-examples
+check-examples: robotik-example-joint robotik-example-cell robotik-example-skill \
+                robotik-example-scenario robotik-example-learn robotik_hello_world
+	$(BUILD)/bin/robotik-example-joint
+	$(BUILD)/bin/robotik-example-cell
+	$(BUILD)/bin/robotik-example-skill
+	$(BUILD)/bin/robotik-example-scenario \
+	    $(BUILD)/lib/robotik/plugins/HelloWorld/scenarios/hello.scenario.yaml
+	$(BUILD)/bin/robotik-example-learn
+endif
+
 #? Play every scenario of the plugins that are built, without a window
 #? (DEMOS="TidyRoom DualArm" plays only those of these plugins).
 .PHONY: check-demos

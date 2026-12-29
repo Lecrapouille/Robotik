@@ -28,7 +28,12 @@ A robotic cell (cell) is the robots and the objects that share a world. A missio
 
 ## ▶ Run the four programs
 
-The four programs are tests of RobotIK: the project compiles and runs them at each `make check`, so they stay correct. Build RobotIK and its tests as [Getting started](01-getting-started.md#-build) shows. Then run this command from the root of the repository:
+For standalone executables with their own `main`, see [the C++ examples](../../examples/README.md).
+On Linux, `make check-examples` runs the four layers and a fifth lesson on learning a fact.
+The fourth executable opens the built HelloWorld plugin. The test below supplies the
+same behavior in C++ so it can run without loading a plugin.
+
+The four snippets below come from regression tests. Build RobotIK and its tests as [Getting started](01-getting-started.md#-build) shows. Then run this command from the root of the repository:
 
 ```bash
 ./build/linux-gcc-debug/bin/RobotIK-tests --gtest_filter='StandaloneRobot.MovesAJointInAFewLines:StandaloneCell.RobotsAndObjectsMoveWithoutAJob:LayerExamples.TaskRunsOneSkill:LayerExamples.PackageScenarioFile'
