@@ -18,6 +18,7 @@
 #include <functional>
 #include <limits>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -34,8 +35,6 @@ static constexpr int MAX_SLOWDOWNS = 30;
 static constexpr double LIMIT_MARGIN = 1.0;
 //! Extra slowdown at each try, so that the next try passes.
 static constexpr double SLOWDOWN = 1.02;
-//! A goal this close outside a position limit is a rounding error.
-static constexpr double ROUNDING = 1e-6;
 //! A tool slower than it (m/s) counts as still when the joints move.
 static constexpr double TOOL_STILL = 1e-4;
 //! Smallest radius of the turn of a blend (m).
@@ -119,25 +118,6 @@ static void fromModel(Robot const& p_robot,
             p_joints[id] = p_q[static_cast<std::size_t>(indices[id])];
         }
     }
-}
-
-// ----------------------------------------------------------------------------
-//! Lowest and highest position of joint @p_id; infinite for a wheel.
-// ----------------------------------------------------------------------------
-static std::pair<double, double> rangeOf(JointSet const& p_joints, JointId p_id)
-{
-    if (p_joints.isPrismatic(p_id))
-    {
-        auto const l = p_joints.getLimits(p_joints.requirePrismatic(p_id));
-        return { l.lower.value(), l.upper.value() };
-    }
-    if (p_joints.getType(p_id) == JointType::Continuous)
-    {
-        double const inf = std::numeric_limits<double>::infinity();
-        return { -inf, inf };
-    }
-    auto const l = p_joints.getLimits(p_joints.requireRevolute(p_id));
-    return { l.lower.value(), l.upper.value() };
 }
 
 // ****************************************************************************
@@ -252,19 +232,16 @@ static Result<SampledLine> sampleLine(Robot const& p_robot,
         std::vector<double> const& before = line.points.back();
         for (JointId id = 0; id < values.size(); ++id)
         {
-            auto const [lower, upper] = rangeOf(joints, id);
-            if (values[id] >= lower - ROUNDING &&
-                values[id] <= upper + ROUNDING)
-            {
-                values[id] = std::clamp(values[id], lower, upper);
-            }
-            if (values[id] < lower || values[id] > upper)
+            std::optional<double> const inside =
+                joints.fitToRange(id, values[id]);
+            if (!inside)
             {
                 return failure("joint_limit: joint " + joints.getName(id) +
                                " leaves its limits at " +
                                std::to_string(int(s * 100.0)) +
                                " % of the line");
             }
+            values[id] = *inside;
             if (std::abs(values[id] - before[id]) > LINE_JOINT_JUMP)
             {
                 return failure(

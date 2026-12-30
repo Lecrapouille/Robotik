@@ -9,9 +9,12 @@
 
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
+#include "RobotIK/Robot/RobotTeam.hpp"
 
 #include <limits>
 #include <memory>
+#include <string>
+#include <vector>
 
 using namespace robotik::literals;
 
@@ -28,7 +31,10 @@ public:
     // -----------------------------------------------------------------------------
     void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
     // -----------------------------------------------------------------------------
-    void read(robotik::RobotIo&) noexcept override {}
+    void read(robotik::RobotIo& p_io) noexcept override
+    {
+        p_io.measureFault(broken, why);
+    }
 
     // -----------------------------------------------------------------------------
     [[nodiscard]] Health getHealth() const noexcept override
@@ -36,7 +42,9 @@ public:
         return link ? Health{} : Health{ false, "link lost" };
     }
 
-    bool link = true; //!< The test cuts it.
+    bool link = true;            //!< The test cuts it.
+    robotik::JointId broken = 0; //!< The motor that @ref why is about.
+    char const* why = "";        //!< Its fault.
 };
 
 // ----------------------------------------------------------------------------
@@ -118,6 +126,60 @@ TEST(BackendHealth, AFaultDuringTheLossStaysAfterTheLinkIsBack)
     driver.link = true;
     runtime.step(0.01_s);
     EXPECT_TRUE(resources.isAvailable("arm"));
+}
+
+// ----------------------------------------------------------------------------
+//! One motor in fault stops its actuator, not the rest of the robot, even when
+//! a group holds every joint.
+TEST(BackendHealth, AMotorInFaultFailsItsActuatorAlone)
+{
+    robotik::RobotTeam team;
+    robotik::RobotRuntime& arm = team.addRobot(
+        "arm",
+        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf"));
+    using Names = std::vector<std::string>;
+    arm.addActuator<robotik::JointGroup>("whole");
+    arm.addActuator<robotik::JointGroup>("shoulder",
+                                         Names{ "joint1", "joint2" });
+    arm.addActuator<robotik::JointGroup>("wrist", Names{ "joint5", "joint6" });
+    auto owned = std::make_unique<FakeDriver>();
+    FakeDriver& driver = *owned;
+    arm.connect(std::move(owned));
+    team.activate();
+    robotik::ResourceManager& resources = arm.getResources();
+    robotik::JointSet const& joints = arm.robot().getJoints();
+    auto const failed = [&resources](char const* p_name)
+    { return resources.hasFailed(resources.find(p_name)); };
+
+    using Status = robotik::RobotRuntime::StepStatus;
+    EXPECT_EQ(team.step(0.01_s), Status::OK);
+    EXPECT_TRUE(team.describeFaults().empty());
+
+    // The robot is still driven: only the wrist, and the group that contains
+    // it, cannot be used.
+    driver.broken = joints.require("joint5");
+    driver.why = "too hot";
+    EXPECT_EQ(team.step(0.01_s), Status::OK);
+    EXPECT_TRUE(failed("arm.wrist"));
+    EXPECT_FALSE(failed("arm.whole"));
+    EXPECT_FALSE(resources.isAvailable("arm.whole"));
+    EXPECT_TRUE(resources.isAvailable("arm.shoulder"));
+    EXPECT_EQ(team.describeFaults(), Names{ "arm: joint5: too hot" });
+
+    // A new run does not repair a motor; the driver says when it works.
+    resources.restoreAll();
+    EXPECT_TRUE(failed("arm.wrist"));
+    driver.why = "";
+    EXPECT_EQ(team.step(0.01_s), Status::OK);
+    EXPECT_TRUE(resources.isAvailable("arm.whole"));
+
+    // A fault of the scenario stays when the motor is repaired.
+    driver.why = "too hot";
+    team.step(0.01_s);
+    resources.fail("arm.wrist");
+    driver.why = "";
+    team.step(0.01_s);
+    EXPECT_FALSE(resources.isAvailable("arm.wrist"));
 }
 
 // ----------------------------------------------------------------------------

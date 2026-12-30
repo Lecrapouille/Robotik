@@ -15,7 +15,7 @@
 #include <algorithm>
 #include <cmath>
 
-#define RL_PAUSE_AFTER_S 1.2
+static constexpr double RL_PAUSE_AFTER_S = 1.2;
 
 // -----------------------------------------------------------------------------
 void RlScenario::reset(robotik::SimulatedMission& p_mission, robotik::Seed p_seed)

@@ -30,8 +30,8 @@
 //! last motor positions. @c time() gives the measurement time. A late call
 //! still performs one update; it does not repeat updates to catch up. The
 //! robot clock follows that time.
-//! - Errors: report a connection failure, motor fault or emergency stop through
-//! @c getHealth(). @c write, @c read, @c time and @c getHealth are @c noexcept:
+//! - Errors: report a connection failure or an emergency stop through
+//! @c getHealth(), and one motor in fault through @ref robotik::RobotIo::measureFault. @c write, @c read, @c time and @c getHealth are @c noexcept:
 //! an exception there would stop the program (@c std::terminate). The runtime makes devices safe
 //! and marks their resources unavailable. Skills and trees then receive the
 //! fault; see @ref robotik::Faults.
@@ -111,7 +111,9 @@ public:
     //! Whether the backend can drive the robot now.
     //!
     //! A simulator is always healthy. A driver says when the link to the
-    //! robot is lost, a drive is in fault, or the emergency stop is pressed.
+    //! robot is lost or the emergency stop is pressed: every actuator stops.
+    //! For one motor in fault, use @ref RobotIo::measureFault: only its
+    //! actuator stops.
     //!
     //! Why @ref why is a pointer, not a string: the runtime copies the
     //! health at every period, also while the link is lost. A copy of a
@@ -187,7 +189,8 @@ public:
 
     // -------------------------------------------------------------------------
     //! Writes what the robot measures after the period: the joints
-    //! (@ref RobotIo::measureJoint) and the base (@ref RobotIo::measureBase).
+    //! (@ref RobotIo::measureJoint), the motors in fault
+    //! (@ref RobotIo::measureFault) and the base (@ref RobotIo::measureBase).
     //! A simulator that measured during its physics step may do nothing.
     //! Never throws for a problem of the robot: say it with @ref getHealth.
     //! @param p_robot Robot to drive.

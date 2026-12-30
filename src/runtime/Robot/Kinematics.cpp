@@ -258,6 +258,17 @@ std::vector<std::string> Kinematics::getLinkFrames() const
 }
 
 // -----------------------------------------------------------------------------
+//! A placement of Pinocchio as a pose of RobotIK.
+static Pose toPose(pinocchio::SE3 const& p_placement)
+{
+    Eigen::Quaterniond const rotation(p_placement.rotation());
+    return Pose{ { p_placement.translation().x(),
+                   p_placement.translation().y(),
+                   p_placement.translation().z() },
+                 { rotation.w(), rotation.x(), rotation.y(), rotation.z() } };
+}
+
+// -----------------------------------------------------------------------------
 std::size_t Kinematics::getFrameId(std::string const& p_name) const
 {
     return static_cast<std::size_t>(m_impl->model.getFrameId(p_name));
@@ -272,13 +283,7 @@ Pose Kinematics::getFramePose(std::size_t p_frame,
     pinocchio::Data data(m_impl->model);
     pinocchio::forwardKinematics(m_impl->model, data, q);
     pinocchio::updateFramePlacements(m_impl->model, data);
-    pinocchio::SE3 const& placement =
-        data.oMf[static_cast<pinocchio::FrameIndex>(p_frame)];
-    Eigen::Quaterniond const rotation(placement.rotation());
-    return Pose{ { placement.translation().x(),
-                   placement.translation().y(),
-                   placement.translation().z() },
-                 { rotation.w(), rotation.x(), rotation.y(), rotation.z() } };
+    return toPose(data.oMf[static_cast<pinocchio::FrameIndex>(p_frame)]);
 }
 
 // -----------------------------------------------------------------------------
@@ -312,23 +317,13 @@ Pose Kinematics::getFrameJacobian(std::size_t p_frame,
             }
         }
     }
-    pinocchio::SE3 const& placement = work.data.oMf[frame];
-    Eigen::Quaterniond const rotation(placement.rotation());
-    return Pose{ { placement.translation().x(),
-                   placement.translation().y(),
-                   placement.translation().z() },
-                 { rotation.w(), rotation.x(), rotation.y(), rotation.z() } };
+    return toPose(work.data.oMf[frame]);
 }
 
 // -----------------------------------------------------------------------------
 Pose Kinematics::getFramePose(std::size_t p_frame) const
 {
-    pinocchio::SE3 const& placement = m_impl->data->oMf[p_frame];
-    Eigen::Quaterniond const rotation(placement.rotation());
-    return Pose{ { placement.translation().x(),
-                   placement.translation().y(),
-                   placement.translation().z() },
-                 { rotation.w(), rotation.x(), rotation.y(), rotation.z() } };
+    return toPose(m_impl->data->oMf[p_frame]);
 }
 
 // -----------------------------------------------------------------------------

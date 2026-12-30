@@ -14,28 +14,12 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace robotik
 {
-
-//! A goal this close outside a position limit is a rounding error.
-static constexpr double ROUNDING = 1e-6;
-
-// ----------------------------------------------------------------------------
-//! Lowest and highest position of joint @p_id, in its base unit.
-// ----------------------------------------------------------------------------
-static std::pair<double, double> rangeOf(JointSet const& p_joints, JointId p_id)
-{
-    if (p_joints.isPrismatic(p_id))
-    {
-        auto const l = p_joints.getLimits(p_joints.requirePrismatic(p_id));
-        return { l.lower.value(), l.upper.value() };
-    }
-    auto const l = p_joints.getLimits(p_joints.requireRevolute(p_id));
-    return { l.lower.value(), l.upper.value() };
-}
 
 // ----------------------------------------------------------------------------
 //! Checks the sizes of the start, the goal and the limits.
@@ -181,19 +165,16 @@ Result<Motion> planJointMove(JointSet const& p_joints,
             }
             continue;
         }
-        auto const [lower, upper] = rangeOf(p_joints, id);
-        // A rounding error (an IK answer) is clamped, not refused.
-        if (goal[i] >= lower - ROUNDING && goal[i] <= upper + ROUNDING)
-        {
-            goal[i] = std::clamp(goal[i], lower, upper);
-        }
-        if (goal[i] < lower || goal[i] > upper)
+        auto const [lower, upper] = p_joints.getRange(id);
+        std::optional<double> const inside = p_joints.fitToRange(id, goal[i]);
+        if (!inside)
         {
             return failure("joint_limit: the goal " + std::to_string(goal[i]) +
                            " of joint " + p_joints.getName(id) +
                            " is outside [" + std::to_string(lower) + ", " +
                            std::to_string(upper) + "]");
         }
+        goal[i] = *inside;
     }
 
     Motion motion;

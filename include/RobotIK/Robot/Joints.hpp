@@ -39,21 +39,25 @@
 
 #pragma once
 
-#include "RobotIK/Common/Raise.hpp"
 #include "RobotIK/Common/Math.hpp"
+#include "RobotIK/Common/Raise.hpp"
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Hal/JointTypes.hpp"
+#include "RobotIK/Hal/RobotIo.hpp"
 #include "RobotIK/Robot/Resources.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <limits>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace robotik
@@ -708,6 +712,36 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! @return Lowest and highest position of joint @p_id, in its unit (rad or
+    //!   m); infinite for a wheel. For a loop over joints of both kinds: with
+    //!   a typed handle, use @ref getLimits.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::pair<double, double> getRange(JointId p_id) const
+    {
+        return { m_bounds[p_id].lower, m_bounds[p_id].upper };
+    }
+
+    // -------------------------------------------------------------------------
+    //! Checks a computed position against the limits of a joint. An answer of
+    //! the inverse kinematics may be a rounding error (1e-6) outside: it is
+    //! moved to the limit, not refused.
+    //! @param p_id Joint id.
+    //! @param p_position Position, in the unit of the joint.
+    //! @return The position to use, or nothing when it is outside.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::optional<double> fitToRange(JointId p_id,
+                                                   double p_position) const
+    {
+        constexpr double ROUNDING = 1e-6;
+        auto const [lower, upper] = getRange(p_id);
+        if (p_position < lower - ROUNDING || p_position > upper + ROUNDING)
+        {
+            return std::nullopt;
+        }
+        return std::min(std::max(p_position, lower), upper);
+    }
+
+    // -------------------------------------------------------------------------
     //! Gives the largest acceleration and jerk of a joint, which the robot
     //! model does not give (the world file, a data sheet). The planner reads
     //! them through @ref limitsOf. An infinite value keeps the current one.
@@ -798,14 +832,38 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! @return Joint name from the model file, for messages and saved files.
-    // -------------------------------------------------------------------------
     //! @return The resources of the actuators that move joint @p_id: a skill
     //!   that holds one of them alone may command it. Empty: any writer may.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::span<ResourceId const> getGuards(JointId p_id) const
     {
         return m_guards[p_id];
+    }
+
+    // -------------------------------------------------------------------------
+    //! Among the actuators that move a joint, the one that moves the fewest
+    //! joints: a fault or a move of the head then leaves the arms free, even
+    //! when a group holds the whole body.
+    //! @param p_id Joint id.
+    //! @return Its resource, or @ref NO_RESOURCE when no actuator moves it.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] ResourceId findNarrowestGuard(JointId p_id) const;
+
+    // -------------------------------------------------------------------------
+    //! @return Why the motor of joint @p_id is in fault, in words for the
+    //!   operator ("too hot"); empty when it works (@ref RobotIo::measureFault).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] char const* getFault(JointId p_id) const
+    {
+        return m_faults[p_id];
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return True when the motor of joint @p_id is in fault.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool hasFault(JointId p_id) const
+    {
+        return m_faults[p_id][0] != '\0';
     }
 
     // -------------------------------------------------------------------------
@@ -816,6 +874,8 @@ public:
         return m_arbiter;
     }
 
+    // -------------------------------------------------------------------------
+    //! @return Joint name from the model file, for messages and saved files.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::string const& getName(JointId p_id) const
     {
@@ -945,6 +1005,13 @@ private:
     guard(JointId p_id, ResourceManager& p_resources, ResourceId p_resource);
 
     // -------------------------------------------------------------------------
+    //! Opens these joints to a backend: a view on the arrays, which keep
+    //! their place once the model is loaded.
+    //! @param p_base The base that the backend reads and measures.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] RobotIo openIo(BaseState& p_base);
+
+    // -------------------------------------------------------------------------
     //! Checks that the current writer may command joint @p_id.
     // -------------------------------------------------------------------------
     void checkWrite(JointId p_id) const
@@ -1053,6 +1120,8 @@ private:
     //! Gravity and Coriolis efforts, written by the backend; zero when it
     //! does not compensate.
     std::vector<double> m_biases;
+    //! Why each motor is in fault, written by the backend; empty when it works.
+    std::vector<char const*> m_faults;
     //! Resources guarding each joint.
     std::vector<std::vector<ResourceId>> m_guards;
     //! Manager of the guards, or null when no actuator guards a joint.

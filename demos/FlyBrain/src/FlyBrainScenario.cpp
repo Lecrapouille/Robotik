@@ -6,6 +6,7 @@
 // See LICENSING.md for details.
 
 #include "FlyBrainScenario.hpp"
+#include "FlyPose.hpp"
 
 #include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
@@ -37,21 +38,6 @@ static compages::Quatf toFloat(robotik::Quaternion const& p_q)
              static_cast<float>(p_q.x),
              static_cast<float>(p_q.y),
              static_cast<float>(p_q.z) };
-}
-
-// -----------------------------------------------------------------------------
-//! Writes a measured angle on a named joint when it exists.
-static void poseJoint(robotik::RobotIo& p_robot,
-                      std::string const& p_name,
-                      robotik::Radians p_angle)
-{
-    robotik::JointId const id = p_robot.findJoint(p_name);
-    if (id != robotik::NO_JOINT && !p_robot.isPrismatic(id))
-    {
-        p_robot.measureJoint(robotik::Revolute{ id },
-                             p_angle,
-                             robotik::AngularVelocity(0.0));
-    }
 }
 
 // -----------------------------------------------------------------------------
@@ -115,56 +101,16 @@ void FlyBackend::write(robotik::RobotIo& p_robot, robotik::Seconds p_dt) noexcep
 void FlyBackend::pose(robotik::RobotIo& p_robot) const
 {
     FlySnapshot const& snapshot = m_environment.snapshot();
-    FlyPosture const& posture = snapshot.posture;
-
-    // Left and right share the posture: the URDF mirrors the signs.
-    for (char const* leg : FLY_LEG_NAMES)
+    for (auto const& [name, angle] : flyJointAngles(snapshot.posture))
     {
-        std::string const name(leg);
-        poseJoint(p_robot,
-                  name + "_coxa_pitch",
-                  robotik::Radians(posture.coxa_pitch));
-        poseJoint(p_robot, name + "_coxa_roll", robotik::Radians(0.0));
-        poseJoint(p_robot, name + "_coxa_yaw", robotik::Radians(0.0));
-        poseJoint(p_robot,
-                  name + "_femur_pitch",
-                  robotik::Radians(posture.femur_pitch));
-        poseJoint(p_robot, name + "_femur_roll", robotik::Radians(0.0));
-        poseJoint(p_robot,
-                  name + "_tibia_pitch",
-                  robotik::Radians(posture.tibia_pitch));
-        poseJoint(p_robot,
-                  name + "_tarsus_pitch",
-                  robotik::Radians(posture.tarsus_pitch));
+        robotik::JointId const id = p_robot.findJoint(name);
+        if (id != robotik::NO_JOINT && !p_robot.isPrismatic(id))
+        {
+            p_robot.measureJoint(
+                robotik::Revolute{ id }, angle, robotik::AngularVelocity(0.0));
+        }
     }
-    for (char const* side : { "L", "R" })
-    {
-        std::string const wing = std::string("wing_") + side;
-        poseJoint(
-            p_robot, wing + "_sweep", robotik::Radians(posture.wing_sweep));
-        poseJoint(p_robot,
-                  wing + "_deviation",
-                  robotik::Radians(posture.wing_deviation));
-        poseJoint(
-            p_robot, wing + "_pitch", robotik::Radians(posture.wing_pitch));
-        poseJoint(p_robot,
-                  std::string("haltere_") + side + "_flap",
-                  robotik::Radians(posture.haltere));
-    }
-    poseJoint(p_robot, "neck_yaw", robotik::Radians(posture.neck_yaw));
-    poseJoint(p_robot, "neck_pitch", robotik::Radians(posture.neck_pitch));
-    poseJoint(p_robot, "neck_roll", robotik::Radians(0.0));
-    poseJoint(
-        p_robot, "abdomen_pitch", robotik::Radians(posture.abdomen_pitch));
-
-    robotik::Pose pose;
-    pose.position =
-        robotik::Vector3(snapshot.plant.x, snapshot.plant.y, snapshot.plant.z);
-    pose.rotation =
-        robotik::Quaternion::fromRpy(robotik::Radians(0.0),
-                                     robotik::Radians(0.0),
-                                     robotik::Radians(snapshot.plant.yaw));
-    p_robot.measureBase(robotik::BaseState{ pose, {} });
+    p_robot.measureBase(flyBase(snapshot));
 }
 
 // --- Scenario hooks ----------------------------------------------------------------

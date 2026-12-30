@@ -159,6 +159,7 @@ private:
         std::vector<double> velocities;
         std::vector<double> efforts;
         std::vector<double> biases;
+        std::vector<char const*> faults; //!< Of the motors; empty: it works.
         BaseState base{};
         bool base_measured = false;
         double time = 0.0; //!< Clock of the measures (s).

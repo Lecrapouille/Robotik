@@ -66,6 +66,7 @@ enum class FaultCause : std::uint8_t
 {
     INJECTED = 1U << 0U, //!< A fault of the scenario, the operator or a test.
     LINK = 1U << 1U,     //!< The backend lost the link to the robot.
+    MOTOR = 1U << 2U,    //!< A motor of this actuator is in fault.
 };
 
 // ****************************************************************************

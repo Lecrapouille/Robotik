@@ -131,7 +131,7 @@ void DuckScenario::setup(robotik::SimulatedMission& p_mission)
     describe.resources = { robot.getResources().require("body") };
     robotik::SkillScheduler& skills = p_mission.skills();
     describe.name = "Stand";
-    skills.add<StandSkill>(describe, body, posture, stand);
+    skills.add<StandSkill>(describe, body.joints, posture, stand);
     describe.name = "Walk";
     skills.add<WalkSkill>(
         describe, body, *m_policy, m_command, m_head, walk, period);

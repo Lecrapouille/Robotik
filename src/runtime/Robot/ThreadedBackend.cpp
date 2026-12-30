@@ -15,13 +15,6 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-//! The joint loops of the copy, for @ref RobotIo::control.
-static void controlJoints(void* p_joints, Seconds p_dt)
-{
-    static_cast<JointSet*>(p_joints)->control(p_dt);
-}
-
-// -----------------------------------------------------------------------------
 ThreadedBackend::ThreadedBackend(JointSet const& p_joints,
                                  std::unique_ptr<RobotBackend> p_driver,
                                  Settings p_settings)
@@ -42,18 +35,7 @@ void ThreadedBackend::attach(RobotIo& p_robot)
     // The arrays of the copy keep their place from now on: the copies below
     // have the same size.
     m_joints = m_robot_joints;
-    m_io.emplace(RobotIo::Joints{ m_joints.m_names,
-                                  m_joints.m_types,
-                                  m_joints.m_modes,
-                                  m_joints.m_targets,
-                                  m_joints.m_efforts,
-                                  m_joints.m_positions,
-                                  m_joints.m_velocities,
-                                  m_joints.m_mass_matrix,
-                                  m_joints.m_biases },
-                 m_base,
-                 &controlJoints,
-                 &m_joints);
+    m_io.emplace(m_joints.openIo(m_base));
     copyRobot(p_robot);
     m_driver->attach(*m_io);
 }
@@ -75,6 +57,7 @@ void ThreadedBackend::copyRobot(RobotIo const& p_robot)
     measures.velocities = m_joints.m_velocities;
     measures.efforts = m_joints.m_efforts;
     measures.biases = m_joints.m_biases;
+    measures.faults = m_joints.m_faults;
     measures.base = m_base;
     measures.health = m_driver->getHealth();
     m_measures.fill(measures);
@@ -167,6 +150,7 @@ void ThreadedBackend::read(RobotIo& p_robot) noexcept
     {
         double const position = measures.positions[id];
         double const velocity = measures.velocities[id];
+        p_robot.measureFault(id, measures.faults[id]);
         if (p_robot.isPrismatic(id))
         {
             p_robot.measureJoint(
@@ -278,6 +262,7 @@ void ThreadedBackend::publish(double p_time) noexcept
     std::ranges::copy(m_joints.m_velocities, measures.velocities.begin());
     std::ranges::copy(m_joints.m_efforts, measures.efforts.begin());
     std::ranges::copy(m_joints.m_biases, measures.biases.begin());
+    std::ranges::copy(m_joints.m_faults, measures.faults.begin());
     m_base_measured = m_io->takeBaseMeasured() || m_base_measured;
     measures.base_measured = m_base_measured;
     measures.base = m_base;

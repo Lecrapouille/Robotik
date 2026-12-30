@@ -20,39 +20,56 @@ namespace painter
 {
 
 // -----------------------------------------------------------------------------
-//! Advances along a polyline, one MoveTCP step at a time.
-static robotik::Status follow(std::vector<robotik::Pose> const& p_path,
-                              std::size_t& p_index,
-                              robotik::MoveTCPSkill& p_move,
-                              robotik::RobotContext& p_context,
-                              robotik::Seconds p_dt)
+void BrushPath::reset()
 {
-    if (p_index >= p_path.size())
+    m_points.clear();
+    m_index = 0;
+    m_move.reset();
+}
+
+// -----------------------------------------------------------------------------
+void BrushPath::start(std::vector<robotik::Pose> p_points,
+                      robotik::Radians p_tolerance)
+{
+    m_points = std::move(p_points);
+    m_index = 0;
+    m_move = robotik::MoveTCPSkill(
+        {}, m_points.front(), robotik::JointTolerance{ .angle = p_tolerance });
+}
+
+// -----------------------------------------------------------------------------
+robotik::Status BrushPath::follow(robotik::RobotContext& p_context,
+                                  robotik::Seconds p_dt)
+{
+    if (m_index >= m_points.size())
     {
         return robotik::Status::SUCCESS;
     }
     // A brush passes through the points of a stroke; it stops at the last.
-    double const speed = p_index + 1U < p_path.size()
+    double const speed = m_index + 1U < m_points.size()
                              ? std::numeric_limits<double>::infinity()
                              : robotik::SETTLED_SPEED;
-    p_move.setSettlingSpeed(robotik::AngularVelocity(speed),
+    m_move.setSettlingSpeed(robotik::AngularVelocity(speed),
                             robotik::LinearVelocity(speed));
-    robotik::Status const status = p_move.tick(p_context, p_dt);
-    if (status == robotik::Status::RUNNING)
+    robotik::Status const status = m_move.tick(p_context, p_dt);
+    if (status != robotik::Status::SUCCESS)
     {
         return status;
     }
-    if (status == robotik::Status::FAILURE)
-    {
-        return status;
-    }
-    ++p_index;
-    if (p_index >= p_path.size())
+    // Reached: the next point, or the end of the path.
+    ++m_index;
+    if (m_index >= m_points.size())
     {
         return robotik::Status::SUCCESS;
     }
-    p_move.setGoal(p_path[p_index]);
+    m_move.setGoal(m_points[m_index]);
     return robotik::Status::RUNNING;
+}
+
+// -----------------------------------------------------------------------------
+void BrushPath::cancel(robotik::RobotContext& p_context)
+{
+    m_move.cancel(p_context);
 }
 
 //! One stroke of the painter: dip, mark or rinse.
@@ -161,10 +178,7 @@ void DipSkill::use(std::string p_color)
 // -----------------------------------------------------------------------------
 void DipSkill::reset()
 {
-    m_path.clear();
-    m_index = 0;
-    m_ready = false;
-    m_move.reset();
+    m_path.reset();
     m_stroke->painting = false;
 }
 
@@ -172,7 +186,7 @@ void DipSkill::reset()
 robotik::Status DipSkill::tick(robotik::RobotContext& p_context,
                                robotik::Seconds p_dt)
 {
-    if (!m_ready)
+    if (!m_path.isStarted())
     {
         robotik::WorldObject const* pot = p_context.beliefs.find(m_color);
         if (pot == nullptr)
@@ -181,22 +195,16 @@ robotik::Status DipSkill::tick(robotik::RobotContext& p_context,
         }
         robotik::Quaternion const down = brushDown();
         double const top = robotik::top(*pot).value();
-        m_path = {
+        m_path.start({
             { { pot->position.x, pot->position.y, top + 0.20 }, down },
             { { pot->position.x, pot->position.y, top - 0.01 }, down },
             { { pot->position.x, pot->position.y, top + 0.20 }, down },
-        };
-        m_move = robotik::MoveTCPSkill(
-            {},
-            m_path.front(),
-            robotik::JointTolerance{ .angle = robotik::Radians(2e-2) });
-        m_ready = true;
+        });
     }
-    robotik::Status const status =
-        follow(m_path, m_index, m_move, p_context, p_dt);
+    robotik::Status const status = m_path.follow(p_context, p_dt);
     if (status == robotik::Status::FAILURE)
     {
-        return fail(m_move.failure());
+        return fail(m_path.getMove().failure());
     }
     if (status == robotik::Status::SUCCESS)
     {
@@ -209,7 +217,7 @@ robotik::Status DipSkill::tick(robotik::RobotContext& p_context,
 void DipSkill::cancel(robotik::RobotContext& p_context)
 {
     m_stroke->painting = false;
-    m_move.cancel(p_context);
+    m_path.cancel(p_context);
 }
 
 // -----------------------------------------------------------------------------
@@ -230,10 +238,7 @@ void MarkSkill::use(std::string p_color)
 // -----------------------------------------------------------------------------
 void MarkSkill::reset()
 {
-    m_path.clear();
-    m_index = 0;
-    m_ready = false;
-    m_move.reset();
+    m_path.reset();
     m_stroke->painting = false;
 }
 
@@ -255,7 +260,7 @@ void MarkSkill::prepareStroke(std::vector<robotik::Pose> const& p_points)
 {
     // Straight lines in Cartesian space: cut each segment into small
     // steps, each one solved by IK.
-    m_path.assign(1U, p_points.front());
+    std::vector<robotik::Pose> path{ p_points.front() };
     for (std::size_t i = 1; i < p_points.size(); ++i)
     {
         robotik::Vector3 const from = p_points[i - 1].position;
@@ -266,32 +271,28 @@ void MarkSkill::prepareStroke(std::vector<robotik::Pose> const& p_points)
         {
             double const t =
                 static_cast<double>(k) / static_cast<double>(steps);
-            m_path.push_back(robotik::Pose{ from + (to - from) * t,
-                                            p_points[i].rotation });
+            path.push_back(
+                robotik::Pose{ from + (to - from) * t, p_points[i].rotation });
         }
         // The approach and retreat waypoints bound the painted interval.
         if (i == 1U)
         {
-            m_paint_begin = m_path.size() - steps;
+            m_paint_begin = path.size() - steps;
         }
         if (i + 2U == p_points.size())
         {
-            m_paint_end = m_path.size() - 1U;
+            m_paint_end = path.size() - 1U;
         }
     }
-    m_move = robotik::MoveTCPSkill(
-        {},
-        m_path.front(),
-        robotik::JointTolerance{ .angle = m_settings.tolerance });
+    m_path.start(std::move(path), m_settings.tolerance);
     m_stroke->color = m_color;
-    m_ready = true;
 }
 
 // -----------------------------------------------------------------------------
 robotik::Status MarkSkill::tick(robotik::RobotContext& p_context,
                                 robotik::Seconds p_dt)
 {
-    if (!m_ready)
+    if (!m_path.isStarted())
     {
         auto const stroke = m_strokes.find(m_color);
         if (stroke == m_strokes.end() || stroke->second.size() < 3U)
@@ -302,16 +303,16 @@ robotik::Status MarkSkill::tick(robotik::RobotContext& p_context,
     }
     // The first point approaches, the last one leaves: the brush paints in
     // between.
-    m_stroke->painting = m_index >= m_paint_begin && m_index <= m_paint_end;
-    robotik::Status const status =
-        follow(m_path, m_index, m_move, p_context, p_dt);
+    m_stroke->painting =
+        m_path.getIndex() >= m_paint_begin && m_path.getIndex() <= m_paint_end;
+    robotik::Status const status = m_path.follow(p_context, p_dt);
     if (status != robotik::Status::RUNNING)
     {
         m_stroke->painting = false;
     }
     if (status == robotik::Status::FAILURE)
     {
-        return fail(m_move.failure());
+        return fail(m_path.getMove().failure());
     }
     if (status == robotik::Status::SUCCESS)
     {
@@ -324,7 +325,7 @@ robotik::Status MarkSkill::tick(robotik::RobotContext& p_context,
 void MarkSkill::cancel(robotik::RobotContext& p_context)
 {
     m_stroke->painting = false;
-    m_move.cancel(p_context);
+    m_path.cancel(p_context);
 }
 
 // -----------------------------------------------------------------------------
@@ -333,10 +334,7 @@ RinseSkill::RinseSkill(Stroke& p_stroke) : m_stroke(&p_stroke) {}
 // -----------------------------------------------------------------------------
 void RinseSkill::reset()
 {
-    m_path.clear();
-    m_index = 0;
-    m_ready = false;
-    m_move.reset();
+    m_path.reset();
     m_stroke->painting = false;
 }
 
@@ -344,7 +342,7 @@ void RinseSkill::reset()
 robotik::Status RinseSkill::tick(robotik::RobotContext& p_context,
                                  robotik::Seconds p_dt)
 {
-    if (!m_ready)
+    if (!m_path.isStarted())
     {
         robotik::WorldObject const* water = p_context.beliefs.find("water");
         if (water == nullptr)
@@ -355,7 +353,8 @@ robotik::Status RinseSkill::tick(robotik::RobotContext& p_context,
         double const x = water->position.x;
         double const y = water->position.y;
         double const wet = top(*water).value() - 0.01;
-        m_path.push_back({ { x, y, top(*water).value() + 0.18 }, down });
+        std::vector<robotik::Pose> path{ { { x, y, top(*water).value() + 0.18 },
+                                           down } };
         constexpr int STEPS = 8;
         for (int turn = 0; turn < 2; ++turn)
         {
@@ -363,24 +362,19 @@ robotik::Status RinseSkill::tick(robotik::RobotContext& p_context,
             {
                 double const angle =
                     (turn * STEPS + i) * (2.0 * std::numbers::pi / STEPS);
-                m_path.push_back({ { x + 0.02 * std::cos(angle),
-                                     y + 0.02 * std::sin(angle),
-                                     wet },
-                                   down });
+                path.push_back({ { x + 0.02 * std::cos(angle),
+                                   y + 0.02 * std::sin(angle),
+                                   wet },
+                                 down });
             }
         }
-        m_path.push_back({ { x, y, top(*water).value() + 0.18 }, down });
-        m_move = robotik::MoveTCPSkill(
-            {},
-            m_path.front(),
-            robotik::JointTolerance{ .angle = robotik::Radians(2e-2) });
-        m_ready = true;
+        path.push_back({ { x, y, top(*water).value() + 0.18 }, down });
+        m_path.start(std::move(path));
     }
-    robotik::Status const status =
-        follow(m_path, m_index, m_move, p_context, p_dt);
+    robotik::Status const status = m_path.follow(p_context, p_dt);
     if (status == robotik::Status::FAILURE)
     {
-        return fail(m_move.failure());
+        return fail(m_path.getMove().failure());
     }
     if (status == robotik::Status::SUCCESS)
     {
@@ -392,7 +386,7 @@ robotik::Status RinseSkill::tick(robotik::RobotContext& p_context,
 // -----------------------------------------------------------------------------
 void RinseSkill::cancel(robotik::RobotContext& p_context)
 {
-    m_move.cancel(p_context);
+    m_path.cancel(p_context);
 }
 
 // -----------------------------------------------------------------------------

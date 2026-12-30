@@ -33,32 +33,34 @@ static Position jogged(JointSet const& p_joints,
     return detail::clampJoint(p_joints, p_joint, from + p_delta);
 }
 
-// ----------------------------------------------------------------------------
-bool TeachPendant::jogJoint(Robot& p_robot, Revolute p_joint, Radians p_delta)
+// -----------------------------------------------------------------------------
+//! Moves the target of a joint of either kind.
+//! @return An empty text, or why it did not move.
+template <class Position>
+static std::string
+jog(Robot& p_robot, JointHandle<Position> p_joint, Position p_delta)
 {
     JointSet& joints = p_robot.getJoints();
     if (!p_joint || p_joint.id >= joints.countJoints())
     {
-        m_error = "Unknown joint";
-        return false;
+        return "Unknown joint";
     }
     joints.moveTo(p_joint, jogged(joints, p_joint, p_delta));
-    m_error.clear();
-    return true;
+    return {};
 }
 
-// ----------------------------------------------------------------------------
+// -----------------------------------------------------------------------------
+bool TeachPendant::jogJoint(Robot& p_robot, Revolute p_joint, Radians p_delta)
+{
+    m_error = jog(p_robot, p_joint, p_delta);
+    return m_error.empty();
+}
+
+// -----------------------------------------------------------------------------
 bool TeachPendant::jogJoint(Robot& p_robot, Prismatic p_joint, Length p_delta)
 {
-    JointSet& joints = p_robot.getJoints();
-    if (!p_joint || p_joint.id >= joints.countJoints())
-    {
-        m_error = "Unknown joint";
-        return false;
-    }
-    joints.moveTo(p_joint, jogged(joints, p_joint, p_delta));
-    m_error.clear();
-    return true;
+    m_error = jog(p_robot, p_joint, p_delta);
+    return m_error.empty();
 }
 
 // ----------------------------------------------------------------------------

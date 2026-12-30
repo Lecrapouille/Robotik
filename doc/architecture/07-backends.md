@@ -18,7 +18,7 @@ The folder `Hal/` holds only the shape of the plug, never a backend. It has two 
 | `reset(io)` | at the start of each run, and when the program places the robot (`hold`) | put the motors at rest on the current positions |
 | `activate(io)` | in `RobotRuntime::activate`, before the first step; not in the cycle | power the drives, release the brakes; return `false` when the robot cannot start (the runtime stays not active, `getHealth()` says why). Default: nothing |
 | `write(io, dt)` | at every control period, first | send the targets or the efforts of the period |
-| `read(io)` | at every control period, after the time passed | write the measured positions, speeds and base |
+| `read(io)` | at every control period, after the time passed | write the measured positions, speeds and base, and the motors in fault (`measureFault`) |
 | `time()` | after `read` | the time of the measure, or nothing when the backend has no clock |
 | `getHealth()` | after `read` | `ok`, or why not ("EtherCAT link lost") |
 | `deactivate(io)` | in `RobotRuntime::deactivate`, after the actuators wrote their safe state | send that safe state, then stop the drives (brakes, disable). Default: nothing |
@@ -121,13 +121,15 @@ This contract is written for the first hardware driver. The header of `RobotBack
 
 - **Time.** At each period the runtime calls `write(dt)`, which sends the commands, then `read`, which writes the measures. In simulation, the physics advances by `dt` between the two. On hardware, time moves alone: `write` and `read` are two exchanges on the bus, and `time()` gives the time of the reading. A late step sends the last commands once; it does not run twice to catch up ([Time](04-time.md)).
 - **Real time.** `write`, `read`, `time` and `getHealth` run at every period. They must not allocate memory, search a joint by its name, wait on a lock or throw. Do these things in `attach` ([The real-time core](14-the-real-time-core.md)).
-- **Errors.** A lost link, a drive fault or an emergency stop is reported by `getHealth()`, never thrown inside `write` or `read`. While the backend is not healthy, the runtime marks every actuator resource failed: the actuators go to their safe state, and the skills and the tree see a fault (`resource lost`). When the backend is healthy again, the runtime ends the faults of the link only (`FaultCause::LINK`). A fault of the scenario on the same actuator stays, whether it came before or during the loss.
+- **Errors.** A lost link or an emergency stop is reported by `getHealth()`, never thrown inside `write` or `read`. While the backend is not healthy, the runtime marks every actuator resource failed: the actuators go to their safe state, and the skills and the tree see a fault (`resource lost`). When the backend is healthy again, the runtime ends the faults of the link only (`FaultCause::LINK`). A fault of the scenario on the same actuator stays, whether it came before or during the loss.
+- **One motor in fault.** In `read`, the driver writes `io.measureFault(joint, "too hot")`. Only the actuator of this joint fails (`FaultCause::MOTOR`): a broken wrist stops the skills that need the wrist, and the wheels still work. When several actuators move the joint, the one with the fewest joints fails; the larger ones that contain it cannot be reserved. The fault ends when the driver writes an empty text. Many drives keep a fault until a person acknowledges it: the driver repeats what the drive says, and the robot does not move again by surprise. `RobotTeam::describeFaults()` gives the sentences for the operator (`arm: joint5: too hot`), and the simulator writes the joint in red.
 - **Safety.** The emergency stop and the hardware limits are in the driver and in the robot controller, never in the skills. A skill can ask for a stop, but it must never be the thing that protects people.
 
 A minimal driver for tests is in [Run a mission without the simulator](../guides/run-a-mission-without-the-simulator.md#-1-write-a-driver).
 
 ## 🚧 Limits
 
+- A person cannot acknowledge a fault from RobotIK yet: the driver, or the tool of the maker of the drives, does it.
 - No hardware driver is written yet: neither for the motors nor for the sensors.
 - No network transport runs next to the cycle yet: the real-time and non-real-time threads, and their SPSC queues, are planned.
 - With another simulator, the commands that the skills compute do not go out: the other simulator moves the robot.

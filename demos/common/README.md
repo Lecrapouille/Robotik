@@ -1,7 +1,7 @@
 # 🧭 Shared motion, vision and walking code
 
 Two headers share motion calculations across the arm and mobile demos.
-The other four headers adapt ONNX models to the demos. A camera model consumes
+The other five headers adapt ONNX models to the demos. A camera model consumes
 one picture. A walking policy consumes several successive observations and
 its previous action. Their input layouts are different even when both use
 ONNX Runtime.
@@ -15,6 +15,7 @@ ONNX Runtime.
 | [OnnxVision.hpp](OnnxVision.hpp) | `fillAxis`, `letterbox`, `suppress` | [Reception face detectors](../Reception/src/PeopleDetectors.cpp) |
 | [YoloxDetector.hpp](YoloxDetector.hpp) | `YoloxDetector::detect` | [Café](../HumanoidWalk/src/Cafe.cpp) |
 | [PolicyRuntime.hpp](PolicyRuntime.hpp) | `numbers`, `Session::run` | [MicroDuck](../MicroDuck/src/DuckPolicy.cpp) |
+| [PolicySkills.hpp](PolicySkills.hpp) | `StandSkill`, `damp`, `clamped` | [MicroDuck](../MicroDuck/src/DuckSkills.cpp), [Humanoid walk](../HumanoidWalk/src/WalkScenario.cpp) |
 | [LimxWalk.hpp](LimxWalk.hpp) | `WalkDrive::update`, `WalkPolicy::observe`, `act` | [Humanoid walk](../HumanoidWalk/src/WalkScenario.cpp) |
 
 ## 🦾 From a path to joint targets

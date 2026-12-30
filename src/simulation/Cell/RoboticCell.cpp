@@ -493,19 +493,17 @@ void RoboticCell::feedCameras()
     auto list = [this, &fed](RobotRuntime& p_robot)
     {
         RobotScene const& scene = getScene(p_robot);
-        SensorSet& sensors = p_robot.getSensors();
-        for (std::size_t i = 0; i < sensors.countDevices(); ++i)
+        for (Camera& camera : p_robot.getSensors().each<Camera>())
         {
-            auto* camera = dynamic_cast<Camera*>(&sensors[i]);
-            if (camera == nullptr || camera->getSource() != nullptr)
+            if (camera.getSource() != nullptr)
             {
-                continue; // Not a camera, or a real or procedural one.
+                continue; // A real or a procedural one.
             }
-            std::string const& parent = camera->getConfig().parent;
+            std::string const& parent = camera.getConfig().parent;
             fed.push_back(
-                { camera,
+                { &camera,
                   parent.empty() ? scene.getRoot() : scene.getLink(parent),
-                  p_robot.robot().getId() + "." + camera->getName() });
+                  p_robot.robot().getId() + "." + camera.getName() });
         }
     };
     for (std::unique_ptr<RobotRuntime> const& robot : runtimes())
@@ -837,14 +835,11 @@ void RoboticCell::reset(Seed p_seed)
 
     for (std::unique_ptr<RobotRuntime> const& robot : runtimes())
     {
-        ActuatorSet& actuators = robot->robot().getActuators();
-        for (std::size_t i = 0; i < actuators.countDevices(); ++i)
+        for (VacuumGripper& vacuum :
+             robot->robot().getActuators().each<VacuumGripper>())
         {
-            if (auto* vacuum = dynamic_cast<VacuumGripper*>(&actuators[i]))
-            {
-                vacuum->setSuction(false);
-                m_held->drop(*robot, *vacuum);
-            }
+            vacuum.setSuction(false);
+            m_held->drop(*robot, vacuum);
         }
     }
 
@@ -1235,13 +1230,11 @@ RoboticCell::requireGripper(std::string const& p_name) const
     for (RobotRuntime const* robot : runtimes())
     {
         ActuatorSet const& actuators = robot->robot().getActuators();
-        for (std::size_t i = 0; i < actuators.countDevices(); ++i)
+        for (VacuumGripper const& gripper : actuators.each<VacuumGripper>())
         {
-            auto const* gripper =
-                dynamic_cast<VacuumGripper const*>(&actuators[i]);
-            if (gripper != nullptr && actuators.getResource(i) == resource)
+            if (actuators.getResource(gripper) == resource)
             {
-                return *gripper;
+                return gripper;
             }
         }
     }

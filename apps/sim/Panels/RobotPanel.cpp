@@ -435,7 +435,15 @@ static void jointsTable(App& p_app)
 
         ImGui::TableNextColumn();
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(joints.getName(id).c_str());
+        if (joints.hasFault(id))
+        {
+            ImGui::TextColored(RED, "%s", joints.getName(id).c_str());
+            ImGui::SetItemTooltip("Motor in fault: %s", joints.getFault(id));
+        }
+        else
+        {
+            ImGui::TextUnformatted(joints.getName(id).c_str());
+        }
 
         ImGui::TableNextColumn();
         positionCell(p_app, id, info);

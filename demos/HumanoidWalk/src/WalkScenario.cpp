@@ -102,7 +102,7 @@ void WalkScenario::setup(robotik::SimulatedMission& p_mission)
     m_drive = std::make_unique<WalkDrive>(body, *m_policy, period);
     describe.name = "Stand";
     p_mission.skills().add<StandSkill>(
-        describe, body, posture, stand, m_cafe.ready);
+        describe, body.joints, posture, stand, &m_cafe.ready);
     m_planned = robotik::hasGoals(p_mission.getSpec());
     if (m_planned)
     {

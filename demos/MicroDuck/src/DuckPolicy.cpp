@@ -16,9 +16,9 @@
 #include <stdexcept>
 
 //! Width of the observation the official policies declare.
-#define OBS_LEN 61
+static constexpr int OBS_LEN = 61;
 //! Servos the policy commands. The mouth is not one of them.
-#define ACTION_LEN 14
+static constexpr int ACTION_LEN = 14;
 
 //! Reads a YAML sequence of numbers of the expected length.
 

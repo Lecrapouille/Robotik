@@ -42,6 +42,7 @@ JointSet::append(std::string p_name, JointType p_type, Bounds const& p_bounds)
     m_track_ages.push_back(0.0);
     m_track_periods.push_back(0.0);
     m_biases.push_back(0.0);
+    m_faults.push_back("");
     // The matrix is rebuilt at each add: joints are added at load only.
     m_mass_matrix.assign(m_names.size() * m_names.size(), 0.0);
     m_guards.emplace_back();
@@ -64,6 +65,44 @@ void JointSet::guard(JointId p_id,
         p_resources.overlap(p_resource, other);
     }
     guards.push_back(p_resource);
+}
+
+// -----------------------------------------------------------------------------
+RobotIo JointSet::openIo(BaseState& p_base)
+{
+    return RobotIo(
+        RobotIo::Joints{ m_names,
+                         m_types,
+                         m_modes,
+                         m_targets,
+                         m_efforts,
+                         m_positions,
+                         m_velocities,
+                         m_mass_matrix,
+                         m_biases,
+                         m_faults },
+        p_base,
+        [](void* p_joints, Seconds p_dt)
+        { static_cast<JointSet*>(p_joints)->control(p_dt); },
+        this);
+}
+
+// -----------------------------------------------------------------------------
+ResourceId JointSet::findNarrowestGuard(JointId p_id) const
+{
+    auto const countGuarded = [this](ResourceId p_resource)
+    {
+        return std::ranges::count_if(
+            m_guards,
+            [p_resource](std::vector<ResourceId> const& p_guards)
+            {
+                return std::ranges::find(p_guards, p_resource) !=
+                       p_guards.end();
+            });
+    };
+    std::vector<ResourceId> const& guards = m_guards[p_id];
+    return guards.empty() ? NO_RESOURCE
+                          : *std::ranges::min_element(guards, {}, countGuarded);
 }
 
 // -----------------------------------------------------------------------------

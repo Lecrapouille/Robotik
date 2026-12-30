@@ -17,4 +17,4 @@ Headers: `RobotIK/Robot/Resources.hpp`, `RobotIK/Simulation/Faults/Faults.hpp`.
 
 `FaultInjector` applies the `faults:` of the scenario (`at`, `rate`) at each step. You rarely need it directly.
 
-A backend that is not healthy (`RobotBackend::getHealth`) fails the resources of the actuators of its robot until it is healthy again (see [`RobotRuntime`](robot.md#-robotruntime-the-methods-you-use-most)).
+A backend that is not healthy (`RobotBackend::getHealth`) fails the resources of the actuators of its robot until it is healthy again (see [`RobotRuntime`](robot.md#-robotruntime-the-methods-you-use-most)). One motor in fault (`RobotIo::measureFault`) fails its own actuator only ([Backends](../../architecture/07-backends.md)).

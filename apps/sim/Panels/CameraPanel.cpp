@@ -34,13 +34,10 @@ std::vector<robotik::Camera*> robotCameras(App& p_app)
     }
     for (robotik::RobotRuntime* carrier : carriers)
     {
-        robotik::SensorSet& sensors = carrier->getSensors();
-        for (std::size_t i = 0; i < sensors.countDevices(); ++i)
+        for (robotik::Camera& camera :
+             carrier->getSensors().each<robotik::Camera>())
         {
-            if (auto* camera = dynamic_cast<robotik::Camera*>(&sensors[i]))
-            {
-                cameras.push_back(camera);
-            }
+            cameras.push_back(&camera);
         }
     }
     return cameras;

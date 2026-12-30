@@ -26,6 +26,44 @@
 namespace painter
 {
 
+//! A path that the brush follows one point after the other: what Dip, Mark
+//! and Rinse share. The skill gives the points once, then ticks.
+class BrushPath
+{
+public:
+
+    //! Forgets the path: the skill gives another one at its next tick.
+    void reset();
+    //! Starts a path of one point at least.
+    void start(std::vector<robotik::Pose> p_points,
+               robotik::Radians p_tolerance = robotik::Radians(2e-2));
+    //! Goes on; SUCCESS at the last point. After FAILURE, getMove() says why.
+    robotik::Status follow(robotik::RobotContext& p_context,
+                           robotik::Seconds p_dt);
+    //! Holds the arm where it is.
+    void cancel(robotik::RobotContext& p_context);
+
+    [[nodiscard]] bool isStarted() const
+    {
+        return !m_points.empty();
+    }
+    //! @return The point that the brush goes to.
+    [[nodiscard]] std::size_t getIndex() const
+    {
+        return m_index;
+    }
+    [[nodiscard]] robotik::MoveTCPSkill const& getMove() const
+    {
+        return m_move;
+    }
+
+private:
+
+    std::vector<robotik::Pose> m_points;
+    std::size_t m_index = 0;
+    robotik::MoveTCPSkill m_move;
+};
+
 class DipSkill final: public robotik::Skill
 {
 public:
@@ -43,10 +81,7 @@ private:
 
     Stroke* m_stroke = nullptr;
     std::string m_color = "red";
-    std::vector<robotik::Pose> m_path;
-    std::size_t m_index = 0;
-    robotik::MoveTCPSkill m_move;
-    bool m_ready = false;
+    BrushPath m_path;
 };
 
 //! Follows the stroke of the chosen colour: the scenario trajectory of
@@ -86,14 +121,11 @@ private:
     Strokes m_strokes;
     std::string m_color = "red";
     Settings m_settings;
-    std::vector<robotik::Pose> m_path;
+    BrushPath m_path;
     //! Targets of the path that lay paint: from the second waypoint to the
     //! one before last.
     std::size_t m_paint_begin = 0;
     std::size_t m_paint_end = 0;
-    std::size_t m_index = 0;
-    robotik::MoveTCPSkill m_move;
-    bool m_ready = false;
 };
 
 class RinseSkill final: public robotik::Skill
@@ -110,10 +142,7 @@ public:
 private:
 
     Stroke* m_stroke = nullptr;
-    std::vector<robotik::Pose> m_path;
-    std::size_t m_index = 0;
-    robotik::MoveTCPSkill m_move;
-    bool m_ready = false;
+    BrushPath m_path;
 };
 
 //! Register the Dip, Mark and Rinse tree actions. Each reads @c color from its
