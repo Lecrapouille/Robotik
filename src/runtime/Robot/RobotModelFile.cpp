@@ -272,6 +272,7 @@ RobotRuntime::RobotRuntime(Urdf const& p_urdf,
         {
             if (!moving(joint.type))
             {
+                // A fixed joint may name the frame of the tool.
                 if (!p_frames)
                 {
                     continue;
@@ -290,6 +291,8 @@ RobotRuntime::RobotRuntime(Urdf const& p_urdf,
                 }
                 continue;
             }
+
+            // The rows of the model and of the joints have the same order.
             if (!hasLink(p_chain, joint.child))
             {
                 throw std::runtime_error("URDF has no link '" + joint.child +
@@ -307,6 +310,8 @@ RobotRuntime::RobotRuntime(Urdf const& p_urdf,
         }
     };
     adopt(urdf, true);
+
+    // The tool frame, by its usual names; else the last moving link.
     if (!tcp.empty())
     {
         model.tool = tcp;
@@ -319,6 +324,8 @@ RobotRuntime::RobotRuntime(Urdf const& p_urdf,
     {
         model.tool = end_effector;
     }
+
+    // A mounted tool adds its joints, and its own tip when it has one.
     if (hasTool(p_tool))
     {
         UrdfRobot const tool =

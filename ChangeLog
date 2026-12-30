@@ -1,4 +1,14 @@
 Next version:
+    * A skill added without resources reserves what it commands: Skill::getNeeds,
+      written for the skills that move joints or use a gripper
+    * StandaloneMission::openRobot takes a robot of a pack (posture, actuators);
+      a model alone gets one group of all its joints. Before, such a robot had no
+      Home, Stop nor EmergencyStop, and two skills could move the same joint
+    * parseWorld(text): a world in a few lines of a C++ program
+    * StandaloneRobot::run, StandaloneCell::run and StandaloneSimulation::run
+      replace the loops of steps
+    * instantAction accepts an action that returns Result<void>: the trace says
+      why it failed
     * robotik::priority names the priorities: BACKGROUND, EXPRESSIVE, INTERACTION,
       TASK (100, as before), OPERATOR, STOP, EMERGENCY. A skill that is not urgent
       cannot reach STOP: add throws. The simulator shows the name

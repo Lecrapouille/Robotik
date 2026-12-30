@@ -177,6 +177,9 @@ static Result<void> buildModel(SimulatedMission const& p_mission,
 {
     std::vector<tpne::Net> const& graphs = p_grafcet.graphs();
     SkillScheduler const& skills = p_mission.skills();
+
+    // The steps: each place of each GRAFCET, with the skills it runs and the
+    // resources they take.
     p_model.mirrors.reserve(graphs.size()); // the receptivities keep addresses
     for (std::size_t g = 0U; g < graphs.size(); ++g)
     {
@@ -213,6 +216,7 @@ static Result<void> buildModel(SimulatedMission const& p_mission,
         }
     }
 
+    // The transitions: the steps before, the steps after, and the condition.
     Literals literals(p_model);
     for (std::size_t g = 0U; g < graphs.size(); ++g)
     {
@@ -231,6 +235,9 @@ static Result<void> buildModel(SimulatedMission const& p_mission,
             {
                 t.down.push_back(p_model.step_of.at({ g, arc.to.id }));
             }
+
+            // A condition that this check cannot compute is a free input: it
+            // may be true or false at any time.
             bool supported = true;
             if (!t.code.empty())
             {
@@ -610,6 +617,9 @@ Result<LivenessReport> checkLiveness(SimulatedMission const& p_mission,
         Situation const s = std::move(queue.front());
         queue.pop_front();
         std::size_t const current = seen.at(s);
+
+        // Blocked here: walk back to the start for the story that leads to
+        // it.
         if (report.blockings.size() < MAX_BLOCKINGS)
         {
             std::vector<std::string> waits = explorer.blocked(s);
@@ -629,6 +639,8 @@ Result<LivenessReport> checkLiveness(SimulatedMission const& p_mission,
                 report.blockings.push_back(std::move(blocking));
             }
         }
+
+        // Every situation one event away that was not met yet.
         for (auto& [next, event] : explorer.next(s))
         {
             if (seen.contains(next))
@@ -649,6 +661,8 @@ Result<LivenessReport> checkLiveness(SimulatedMission const& p_mission,
             break;
         }
     }
+
+    // A transition that never fired is probably a mistake too.
     report.situations = seen.size();
     for (std::size_t t = 0U; t < model->transitions.size(); ++t)
     {

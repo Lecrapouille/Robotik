@@ -195,6 +195,7 @@ static void advanceEstimate(FlowshopState& p_state)
 //! The buttons: estimate, measure the run shown, export.
 static void toolbar(App& p_app, FlowshopState& p_state)
 {
+    // While the copy runs, only its progress and a way to stop it.
     if (p_state.estimate)
     {
         robotik::Simulation const& simulation = p_state.estimate->simulation();
@@ -211,6 +212,8 @@ static void toolbar(App& p_app, FlowshopState& p_state)
         }
         return;
     }
+
+    // What can be measured: a whole run made on the side, or the rules alone.
     if (ImGui::Button("Estimate the cycle"))
     {
         startEstimate(p_app, p_state);
@@ -242,6 +245,8 @@ static void toolbar(App& p_app, FlowshopState& p_state)
             "a robot that waits for a machine that waits for the robot "
             "(robotik-run --check).");
     }
+
+    // Back to the run on the screen.
     if (p_state.estimated)
     {
         ImGui::SameLine();
@@ -256,6 +261,8 @@ static void toolbar(App& p_app, FlowshopState& p_state)
                               "shown again, each second.");
         }
     }
+
+    // The export needs a measure.
     if (!p_state.timing)
     {
         return;
@@ -354,6 +361,8 @@ static void gantt(FlowshopState const& p_state)
         emptyState("No skill succeeded.");
         return;
     }
+
+    // The rows are the resources; the critical operations are drawn in red.
     std::map<std::string, std::size_t> op_index;
     for (std::size_t i = 0U; i < timing.graph.operations.size(); ++i)
     {
@@ -382,6 +391,7 @@ static void gantt(FlowshopState const& p_state)
     ImGui::TextDisabled("%.1f s to %.1f s. Red: an operation of the critical "
                         "circuit.", first, last);
 
+    // The scale: the names on the left, the time on the rest of the width.
     float const label_w = 120.0F;
     float const row_h = ImGui::GetTextLineHeight() + 8.0F;
     ImVec2 const origin = ImGui::GetCursorScreenPos();
@@ -402,6 +412,8 @@ static void gantt(FlowshopState const& p_state)
             {
                 continue;
             }
+
+            // The part of the bar that is inside the window of time.
             float const x0 = origin.x + label_w +
                              static_cast<float>(std::max(run.start.value(), first) - first) * scale;
             float const x1 = origin.x + label_w +
@@ -413,6 +425,8 @@ static void gantt(FlowshopState const& p_state)
             ImVec2 const b(std::max(x1, x0 + 1.0F), y + row_h - 2.0F);
             draw->AddRectFilled(a, b, ImGui::GetColorU32(color), 2.0F);
             draw->AddRect(a, b, ImGui::GetColorU32(ImGuiCol_WindowBg), 2.0F);
+
+            // The name when it fits; the tooltip has it always.
             if (b.x - a.x > ImGui::CalcTextSize(run.skill.c_str()).x + 4.0F)
             {
                 draw->AddText(ImVec2(a.x + 2.0F, a.y + 1.0F),
@@ -675,6 +689,7 @@ static void operations(FlowshopState const& p_state)
 //! transitions that never fire.
 static void liveness(FlowshopState const& p_state)
 {
+    // The check failed, or was not asked yet.
     if (!p_state.liveness_error.empty())
     {
         ImGui::TextUnformatted(p_state.liveness_error.c_str());
@@ -686,6 +701,8 @@ static void liveness(FlowshopState const& p_state)
                    "blocks, without a run.");
         return;
     }
+
+    // The answer, and how much was explored to give it.
     robotik::LivenessReport const& report = *p_state.liveness;
     if (report.blockings.empty())
     {
@@ -706,6 +723,8 @@ static void liveness(FlowshopState const& p_state)
                "changes. A blocking: no skill runs, a step waits, and no value "
                "of the inputs lets it go. The check assumes that every skill "
                "succeeds.");
+
+    // The inputs that the check did not compute: it tried both values.
     if (!report.free_inputs.empty())
     {
         std::string inputs;
@@ -715,6 +734,8 @@ static void liveness(FlowshopState const& p_state)
         }
         ImGui::TextDisabled("Taken as free (any value):%s", inputs.c_str());
     }
+
+    // Each blocking: what waits, then the story that leads to it.
     for (std::size_t i = 0U; i < report.blockings.size(); ++i)
     {
         robotik::LivenessReport::Blocking const& blocking = report.blockings[i];
@@ -765,6 +786,8 @@ void flowshopView(App& p_app)
         emptyState("No scenario loaded.");
         return;
     }
+
+    // A step of the estimate, when one runs.
     FlowshopState& state = stateOf(p_app);
     if (state.estimate)
     {
@@ -780,6 +803,8 @@ void flowshopView(App& p_app)
         std::snprintf(text, sizeof(text), "the run shown, at %.0f s", now);
         keep(state, robotik::measureCell(p_app.simulation->mission()), text);
     }
+
+    // The commands, and what the last one said.
     toolbar(p_app, state);
     if (!state.message.empty())
     {
@@ -797,6 +822,8 @@ void flowshopView(App& p_app)
         emptyState("No measure yet.");
         return;
     }
+
+    // The same measure, seen in several ways.
     summary(state);
     if (!ImGui::BeginTabBar("##flowshop"))
     {
@@ -904,6 +931,8 @@ void markCritical(App& p_app)
 void factoryView(App& p_app, std::filesystem::path const& p_file)
 {
     FlowshopState& state = stateOf(p_app);
+
+    // Read the file again only when it changed.
     std::error_code error;
     std::filesystem::file_time_type const time =
         std::filesystem::last_write_time(p_file, error);
@@ -928,6 +957,8 @@ void factoryView(App& p_app, std::filesystem::path const& p_file)
         ImGui::TextColored(RED, "%s", state.factory_error.c_str());
         return;
     }
+
+    // What it is, and its table of times (a factory may have none).
     robotik::FactoryDesc const& factory = *state.factory;
     ImGui::Text("Factory %s", factory.id.c_str());
     if (!factory.description.empty())
@@ -951,6 +982,8 @@ void factoryView(App& p_app, std::filesystem::path const& p_file)
         tour += row.time.value();
     }
     double const per_pallet = tour / static_cast<double>(table.pallets);
+
+    // One row per machine; the one that sets the pace is red.
     ImGui::SeparatorText("Flowshop");
     if (!beginTable("##factory", 5))
     {
@@ -988,6 +1021,8 @@ void factoryView(App& p_app, std::filesystem::path const& p_file)
         ImGui::Text("%.2f s", rate);
     }
     endTable();
+
+    // Too few pallets: they set the pace, not a machine.
     if (per_pallet > slowest)
     {
         ImGui::TextColored(RED,

@@ -287,6 +287,9 @@ void Knowledge::checkLooks(std::vector<std::string>& p_errors) const
             p_errors.push_back(where + "unknown predicate");
             continue;
         }
+
+        // A look has no real object here: names that cannot exist (?a0, ?a1)
+        // take their places in the goal.
         std::vector<std::string> const& types = predicate->second.types;
         std::vector<std::string> args;
         for (std::size_t i = 0U; i < types.size(); ++i)
@@ -303,6 +306,8 @@ void Knowledge::checkLooks(std::vector<std::string>& p_errors) const
             p_errors.push_back(where + error.what());
             continue;
         }
+
+        // The goal of the look must be one the planner accepts.
         Result<Goal> const goal = parseGoal(text);
         if (!goal || !goal.value().now.empty())
         {
@@ -318,6 +323,8 @@ void Knowledge::checkLooks(std::vector<std::string>& p_errors) const
                                    fits.error());
                 continue;
             }
+
+            // The type of each place must fit the predicate that receives it.
             std::vector<std::string> const& wanted =
                 m_schema.predicates.at(literal.atom.predicate).types;
             for (std::size_t i = 0U; i < wanted.size(); ++i)

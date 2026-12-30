@@ -16,8 +16,7 @@
 //! ROBOTIK_TRY_LET(arm, robotik::StandaloneRobot::open("robotik.robots.generic.arm6.robot_6axis"));
 //! robotik::JointSet& joints = arm.robot().getJoints();
 //! joints.moveTo(joints.requireRevolute("joint2"), robotik::Radians(0.3));
-//! for (int i = 0; i < 200; ++i)
-//!     arm.step(robotik::Seconds(0.01)); // MuJoCo moves it; returns OK, or why not
+//! arm.run(robotik::Seconds(2.0)); // MuJoCo moves it; returns OK, or why not
 //! @endcode
 //!
 //! This is the Robot layer of RobotIK: one robot, its joints, sensors and
@@ -34,8 +33,9 @@
 #pragma once
 
 #include "RobotIK/Common/Result.hpp"
-#include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
+#include "RobotIK/Hal/Clock.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
+#include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 #include "RobotIK/Simulation/Scene/SceneFeed.hpp"
 
@@ -137,6 +137,31 @@ public:
         RobotRuntime::StepStatus const status = m_scene->step(p_dt);
         m_feed->step(m_runtime->getTime());
         return status;
+    }
+
+    // -------------------------------------------------------------------------
+    //! Steps for a time: the motors reach the targets already given.
+    //! @code
+    //! joints.moveTo(joint, 0.3_rad);
+    //! arm.run(4.0_s);
+    //! @endcode
+    //! @param p_duration Simulated time to pass.
+    //! @param p_dt Duration of each step.
+    //! @return @c OK, or the first other answer of @ref step, which ends the
+    //!   run.
+    // -------------------------------------------------------------------------
+    RobotRuntime::StepStatus run(Seconds p_duration,
+                                 Seconds p_dt = Seconds(0.01))
+    {
+        for (std::size_t left = countSteps(p_duration, p_dt); left > 0U; --left)
+        {
+            if (auto const status = step(p_dt);
+                status != RobotRuntime::StepStatus::OK)
+            {
+                return status;
+            }
+        }
+        return RobotRuntime::StepStatus::OK;
     }
 
     StandaloneRobot(StandaloneRobot&&) = default;

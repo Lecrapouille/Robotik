@@ -537,6 +537,8 @@ static Result<void> readExperiment(Experiment& p_experiment,
         return failure("no 'experiment:' section");
     }
     ROBOTIK_TRY(p_document.read("file", { "experiment" }));
+
+    // The keys of the experiment.
     std::vector<std::string> seeds;
     ROBOTIK_TRY(
         node.read("experiment",
@@ -556,6 +558,8 @@ static Result<void> readExperiment(Experiment& p_experiment,
         ROBOTIK_TRY_LET(value, within("seeds", seedOf(ConfigNode(seed))));
         experiment.seeds.push_back(value);
     }
+
+    // Its cases. One with generate: becomes several, one per set of values.
     if (!node.at("cases").isSequence())
     {
         return failure("cases must be a list");
@@ -576,6 +580,8 @@ static Result<void> readExperiment(Experiment& p_experiment,
         std::ranges::move(made, std::back_inserter(experiment.cases));
         experiment.generations.push_back(std::move(summary));
     }
+
+    // How the runs are judged, all of them the same way.
     if (experiment.cases.empty())
     {
         return failure("an experiment needs at least one case");
@@ -585,6 +591,8 @@ static Result<void> readExperiment(Experiment& p_experiment,
             .read("evaluation",
                   { { "assertions", experiment.assertions, readAssertions },
                     { "metrics", experiment.metrics } }));
+
+    // The failures found before, played again each time.
     if (experiment.regressions.empty())
     {
         return success();

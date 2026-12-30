@@ -21,6 +21,18 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
+//! What a skill that closes or opens a gripper reserves.
+static std::vector<ResourceRequirement> gripperNeeds(Robot const& p_robot,
+                                                     std::string const& p_name)
+{
+    VacuumGripper const* const cup = findGripper(p_robot, p_name);
+    return cup == nullptr ? std::vector<ResourceRequirement>{}
+                          : std::vector<ResourceRequirement>{
+                                { p_robot.getActuators().getResource(*cup) }
+                            };
+}
+
+// -----------------------------------------------------------------------------
 std::string heldObject(Robot const& p_robot, std::string_view p_gripper)
 {
     VacuumGripper const* gripper = findGripper(p_robot, p_gripper);
@@ -78,6 +90,15 @@ AboveSkill::AboveSkill(std::string p_object,
 }
 
 // -----------------------------------------------------------------------------
+std::vector<ResourceRequirement>
+AboveSkill::getNeeds(Robot const& p_robot) const
+{
+    VacuumGripper const* const cup = findGripper(p_robot, m_gripper);
+    return cup == nullptr ? std::vector<ResourceRequirement>{}
+                          : MoveTCPSkill(cup->getLink(), {}).getNeeds(p_robot);
+}
+
+// -----------------------------------------------------------------------------
 void AboveSkill::reset()
 {
     m_planned = false;
@@ -129,6 +150,13 @@ GraspSkill::GraspSkill(std::string p_object,
 }
 
 // -----------------------------------------------------------------------------
+std::vector<ResourceRequirement>
+GraspSkill::getNeeds(Robot const& p_robot) const
+{
+    return gripperNeeds(p_robot, m_gripper);
+}
+
+// -----------------------------------------------------------------------------
 Status GraspSkill::tick(RobotContext& p_context, Seconds p_dt)
 {
     VacuumGripper* gripper = findGripper(p_context.robot, m_gripper);
@@ -168,6 +196,13 @@ void GraspSkill::cancel(RobotContext& p_context)
 ReleaseSkill::ReleaseSkill(std::string p_gripper, Seconds p_timeout)
     : m_gripper(std::move(p_gripper)), m_timeout(p_timeout)
 {
+}
+
+// -----------------------------------------------------------------------------
+std::vector<ResourceRequirement>
+ReleaseSkill::getNeeds(Robot const& p_robot) const
+{
+    return gripperNeeds(p_robot, m_gripper);
 }
 
 // -----------------------------------------------------------------------------

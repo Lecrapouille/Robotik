@@ -97,6 +97,16 @@ void setup(robotik::SimulatedMission& p_mission) override
 }
 ```
 
+The skills of RobotIK that move joints or use a gripper know what they command. When you add one of them without `.resources`, it reserves its actuators itself (`Skill::getNeeds`). `TouchSkill` can do the same: it asks the move that it contains.
+
+```cpp
+std::vector<robotik::ResourceRequirement>
+getNeeds(robotik::Robot const& p_robot) const override
+{
+    return m_move.getNeeds(p_robot);
+}
+```
+
 ## 🌳 3. Call it from a tree, and give the robot a belief
 
 The tree goes home, then touches:

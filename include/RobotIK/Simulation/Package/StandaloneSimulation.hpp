@@ -22,10 +22,7 @@
 //! PickPlaceScenario logic;
 //! ROBOTIK_TRY_LET(run, robotik::StandaloneSimulation::open(
 //!     "scenarios/pick_and_place.scenario.yaml", &logic)); // a bad file is a message
-//! robotik::Simulation& simulation = run.simulation();
-//! while (!simulation.finished())
-//!     simulation.step(robotik::Seconds(0.01));
-//! std::cout << (simulation.passed() ? "pass" : "fail") << "\n";
+//! std::cout << (run.run(robotik::Seconds(60.0)) ? "pass" : "fail") << "\n";
 //!
 //! // The scenario logic of a plugin package: the library is found from the
 //! // file, loaded, and closed with the simulation.
@@ -141,6 +138,16 @@ public:
     //! @c simulation().step(p_dt).
     // -------------------------------------------------------------------------
     void step(Seconds p_dt);
+
+    // -------------------------------------------------------------------------
+    //! Steps until the run ends.
+    //! @param p_limit Simulated time after which it gives up, whatever the
+    //!   @c timeout of the scenario.
+    //! @param p_dt Duration of each step.
+    //! @return True when the run ended and every assertion holds
+    //!   (@c Simulation::passed); @c simulation().outcome() says why it ended.
+    // -------------------------------------------------------------------------
+    bool run(Seconds p_limit, Seconds p_dt = Seconds(0.01));
 
     StandaloneSimulation(StandaloneSimulation&&) = default;
     StandaloneSimulation& operator=(StandaloneSimulation&&) = delete;

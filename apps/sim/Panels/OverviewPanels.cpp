@@ -174,6 +174,9 @@ static void entityRow(App& p_app,
                       robotik::EntityDesc const& p_entity)
 {
     robotik::Simulation const& simulation = *p_app.simulation;
+
+    // A row unfolds when it carries something: a device, or an entity
+    // attached to it.
     bool has_children =
         !p_entity.sensors.empty() || !p_entity.actuators.empty();
     for (robotik::EntityDesc const& other : p_world.entities)
@@ -193,6 +196,8 @@ static void entityRow(App& p_app,
     ImGui::TableNextColumn();
     ImGui::TextDisabled("%s", typeOf(p_entity.type));
     ImGui::TableNextColumn();
+
+    // What it looks like: its model, or its box with its color and size.
     if (!p_entity.model_ref.empty())
     {
         ImGui::TextUnformatted(p_entity.model_ref.c_str());
@@ -219,6 +224,8 @@ static void entityRow(App& p_app,
     ImGui::TableNextColumn();
     physicsCell(p_app, p_entity.id, engineOf(p_app, p_entity));
     ImGui::TableNextColumn();
+
+    // Where it is now. A tool in no hand has no pose.
     if (p_entity.type != robotik::EntityDesc::Type::Robot)
     {
         try
@@ -238,6 +245,8 @@ static void entityRow(App& p_app,
     {
         return;
     }
+
+    // Its devices, then the entities attached to it.
     for (robotik::SensorDesc const& sensor : p_entity.sensors)
     {
         leaf(sensor.name.c_str(), "sensor", typeOf(sensor.type));
@@ -361,6 +370,7 @@ static bool same(std::filesystem::path const& p_a,
 static FileTab kindOf(std::filesystem::path const& p_path,
                       std::string const& p_text)
 {
+    // The name of the file says its role: x.world.yaml, x.bt.yaml...
     switch (robotik::fileRole(p_path))
     {
         case robotik::FileRole::World:
@@ -388,6 +398,8 @@ static FileTab kindOf(std::filesystem::path const& p_path,
         case robotik::FileRole::Unknown:
             break;
     }
+
+    // An older name (arm.yaml): the first key of the text tells.
     std::string const name = p_path.filename().string();
     if (!name.ends_with(".yml") && !name.ends_with(".yaml"))
     {
@@ -400,6 +412,8 @@ static FileTab kindOf(std::filesystem::path const& p_path,
         std::string_view const line = rest.substr(0, end);
         rest = end == std::string_view::npos ? std::string_view{}
                                              : rest.substr(end + 1U);
+
+        // Only a key at the start of a line counts.
         if (line.empty() || line.front() == '#' || line.front() == ' ')
         {
             continue;
@@ -420,6 +434,8 @@ static FileTab kindOf(std::filesystem::path const& p_path,
         {
             return FileTab::Tree;
         }
+
+        // Another first key: not a file of RobotIK.
         break;
     }
     return FileTab::Other;
@@ -820,6 +836,8 @@ void assertionsView(App& p_app)
         return;
     }
     robotik::Simulation const& simulation = *p_app.simulation;
+
+    // The summary: how many of each verdict.
     std::size_t passed = 0;
     std::size_t failed = 0;
     std::size_t ignored = 0;
@@ -854,6 +872,7 @@ void assertionsView(App& p_app)
                "Pending rows show the live value: green when the condition "
                "holds now.");
 
+    // One row per assertion, in the order of the scenario file.
     ImGuiTableFlags const flags =
         ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
         ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY;
@@ -874,6 +893,8 @@ void assertionsView(App& p_app)
         {
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
+
+            // The verdict; while it is pending, what the condition says now.
             switch (check.verdict)
             {
                 case robotik::Check::Verdict::Passed:

@@ -221,6 +221,7 @@ static void cameraCell(App& p_app,
         ImGui::PopID();
     }
 
+    // The picture, or a frame that says why there is none.
     Picture const shown = pictureOf(p_app, p_camera, p_index);
     compages::gpu::Texture const* picture = shown.texture;
     std::uint32_t const picture_width = shown.width;
@@ -243,6 +244,8 @@ static void cameraCell(App& p_app,
             text);
         return;
     }
+
+    // As large as the cell allows, in its proportions, centered.
     float const aspect =
         static_cast<float>(picture_height) / static_cast<float>(picture_width);
     float const width = std::min(p_cell.x, room / aspect);
@@ -254,6 +257,8 @@ static void cameraCell(App& p_app,
                  size,
                  ImVec2(0.0F, 1.0F),
                  ImVec2(1.0F, 0.0F));
+
+    // The detections, drawn over it.
     overlay(p_app, p_camera, at, size);
 }
 

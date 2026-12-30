@@ -221,6 +221,117 @@ static bool changeTool(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
+//! A suction cup: on, it holds what it touches.
+static void triggerVacuum(App& p_app, robotik::Robot& p_robot)
+{
+    robotik::VacuumGripper* gripper =
+        p_robot.getActuators().findFirst<robotik::VacuumGripper>();
+    if (gripper == nullptr)
+    {
+        ImGui::TextDisabled("Trigger: no suction cup");
+        return;
+    }
+    bool on = gripper->isSuctionOn();
+    if (ImGui::Checkbox("Trigger", &on))
+    {
+        takeArm(p_app);
+        gripper->setSuction(on);
+    }
+}
+
+// -----------------------------------------------------------------------------
+//! A gripper with fingers: its sliding joints go to one end of their range.
+static void triggerFingers(App& p_app, robotik::Robot& p_robot)
+{
+    robotik::JointSet& joints = p_robot.getJoints();
+
+    // Closed when every finger is asked to be in the lower half of its range.
+    bool closed = true;
+    bool any = false;
+    for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
+    {
+        if (!joints.isPrismatic(id))
+        {
+            continue;
+        }
+        any = true;
+        auto const limits = joints.getLimits(joints.requirePrismatic(id));
+        double const mid = 0.5 * (limits.lower.value() + limits.upper.value());
+        double const commanded = robotik::isPositionMode(joints.getMode(id))
+                                     ? joints.getTarget(id)
+                                     : joints.getPosition(id);
+        closed = closed && commanded <= mid;
+    }
+
+    // A gripper without a finger joint: the box is shown, but greyed.
+    if (!any)
+    {
+        ImGui::BeginDisabled();
+    }
+    if (ImGui::Checkbox("Trigger", &closed))
+    {
+        takeArm(p_app);
+
+        // All the fingers go to the same end.
+        for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
+        {
+            if (!joints.isPrismatic(id))
+            {
+                continue;
+            }
+            auto const limits = joints.getLimits(joints.requirePrismatic(id));
+            joints.moveTo(id,
+                          closed ? limits.lower.value() : limits.upper.value());
+        }
+    }
+    if (!any)
+    {
+        ImGui::EndDisabled();
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled(any ? (closed ? "closed" : "open")
+                            : "the gripper has no finger joint");
+}
+
+// -----------------------------------------------------------------------------
+//! A drill: its spindle turns at a constant speed.
+static void triggerDrill(App& p_app, robotik::Robot& p_robot)
+{
+    robotik::JointSet& joints = p_robot.getJoints();
+    robotik::JointId const spindle = joints.find("drill_spindle_joint");
+    if (spindle == robotik::NO_JOINT)
+    {
+        ImGui::TextDisabled("Trigger: no spindle");
+        return;
+    }
+
+    // It turns when it follows a speed that is not zero.
+    bool spinning = joints.getMode(spindle) == robotik::JointMode::Velocity &&
+                    std::abs(joints.getTarget(spindle)) > 1e-3;
+    if (ImGui::Checkbox("Trigger", &spinning))
+    {
+        takeArm(p_app);
+        if (!spinning)
+        {
+            joints.hold(spindle);
+        }
+        else
+        {
+            // The speed of the URDF, 20 rad/s at most: enough to see it turn.
+            double speed = joints.getLimits(joints.requireRevolute(spindle))
+                               .velocity.value();
+            if (!(speed > 0.0))
+            {
+                speed = 20.0;
+            }
+            joints.spin(spindle, std::min(speed, 20.0));
+        }
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled(spinning ? "spinning" : "stopped");
+}
+
+// -----------------------------------------------------------------------------
 //! Actuates the mounted tool: suction, finger close, or spindle.
 static void triggerTool(App& p_app, robotik::Robot& p_robot)
 {
@@ -233,106 +344,22 @@ static void triggerTool(App& p_app, robotik::Robot& p_robot)
         mounted =
             tool->model_ref.substr(tool->model_ref.find_last_of('.') + 1U);
     }
-    robotik::JointSet& joints = p_robot.getJoints();
     if (mounted == "vacuum")
     {
-        robotik::VacuumGripper* gripper =
-            p_robot.getActuators().findFirst<robotik::VacuumGripper>();
-        if (gripper == nullptr)
-        {
-            ImGui::TextDisabled("Trigger: no suction cup");
-            return;
-        }
-        bool on = gripper->isSuctionOn();
-        if (ImGui::Checkbox("Trigger", &on))
-        {
-            takeArm(p_app);
-            gripper->setSuction(on);
-        }
-        return;
+        triggerVacuum(p_app, p_robot);
     }
-    if (mounted == "gripper")
+    else if (mounted == "gripper")
     {
-        bool closed = true;
-        bool any = false;
-        for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
-        {
-            if (!joints.isPrismatic(id))
-            {
-                continue;
-            }
-            any = true;
-            auto const limits = joints.getLimits(joints.requirePrismatic(id));
-            double const mid =
-                0.5 * (limits.lower.value() + limits.upper.value());
-            double const commanded =
-                robotik::isPositionMode(joints.getMode(id))
-                    ? joints.getTarget(id)
-                    : joints.getPosition(id);
-            closed = closed && commanded <= mid;
-        }
-        if (!any)
-        {
-            ImGui::BeginDisabled();
-        }
-        if (ImGui::Checkbox("Trigger", &closed))
-        {
-            takeArm(p_app);
-            for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
-            {
-                if (!joints.isPrismatic(id))
-                {
-                    continue;
-                }
-                auto const limits =
-                    joints.getLimits(joints.requirePrismatic(id));
-                joints.moveTo(
-                    id, closed ? limits.lower.value() : limits.upper.value());
-            }
-        }
-        if (!any)
-        {
-            ImGui::EndDisabled();
-        }
-        ImGui::SameLine();
-        ImGui::TextDisabled(any ? (closed ? "closed" : "open")
-                                : "the gripper has no finger joint");
-        return;
+        triggerFingers(p_app, p_robot);
     }
-    if (mounted == "drill")
+    else if (mounted == "drill")
     {
-        robotik::JointId const spindle = joints.find("drill_spindle_joint");
-        if (spindle == robotik::NO_JOINT)
-        {
-            ImGui::TextDisabled("Trigger: no spindle");
-            return;
-        }
-        bool spinning =
-            joints.getMode(spindle) == robotik::JointMode::Velocity &&
-            std::abs(joints.getTarget(spindle)) > 1e-3;
-        if (ImGui::Checkbox("Trigger", &spinning))
-        {
-            takeArm(p_app);
-            if (!spinning)
-            {
-                joints.hold(spindle);
-            }
-            else
-            {
-                double speed = joints.getLimits(joints.requireRevolute(spindle))
-                                   .velocity.value();
-                if (!(speed > 0.0))
-                {
-                    speed = 20.0;
-                }
-                joints.spin(spindle, std::min(speed, 20.0));
-            }
-        }
-        ImGui::SameLine();
-        ImGui::TextDisabled(spinning ? "spinning" : "stopped");
-        return;
+        triggerDrill(p_app, p_robot);
     }
-    ImGui::TextDisabled("Trigger: this tool has none");
+    else
+    {
+        ImGui::TextDisabled("Trigger: this tool has none");
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -518,6 +545,8 @@ static void waypoints(App& p_app)
         "Record the current pose as a waypoint, then play them in order. "
         "The duration is the time to reach the waypoint from the previous "
         "one.");
+
+    // Record: a label, a duration, and the pose of the arm now.
     float const width = ImGui::GetContentRegionAvail().x;
     ImGui::SetNextItemWidth(width * 0.45F);
     ImGui::InputTextWithHint("##label", "label (optional)", &p_app.teach.label);
@@ -532,6 +561,7 @@ static void waypoints(App& p_app)
             robot, p_app.teach.label, robotik::Seconds(p_app.teach.duration));
     }
 
+    // The recorded waypoints; the one that the arm goes to is coloured.
     robotik::TrajectoryPlayer& player = p_app.teach.player;
     std::vector<robotik::JointWaypoint> const& points =
         pendant.getTrajectory().waypoints;
@@ -586,11 +616,16 @@ static void waypoints(App& p_app)
             ImGui::PopID();
         }
         endTable();
+
+        // Only after the loop: erasing inside it would change the list it
+        // reads.
         if (erase >= 0)
         {
             pendant.erase(static_cast<std::size_t>(erase));
         }
     }
+
+    // Play them in order, once or again and again.
     ImGui::BeginDisabled(points.empty());
     if (ImGui::Button(player.isPlaying() ? "Playing..." : "Play waypoints"))
     {
@@ -625,6 +660,8 @@ static void waypoints(App& p_app)
     ImGui::SetItemTooltip("Write the waypoints in a x.trajectory.yaml file. "
                           "Name it under trajectories: in a scenario.");
     ImGui::EndDisabled();
+
+    // What the last save did, and why a move was refused.
     if (!p_app.teach.save_status.empty())
     {
         ImGui::TextWrapped("%s", p_app.teach.save_status.c_str());

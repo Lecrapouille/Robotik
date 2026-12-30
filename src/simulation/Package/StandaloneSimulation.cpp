@@ -133,4 +133,15 @@ void StandaloneSimulation::step(Seconds p_dt)
     }
 }
 
+// -----------------------------------------------------------------------------
+bool StandaloneSimulation::run(Seconds p_limit, Seconds p_dt)
+{
+    // Through step: a plugin gets its calls too.
+    while (!simulation().finished() && simulation().time() < p_limit)
+    {
+        step(p_dt);
+    }
+    return simulation().finished() && simulation().passed();
+}
+
 } // namespace robotik

@@ -261,6 +261,8 @@ static void fromPlan(App& p_app,
                 }
             }
         }
+
+        // The state of the step, in words and in a color.
         box.column = column[i];
         robotik::StepStatus const state =
             i < status.size() ? status[i] : robotik::StepStatus::Pending;
@@ -301,6 +303,8 @@ static void fromPlan(App& p_app,
                 }
                 break;
         }
+
+        // A temporal plan says when each step starts and how long it lasts.
         if (plan[i].duration > 0.0)
         {
             char times[48];
@@ -311,6 +315,8 @@ static void fromPlan(App& p_app,
                           plan[i].duration);
             box.status += times;
         }
+
+        // The skills that the step runs.
         box.skills = p_executor.nodes(plan[i]);
         for (std::string const& name : box.skills)
         {
@@ -433,6 +439,8 @@ static std::size_t draw(App& p_app,
     robotik::SkillScheduler const& skills = p_app.simulation->mission().skills();
     ImDrawList* draw = ImGui::GetWindowDrawList();
     ImVec2 const mouse = ImGui::GetIO().MousePos;
+
+    // The box under the mouse first: its arrows are drawn brighter.
     std::size_t hovered = p_boxes.size();
     for (std::size_t i = 0; i < p_boxes.size(); ++i)
     {
@@ -472,6 +480,7 @@ static std::size_t draw(App& p_app,
                                 color);
     }
 
+    // The boxes: a color bar for the state, a thick border when selected.
     ImU32 const fill = ImGui::GetColorU32(ImGuiCol_FrameBg);
     ImU32 const text = ImGui::GetColorU32(ImGuiCol_Text);
     float const line = lineHeight();
@@ -498,6 +507,8 @@ static std::size_t draw(App& p_app,
                       picked         ? 2.5F
                       : i == hovered ? 2.0F
                                      : 1.0F);
+
+        // Three lines of text, cut at the border of the box.
         draw->PushClipRect(a, b, true);
         draw->AddText(ImVec2(a.x + 12.0F, a.y + 6.0F), text, box.title.c_str());
         draw->AddText(ImVec2(a.x + 12.0F, a.y + 6.0F + line),

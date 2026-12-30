@@ -41,6 +41,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <ctime>
 #include <string>
@@ -85,6 +86,24 @@ public:
 //! Reads an hour of a file: "09:40" or "09:40:30".
 //! @param p_text Hours (0 to 23), minutes, and seconds if any.
 //! @return The time since midnight, or a failure that quotes the text.
+// -----------------------------------------------------------------------------
+//! Number of steps of a fixed length that fill a duration. Counted once, and
+//! not by adding steps: a sum of 0.01 drifts, and a loop does one step too many.
+//! @param p_duration Time to pass; none below zero.
+//! @param p_dt Length of a step, above zero.
+//! @return The nearest whole number of steps; zero for a step that is not
+//!   above zero.
+// -----------------------------------------------------------------------------
+[[nodiscard]] inline std::size_t countSteps(Seconds p_duration, Seconds p_dt)
+{
+    if (!(p_dt > Seconds{}) || !(p_duration > Seconds{}))
+    {
+        return 0U;
+    }
+    return static_cast<std::size_t>(
+        std::llround(p_duration.value() / p_dt.value()));
+}
+
 // ----------------------------------------------------------------------------
 [[nodiscard]] inline Result<Seconds> parseTimeOfDay(std::string_view p_text)
 {

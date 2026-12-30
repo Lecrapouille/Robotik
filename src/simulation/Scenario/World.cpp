@@ -124,8 +124,11 @@ static Result<SensorDesc> readSensor(std::string const& p_where,
     {
         return fail(p_where, "latency must not be negative");
     }
+
+    // Each type has its own keys: a wrong key names the sensor and the key.
     if (type == "camera" || type == "rgbd")
     {
+        // The pictures come with the step that draws them.
         if (p_node.has("latency"))
         {
             return fail(p_where, "cameras have no latency model");
@@ -1014,6 +1017,26 @@ Result<CellDesc> loadWorld(std::filesystem::path const& p_path,
     ROBOTIK_TRY_LET(world, ConfigNode::loadSection(p_path, "world"));
     ROBOTIK_TRY_LET(root, packageRoot(p_path));
     return readWorld(world, root, p_assets);
+}
+
+// -----------------------------------------------------------------------------
+Result<CellDesc> parseWorld(std::string const& p_text)
+{
+    ROBOTIK_TRY_LET(text, ConfigNode::parse(p_text));
+
+    // The physics is a key of a scenario: read it apart from the world.
+    ConfigNode node;
+    node.put("id", ConfigNode("world"));
+    for (auto const& [key, value] : text.entries())
+    {
+        if (key != "physics")
+        {
+            node.put(key, value);
+        }
+    }
+    ROBOTIK_TRY_LET(world, readWorld(node, ".", AssetResolver::standard()));
+    ROBOTIK_TRY(readPhysics(world.physics, text.at("physics")));
+    return world;
 }
 
 } // namespace robotik

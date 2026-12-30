@@ -181,6 +181,8 @@ static std::optional<Options> parse(std::span<char* const> p_words)
               return true;
           } }
     };
+
+    // Read the words in order: a known option, else the file, once.
     for (std::size_t i = 0U; i < p_words.size(); ++i)
     {
         std::string const word = p_words[i];
@@ -243,6 +245,8 @@ static void chronometer(robotik::Simulation const& p_simulation,
     std::vector<robotik::TimedRun> const& runs = timing.runs;
     robotik::EventGraph const& graph = timing.graph;
     robotik::CycleAnalysis const& cycle = timing.analysis;
+
+    // What was measured: each operation and how much it varies.
     std::cout << "flowshop: " << graph.operations.size() << " operations, "
               << graph.places.size() << " places, from " << runs.size()
               << " runs\n";
@@ -251,6 +255,9 @@ static void chronometer(robotik::Simulation const& p_simulation,
         std::cout << "  " << op.name << "  " << seconds(op.duration) << " (+/- "
                   << seconds(op.deviation) << ", " << op.runs << " runs)\n";
     }
+
+    // Three answers: a deadlock, a cycle with what limits it, or no
+    // repetition.
     if (!cycle.blocked.empty())
     {
         std::cout << "  blocked: a circuit without token:";
@@ -292,6 +299,8 @@ static void chronometer(robotik::Simulation const& p_simulation,
     {
         std::cout << "  no cycle: nothing repeats in this run\n";
     }
+
+    // The graph, for the Petri net editor.
     if (robotik::Result<void> written = robotik::writeEventGraph(graph, p_file);
         !written)
     {

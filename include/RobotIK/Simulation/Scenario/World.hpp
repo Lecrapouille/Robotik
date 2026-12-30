@@ -100,4 +100,36 @@ namespace robotik
 [[nodiscard]] Result<CellDesc> loadWorld(std::filesystem::path const& p_path,
                                          AssetResolver const& p_assets);
 
+// ----------------------------------------------------------------------------
+//! Reads the @c physics: node of a scenario: the backend, the fidelity and the
+//! fidelity of some entities.
+//! @param p_physics Filled; a key that is absent keeps its value.
+//! @param p_node The @c physics: node, or a null node.
+//! @return Why a key or a word is refused.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<void> readPhysics(PhysicsSpec& p_physics,
+                                       ConfigNode const& p_node);
+
+// ----------------------------------------------------------------------------
+//! Reads a world written as a text: a short program or a test describes its
+//! robots and objects in a few lines, with the words of a world file.
+//!
+//! @code
+//! auto cell = StandaloneCell::open(require(parseWorld(R"(
+//!     physics: { fidelity: rigid }
+//!     floor: true
+//!     entities:
+//!       - { id: arm, use: robotik.robots.generic.arm6.arm_6axis }
+//!       - { id: cube, type: body, physics: free, mass: 0.1,
+//!           shape: { type: box, size: [0.04, 0.04, 0.04] },
+//!           pose: { position: [1, 0, 1] } })")));
+//! @endcode
+//! @param p_text What a world file holds under @c world: (the @c id may be
+//!   absent), and the @c physics: of a scenario, since no scenario gives it
+//!   here. File names are relative to the current folder; the models come from
+//!   the standard packs.
+//! @return The world; the error names the entity and the field at fault.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<CellDesc> parseWorld(std::string const& p_text);
+
 } // namespace robotik

@@ -7,8 +7,9 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Simulation/Cell/StandaloneCell.hpp"
 #include "RobotIK/Hal/RobotBackend.hpp"
+#include "RobotIK/Simulation/Cell/StandaloneCell.hpp"
+#include "RobotIK/Simulation/Scenario/World.hpp"
 #include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
 
 #include <memory>
@@ -20,21 +21,18 @@ using namespace robotik::literals;
 //! The 6-axis arm and a free cube 1 m above the floor, rigid physics.
 static robotik::CellDesc armAndCube()
 {
-    robotik::EntityDesc arm;
-    arm.id = "arm";
-    arm.type = robotik::EntityDesc::Type::Robot;
-    arm.model = repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf");
-    robotik::EntityDesc cube;
-    cube.id = "cube";
-    cube.type = robotik::EntityDesc::Type::Body;
-    cube.shape = robotik::ShapeDesc{};
-    cube.physics = robotik::EntityDesc::Physics::Free;
-    cube.pose.position = { 1.0, 0.0, 1.0 };
-    robotik::CellDesc desc;
-    desc.floor = true;
-    desc.entities = { arm, cube };
-    desc.physics.fidelity = robotik::PhysicsFidelity::Rigid;
-    return desc;
+    return robotik::require(robotik::parseWorld(R"(
+        physics: { fidelity: rigid }
+        floor: true
+        entities:
+          - { id: arm, use: robotik.robots.generic.arm6.arm_6axis }
+          - id: cube
+            type: body
+            physics: free
+            mass: 0.1
+            shape: { type: box, size: [0.04, 0.04, 0.04] }
+            pose: { position: [1.0, 0.0, 1.0] }
+    )"));
 }
 
 // ----------------------------------------------------------------------------
@@ -46,14 +44,22 @@ TEST(StandaloneCell, RobotsAndObjectsMoveWithoutAJob)
     robotik::JointSet& joints = cell.robot().getJoints();
     robotik::Revolute const joint = joints.requireRevolute("joint2");
     joints.moveTo(joint, 0.3_rad);
-    for (int i = 0; i < 300; ++i)
-    {
-        opened.step(0.01_s);
-    }
+    opened.run(3.0_s);
     // The physics moved the arm and dropped the cube; no skill ran.
     EXPECT_NEAR(joints.getPosition(joint).value(), 0.3, 0.02);
-    EXPECT_LT(cell.requirePose("cube").position.z, 0.1);
+    EXPECT_NEAR(cell.requirePose("cube").position.z, 0.02, 0.005); // on the floor
     EXPECT_NEAR(cell.time().value(), 3.0, 1e-6);
+}
+
+// ----------------------------------------------------------------------------
+TEST(StandaloneCell, AWorldTextNamesItsMistake)
+{
+    auto const world = robotik::parseWorld(
+        "entities: [{ id: cube, type: body, shap: { type: box } }]");
+    ASSERT_FALSE(world);
+    EXPECT_NE(world.error().find("cube"), std::string::npos) << world.error();
+    EXPECT_NE(world.error().find("shap"), std::string::npos) << world.error();
+    EXPECT_FALSE(robotik::parseWorld("entities: ["));
 }
 
 // ----------------------------------------------------------------------------

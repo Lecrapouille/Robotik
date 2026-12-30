@@ -241,6 +241,9 @@ Result<void> ExternalSession::read(ConfigNode const& p_message, bool p_reset)
     RoboticCell const& cell = m_simulation.cell();
     CellDesc const& desc = cell.getDesc();
     ExternalWorld& world = *m_simulation.cell().external();
+
+    // Where things are. RobotIK moves the actors and the props itself: the
+    // other simulator may only place them at a reset.
     for (auto const& [id, node] : p_message.at("poses").entries())
     {
         ROBOTIK_TRY_LET(pose, within("pose of '" + id + "'", node.asPose()));
@@ -271,6 +274,8 @@ Result<void> ExternalSession::read(ConfigNode const& p_message, bool p_reset)
                 break;
         }
     }
+
+    // The measured joints of each robot.
     for (auto const& [robot, joints] : p_message.at("joints").entries())
     {
         if (cell.findRuntime(robot) == nullptr)
@@ -293,6 +298,8 @@ Result<void> ExternalSession::read(ConfigNode const& p_message, bool p_reset)
             world.setJoint(robot, joint, *position);
         }
     }
+
+    // The numbers and the answers that the scenario said it would read.
     for (auto const& [name, node] : p_message.at("values").entries())
     {
         std::optional<double> const value = node.asNumber();

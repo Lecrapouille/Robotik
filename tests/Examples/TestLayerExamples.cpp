@@ -18,27 +18,24 @@
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Scenario/World.hpp"
 
 #include "Compages/World/World.hpp"
 
 // -----------------------------------------------------------------------------
-//! Describe a robot and cube in C++, with only the robot model read from a
-//! file. Run one skill until it ends, without custom scenario logic.
+//! Describe a robot and a cube in a few lines of text. Run one skill until it ends, without custom scenario logic.
 TEST(LayerExamples, TaskRunsOneSkill)
 {
-    robotik::EntityDesc arm;
-    arm.id = "arm";
-    arm.type = robotik::EntityDesc::Type::Robot;
-    arm.model = repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf");
-    robotik::EntityDesc cube;
-    cube.id = "cube";
-    cube.shape = robotik::ShapeDesc{}; // a 4 cm box
-    cube.pose.position = robotik::Vector3(0.4, 0.2, 0.02);
-    robotik::CellDesc description;
-    description.entities = { arm, cube };
-
-    robotik::StandaloneMission opened = robotik::require(
-        robotik::StandaloneMission::open(std::move(description)));
+    robotik::StandaloneMission opened =
+        robotik::require(robotik::StandaloneMission::open(
+            robotik::require(robotik::parseWorld(R"(
+            entities:
+              - { id: arm, use: robotik.robots.generic.arm6.arm_6axis }
+              - id: cube
+                type: prop
+                shape: { type: box, size: [0.04, 0.04, 0.04] }
+                pose: { position: [0.4, 0.2, 0.02] }
+        )"))));
     robotik::SimulatedMission& mission = opened.mission();
     auto const raise = mission.skills().add<robotik::MoveJointSkill>(
         { .name = "Raise" }, "joint2", robotik::Radians(0.5));
@@ -52,6 +49,41 @@ TEST(LayerExamples, TaskRunsOneSkill)
     EXPECT_NEAR(mission.cell().requirePose("cube").position.x,
                 0.4,
                 1e-6); // truth, for a measure
+}
+
+// -----------------------------------------------------------------------------
+//! A robot opened by its name is complete: it can be stopped, and two skills
+//! never move the same joint together. True for a robot of a pack (its arm is
+//! named) and for a model alone (one group of all its joints).
+TEST(LayerExamples, ARobotOpenedByNameIsComplete)
+{
+    for (std::string const name : { "robotik.robots.generic.arm6.arm_6axis",
+                                    "robotik.robots.generic.arm6.robot_6axis" })
+    {
+        SCOPED_TRACE(name);
+        auto opened =
+            robotik::require(robotik::StandaloneMission::openRobot(name));
+        auto& mission = opened.mission();
+        auto& skills = mission.skills();
+        for (char const* const standard : { "Home", "Stop", "EmergencyStop" })
+        {
+            EXPECT_NE(skills.find(standard), robotik::NO_SKILL) << standard;
+        }
+
+        // No resource is written: each skill says which joint it moves.
+        auto const up = skills.add<robotik::MoveJointSkill>(
+            { .name = "Up" }, "joint2", robotik::Radians(0.5));
+        auto const down = skills.add<robotik::MoveJointSkill>(
+            { .name = "Down" }, "joint2", robotik::Radians(0.1));
+        ASSERT_EQ(skills.description(up).resources.size(), 1U);
+        skills.request(up);
+        skills.request(down);
+        mission.run(robotik::Seconds(0.1));
+        EXPECT_EQ(skills.state(up), robotik::SkillState::Running);
+        EXPECT_EQ(skills.state(down), robotik::SkillState::Waiting);
+    }
+    EXPECT_FALSE(
+        robotik::StandaloneMission::openRobot("robotik.no.such_robot"));
 }
 
 // -----------------------------------------------------------------------------
@@ -151,13 +183,7 @@ TEST(LayerExamples, PackageScenarioFile)
     HelloLogic logic;
     robotik::StandaloneSimulation opened = robotik::require(
         robotik::StandaloneSimulation::open(std::move(scenario), &logic));
-    robotik::Simulation& simulation = opened.simulation();
-    while (!simulation.finished())
-    {
-        simulation.step(robotik::Seconds(0.01));
-    }
-
-    EXPECT_TRUE(simulation.passed());
-    EXPECT_EQ(simulation.outcome(),
+    EXPECT_TRUE(opened.run(robotik::Seconds(10.0)));
+    EXPECT_EQ(opened.simulation().outcome(),
               robotik::Simulation::Outcome::ControllerSucceeded);
 }

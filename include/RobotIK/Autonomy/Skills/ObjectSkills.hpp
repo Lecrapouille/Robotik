@@ -115,6 +115,9 @@ public:
                Length p_clearance,
                std::string p_gripper = {});
 
+    //! The actuators of the arm.
+    [[nodiscard]] std::vector<ResourceRequirement>
+    getNeeds(Robot const& p_robot) const override;
     void reset() override;
     Status tick(RobotContext& p_context, Seconds p_dt) override;
     void cancel(RobotContext& p_context) override;
@@ -144,6 +147,9 @@ public:
                         std::string p_gripper = {},
                         Seconds p_timeout = Seconds(0.5));
 
+    //! The gripper.
+    [[nodiscard]] std::vector<ResourceRequirement>
+    getNeeds(Robot const& p_robot) const override;
     void reset() override
     {
         m_waited = Seconds{};
@@ -174,6 +180,9 @@ public:
     explicit ReleaseSkill(std::string p_gripper = {},
                           Seconds p_timeout = Seconds(0.5));
 
+    //! The gripper.
+    [[nodiscard]] std::vector<ResourceRequirement>
+    getNeeds(Robot const& p_robot) const override;
     void reset() override
     {
         m_waited = Seconds{};

@@ -151,6 +151,7 @@ void PlanExecutor::compileBackchain(std::string p_cause)
     m_started.assign(m_plan.size(), false);
     m_start_times.assign(m_plan.size(), Seconds(0.0));
 
+    // Keep a trace, as for a plan of the planner: when, why, what was seen.
     PlanningRecord record;
     record.time = m_now;
     record.cause = std::move(p_cause);
@@ -200,6 +201,8 @@ void PlanExecutor::compileBackchain(std::string p_cause)
                       }
                   });
     };
+
+    // The main tree: every condition of the goal, one after the other.
     text.tree("BehaviorTree",
               [&]
               {
@@ -213,6 +216,9 @@ void PlanExecutor::compileBackchain(std::string p_cause)
                                 }
                             });
               });
+
+    // An action has its own subtree: its skills, then the mark that it is
+    // done.
     auto const work = [&](std::size_t k)
     {
         for (std::string const& node : nodes(m_plan[k]))
@@ -240,6 +246,9 @@ void PlanExecutor::compileBackchain(std::string p_cause)
                 }
             });
     }
+
+    // Read the text as a tree, then find the node of each action: the state
+    // of a step is the state of its node.
     build(text.get());
     m_acting.assign(m_plan.size(), nullptr);
     if (!m_tree)

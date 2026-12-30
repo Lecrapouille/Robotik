@@ -423,6 +423,8 @@ void plannerTexts(App& p_app)
         ImGui::TextDisabled("%s", p_app.ui.planner_saved.c_str());
     }
 
+    // The texts exchanged with the planner: what it got, what it answered,
+    // and the tree made from its answer.
     if (!ImGui::BeginTabBar("planner texts"))
     {
         return;
@@ -435,6 +437,7 @@ void plannerTexts(App& p_app)
     }
     if (ImGui::BeginTabItem("Problem"))
     {
+        // Before the first plan: the problem as it would be asked now.
         if (record != nullptr)
         {
             textView(folder / ("problem_" + n + ".pddl"), record->problem);
