@@ -34,7 +34,7 @@
 #include <thread>
 #include <vector>
 
-#define CUBE_SPREAD_M 0.06
+static constexpr double CUBE_SPREAD_M = 0.06;
 #define MAX_STEPS 100u
 
 struct Options

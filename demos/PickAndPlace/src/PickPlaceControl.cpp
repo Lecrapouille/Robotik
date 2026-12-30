@@ -17,16 +17,16 @@
 #include <stdexcept>
 #include <string>
 
-#define STEP_M 0.03
-#define READY_STEPS 20
-#define REWARD_GRASP 2.0F
-#define REWARD_SUCCESS 10.0F
-#define EXPERT_HOVER_M 0.10
-#define EXPERT_CARRY_Z_M 0.22
-#define EXPERT_DROP_Z_M 0.12
-#define EXPERT_ALIGN_M 0.025
-#define EXPERT_TOUCH_M 0.020
-#define EXPERT_COMMIT_Z_M 0.06
+static constexpr double STEP_M = 0.03;
+static constexpr int READY_STEPS = 20;
+static constexpr float REWARD_GRASP = 2.0F;
+static constexpr float REWARD_SUCCESS = 10.0F;
+static constexpr double EXPERT_HOVER_M = 0.10;
+static constexpr double EXPERT_CARRY_Z_M = 0.22;
+static constexpr double EXPERT_DROP_Z_M = 0.12;
+static constexpr double EXPERT_ALIGN_M = 0.025;
+static constexpr double EXPERT_TOUCH_M = 0.020;
+static constexpr double EXPERT_COMMIT_Z_M = 0.06;
 
 // -----------------------------------------------------------------------------
 static robotik::Vector3 clampWorkspace(robotik::Vector3 const& p_point)
@@ -297,20 +297,33 @@ robotik::SimulationEnvironment::Parts pickPlaceParts()
 
 // --- Expert policy (teacher for the RL scenario) ----------------------------
 
+//! The part of the observation that the expert reads.
+struct ObservedScene
+{
+    robotik::Vector3 tip;  //!< Tip of the suction cup.
+    robotik::Vector3 cube; //!< Center of the cube.
+    robotik::Vector3 box;  //!< Center of the box.
+    bool holding;          //!< The cup holds the cube.
+};
+
+// -----------------------------------------------------------------------------
+//! Gives names to the numbers written by PickPlaceObservation.
+static ObservedScene readScene(std::span<float const> p_observation)
+{
+    auto const point = [p_observation](std::size_t p_first)
+    {
+        return robotik::Vector3(p_observation[p_first],
+                                p_observation[p_first + 1U],
+                                p_observation[p_first + 2U]);
+    };
+    return { point(0U), point(3U), point(6U), p_observation[12] > 0.5F };
+}
+
 // -----------------------------------------------------------------------------
 void convergedPolicy(std::span<float const> p_observation,
                      std::span<float> p_action)
 {
-    robotik::Vector3 const tip{ p_observation[0],
-                                p_observation[1],
-                                p_observation[2] };
-    robotik::Vector3 const cube{ p_observation[3],
-                                 p_observation[4],
-                                 p_observation[5] };
-    robotik::Vector3 const box{ p_observation[6],
-                                p_observation[7],
-                                p_observation[8] };
-    bool const holding = p_observation[12] > 0.5F;
+    auto const [tip, cube, box, holding] = readScene(p_observation);
     bool suction = holding;
 
     robotik::Vector3 goal = robotik::Vector3::ZERO;
@@ -394,16 +407,7 @@ char const* policyPhase(std::span<float const> p_observation)
     {
         return "delivered";
     }
-    robotik::Vector3 const tip{ p_observation[0],
-                                p_observation[1],
-                                p_observation[2] };
-    robotik::Vector3 const cube{ p_observation[3],
-                                 p_observation[4],
-                                 p_observation[5] };
-    robotik::Vector3 const box{ p_observation[6],
-                                p_observation[7],
-                                p_observation[8] };
-    bool const holding = p_observation[12] > 0.5F;
+    auto const [tip, cube, box, holding] = readScene(p_observation);
     if (!holding)
     {
         return robotik::planarDistance(cube, tip).value() > EXPERT_ALIGN_M &&

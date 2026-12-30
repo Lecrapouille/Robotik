@@ -6,6 +6,7 @@
 // See LICENSING.md for details.
 
 #include "FlyDraw.hpp"
+#include "FlyPose.hpp"
 
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
@@ -27,21 +28,6 @@ static float lengthOf(compages::Vector3f const& p_vector)
 }
 
 // -----------------------------------------------------------------------------
-//! Set a joint position if the robot model has that joint. Ignore missing
-//! joints so simpler models can still be displayed.
-static void poseJoint(robotik::RobotRuntime& p_robot,
-                      std::string const& p_name,
-                      robotik::Radians p_angle)
-{
-    robotik::JointId const id = p_robot.robot().getJoints().find(p_name);
-    if (id != robotik::NO_JOINT)
-    {
-        p_robot.placeJoint(p_robot.robot().getJoints().requireRevolute(id),
-                           p_angle);
-    }
-}
-
-// -----------------------------------------------------------------------------
 compages::Vector3f flyToView(robotik::Vector3 const& p_z_up)
 {
     return { static_cast<float>(p_z_up.x),
@@ -52,62 +38,17 @@ compages::Vector3f flyToView(robotik::Vector3 const& p_z_up)
 // -----------------------------------------------------------------------------
 void poseFlyBody(robotik::RobotRuntime& p_robot, FlySnapshot const& p_snapshot)
 {
-    FlyPosture const& posture = p_snapshot.posture;
-
-    // Compages draws with Y pointing up. Convert the fly from Z-up here. Both
-    // sides use the same posture; the model file reverses the signs where
-    // needed.
-    for (char const* leg : FLY_LEG_NAMES)
+    robotik::JointSet const& joints = p_robot.robot().getJoints();
+    for (auto const& [name, angle] : flyJointAngles(p_snapshot.posture))
     {
-        std::string const name(leg);
-        poseJoint(p_robot,
-                  name + "_coxa_pitch",
-                  robotik::Radians(posture.coxa_pitch));
-        poseJoint(p_robot, name + "_coxa_roll", robotik::Radians(0.0));
-        poseJoint(p_robot, name + "_coxa_yaw", robotik::Radians(0.0));
-        poseJoint(p_robot,
-                  name + "_femur_pitch",
-                  robotik::Radians(posture.femur_pitch));
-        poseJoint(p_robot, name + "_femur_roll", robotik::Radians(0.0));
-        poseJoint(p_robot,
-                  name + "_tibia_pitch",
-                  robotik::Radians(posture.tibia_pitch));
-        poseJoint(p_robot,
-                  name + "_tarsus_pitch",
-                  robotik::Radians(posture.tarsus_pitch));
+        // A simpler model without this joint can still be shown.
+        if (robotik::JointId const id = joints.find(name);
+            id != robotik::NO_JOINT)
+        {
+            p_robot.placeJoint(joints.requireRevolute(id), angle);
+        }
     }
-
-    // Both sides use the same posture. The model file reverses the signs where
-    // needed.
-    for (char const* side : { "L", "R" })
-    {
-        std::string const wing = std::string("wing_") + side;
-        poseJoint(
-            p_robot, wing + "_sweep", robotik::Radians(posture.wing_sweep));
-        poseJoint(p_robot,
-                  wing + "_deviation",
-                  robotik::Radians(posture.wing_deviation));
-        poseJoint(
-            p_robot, wing + "_pitch", robotik::Radians(posture.wing_pitch));
-        poseJoint(p_robot,
-                  std::string("haltere_") + side + "_flap",
-                  robotik::Radians(posture.haltere));
-    }
-    poseJoint(p_robot, "neck_yaw", robotik::Radians(posture.neck_yaw));
-    poseJoint(p_robot, "neck_pitch", robotik::Radians(posture.neck_pitch));
-    poseJoint(p_robot, "neck_roll", robotik::Radians(0.0));
-    poseJoint(
-        p_robot, "abdomen_pitch", robotik::Radians(posture.abdomen_pitch));
-
-    // Measure the base pose.
-    robotik::Pose pose;
-    pose.position = robotik::Vector3(
-        p_snapshot.plant.x, p_snapshot.plant.y, p_snapshot.plant.z);
-    pose.rotation =
-        robotik::Quaternion::fromRpy(robotik::Radians(0.0),
-                                     robotik::Radians(0.0),
-                                     robotik::Radians(p_snapshot.plant.yaw));
-    p_robot.measureBase(robotik::BaseState{ pose, {} });
+    p_robot.measureBase(flyBase(p_snapshot));
 }
 
 // -----------------------------------------------------------------------------

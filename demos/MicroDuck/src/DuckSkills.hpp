@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include "../../common/PolicySkills.hpp"
 #include "DuckPolicy.hpp"
 
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
@@ -23,31 +24,6 @@ struct DuckBody
 {
     std::vector<robotik::JointId> joints;
     std::string imu;
-};
-
-// ****************************************************************************
-//! Holds the home posture of the policy for a while: the duck settles
-//! on its feet before walking.
-// ****************************************************************************
-class StandSkill final: public robotik::Skill
-{
-public:
-
-    StandSkill(DuckBody p_body,
-               std::vector<double> p_posture,
-               robotik::Seconds p_duration);
-
-    void reset() override;
-    robotik::Status tick(robotik::RobotContext& p_context,
-                         robotik::Seconds p_dt) override;
-    void cancel(robotik::RobotContext& p_context) override;
-
-private:
-
-    DuckBody m_body;
-    std::vector<double> m_posture;
-    robotik::Seconds m_duration;
-    robotik::Seconds m_elapsed{};
 };
 
 // ****************************************************************************
