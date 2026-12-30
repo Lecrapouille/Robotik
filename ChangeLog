@@ -1,4 +1,7 @@
 Next version:
+    * One Mission borrows a RoboticCell. Simulation owns the world, mission,
+      story, faults and verdict. Hardware hosts activate and step the cell.
+      Use robotik::run from RobotIK/Mission/Run.hpp for blocking calls.
     * C++ API break: RobotTeam becomes RoboticCell, the simulated cell is
       SimulatedCell. Use mission.cell(), noun accessors and direct factories.
       Rebuild all plugins. See doc/guides/migrate-cell-api.md.

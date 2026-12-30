@@ -10,19 +10,19 @@
 #include "PainterScene.hpp"
 #include "PainterSkills.hpp"
 
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Robot/Trajectory.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
 
 // -----------------------------------------------------------------------------
-void PainterScenario::setup(robotik::SimulatedMission& p_mission)
+void PainterScenario::setup(robotik::Simulation& p_simulation)
 {
     // The world file creates the easel and canvas. Add the painting actions.
-    auto& robot = p_mission.cell().robot();
+    auto& robot = p_simulation.cell().robot();
     auto const& actuators = robot.actuators();
     std::vector<robotik::ResourceRequirement> arm;
     if (auto const* group = actuators.findFirst<robotik::JointGroup>())
@@ -35,20 +35,20 @@ void PainterScenario::setup(robotik::SimulatedMission& p_mission)
                                    .resources = arm,
                                    .priority = robotik::priority::TASK };
     };
-    robotik::SkillScheduler& skills = p_mission.skills();
+    robotik::SkillScheduler& skills = p_simulation.mission().skills();
     skills.add<painter::DipSkill>(describe("dip"), m_stroke);
     // Read each saved stroke in coordinates relative to the easel.
     painter::MarkSkill::Strokes strokes;
-    for (auto const& entry : p_mission.spec().trajectories)
+    for (auto const& entry : p_simulation.mission().spec().trajectories)
     {
         std::vector<robotik::Pose> const stroke =
             robotik::toPoses(std::get<robotik::CartesianTrajectory>(
-                p_mission.requireTrajectory(entry.first)));
+                p_simulation.requireTrajectory(entry.first)));
         strokes.emplace(entry.first, stroke);
         m_paths[entry.first] = stroke;
     }
     // Read the stroke accuracy and motor settings from scenario parameters.
-    robotik::ConfigNode const& parameters = p_mission.parameters();
+    robotik::ConfigNode const& parameters = p_simulation.parameters();
     painter::MarkSkill::Settings settings;
     settings.step =
         robotik::require(parameters.quantity("stroke_step", settings.step));
@@ -72,22 +72,24 @@ void PainterScenario::setup(robotik::SimulatedMission& p_mission)
         }
     }
     skills.add<painter::RinseSkill>(describe("rinse"), m_stroke);
-    painter::registerNodes(p_mission.factory(), skills);
-    registerPlanning(p_mission.planning());
+    painter::registerNodes(p_simulation.mission().factory(), skills);
+    registerPlanning(p_simulation.mission().planning());
 
     // A sheet on the canvas: the ink is data in the world, drawn by a view
     // if one watches.
-    compages::world::Entity const canvas = p_mission.cell().entity(painter::CANVAS);
+    compages::world::Entity const canvas =
+        p_simulation.cell().entity(painter::CANVAS);
     if (!canvas)
     {
         throw std::runtime_error("The painter world needs a 'canvas' entity");
     }
-    p_mission.cell().openCanvas(canvas, robotik::Length(0.40), robotik::Length(0.50));
+    p_simulation.cell().openCanvas(
+        canvas, robotik::Length(0.40), robotik::Length(0.50));
 }
 
 // -----------------------------------------------------------------------------
-void PainterScenario::reset(robotik::SimulatedMission& /*p_mission*/,
-                         robotik::Seed /*p_seed*/)
+void PainterScenario::reset(robotik::Simulation& /*p_simulation*/,
+                            robotik::Seed /*p_seed*/)
 {
     m_stroke.brush.clear();
     m_stroke.painted.clear();
@@ -96,8 +98,8 @@ void PainterScenario::reset(robotik::SimulatedMission& /*p_mission*/,
 }
 
 // -----------------------------------------------------------------------------
-void PainterScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
-                           robotik::Metrics& p_metrics) const
+void PainterScenario::measure(robotik::Simulation const& /*p_simulation*/,
+                              robotik::Metrics& p_metrics) const
 {
     p_metrics.set("painter.stroke_deviation", m_deviation);
     p_metrics.set("painter.inked", static_cast<double>(m_inked));

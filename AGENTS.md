@@ -40,8 +40,10 @@ Robot and do not see each other: Autonomy (skills, beliefs, plans) is
 compiled without `Simulation/` and `Robot/RobotRuntime.hpp`, so it
 cannot call the truth nor reach the simulator. Mission (the job of a
 `RoboticCell`) sees Robot and Autonomy, never Cell, Sim nor Backends: it runs
-the same on real robots; `SimulatedMission` (Package) derives from it and
-adds the cell, the story, the faults and the scenario logic. Robot and
+the same on real robots. Keep one final `Mission` borrowing a `RoboticCell&`.
+The application activates and steps the cell. `Simulation` owns a `SimulatedCell`
+and a `Mission`, plus story, faults, scenario logic and verdict. Use `setup(Mission&)`
+for portable behavior and `setup(Simulation&)` for world configuration. Robot and
 Backends do not see each other either. Four shared libraries follow the
 layers, one folder of `src/` each (`src/libraries.mk` + one `.mk` per library,
 linked with `--no-undefined`):
@@ -154,8 +156,8 @@ src/<library>/...  implementation and private headers, `"runtime/Common/Text.hpp
               (a scenario file + conditions, behind rk_pool_open), EnvironmentPool
     Scenario/ World, Scenario, Experiment, FactoryFile, Assertions,
               Trajectory, PackagePath, FileRole
-    Package/  SimulatedMission (Mission with a SimulatedCell), SimulatedMissionSpec,
-              SimulatedMission, ScenarioLogic, Simulation (mission and verdict),
+    Package/  Simulation (cell, mission and verdict),
+              ScenarioLogic,
               Simulation, RunReport, Factory, Play (playRun, playExperiment,
               playFactory, openScenario, writeTrace: the loops of robotik-run), Plugin/ (PluginABI.h,
               PluginAPI.hpp, catalog, session)
@@ -293,7 +295,7 @@ sources. At run time the hosts find the built packages with
   `Robot::base()` is the estimated base (`localization: truth` copies the
   true one, a mock); sensors and truth queries use `trueBase()`. A scenario may choose to feed beliefs from the
   truth (`perception.fidelity: truth | noisy_truth`, per object): it is a
-  mock of the detectors, done by the `SimulatedMission` and written in the run report,
+  mock of the detectors, done by the `Simulation` and written in the run report,
   never by a skill.
 - File names carry their role: `x.world.yaml`, `x.robot.yaml`, `x.scenario.yaml`,
   `x.rl.yaml`, `x.bt.yaml`, `x.domain.pddl`, `x.trajectory.yaml`,
@@ -330,9 +332,9 @@ sources. At run time the hosts find the built packages with
 - A step of the scenario logic has three sides, kept apart by the types: `act(RobotContext&)`
   commands from the robot and its beliefs (no truth), `simulate(SimulatedCell&)` is
   what the world does by itself (sim only, no skill nor belief there),
-  `observe(SimulatedMission const&)` reads the truth for metrics on `cell()` (a const
+  `observe(Simulation const&)` reads the truth for metrics on `cell()` (a const
   mission commands nothing: `skills()`, `cell().robot()`, `cell().runtime()`
-  are read only). `setup(SimulatedMission&)` and `reset(SimulatedMission&)` build;
+  are read only). `setup(Simulation&)` and `reset(Simulation&)` build;
   the scenario parameters are `parameters()`. `cell().robot()`
   is what a skill sees, `cell().runtime()` what runs it (true base, backend,
   entities).
@@ -439,7 +441,7 @@ sources. At run time the hosts find the built packages with
   on the joint (two overloads, not one `double`). Callers write
   `using namespace robotik::literals;` and `0.01_m`, `0.2_rad`, `2.0_s`.
   Plain numbers stay inside the implementation (`.value()` once at the top).
-- The simulation knows no view: `ScenarioLogic::setup(SimulatedMission&)`, no
+- The simulation knows no view: `ScenarioLogic::setup(Simulation&)`, no
   view parameter anywhere below Viewer. Put the look in the world as data
   (URDF links keep Compages `UrdfVisuals`, objects `ecs::Shape`, people
   `ecs::ActorLook` + `ecs::ActorState` (clip, shown) + `ecs::Speech`, ground
@@ -453,7 +455,7 @@ sources. At run time the hosts find the built packages with
   `noisy_truth`: never drawn). A camera given a source in `setup`
   (`Camera::setSource`: USB, procedural) is never drawn.
   `SimulatedCell::feedCameras` runs after the logic setup, before `connect`.
-  A host attaches its view after the open, then `SimulatedMission::checkPictures()`;
+  A host attaches its view after the open, then `Simulation::checkPictures()`;
   each step throws the same error if a fed camera has no source (robotik-run:
   exit 1; a view that goes during the run stops it, never a blind run;
   `Mosaic` keeps a tile that leaves the grid as eyes while its run needs it).
@@ -533,7 +535,7 @@ instead of marking it ✅.
   Nest a type used by one class in that class.
 - A `RoboticCell` coordinates drivers, devices and resources. Use
   `Mission&` and `mission.cell()` for code that also runs on hardware.
-  Only simulation code can use `SimulatedCell` and `SimulatedMission`.
+  Only simulation code can use `SimulatedCell` and `Simulation`.
   Open the object directly with its static factory and keep the returned
   unique pointer alive. Do not add a wrapper for each factory.
 - `friend` declarations go first in the class body, before `public:`, with

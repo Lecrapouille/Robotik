@@ -14,7 +14,7 @@
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMissionSpec.hpp"
+#include "RobotIK/Simulation/Scenario/Scenario.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -199,9 +199,8 @@ struct FlyScenario
     //! parameters. The horizon is the episode length in seconds.
     //! @throws std::runtime_error when the world has no food.
     // ------------------------------------------------------------------------
-    [[nodiscard]] static FlyScenario
-    from(robotik::CellDesc const& p_cell,
-         robotik::SimulatedMissionSpec const& p_spec);
+    [[nodiscard]] static FlyScenario from(robotik::CellDesc const& p_cell,
+                                          robotik::Scenario const& p_spec);
 };
 
 //! Names used for the six legs in the robot model: front to back, left then

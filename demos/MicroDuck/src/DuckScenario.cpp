@@ -11,7 +11,6 @@
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <algorithm>
@@ -28,13 +27,13 @@
 #define MAX_LAG_S 0.05
 // -----------------------------------------------------------------------------
 //! Reproduce the training physics before the simulator builds the world.
-void DuckScenario::configurePhysics(robotik::SimulatedMission& p_mission,
+void DuckScenario::configurePhysics(robotik::Simulation& p_simulation,
                                     DuckContract const& p_contract)
 {
     // A free base on a floor, no gravity compensation. The rotors are far
     // below the default floor, so the given inertia is kept as written. The
     // core builds the physics after setup, with the room of the world.
-    robotik::MujocoOptions& options = p_mission.cell().physicsOptions();
+    robotik::MujocoOptions& options = p_simulation.cell().physicsOptions();
     options.floating_base = true;
     options.floor = true;
     options.timestep = m_step;
@@ -90,9 +89,9 @@ void DuckScenario::readCommands(robotik::ConfigNode const& p_parameters)
 }
 
 // ----------------------------------------------------------------------------
-void DuckScenario::setup(robotik::SimulatedMission& p_mission)
+void DuckScenario::setup(robotik::Simulation& p_simulation)
 {
-    robotik::CellDesc const& cell = p_mission.cell().desc();
+    robotik::CellDesc const& cell = p_simulation.cell().desc();
     m_base = robotik::onlyRobot(cell).id + "." + TRUNK;
     // The policy is beside the model in the pack, not beside its copy.
     std::filesystem::path const& folder = robotik::onlyRobot(cell).model_folder;
@@ -100,13 +99,13 @@ void DuckScenario::setup(robotik::SimulatedMission& p_mission)
         DuckContract::load(folder / "walk.yaml");
     m_step = robotik::Seconds(contract.physics_step);
 
-    configurePhysics(p_mission, contract);
-    robotik::RobotRuntime& robot = p_mission.cell().runtime();
+    configurePhysics(p_simulation, contract);
+    robotik::RobotRuntime& robot = p_simulation.cell().runtime();
 
     auto& joints = robot.robot().joints();
     DuckBody body = bindBody(joints, contract);
 
-    robotik::ConfigNode const& parameters = p_mission.parameters();
+    robotik::ConfigNode const& parameters = p_simulation.parameters();
     readHead(parameters);
     m_head_yaw = joints.require("head_yaw");
     readCommands(parameters);
@@ -129,7 +128,7 @@ void DuckScenario::setup(robotik::SimulatedMission& p_mission)
     robotik::SkillSpec describe;
     describe.priority = robotik::priority::TASK;
     describe.resources = { robot.resources().require("body") };
-    robotik::SkillScheduler& skills = p_mission.skills();
+    robotik::SkillScheduler& skills = p_simulation.mission().skills();
     describe.name = "Stand";
     skills.add<StandSkill>(describe, body.joints, posture, stand);
     describe.name = "Walk";
@@ -152,12 +151,12 @@ void DuckScenario::setup(robotik::SimulatedMission& p_mission)
 }
 
 // ----------------------------------------------------------------------------
-void DuckScenario::reset(robotik::SimulatedMission& p_mission,
-                      robotik::Seed /*p_seed*/)
+void DuckScenario::reset(robotik::Simulation& p_simulation,
+                         robotik::Seed /*p_seed*/)
 {
     m_policy->reset();
     m_lag = 0.0;
-    robotik::Pose const base = p_mission.cell().requirePose(m_base);
+    robotik::Pose const base = p_simulation.cell().requirePose(m_base);
     m_height = base.position.z;
     m_height_min = base.position.z;
     m_distance = 0.0;
@@ -165,14 +164,14 @@ void DuckScenario::reset(robotik::SimulatedMission& p_mission,
     m_last_y = base.position.y;
     m_start_x = base.position.x;
     m_start_y = base.position.y;
-    restartSpeeds(p_mission.cell().time(), base);
+    restartSpeeds(p_simulation.cell().time(), base);
 }
 
 // ----------------------------------------------------------------------------
-void DuckScenario::observe(robotik::SimulatedMission const& p_mission,
-                        robotik::Seconds /*p_dt*/)
+void DuckScenario::observe(robotik::Simulation const& p_simulation,
+                           robotik::Seconds /*p_dt*/)
 {
-    robotik::Pose const base = p_mission.cell().requirePose(m_base);
+    robotik::Pose const base = p_simulation.cell().requirePose(m_base);
     m_height = base.position.z;
     m_height_min = std::min(m_height_min, base.position.z);
     double const x = base.position.x;
@@ -180,14 +179,13 @@ void DuckScenario::observe(robotik::SimulatedMission const& p_mission,
     m_distance += std::hypot(x - m_last_x, y - m_last_y);
     m_last_x = x;
     m_last_y = y;
-    sampleSpeeds(p_mission.cell().time(), base);
-    m_head_yaw_now =
-        p_mission.cell().robot().joints().position(m_head_yaw);
+    sampleSpeeds(p_simulation.cell().time(), base);
+    m_head_yaw_now = p_simulation.cell().robot().joints().position(m_head_yaw);
 }
 
 // ----------------------------------------------------------------------------
-void DuckScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
-                        robotik::Metrics& p_metrics) const
+void DuckScenario::measure(robotik::Simulation const& /*p_simulation*/,
+                           robotik::Metrics& p_metrics) const
 {
     p_metrics.set("duck.height_min", m_height_min);
     p_metrics.set("duck.distance", m_distance);
@@ -205,7 +203,7 @@ void DuckScenario::advance(robotik::Simulation& p_simulation,
     // fall. The verdict is already frozen; the headless host stops at the end.
     while (m_lag + 1e-9 >= m_step.value())
     {
-        p_simulation.step(m_step);
+        p_simulation.advancePhysics(m_step);
         m_lag -= m_step.value();
     }
 }

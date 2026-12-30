@@ -187,11 +187,10 @@ readCommandLine(int argc, char** argv, App& p_app, PanelRequest& p_request)
         else if (argument == "--workspace" && valued)
         {
             std::string const name = argv[++i];
-            p_request.preset = name == "plugin"  ? Workspace::Plugin
-                               : name == "robot" ? Workspace::Robot
-                               : name == "autonomy"
-                                   ? Workspace::Autonomy
-                                   : Workspace::SimulatedMission;
+            p_request.preset = name == "plugin"     ? Workspace::Plugin
+                               : name == "robot"    ? Workspace::Robot
+                               : name == "autonomy" ? Workspace::Autonomy
+                                                    : Workspace::Mission;
             // Before the load: it selects the robot in the Robot workspace.
             p_app.ui.workspace = *p_request.preset;
         }

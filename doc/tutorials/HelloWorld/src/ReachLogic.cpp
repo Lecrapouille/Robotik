@@ -7,13 +7,13 @@
 
 #include "ReachLogic.hpp"
 
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 // -----------------------------------------------------------------------------
-void ReachLogic::reset(robotik::SimulatedMission& p_mission,
+void ReachLogic::reset(robotik::Simulation& p_simulation,
                        robotik::Seed /*p_seed*/)
 {
-    robotik::Robot& robot = p_mission.cell().robot();
+    robotik::Robot& robot = p_simulation.cell().robot();
 
     // The tool frame is "tcp" when a tool is mounted, "tool0" otherwise.
     // Find it once here: act() runs at every step and must not search names.
@@ -40,7 +40,7 @@ void ReachLogic::act(robotik::RobotContext& p_context,
 }
 
 // -----------------------------------------------------------------------------
-void ReachLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
+void ReachLogic::measure(robotik::Simulation const& /*p_simulation*/,
                          robotik::Metrics& p_metrics) const
 {
     p_metrics.set("reach.error", m_error.value());

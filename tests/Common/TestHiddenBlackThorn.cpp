@@ -12,10 +12,9 @@
 #include "main.hpp"
 
 #include "RobotIK/Autonomy/Planning/PlanExecutor.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 #include "RobotIK/Simulation/Package/RunReport.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
-#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 //! True when the type is complete (its definition was included).
 template <typename T>
@@ -31,10 +30,9 @@ static_assert(!Complete<bt::NodeFactory>,
 // -----------------------------------------------------------------------------
 TEST(HiddenBlackThorn, MissionAnswersWithTheRobotIKStatus)
 {
-    static_assert(
-        std::is_same_v<
-            decltype(std::declval<robotik::SimulatedMission const&>().status()),
-            robotik::Status>);
+    static_assert(std::is_same_v<
+                  decltype(std::declval<robotik::Mission const&>().status()),
+                  robotik::Status>);
     static_assert(std::is_same_v<decltype(std::declval<robotik::PlanExecutor&>()
                                               .tick(std::declval<robotik::RobotContext const&>())),
                                  robotik::Status>);

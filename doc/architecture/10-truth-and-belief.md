@@ -9,7 +9,7 @@ You think your keys are on the table, because you saw them there this morning. M
 | | In everyday words | Access | Used by |
 |--|-------------------|--------|---------|
 | **Ground truth** | what is really true, known only by the simulator | `SimulatedCell::requirePose`, `SimulatedCell::requireQuery` | the assertions, the reports, the RL reward |
-| **Description** | what the files say: the plan of the world and the job | `SimulatedCell::requireDescribedPose`, `SimulatedMission::requireTrajectory` | the scenario logic, to plan |
+| **Description** | what the files say: the plan of the world and the job | `SimulatedCell::requireDescribedPose`, `Simulation::requireTrajectory` | the scenario logic, to plan |
 | **Belief** | what the robot thinks is true | `Beliefs`, through `RobotContext` | the skills |
 
 The simulator knows `red_cube = (0.40, 0.20, 0.02)`. The robot may believe `red_cube = (0.39, 0.21, 0.03), confidence 0.87`. A good scenario tests the whole chain, from the truth to the decision:
@@ -30,7 +30,7 @@ The same sensor runs in the simulator and on a robot. An IMU, a range scanner or
 
 ## 🎭 When a test does not need a detector
 
-Writing a good detector takes time, and a test of the plan does not need one. The scenario can then choose a perception fidelity that copies the truth into the beliefs, per object: `perception: { fidelity: truth }`. The level, never the presence of a window, decides whether the simulator draws the camera pictures ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)). It is a stand-in (a mock), like a simpler physics. `SimulatedMission` supplies these beliefs. The run report records the source ([Truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)).
+Writing a good detector takes time, and a test of the plan does not need one. The scenario can then choose a perception fidelity that copies the truth into the beliefs, per object: `perception: { fidelity: truth }`. The level, never the presence of a window, decides whether the simulator draws the camera pictures ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)). It is a stand-in (a mock), like a simpler physics. `Simulation` supplies these beliefs. The run report records the source ([Truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)).
 
 ## 🛡 Three rules keep it honest
 

@@ -11,7 +11,7 @@
 #include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Robot/Mobility/MobileBase.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 
 #include <algorithm>
@@ -28,9 +28,9 @@ static constexpr double ANGLE_DONE = 0.005;
 static constexpr unsigned SETTLE = 50;
 
 // -----------------------------------------------------------------------------
-void ReachScenario::setup(SimulatedMission& p_mission)
+void ReachScenario::setup(Simulation& p_simulation)
 {
-    auto& cell = p_mission.cell();
+    auto& cell = p_simulation.cell();
     m_base = &cell.requireRuntime("base");
     m_arm = &cell.requireRuntime("arm");
     m_drive = &m_base->robot().requireActuator<MobileBase>("drive");
@@ -56,9 +56,9 @@ void ReachScenario::setup(SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void ReachScenario::reset(SimulatedMission& p_mission, Seed)
+void ReachScenario::reset(Simulation& p_simulation, Seed)
 {
-    ConfigNode const& parameters = p_mission.parameters();
+    ConfigNode const& parameters = p_simulation.parameters();
     double const x = require(parameters.number("reach_x", 1.5));
     double const y = require(parameters.number("reach_y", 0.5));
     double const z = require(parameters.number("reach_z", 0.0));
@@ -131,7 +131,7 @@ void ReachScenario::act(RobotContext& p_context, Seconds p_dt)
 }
 
 // -----------------------------------------------------------------------------
-void ReachScenario::observe(SimulatedMission const&, Seconds)
+void ReachScenario::observe(Simulation const&, Seconds)
 {
     Pose const tool = m_arm->trueWorldPose(m_tool_link);
     m_distance = distance(tool, m_target).value();
@@ -143,7 +143,7 @@ void ReachScenario::observe(SimulatedMission const&, Seconds)
 }
 
 // -----------------------------------------------------------------------------
-void ReachScenario::measure(SimulatedMission const&, Metrics& p_metrics) const
+void ReachScenario::measure(Simulation const&, Metrics& p_metrics) const
 {
     p_metrics.set("reach.distance", m_distance);
     p_metrics.set("reach.angle", m_angle);

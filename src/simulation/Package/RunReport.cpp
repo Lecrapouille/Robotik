@@ -73,8 +73,8 @@ RunRecord captureRun(Simulation const& p_simulation,
 
     // What was simulated, and what was given: a pass with true positions
     // proves less than a pass with a camera.
-    record.perception_mock = robotik::hasPerceptionMock(p_simulation.mission());
-    record.perception = robotik::perceptionSummary(p_simulation.mission());
+    record.perception_mock = robotik::hasPerceptionMock(p_simulation);
+    record.perception = robotik::perceptionSummary(p_simulation);
     record.localization =
         toString(p_simulation.scenario().mission.localization);
     record.hearing = toString(p_simulation.scenario().mission.hearing);
@@ -130,7 +130,7 @@ RunRecord captureRun(Simulation const& p_simulation,
     {
         record.goals.push_back(toString(attempt));
     }
-    if (Story const* story = p_simulation.mission().story())
+    if (Story const* story = p_simulation.story())
     {
         record.story = story->log();
     }

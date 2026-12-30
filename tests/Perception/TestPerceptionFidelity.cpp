@@ -59,8 +59,10 @@ TEST(PerceptionFidelity, EachObjectSaysWhereItsBeliefComesFrom)
         &logic));
     dark.attach(opened->feed());
     robotik::Simulation& simulation = *opened;
-    EXPECT_EQ(robotik::perceptionOf(simulation.mission(), "red_cube"), robotik::PerceptionFidelity::Truth);
-    EXPECT_EQ(robotik::perceptionOf(simulation.mission(), "box"), robotik::PerceptionFidelity::Sensed);
+    EXPECT_EQ(robotik::perceptionOf(simulation, "red_cube"),
+              robotik::PerceptionFidelity::Truth);
+    EXPECT_EQ(robotik::perceptionOf(simulation, "box"),
+              robotik::PerceptionFidelity::Sensed);
     simulation.step(robotik::Seconds(0.01));
     robotik::WorldObject const* cube = simulation.mission().beliefs().find("red_cube");
     ASSERT_NE(cube, nullptr);

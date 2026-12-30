@@ -88,8 +88,8 @@ TEST(Scenario, LoadsWorldEntitiesFaultsAndAssertions)
     EXPECT_EQ(robotik::findEntity(world, "box")->shape->type,
               robotik::ShapeDesc::Type::Container);
 
-    ASSERT_EQ(scenario.mission.faults.size(), 3U);
-    EXPECT_FALSE(scenario.mission.faults[1].disable);
+    ASSERT_EQ(scenario.faults.size(), 3U);
+    EXPECT_FALSE(scenario.faults[1].disable);
     ASSERT_EQ(scenario.assertions.size(), 5U);
     EXPECT_EQ(scenario.assertions[3].phase, robotik::AssertionPhase::Always);
 }

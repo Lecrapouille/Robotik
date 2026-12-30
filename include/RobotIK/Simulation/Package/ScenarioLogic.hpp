@@ -7,7 +7,7 @@
 
 // ****************************************************************************
 //! @file ScenarioLogic.hpp
-//! Adds the C++ behavior of a project to a SimulatedMission: its skills, image
+//! Adds the C++ behavior of a project to a Simulation: its skills, image
 //! readers, measurements and actions at each update.
 //!
 //! A scenario logic does not judge the run: it publishes numbers, and the
@@ -30,7 +30,7 @@
 //! - Expects: @c act decides from the robot and its beliefs only (it gets a
 //!   @ref robotik::RobotContext); @c simulate changes the world only (it gets
 //!   the @ref robotik::SimulatedCell, no skill nor belief); @c observe reads the
-//!   truth and commands nothing (it gets a const @ref robotik::SimulatedMission). The
+//!   truth and commands nothing (it gets a const @ref robotik::Simulation). The
 //!   scenario logic does not keep entities between calls.
 // ****************************************************************************
 
@@ -47,7 +47,8 @@ namespace robotik
 {
 
 class SimulatedCell;
-class SimulatedMission;
+class Simulation;
+class Mission;
 
 // ****************************************************************************
 //! The C++ code of one scenario: what a YAML file cannot describe (its
@@ -55,13 +56,13 @@ class SimulatedMission;
 //!
 //! A scenario file describes the world, the controller and the verdict, but
 //! it cannot say how a robot paints a stroke or what "a lap" is. The
-//! scenario logic brings this code to a generic @ref SimulatedMission, so that the
+//! scenario logic brings this code to a generic @ref Simulation, so that the
 //! core keeps no demo object. Write one per scenario of a plugin (the table
 //! of @c ScenarioPlugin), or give one to
-//! @ref robotik::SimulatedMission::open from a C++ program. A program that
+//! @ref robotik::Simulation::open from a C++ program. A program that
 //! runs only the built-in skills needs no scenario logic.
 //!
-//! The mission calls @ref setup once, then for each episode @ref reset, and
+//! The simulation calls @ref setup once, then for each episode @ref reset, and
 //! after each physics step @ref act, @ref simulate and @ref observe. The run
 //! calls @ref measure when it needs the numbers: assertions, reports, RL
 //! rewards.
@@ -70,14 +71,14 @@ class SimulatedMission;
 //! - @ref act commands the robot through @ref RobotContext, with the same
 //!   measurements and estimates as a skill. It cannot read actual simulated
 //!   object positions.
-//! - @ref observe receives a const @ref SimulatedMission. It reads actual positions
+//! - @ref observe receives a const @ref Simulation. It reads actual positions
 //!   and skill states for measurements, but cannot send commands.
 //! - @ref simulate changes the surrounding world, such as a conveyor or
 //!   paint. It receives only @ref SimulatedCell, without skills or estimates.
 //!   It runs only in simulation.
 //!
-//! Unused methods do nothing by default. The mission owns the world and robots.
-//! The scenario logic owns its counters and must remain alive while the mission
+//! Unused methods do nothing by default. The simulation owns the world and robots.
+//! The scenario logic owns its counters and must remain alive while the simulation
 //! refers to it.
 //!
 //! A scenario logic does not judge the run: it publishes numbers, and the
@@ -92,12 +93,12 @@ class SimulatedMission;
 //!     {
 //!         m_policy.drive(p_context.robot);      // what the robot measures
 //!     }
-//!     void observe(robotik::SimulatedMission const& p_mission, robotik::Seconds) override
+//!     void observe(robotik::Simulation const& p_simulation, robotik::Seconds) override
 //!     {
 //!         m_lowest = std::min(m_lowest,
-//!                             p_mission.cell().requirePose("base").position.z);
+//!                             p_simulation.cell().requirePose("base").position.z);
 //!     }
-//!     void measure(robotik::SimulatedMission const&,
+//!     void measure(robotik::Simulation const&,
 //!                  robotik::Metrics& p_metrics) const override
 //!     {
 //!         p_metrics.set("walk.height_min", m_lowest);
@@ -118,9 +119,13 @@ public:
     //! built just after. What only the eye sees (a picture on the ground, a
     //! sheet to paint) is data in the world, drawn by a view if one watches:
     //! @c cell().paintGround, @c cell().openCanvas.
-    //! @param p_mission The mission running the scenario logic.
+    //! @param p_simulation The simulation running the scenario logic.
     // -------------------------------------------------------------------------
-    virtual void setup(SimulatedMission& /*p_mission*/)
+    virtual void setup(Simulation& p_simulation);
+
+    //! A portable configuration only needs the mission. The default
+    //! simulation setup calls this overload before connecting physics.
+    virtual void setup(Mission& /*p_mission*/)
     {
         // Nothing to do by default.
     }
@@ -128,10 +133,10 @@ public:
     // -------------------------------------------------------------------------
     //! Called at each episode start, after the robot and the objects are
     //! reset. Clear the counters of the scenario logic here.
-    //! @param p_mission The mission running the scenario logic.
+    //! @param p_simulation The simulation running the scenario logic.
     //! @param p_seed Seed of the episode; derive random streams from it.
     // -------------------------------------------------------------------------
-    virtual void reset(SimulatedMission& /*p_mission*/, Seed /*p_seed*/)
+    virtual void reset(Simulation& /*p_simulation*/, Seed /*p_seed*/)
     {
         // Nothing to do by default.
     }
@@ -166,12 +171,11 @@ public:
     //! Judge side of a step: read the truth and accumulate the counters that
     //! @ref measure publishes (a minimum height, a time in contact). Called
     //! after @ref simulate.
-    //! @param p_mission The mission, read only: no command is possible; the
-    //!   truth is on @c p_mission.cell().
+    //! @param p_simulation The simulation, read only: no command is possible; the
+    //!   truth is on @c p_simulation.cell().
     //! @param p_dt Duration of the step.
     // -------------------------------------------------------------------------
-    virtual void observe(SimulatedMission const& /*p_mission*/,
-                         Seconds /*p_dt*/)
+    virtual void observe(Simulation const& /*p_simulation*/, Seconds /*p_dt*/)
     {
         // Nothing to do by default.
     }
@@ -179,10 +183,10 @@ public:
     // -------------------------------------------------------------------------
     //! Publishes the plugin metrics (called on demand). The scenario
     //! assertions read them; do not decide pass or fail here.
-    //! @param p_mission The mission running the scenario logic, read only.
+    //! @param p_simulation The simulation running the scenario logic, read only.
     //! @param p_metrics Table receiving the values.
     // -------------------------------------------------------------------------
-    virtual void measure(SimulatedMission const& /*p_mission*/,
+    virtual void measure(Simulation const& /*p_simulation*/,
                          Metrics& /*p_metrics*/) const
     {
         // Nothing to do by default.

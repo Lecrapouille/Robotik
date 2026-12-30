@@ -11,9 +11,9 @@
 //! result.
 //!
 //! A scenario combines a world description, a mission and result checks. @ref
-//! robotik::CellDesc describes what exists; @ref robotik::SimulatedMissionSpec describes
+//! robotik::CellDesc describes what exists; @ref robotik::MissionSpec describes
 //! the job. The scenario adds a time limit, a stop condition and assertions.
-//! Simulation builds the @ref robotik::SimulatedMission, advances it and checks the
+//! Simulation builds the @ref robotik::Mission, advances it and checks the
 //! assertions after each step. A 3D view attaches to the feed of its cell
 //! (@ref robotik::SimulatedCell::feed) when a program wants to watch.
 //!
@@ -41,9 +41,13 @@
 
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Common/Signal.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Simulation/Cell/SimulatedCell.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 #include "RobotIK/Simulation/Scenario/Assertions.hpp"
 #include "RobotIK/Simulation/Scenario/Scenario.hpp"
+#include "RobotIK/Simulation/Story/Story.hpp"
+#include <map>
 
 #include "Compages/Core/NotCopiable.hpp"
 
@@ -57,7 +61,7 @@ namespace robotik
 // ****************************************************************************
 //! One run of a scenario, replayable from a seed.
 //!
-//! A @ref SimulatedMission runs robots, but it does not know when a run is over nor if
+//! A @ref Mission runs robots, but it does not know when a run is over nor if
 //! it passed: that belongs to the scenario file. The simulation adds this
 //! judgement around a cell. It compiles the assertions and the @c stop_when
 //! condition once, measures the metrics once per step, and gives each
@@ -83,12 +87,14 @@ namespace robotik
 //! bool const ok = simulation.passed();
 //! @endcode
 // ****************************************************************************
-class Simulation: private compages::NotCopiable
+class Simulation final: private compages::NotCopiable
 {
     // Keep the module loaded through destruction of every callback and signal.
     std::unique_ptr<compages::world::World> m_owned_world;
     std::unique_ptr<PluginSession> m_plugin;
     bool m_dispatching_plugin = false;
+    // Keep setup captures alive through destruction of skills and sensors.
+    std::unique_ptr<ScenarioLogic> m_owned_logic;
 
 public:
 
@@ -149,6 +155,22 @@ public:
     [[nodiscard]] static Result<std::unique_ptr<Simulation>>
     openPlugin(std::filesystem::path const& p_file);
 
+    //! Build one simulated robot from an asset name or model.
+    [[nodiscard]] static Result<std::unique_ptr<Simulation>>
+    openRobot(std::string_view p_robot);
+
+    //! Open a world with optional mission settings and portable setup.
+    [[nodiscard]] static Result<std::unique_ptr<Simulation>>
+    openWorld(std::filesystem::path const& p_path,
+              MissionSpec p_spec = {},
+              std::function<void(Mission&)> p_setup = {});
+
+    //! Open an in-memory world. The returned simulation owns its cell.
+    [[nodiscard]] static Result<std::unique_ptr<Simulation>>
+    openWorld(CellDesc p_desc,
+              MissionSpec p_spec = {},
+              std::function<void(Mission&)> p_setup = {});
+
     ~Simulation();
 
     //! Run to a verdict or an absolute time limit, including plugin updates.
@@ -193,7 +215,7 @@ public:
 
     // -------------------------------------------------------------------------
     //! Starts a new episode: same seed, same episode.
-    //! @param p_seed Seed of the episode (see @ref SimulatedMission::reset).
+    //! @param p_seed Seed of the episode (see @ref Mission::reset).
     // -------------------------------------------------------------------------
     void reset(Seed p_seed);
 
@@ -209,14 +231,123 @@ public:
     // -------------------------------------------------------------------------
     void step(Seconds p_dt);
 
+    //! A plugin that owns the clock advances the world by one physics period.
+    void advancePhysics(Seconds p_dt);
+
+    //! Ensure every camera required by the scenario has a source.
+    [[nodiscard]] Result<void> checkPictures() const;
+    [[nodiscard]] Metrics metrics() const
+    {
+        Metrics result;
+        measure(result);
+        return result;
+    }
+
+    // -------------------------------------------------------------------------
+    //! Copies the true prop positions into the @ref Beliefs, whatever
+    //! their perception level. Used by the RL overlay (same observations as
+    //! the headless environment). A mock of the perception: never call it
+    //! from a skill.
+    // -------------------------------------------------------------------------
+    void observe();
+
+    // --- The story and the faults --------------------------------------------
+
+    // -------------------------------------------------------------------------
+    //! Makes a person of the story say words now, as a @c say: of the story
+    //! does: the microphones within range hear them at the next step. The
+    //! simulator calls it when an operator types for a person.
+    //! @param p_actor An actor of the world.
+    //! @param p_text The words.
+    //! @throws std::invalid_argument when @p_actor is not an actor of the
+    //!   story.
+    // -------------------------------------------------------------------------
+    void sayAs(std::string_view p_actor, std::string p_text);
+
+    // -------------------------------------------------------------------------
+    //! Adds a keyword to the actions a story may use: a door that opens, a
+    //! belt that jams. Call it in @ref ScenarioLogic::setup, as
+    //! @ref SimulatedCell::addQuery; the story is built just after it, and
+    //! refuses a keyword nobody added.
+    //! @param p_action Keyword, options check and step.
+    //! @throws std::invalid_argument when the keyword is built in
+    //!   (@ref STORY_KEYWORDS) or added twice, or when @c play is null.
+    //! @throws std::logic_error once the story is built (after setup).
+    // -------------------------------------------------------------------------
+    void addStoryAction(CustomStoryAction p_action);
+
+    //! @return The faults of the scenario, to inject or clear by hand.
+    [[nodiscard]] FaultInjector& faults()
+    {
+        return m_faults;
+    }
+
+    //! @return What the actors do (events, sentences said, log), read only;
+    //!   null when the world has no actor and the scenario no story.
+    [[nodiscard]] Story const* story() const
+    {
+        return m_story.get();
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return True when the person of @c dialog.user said every sentence
+    //!   and the robot has nothing left to do for them (or asked a question
+    //!   nobody will answer). False without @c user: lines.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool isDialogDone() const;
+
+    // --- Measures ------------------------------------------------------------
+
+    // -------------------------------------------------------------------------
+    //! Asks a query of the mission, of the story or of the cell (the truth)
+    //! from C++, without writing text.
+    //! @copydetails Mission::requireQuery
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::optional<double>
+    requireQuery(std::string_view p_name,
+                 std::vector<std::string> const& p_args) const;
+
+    //! @return The metrics of the @ref Mission, the plugin metrics and those
+    //!   of an external simulator, measured now.
+    void measure(Metrics& p_metrics) const;
+
+    //! @return The words of @ref Mission::vocabulary, the queries of the
+    //!   cell, of the story and of an external simulator.
+    [[nodiscard]] ConditionVocabulary vocabulary() const;
+
+    // -------------------------------------------------------------------------
+    //! Get a scenario trajectory ready for the chosen robot. Convert Cartesian
+    //! target positions to coordinates relative to the robot base, using the
+    //! world placement. Set its @c frame to the robot id. Joint trajectories
+    //! stay unchanged. Pass the result to @ref TrajectoryPlayer or @ref
+    //! toJoint, or read its positions with @ref toPoses.
+    //! @param p_name Key under @c trajectories: in the scenario.
+    //! @param p_robot Robot id; empty for the only robot of the cell.
+    //! @return The trajectory.
+    //! @throws std::invalid_argument for an unknown trajectory, robot or
+    //!   frame.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Trajectory
+    requireTrajectory(std::string_view p_name,
+                      std::string_view p_robot = {}) const;
+
+    // --- Getters -------------------------------------------------------------
+
+    //! @return Values the scenario logic reads (section @c parameters: of
+    //!   the scenario: gains, model choices...).
+    [[nodiscard]] ConfigNode const& parameters() const
+    {
+        return m_scenario.parameters;
+    }
+
     //! @return The mission being run: controller, skills, beliefs.
-    [[nodiscard]] SimulatedMission& mission()
+    [[nodiscard]] Mission& mission()
     {
         return m_mission;
     }
 
     //! @copydoc mission()
-    [[nodiscard]] SimulatedMission const& mission() const
+    [[nodiscard]] Mission const& mission() const
     {
         return m_mission;
     }
@@ -224,13 +355,13 @@ public:
     //! @return The cell of the mission: robots, objects, physics, truth.
     [[nodiscard]] SimulatedCell& cell()
     {
-        return m_mission.cell();
+        return m_cell;
     }
 
     //! @copydoc cell()
     [[nodiscard]] SimulatedCell const& cell() const
     {
-        return m_mission.cell();
+        return m_cell;
     }
 
     //! @return The scenario being run.
@@ -242,7 +373,7 @@ public:
     //! @return Simulated time since the reset.
     [[nodiscard]] Seconds time() const
     {
-        return m_mission.cell().time();
+        return m_cell.time();
     }
 
     //! @return Seed of the current episode.
@@ -304,7 +435,13 @@ public:
 
 private:
 
-    //! Updates the assertions and ends the run when a stop rule holds.
+    //! Configure the plugin and drivers before the first episode.
+    void configure();
+    void buildStory();
+    void resetWorld(Seed p_seed);
+    void playStory(Seconds p_dt);
+    void runLogic(Seconds p_dt, Seconds p_measured);
+    //! Update assertions and freeze the verdict when a stop rule holds.
     void settle();
     //! Ends the run: final verdicts, frozen outcome, controller stopped.
     void finish(Outcome p_outcome);
@@ -313,8 +450,53 @@ private:
 
     //! The scenario being run.
     Scenario m_scenario;
-    //! The mission built from it.
-    SimulatedMission m_mission;
+    //! Own the cell before the job so the job can disconnect its callbacks first.
+    SimulatedCell m_cell;
+    Mission m_mission;
+    //! The story action @c move_object: somebody moves an object. Only the
+    //! truth changes; the robot learns it with its sensors.
+    [[nodiscard]] CustomStoryAction moveObject();
+    //! Writes the beliefs of the props at the truth or noisy_truth level.
+    void perceiveTruth();
+    //! Puts the sentences of the robot speakers in the story.
+    void speak();
+    //! Gives the microphones the sentences said in their range.
+    void hear();
+    //! Says the next sentence of @c dialog.user when its turn comes.
+    void playUser();
+    //! Gives a sentence of @c dialog.user to the robot that talks.
+    void hearUser(Utterance const& p_sentence);
+    //! @ref beliefFrame from the true base: turns the truth into beliefs
+    //! (perception fidelity @c truth and @c noisy_truth).
+    [[nodiscard]] Pose trueBeliefFrame() const;
+    //! The queries only a simulation answers: belief errors, story.
+    [[nodiscard]] std::vector<ConditionQuery> simulationQueries() const;
+
+    //! Scenario logic, not owned, or null.
+    ScenarioLogic* m_logic = nullptr;
+    //! Faults of the scenario.
+    FaultInjector m_faults;
+    //! Where the beliefs about each prop come from, by id.
+    std::map<std::string, PerceptionFidelity, std::less<>> m_perception_levels;
+    //! The simulator feeds the beliefs of a prop or more.
+    bool m_perception_mock = false;
+    //! A prop or more is seen by the perception pipeline (gate its updates).
+    bool m_any_sensed = true;
+    //! Noise and misses of the noisy_truth level.
+    Random m_perception_random;
+    //! Queries only a simulation answers.
+    std::vector<ConditionQuery> m_simulation_queries;
+    //! Keywords the scenario logic added to the story; before the story,
+    //! which keeps pointers on them.
+    std::vector<CustomStoryAction> m_story_actions;
+    //! What the actors do; null when the world has no actor and the
+    //! scenario no story.
+    std::unique_ptr<Story> m_story;
+    //! Sentences of the story already given to the microphones.
+    std::size_t m_heard = 0U;
+    //! Sentences of @c dialog.user already said.
+    std::size_t m_user_said = 0U;
+
     //! Judges the assertions.
     AssertionEngine m_assertions;
     //! The conditions of @ref m_assertions, compiled once.
@@ -334,5 +516,28 @@ private:
 //! @return For example "timeout" or "controller succeeded".
 // ----------------------------------------------------------------------------
 [[nodiscard]] char const* toString(Simulation::Outcome p_outcome);
+
+// ----------------------------------------------------------------------------
+//! @param p_simulation The running simulation.
+//! @param p_id Entity id.
+//! @return Where the beliefs about prop or actor @p p_id come from
+//!   (sensed, truth, noisy_truth); @c Sensed for other entities.
+// ----------------------------------------------------------------------------
+[[nodiscard]] PerceptionFidelity perceptionOf(Simulation const& p_simulation,
+                                              std::string_view p_id);
+
+// ----------------------------------------------------------------------------
+//! @param p_simulation The running simulation.
+//! @return True when the simulator feeds the beliefs of a prop or more
+//!   (see @ref PerceptionFidelity): written in the run report.
+// ----------------------------------------------------------------------------
+[[nodiscard]] bool hasPerceptionMock(Simulation const& p_simulation);
+
+// ----------------------------------------------------------------------------
+//! @param p_simulation The running simulation.
+//! @return The perception level of most props, then the exceptions, e.g.
+//!   "truth, red_cube: sensed", for reports.
+// ----------------------------------------------------------------------------
+[[nodiscard]] std::string perceptionSummary(Simulation const& p_simulation);
 
 } // namespace robotik

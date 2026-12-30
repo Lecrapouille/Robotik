@@ -41,12 +41,12 @@ public:
 
     ~PollenScenario() override;
 
-    void setup(robotik::SimulatedMission& p_mission) override;
-    void reset(robotik::SimulatedMission& p_mission,
+    void setup(robotik::Simulation& p_simulation) override;
+    void reset(robotik::Simulation& p_simulation,
                robotik::Seed p_seed) override;
-    void observe(robotik::SimulatedMission const& p_mission,
+    void observe(robotik::Simulation const& p_simulation,
                  robotik::Seconds p_dt) override;
-    void measure(robotik::SimulatedMission const& p_mission,
+    void measure(robotik::Simulation const& p_simulation,
                  robotik::Metrics& p_metrics) const override;
 
     //! Reads one body sample, ticks RobotIK, then sends the actuator command.
@@ -84,7 +84,7 @@ public:
 
 private:
 
-    void receive(robotik::SimulatedMission& p_mission,
+    void receive(robotik::Simulation& p_simulation,
                  PollenLink::Sample const& p_sample);
     void loseLink(robotik::Simulation& p_simulation, std::string p_error);
 

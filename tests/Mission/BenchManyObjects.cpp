@@ -5,6 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
+#include "RobotIK/Mission/Run.hpp"
 #include "main.hpp"
 
 #include "RobotIK/Mission/Mission.hpp"
@@ -104,6 +105,7 @@ static void serve(int p_cups)
     robotik::MissionSpec spec;
     spec.id = "cafe";
     spec.knowledge.domain = domain;
+    team.activate();
     robotik::Mission mission(team, spec, world);
 
     using robotik::Args;
@@ -159,7 +161,7 @@ static void serve(int p_cups)
         {
             for (int i = 0; i < STEPS; ++i)
             {
-                mission.step(0.01_s);
+                robotik::stepMission(mission, 0.01_s);
             }
         });
     std::cout << "[BENCH] " << p_cups << " cups: start " << start
@@ -170,9 +172,14 @@ static void serve(int p_cups)
     {
         robotik::GoalId const goal = mission.submit(text).take();
         // The first step of a goal reads every fact and plans.
-        double const plan = milliseconds([&] { mission.step(0.01_s); });
+        double const plan =
+            milliseconds([&] { robotik::stepMission(mission, 0.01_s); });
         double const rest = milliseconds(
-            [&] { EXPECT_EQ(mission.run(60.0_s), robotik::Status::SUCCESS); });
+            [&]
+            {
+                EXPECT_EQ(robotik::run(mission, 60.0_s),
+                          robotik::Status::SUCCESS);
+            });
         EXPECT_EQ(mission.goalState(goal), robotik::GoalState::Reached);
         std::cout << "[BENCH]   " << text << ": plan " << plan
                   << " ms, the rest of the run " << rest << " ms\n";

@@ -47,5 +47,5 @@ class SkillsLogic final: public robotik::ScenarioLogic
 {
 public:
 
-    void setup(robotik::SimulatedMission& p_mission) override;
+    void setup(robotik::Mission& p_mission) override;
 };

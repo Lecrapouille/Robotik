@@ -155,10 +155,7 @@ makeEnvironment(Options const& p_options)
     timing.control_period = robotik::Seconds(PICK_PLACE_CONTROL_PERIOD_S);
     timing.max_steps = MAX_STEPS;
     return std::make_unique<robotik::SimulationEnvironment>(
-        std::move(scenario.cell),
-        std::move(scenario.mission),
-        pickPlaceParts(),
-        timing);
+        std::move(scenario), pickPlaceParts(), timing);
 }
 
 // -----------------------------------------------------------------------------
@@ -298,7 +295,7 @@ int main(int argc, char** argv)
             std::unique_ptr<robotik::SimulationEnvironment> const sample =
                 makeEnvironment(options);
             robotik::EpisodeLog log;
-            log.scenario = sample->simulation().spec().id;
+            log.scenario = sample->simulation().mission().spec().id;
             log.policy = options.random ? (options.train ? "random-to-converged"
                                                          : "random")
                                         : "converged";

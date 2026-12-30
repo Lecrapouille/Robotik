@@ -186,12 +186,12 @@ static void scenarioDetails(App& p_app, robotik::PluginPackage const* p_package)
     // What the simulator makes harder, or easier, than reality.
     field("faults",
           "%zu planned, %zu random",
-          scenario.mission.faults.size(),
-          scenario.mission.random_faults.size());
+          scenario.faults.size(),
+          scenario.random_faults.size());
     field("perception",
           "%s%s",
-          robotik::perceptionSummary(p_app.simulation->mission()).c_str(),
-          robotik::hasPerceptionMock(p_app.simulation->mission())
+          robotik::perceptionSummary(*p_app.simulation).c_str(),
+          robotik::hasPerceptionMock(*p_app.simulation)
               ? " (the simulator gives the true poses)"
               : "");
     field(

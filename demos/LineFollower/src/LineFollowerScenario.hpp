@@ -32,13 +32,13 @@ public:
 
     explicit LineFollowerScenario(double p_laps = 1.0);
 
-    void setup(robotik::SimulatedMission& p_mission) override;
-    void reset(robotik::SimulatedMission& p_mission,
+    void setup(robotik::Simulation& p_simulation) override;
+    void reset(robotik::Simulation& p_simulation,
                robotik::Seed p_seed) override;
     void act(robotik::RobotContext& p_context, robotik::Seconds p_dt) override;
-    void observe(robotik::SimulatedMission const& p_mission,
+    void observe(robotik::Simulation const& p_simulation,
                  robotik::Seconds p_dt) override;
-    void measure(robotik::SimulatedMission const& p_mission,
+    void measure(robotik::Simulation const& p_simulation,
                  robotik::Metrics& p_metrics) const override;
 
     [[nodiscard]] Track const& track() const
@@ -85,7 +85,7 @@ public:
 private:
 
     void placeTags();
-    void bindCamera(robotik::SimulatedMission& p_mission);
+    void bindCamera(robotik::Simulation& p_simulation);
 
 private:
 

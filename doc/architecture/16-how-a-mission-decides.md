@@ -119,7 +119,7 @@ For "The pear too.", the exchange is shorter. The rule of `sorter.pl` reads that
 
 ## 🔁 One decision
 
-`Mission::step` calls the decision side once per decision period, before the skills move the robots ([One step of a run](03-one-step.md)). With a supervisor, a decision is this, in this order:
+`Mission::update` calls the decision side once per decision period, before the skills move the robots ([One step of a run](03-one-step.md)). With a supervisor, a decision is this, in this order:
 
 1. `keep:` is read for each object. The one that is false and the least work becomes a goal of the agenda.
 2. When the agenda has a goal that passes before the current one, this goal starts.

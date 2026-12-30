@@ -8,10 +8,10 @@
 #include "FlyBrainScenario.hpp"
 #include "FlyPose.hpp"
 
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Image.hpp"
 #include "RobotIK/Simulation/Assets/AssetResolver.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 
 #include <algorithm>
@@ -116,17 +116,17 @@ void FlyBackend::pose(robotik::RobotIo& p_robot) const
 // --- Scenario hooks ----------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-void FlyBrainScenario::setup(robotik::SimulatedMission& p_mission)
+void FlyBrainScenario::setup(robotik::Simulation& p_simulation)
 {
-    m_simulation = &p_mission;
+    m_simulation = &p_simulation;
     // The FlyWire tables sit in the pack of the fly body (the plugin's own).
     if (robotik::AssetPack const* pack =
-            p_mission.cell().desc().assets.find("robotik.fly"))
+            p_simulation.cell().desc().assets.find("robotik.fly"))
     {
         m_tables = pack->root / "flywire";
     }
-    FlyScenario scenario = FlyScenario::from(p_mission.cell().desc(),
-                                             p_mission.simulatedSpec());
+    FlyScenario scenario =
+        FlyScenario::from(p_simulation.cell().desc(), p_simulation.scenario());
     m_dt = scenario.dt;
     m_kind = scenario.agent == "reflex" ? FlyBrain::Kind::Reflex
                                         : FlyBrain::Kind::Shiu;
@@ -138,7 +138,7 @@ void FlyBrainScenario::setup(robotik::SimulatedMission& p_mission)
     // The runtime owns the plant. Keep a handle for commands and observations.
     auto backend = std::make_unique<FlyBackend>(*m_environment);
     m_backend = backend.get();
-    p_mission.cell().runtime().connect(std::move(backend));
+    p_simulation.cell().runtime().connect(std::move(backend));
 
     // A meadow under the arena, then the beams of the eyes and the trail:
     // data in the world, drawn by a view if one watches.
@@ -150,7 +150,7 @@ void FlyBrainScenario::setup(robotik::SimulatedMission& p_mission)
         meadow.bytes()[i + 2U] = 97;
     }
     double const extent = 2.0 * (std::max(arena.x, arena.y) + 2.0);
-    p_mission.cell().paintGround(
+    p_simulation.cell().paintGround(
         std::move(meadow), robotik::Length(extent), robotik::Length(extent));
 
     std::array<std::array<float, 3>, 3> const colors = {
@@ -162,20 +162,21 @@ void FlyBrainScenario::setup(robotik::SimulatedMission& p_mission)
     for (std::size_t ray = 0; ray < 3U; ++ray)
     {
         // Unit length along x, stretched toward the hit at each step.
-        m_beams[ray] = p_mission.cell().decorate(decoration(
+        m_beams[ray] = p_simulation.cell().decorate(decoration(
             names[ray], robotik::Vector3(1.0, 0.02, 0.02), colors[ray]));
     }
     for (std::size_t i = 0; i < TRAIL; ++i)
     {
-        m_trail.push_back(
-            p_mission.cell().decorate(decoration("trail_" + std::to_string(i),
-                                       robotik::Vector3(0.04, 0.04, 0.04),
-                                       { 0.95F, 0.95F, 0.9F })));
+        m_trail.push_back(p_simulation.cell().decorate(
+            decoration("trail_" + std::to_string(i),
+                       robotik::Vector3(0.04, 0.04, 0.04),
+                       { 0.95F, 0.95F, 0.9F })));
     }
 }
 
 // -----------------------------------------------------------------------------
-void FlyBrainScenario::reset(robotik::SimulatedMission& p_mission, robotik::Seed p_seed)
+void FlyBrainScenario::reset(robotik::Simulation& p_simulation,
+                             robotik::Seed p_seed)
 {
     m_seed = p_seed;
     m_collided = false;
@@ -187,12 +188,12 @@ void FlyBrainScenario::reset(robotik::SimulatedMission& p_mission, robotik::Seed
     std::span<FlyBox const> const blocks = m_environment->obstacles();
     std::size_t index = 0;
     for (robotik::EntityDesc const& entity :
-         p_mission.cell().desc().entities)
+         p_simulation.cell().desc().entities)
     {
         if (entity.type == robotik::EntityDesc::Type::Prop &&
             entity.id.starts_with("obstacle") && index < blocks.size())
         {
-            p_mission.cell().entity(entity.id).position(
+            p_simulation.cell().entity(entity.id).position(
                 toFloat(blocks[index].position));
             ++index;
         }
@@ -201,7 +202,7 @@ void FlyBrainScenario::reset(robotik::SimulatedMission& p_mission, robotik::Seed
     // Puts the body where the episode starts, then the first decision: the
     // first step flies with it, as in the standalone loop.
     FlyPlant const& plant = m_environment->snapshot().plant;
-    p_mission.cell().runtime().setStartPose(robotik::Pose{
+    p_simulation.cell().runtime().setStartPose(robotik::Pose{
         robotik::Vector3(plant.x, plant.y, plant.z),
         robotik::Quaternion::fromRpy(robotik::Radians(0.0),
                                      robotik::Radians(0.0),
@@ -229,8 +230,8 @@ void FlyBrainScenario::simulate(robotik::SimulatedCell& /*p_cell*/,
 }
 
 // -----------------------------------------------------------------------------
-void FlyBrainScenario::observe(robotik::SimulatedMission const& /*p_mission*/,
-                       robotik::Seconds /*p_dt*/)
+void FlyBrainScenario::observe(robotik::Simulation const& /*p_simulation*/,
+                               robotik::Seconds /*p_dt*/)
 {
     // A collision counts even if the fly clears the obstacle on the next step.
     m_collided = m_collided || m_environment->snapshot().collided;
@@ -294,8 +295,8 @@ void FlyBrainScenario::drawBeamsAndTrail()
 }
 
 // -----------------------------------------------------------------------------
-void FlyBrainScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
-                       robotik::Metrics& p_metrics) const
+void FlyBrainScenario::measure(robotik::Simulation const& /*p_simulation*/,
+                               robotik::Metrics& p_metrics) const
 {
     FlySnapshot const& snapshot = m_environment->snapshot();
     std::span<float const> const observation = m_backend->observation();

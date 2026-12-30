@@ -10,6 +10,7 @@
 //! Register the skill in Wave.hpp once and run it twice.
 // ****************************************************************************
 
+#include "RobotIK/Mission/Run.hpp"
 #include "Wave.hpp"
 
 #include <cmath>
@@ -23,15 +24,17 @@ int main()
 {
     try
     {
-        auto mission = robotik::require(robotik::SimulatedMission::openWorld(lesson::ARM_WORLD));
-        auto const wave = lesson::addWave(*mission);
+        auto simulation =
+            robotik::require(robotik::Simulation::openWorld(lesson::ARM_WORLD));
+        auto const wave = lesson::addWave(simulation->mission());
 
         // Reusing the same skill lets us check that reset starts a new gesture.
-        auto& joints = mission->cell().robot().joints();
+        auto& joints = simulation->cell().robot().joints();
         auto const base = joints.requireRevolute("joint1");
         for (int run = 1; run <= 2; ++run)
         {
-            if (mission->run(wave, 20.0_s) != robotik::SkillState::Succeeded)
+            if (robotik::run(*simulation, wave, 20.0_s) !=
+                robotik::SkillState::Succeeded)
             {
                 std::cerr << "Wave failed on run " << run << '\n';
                 return 2;

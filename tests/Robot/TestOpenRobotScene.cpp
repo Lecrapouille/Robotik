@@ -7,7 +7,6 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
@@ -19,7 +18,7 @@ static_assert(std::is_same_v<decltype(robotik::RobotScene::open("arm.urdf")),
                              robotik::Result<std::unique_ptr<robotik::RobotScene>>>);
 static_assert(!std::is_copy_constructible_v<robotik::RobotScene>);
 static_assert(!std::is_move_constructible_v<robotik::Simulation>);
-static_assert(!std::is_copy_constructible_v<robotik::SimulatedMission>);
+static_assert(!std::is_copy_constructible_v<robotik::Simulation>);
 
 TEST(OpenRobotScene, MovesAJointInAFewLines)
 {
@@ -209,7 +208,7 @@ TEST(OpenRobotScene, AToolIsMountedTheSameWayInEveryPart)
 }
 
 // ----------------------------------------------------------------------------
-TEST(OpenSimulatedMission, TheToolMountComesFromTheAttachBlock)
+TEST(OpenSimulation, TheToolMountComesFromTheAttachBlock)
 {
     robotik::CellDesc world;
     robotik::EntityDesc arm;

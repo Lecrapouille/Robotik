@@ -15,8 +15,8 @@ This page lists the writer of each kind of data, explains how the code makes the
 | Joint targets and modes | the `JointSet` of each robot | the actuators, called by the skill that holds their resource | the backend, in `write` |
 | Sensor readings | each sensor (`TypedSensor`) | the sensor itself in `sense`, from the simulation or its driver (`SensorSource`) | the skills and the detectors (read only) |
 | Ground truth of the objects | the Compages objects of the `SimulatedCell` | `syncBodies` (a copy of the physics), the grasp models (an object carried by a gripper), the reset (an object without a body) | `SimulatedCell::requirePose`, `SimulatedCell::requireQuery`, the conditions, the 3D view |
-| Description | `CellDesc` (what exists) and `SimulatedMissionSpec` (what to do) | the YAML files or the C++ program, before the run; read only after | the scenario logic (`requireDescribedPose`, `requireTrajectory`), the planner (the entities with a `kind` are its objects) |
-| Beliefs | `Beliefs` | the perception (detectors); `SimulatedMission` at the `truth` and `noisy_truth` fidelity; the priors of the description at each reset; the skills (the label of a held object) | the skills, the PDDL observers, the scenario logic when it decides |
+| Description | `CellDesc` (what exists) and `MissionSpec` (what to do) | the YAML files or the C++ program, before the run; read only after | the scenario logic (`requireDescribedPose`, `requireTrajectory`), the planner (the entities with a `kind` are its objects) |
+| Beliefs | `Beliefs` | the perception (detectors); `Simulation` at the `truth` and `noisy_truth` fidelity; the priors of the description at each reset; the skills (the label of a held object) | the skills, the PDDL observers, the scenario logic when it decides |
 | Holders of the resources | the `ResourceManager` | the scheduler (the leases of the skills), a scenario logic that takes a lease, the runtime (failed resources) | the actuators, before each command; the interface |
 | Symbolic facts (`(in red_cube box)`) | nowhere: `Knowledge` computes them from the beliefs when somebody asks | — | the planner, the recipes, `keep`, the assertions `(believed ...)`, a GRAFCET, the language model |
 | Goals and their order | the `Agenda` of the mission | `Mission::submit` and `cancel`, the dialog through them, the `Supervisor` | `diagnostics().agenda` (read only) |
@@ -68,7 +68,7 @@ The copy is refreshed at three moments only: in `SimulatedCell::step`, after the
 
 ## 🚧 Limits
 
-- The beliefs have no writer rule in the code: any code that has `Beliefs&` can write. In practice only the perception, the skills and the simulated mission get it.
+- The beliefs have no writer rule in the code: any code that has `Beliefs&` can write. In practice only the perception, the skills and the simulation get it.
 - A scenario logic can take a lease of a resource and command an actuator. It is useful for tests, but it bypasses the scheduler's priorities.
 
 ## 🔗 Next

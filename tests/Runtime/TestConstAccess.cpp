@@ -10,8 +10,8 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <type_traits>
 #include <utility>
@@ -23,19 +23,26 @@ inline constexpr bool CONST_RESULT =
 
 using Actuators = robotik::ActuatorSet;
 
-// A mission on hardware exposes only the runtime API. A simulated mission
-// gives access to the same cell with its additional measurement methods.
+// A mission always exposes the runtime interface. Only the simulation
+// can see the same cell with its additional measurement methods.
+static_assert(std::is_final_v<robotik::Mission>);
+static_assert(
+    std::is_same_v<decltype(std::declval<robotik::Simulation&>().mission()),
+                   robotik::Mission&>);
+static_assert(std::is_same_v<
+              decltype(std::declval<robotik::Simulation const&>().mission()),
+              robotik::Mission const&>);
 static_assert(std::is_same_v<decltype(std::declval<robotik::Mission&>().cell()),
                              robotik::RoboticCell&>);
 static_assert(std::is_same_v<
               decltype(std::declval<robotik::Mission const&>().cell()),
               robotik::RoboticCell const&>);
-static_assert(std::is_same_v<
-              decltype(std::declval<robotik::SimulatedMission&>().cell()),
-              robotik::SimulatedCell&>);
-static_assert(std::is_same_v<
-              decltype(std::declval<robotik::SimulatedMission const&>().cell()),
-              robotik::SimulatedCell const&>);
+static_assert(
+    std::is_same_v<decltype(std::declval<robotik::Simulation&>().cell()),
+                   robotik::SimulatedCell&>);
+static_assert(
+    std::is_same_v<decltype(std::declval<robotik::Simulation const&>().cell()),
+                   robotik::SimulatedCell const&>);
 static_assert(CONST_RESULT<decltype(std::declval<robotik::Robot&>().sensors())>);
 
 static_assert(CONST_RESULT<decltype(std::declval<Actuators const&>()[0])>);

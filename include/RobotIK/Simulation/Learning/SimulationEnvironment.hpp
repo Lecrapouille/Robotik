@@ -29,8 +29,7 @@
 //! parts.reward = std::make_unique<MyReward>();
 //! robotik::Scenario scenario = robotik::require(robotik::loadScenario(path, assets));
 //! robotik::SimulationEnvironment env(
-//!     std::move(scenario.cell),
-//!     std::move(scenario.mission),
+//!     std::move(scenario),
 //!     std::move(parts),
 //!     robotik::EnvironmentTiming{ .control_period = Seconds(0.1),
 //!                                 .max_steps = 100 });
@@ -48,8 +47,8 @@
 
 #include "RobotIK/Simulation/Learning/Environment.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMissionSpec.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
+#include "RobotIK/Simulation/Scenario/Scenario.hpp"
 #include "RobotIK/Simulation/Scene/SceneFeed.hpp"
 
 #include <cstdint>
@@ -61,7 +60,6 @@
 namespace robotik
 {
 
-class SimulatedMission;
 
 // ****************************************************************************
 //! Progress of the running episode, as the parts see it.
@@ -92,11 +90,11 @@ struct EpisodeClock
 //!         return robotik::Space().add("q0", -3.2f, 3.2f, "rad").add("q1",
 //!         -3.2f, 3.2f, "rad");
 //!     }
-//!     void observe(robotik::SimulatedMission const& p_mission, robotik::EpisodeClock
+//!     void observe(robotik::Simulation const& p_simulation, robotik::EpisodeClock
 //!     const&,
 //!                  std::span<float> p_obs) override
 //!     {
-//!         auto const q = p_mission.robot().joints().positions();
+//!         auto const q = p_simulation.robot().joints().positions();
 //!         p_obs[0] = float(q[0]);
 //!         p_obs[1] = float(q[1]);
 //!     }
@@ -113,24 +111,24 @@ public:
     [[nodiscard]] virtual Space space() const = 0;
 
     //! Called once, after the simulation is built.
-    virtual void setup(SimulatedMission& /*p_mission*/)
+    virtual void setup(Simulation& /*p_simulation*/)
     {
         // Nothing to do by default.
     }
 
     //! Called at each episode start, after the world is reset.
-    virtual void reset(SimulatedMission& /*p_mission*/)
+    virtual void reset(Simulation& /*p_simulation*/)
     {
         // Nothing to do by default.
     }
 
     // -------------------------------------------------------------------------
     //! Writes the observation of the current state.
-    //! @param p_mission The running simulation.
+    //! @param p_simulation The running simulation.
     //! @param p_clock Progress of the episode.
     //! @param p_observation Buffer of @c space().size() floats to fill.
     // -------------------------------------------------------------------------
-    virtual void observe(SimulatedMission const& p_mission,
+    virtual void observe(Simulation const& p_simulation,
                          EpisodeClock const& p_clock,
                          std::span<float> p_observation) = 0;
 };
@@ -148,9 +146,9 @@ public:
 //!         return robotik::Space::unnamed("q", 2);
 //!     }
 //!     void apply(std::span<float const> p_action,
-//!                robotik::SimulatedMission& p_mission) override
+//!                robotik::Simulation& p_simulation) override
 //!     {
-//!         auto& joints = p_mission.robot().joints();
+//!         auto& joints = p_simulation.robot().joints();
 //!         joints.moveTo(0, p_action[0]);
 //!         joints.moveTo(1, p_action[1]);
 //!     }
@@ -167,13 +165,13 @@ public:
     [[nodiscard]] virtual Space space() const = 0;
 
     //! Called once, after the simulation is built (e.g. a ready posture).
-    virtual void setup(SimulatedMission& /*p_mission*/)
+    virtual void setup(Simulation& /*p_simulation*/)
     {
         // Nothing to do by default.
     }
 
     //! Called at each episode start, after the world is reset.
-    virtual void reset(SimulatedMission& /*p_mission*/)
+    virtual void reset(Simulation& /*p_simulation*/)
     {
         // Nothing to do by default.
     }
@@ -181,10 +179,10 @@ public:
     // -------------------------------------------------------------------------
     //! Writes the robot commands of an action.
     //! @param p_action @c space().size() floats.
-    //! @param p_mission The running simulation.
+    //! @param p_simulation The running simulation.
     // -------------------------------------------------------------------------
     virtual void apply(std::span<float const> p_action,
-                       SimulatedMission& p_mission) = 0;
+                       Simulation& p_simulation) = 0;
 };
 
 // ****************************************************************************
@@ -196,9 +194,9 @@ public:
 //! part of what the agent sees.
 //!
 //! @code
-//! robotik::StepResult Reach::evaluate(robotik::SimulatedMission const& p_mission)
+//! robotik::StepResult Reach::evaluate(robotik::Simulation const& p_simulation)
 //! {
-//!     double const d = distanceToTarget(p_mission);
+//!     double const d = distanceToTarget(p_simulation);
 //!     if (d < 0.01)
 //!         return { 1.0f, robotik::EpisodeEnd::Success };
 //!     return { float(-d), robotik::EpisodeEnd::None };
@@ -212,23 +210,23 @@ public:
     virtual ~RewardEvaluator() = default;
 
     //! Called once, after the simulation is built.
-    virtual void setup(SimulatedMission const& /*p_mission*/)
+    virtual void setup(Simulation const& /*p_simulation*/)
     {
         // Nothing to do by default.
     }
     //! Called at each episode start, after the world is reset.
-    virtual void reset(SimulatedMission const& /*p_mission*/)
+    virtual void reset(Simulation const& /*p_simulation*/)
     {
         // Nothing to do by default.
     }
 
     // -------------------------------------------------------------------------
     //! Scores the step that just ended.
-    //! @param p_mission The running simulation.
+    //! @param p_simulation The running simulation.
     //! @return The reward, and the end of the task if it is over.
     // -------------------------------------------------------------------------
     [[nodiscard]] virtual StepResult
-    evaluate(SimulatedMission const& p_mission) = 0;
+    evaluate(Simulation const& p_simulation) = 0;
 };
 
 // ****************************************************************************
@@ -278,16 +276,14 @@ public:
     // -------------------------------------------------------------------------
     //! Builds the cell and calls the @c setup of the
     //! parts.
-    //! @param p_desc Robots and objects of the cell to build.
-    //! @param p_spec Its mission; its behavior tree is dropped (the agent
-    //!   drives).
+    //! @param p_scenario World, events, faults and perception settings. The
+    //!   agent and reward replace the controller and scenario checks.
     //! @param p_parts Observation, action, reward and optional scenario logic.
     //! @param p_timing Physics step, control period and step budget.
     //! @throws std::invalid_argument when a part is missing or the control
     //!   period is not a positive multiple of the physics step.
     // -------------------------------------------------------------------------
-    SimulationEnvironment(CellDesc p_desc,
-                          SimulatedMissionSpec p_spec,
+    SimulationEnvironment(Scenario p_scenario,
                           Parts p_parts,
                           EnvironmentTiming p_timing);
     ~SimulationEnvironment() override;
@@ -332,9 +328,9 @@ public:
                     std::span<float> p_observation) override;
 
     //! @return The simulation, e.g. to render one environment of a pool.
-    [[nodiscard]] SimulatedMission& simulation()
+    [[nodiscard]] Simulation& simulation()
     {
-        return *m_cell;
+        return *m_simulation;
     }
 
     //! @return Why the last episode was aborted, empty otherwise.
@@ -361,7 +357,7 @@ private:
     std::string m_abort;
     //! The cell and its world. Declared last: destroyed before the scenario
     //! logic it uses. Empty only while the constructor runs.
-    std::unique_ptr<SimulatedMission> m_cell;
+    std::unique_ptr<Simulation> m_simulation;
 };
 
 } // namespace robotik

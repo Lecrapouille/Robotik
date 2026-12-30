@@ -31,10 +31,10 @@ Three classes share the work of a step. Each one adds a ring around the one belo
 | Class | Layer | Its part of the step |
 |-------|-------|----------------------|
 | `RoboticCell::step` | Robot | moves every robot one period: commands out, physics (if any), measures in, sensors |
-| `Mission::step` | Mission | decides (tree, planner or GRAFCET), updates the scheduler, calls the team, then the dialog |
-| `SimulatedMission` and `Simulation::step` | Package | add the faults, the perception mocks, the story and the scenario logic around the mission, then judge the assertions |
+| `Mission::update` | Mission | runs the controller and scheduler before the cell moves |
+| `Simulation::step` | Package | add the faults, the perception mocks, the story and the scenario logic around the mission, then judge the assertions |
 
-On a real robot, a program calls `Mission::step` once per period and stops there. In the simulator, the host calls `Simulation::step`, which calls the two others.
+On hardware, call `mission.update(dt)`, `cell.step(dt)`, then `mission.afterStep()` after successful I/O. In a simulated world only call `simulation.step(dt)`. The simulation inserts truth updates and the story between pictures and speech.
 
 ## ⏱ The order inside one step
 

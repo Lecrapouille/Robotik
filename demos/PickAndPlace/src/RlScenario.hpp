@@ -30,7 +30,7 @@ class RlScenario final: public robotik::ScenarioHooks
 {
 public:
 
-    void reset(robotik::SimulatedMission& p_mission,
+    void reset(robotik::Simulation& p_simulation,
                robotik::Seed p_seed) override;
     robotik::Status
     status(robotik::RobotContext const& /*p_context*/) const override;
@@ -38,7 +38,7 @@ public:
     //! One policy action, or the pause before the next episode. The plugin
     //! calls it instead of a step of the host (it steps the cell itself), so
     //! the scenario logic has no per-step method.
-    void playPolicy(robotik::SimulatedMission& p_mission, double p_dt);
+    void playPolicy(robotik::Simulation& p_simulation, double p_dt);
 
     bool converged = true;
     float mix = 1.0F;

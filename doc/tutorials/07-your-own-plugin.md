@@ -100,7 +100,7 @@ Create `demos/MyRobot/src/Plugin.cpp`. The first class is the scenario logic. It
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 //! The arm nods: joint2 goes down and up, three times.
@@ -108,9 +108,9 @@ class NodLogic final: public robotik::ScenarioLogic
 {
 public:
 
-    void reset(robotik::SimulatedMission& p_mission, robotik::Seed /*p_seed*/) override
+    void reset(robotik::Simulation& p_simulation, robotik::Seed /*p_seed*/) override
     {
-        m_joint = p_mission.cell().robot().joints().requireRevolute("joint2");
+        m_joint = p_simulation.cell().robot().joints().requireRevolute("joint2");
         m_count = 0;
         m_down = true;
     }
@@ -127,7 +127,7 @@ public:
         }
     }
 
-    void measure(robotik::SimulatedMission const& /*p_mission*/,
+    void measure(robotik::Simulation const& /*p_simulation*/,
                  robotik::Metrics& p_metrics) const override
     {
         p_metrics.set("nod.count", m_count);

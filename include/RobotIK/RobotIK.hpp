@@ -25,7 +25,7 @@
 //!     (behavior tree, PDDL planner, GRAFCET) and the dialog. It reads the
 //!     beliefs, never the truth, so it runs the same on real robots. Open it
 //!     with @ref robotik::Mission on a team, or
-//!     @ref std::unique_ptr<robotik::SimulatedMission> in a simulated world.
+//!     @ref std::unique_ptr<robotik::Simulation> in a simulated world.
 //! @li Simulation (librobotik-simulation: layers Backends, Sim, Cell,
 //!     Package): what only a simulation has. MuJoCo, the simulated world
 //!     and its truth (@ref robotik::SimulatedCell), faults, the story of the
@@ -38,7 +38,7 @@
 //!
 //! Which one to open: doc/tutorials/02-four-small-programs.md gives one small
 //! program for each entry point (std::unique_ptr<RobotScene>, std::unique_ptr<SimulatedCell>,
-//! std::unique_ptr<SimulatedMission>, Simulation).
+//! std::unique_ptr<Simulation>, Simulation).
 //!
 //! Include it for a small application or a test. Inside the library and the
 //! plugins, include the precise header: it builds faster.

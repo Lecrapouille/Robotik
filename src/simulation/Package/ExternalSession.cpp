@@ -355,7 +355,7 @@ std::string ExternalSession::answer()
     std::ostringstream out;
     out << "{\"time\": " << jsonNumber(m_simulation.time().value())
         << ", \"actors\": [";
-    Story const* story = m_simulation.mission().story();
+    Story const* story = m_simulation.story();
     char const* comma = "";
     for (EntityDesc const& entity : m_simulation.cell().desc().entities)
     {

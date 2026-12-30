@@ -192,7 +192,7 @@ sequenceDiagram
 
 ## ⏱ One step of a robot in a cell
 
-What `Mission::step` does with the robot: the mission ticks the skills, then its cell (`SimulatedCell::step`) moves the robots. The skills command during the tick; the runtime moves the robot after; the sensors read the result for the next tick.
+What `Mission::update` does with the robot: the mission ticks the skills, then its cell (`SimulatedCell::step`) moves the robots. The skills command during the tick; the runtime moves the robot after; the sensors read the result for the next tick.
 
 ```mermaid
 sequenceDiagram

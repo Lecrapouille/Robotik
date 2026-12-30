@@ -11,7 +11,6 @@
 #include "main.hpp"
 
 #include "RobotIK/Robot/Sensors/Camera.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"

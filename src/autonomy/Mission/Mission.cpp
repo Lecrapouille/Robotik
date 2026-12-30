@@ -38,20 +38,6 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-Mission::Mission(std::unique_ptr<RoboticCell> p_cell,
-                 MissionSpec p_spec,
-                 std::vector<PlanningEntity> p_entities,
-                 std::string p_cell_id)
-    : Mission(p_cell ? *p_cell
-                     : throw std::invalid_argument("Mission needs a cell"),
-              std::move(p_spec),
-              std::move(p_entities),
-              std::move(p_cell_id))
-{
-    m_owned_cell = std::move(p_cell);
-}
-
-// -----------------------------------------------------------------------------
 Mission::Mission(RoboticCell& p_cell,
                  MissionSpec p_spec,
                  std::vector<PlanningEntity> p_entities,
@@ -75,11 +61,6 @@ Mission::Mission(RoboticCell& p_cell,
             auto const& robots = m_cell.runtimes();
             return robots.size() == 1U ? &robots.front()->robot() : nullptr;
         });
-    for (std::unique_ptr<RobotRuntime> const& robot : m_cell.runtimes())
-    {
-        robot->setLocalization(m_spec.localization);
-    }
-    m_cell.setStartOfDay(m_spec.start_of_day);
     if (!(m_spec.controller.decision_period.value() >= 0.0) ||
         !std::isfinite(m_spec.controller.decision_period.value()))
     {
@@ -104,7 +85,6 @@ Mission::Mission(RoboticCell& p_cell,
         m_contexts.push_back(
             RobotContext{ m_cell_context, m_cell.devices().robot() });
     }
-    m_cameras->connect(m_cell);
     m_runner = std::make_unique<MethodRunner>(
         MethodRunner::Parts{ .spec = m_spec,
                              .planning = m_planning,
@@ -145,7 +125,7 @@ void Mission::start()
                                "correct what it said, then build another one");
     }
     m_start = Start::Failed; // Until the end: what follows may throw.
-    m_cell.activate();
+    m_cameras->connect(m_cell);
     if (m_gate)
     {
         m_beliefs.setGate(Length(WORLD_MODEL_GATE_M));
@@ -174,7 +154,6 @@ void Mission::start()
     {
         m_dialog->start(*this);
     }
-    started();
     reset();
     m_start = Start::Done;
 }
@@ -191,12 +170,6 @@ MissionDialog& Mission::dialog()
 }
 
 // -----------------------------------------------------------------------------
-void Mission::resetRobots(Seed /*p_seed*/)
-{
-    m_cell.reset();
-}
-
-// -----------------------------------------------------------------------------
 void Mission::reset(Seed p_seed)
 {
     m_seed = p_seed;
@@ -206,10 +179,8 @@ void Mission::reset(Seed p_seed)
     m_last_decision = Seconds{};
     m_stalled_steps = 0U;
 
-    m_cell.resources().restoreAll();
     m_scheduler->reset();
     m_cameras->reset();
-    resetRobots(p_seed);
     m_beliefs.clear();
 
     m_status = Status::IDLE;
@@ -232,14 +203,20 @@ void Mission::reset(Seed p_seed)
 }
 
 // -----------------------------------------------------------------------------
-RobotRuntime::StepStatus Mission::step(Seconds p_dt)
+void Mission::update(Seconds p_dt)
 {
     if (!(p_dt.value() > 0.0) || !std::isfinite(p_dt.value()))
     {
-        throw std::invalid_argument("Mission::step: dt must be positive "
+        throw std::invalid_argument("Mission::update: dt must be positive "
                                     "and finite");
     }
     start();
+    decideAt(m_cell.time(), p_dt);
+}
+
+// -----------------------------------------------------------------------------
+void Mission::decideAt(Seconds p_before, Seconds p_dt)
+{
     // Three rhythms. The decisions (tree, planner, role) say which skill runs,
     // once per decision period. The skills move the robots: at each step,
     // so that a slow decision does not make a jerky move. The motors follow
@@ -249,12 +226,11 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
     // a simulation, the true one on hardware. A clock that did not move skips
     // the tick. One thread, one clock: a run stays the same from one time to
     // the next.
-    Seconds const before = m_cell.time();
-    Seconds const elapsed = m_ticked ? before - m_last_tick : p_dt;
+    Seconds const elapsed = m_ticked ? p_before - m_last_tick : p_dt;
     bool const stalled = !(elapsed.value() > 0.0);
     // Half a step of margin: a period of five steps stays five steps when
     // the sum of the steps rounds below it.
-    Seconds const waited = m_ticked ? before - m_last_decision : p_dt;
+    Seconds const waited = m_ticked ? p_before - m_last_decision : p_dt;
     bool const due =
         !m_ticked ||
         waited.value() >=
@@ -265,32 +241,41 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
     }
     if (!m_suspended && !stalled)
     {
-        beforeDecide(before, elapsed);
         if (due)
         {
-            setTime(before, waited);
+            setTime(p_before, waited);
             decide();
         }
-        setTime(before, elapsed);
+        setTime(p_before, elapsed);
         m_scheduler->update(m_cell_context, m_contexts);
     }
     if (!stalled)
     {
         m_ticked = true;
-        m_last_tick = before;
-        m_last_decision = due ? before : m_last_decision;
+        m_last_tick = p_before;
+        m_last_decision = due ? p_before : m_last_decision;
     }
+}
 
-    RobotRuntime::StepStatus const moved = m_cell.step(p_dt);
-    m_cameras->process(m_perception, m_cell_context, m_beliefs);
-    afterMove();
-    if (m_suspended)
+// -----------------------------------------------------------------------------
+void Mission::afterStep()
+{
+    processPictures();
+    if (!m_suspended)
     {
-        return moved;
+        listen();
     }
-    // The microphones hear (a driver, or the story of a simulation), then
-    // the dialog answers.
-    beforeListen(p_dt);
+}
+
+// -----------------------------------------------------------------------------
+void Mission::processPictures()
+{
+    m_cameras->process(m_perception, m_cell_context, m_beliefs);
+}
+
+// -----------------------------------------------------------------------------
+void Mission::listen()
+{
     if (m_dialog)
     {
         m_dialog->step(*this);
@@ -299,8 +284,6 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
             m_supervisor->watchQuestion();
         }
     }
-    afterStep(p_dt, m_cell.time() - before);
-    return moved;
 }
 
 // -----------------------------------------------------------------------------
@@ -523,102 +506,6 @@ void Mission::learn(ToldFact p_fact)
     {
         m_supervisor->learnt(p_fact, known);
     }
-}
-
-// -----------------------------------------------------------------------------
-//! A run has a limit >= 0 and steps of dt > 0, both finite: otherwise the
-//! clock never reaches the end and the loop never stops.
-static void checkRun(Seconds p_limit, Seconds p_dt)
-{
-    if (!(p_limit.value() >= 0.0) || !std::isfinite(p_limit.value()) ||
-        !(p_dt.value() > 0.0) || !std::isfinite(p_dt.value()))
-    {
-        throw std::invalid_argument(
-            "Mission::run: the limit must be >= 0 and dt > 0, both finite");
-    }
-}
-
-// -----------------------------------------------------------------------------
-SkillState Mission::run(SkillId p_skill, Seconds p_limit, Seconds p_dt)
-{
-    checkRun(p_limit, p_dt);
-    start();
-    m_scheduler->request(p_skill);
-    Seconds const end = m_cell.time() + p_limit;
-    for (;;)
-    {
-        SkillState const state = m_scheduler->state(p_skill);
-        bool const over = state == SkillState::Succeeded ||
-                          state == SkillState::Failed ||
-                          state == SkillState::Cancelled;
-        if (over || m_cell.time() >= end)
-        {
-            return state;
-        }
-        step(p_dt);
-    }
-}
-
-// -----------------------------------------------------------------------------
-Result<void>
-Mission::run(std::string_view p_goal, Seconds p_limit, Seconds p_dt)
-{
-    ROBOTIK_TRY_LET(goal, parseGoal(p_goal));
-    return run(std::move(goal), p_limit, p_dt);
-}
-
-// -----------------------------------------------------------------------------
-Result<void> Mission::run(Goal p_goal, Seconds p_limit, Seconds p_dt)
-{
-    checkRun(p_limit, p_dt);
-    std::string const text = toString(p_goal);
-    ROBOTIK_TRY_LET(goal, submit(std::move(p_goal)));
-    auto const isRunning = [&]
-    { return !isOver(goalState(goal).value_or(GoalState::Cancelled)); };
-    Seconds const end = m_cell.time() + p_limit;
-    while (isRunning() && m_cell.time() < end)
-    {
-        step(p_dt);
-    }
-    if (goalState(goal) == GoalState::Reached)
-    {
-        return success();
-    }
-    if (isRunning())
-    {
-        cancel(goal);
-        // What stops now, not what others cancel meanwhile. An operator who
-        // holds the robot holds the skills too: they end when he is done.
-        std::vector<RunId> runs = m_scheduler->stopping();
-        while (!runs.empty() && !m_suspended)
-        {
-            step(p_dt);
-            std::vector<RunId> const left = m_scheduler->stopping();
-            std::erase_if(
-                runs,
-                [&left](RunId const& p_run)
-                { return std::ranges::find(left, p_run) == left.end(); });
-        }
-        return failure(text + ": not reached in " +
-                       formatNumber(p_limit.value()) + " s");
-    }
-    std::vector<Attempt> const& attempts = m_supervisor->attempts();
-    return failure(text + ": " +
-                   (attempts.empty() ? "cancelled" : attempts.back().why));
-}
-
-// -----------------------------------------------------------------------------
-Status Mission::run(Seconds p_limit, Seconds p_dt)
-{
-    checkRun(p_limit, p_dt);
-    start();
-    Seconds const end = m_cell.time() + p_limit;
-    while (m_status != Status::SUCCESS && m_status != Status::FAILURE &&
-           m_cell.time() < end)
-    {
-        step(p_dt);
-    }
-    return m_status;
 }
 
 // -----------------------------------------------------------------------------

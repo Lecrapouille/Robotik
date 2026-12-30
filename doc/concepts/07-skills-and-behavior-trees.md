@@ -79,7 +79,7 @@ There is **no simulator in there**. A skill cannot tell MuJoCo from a real robot
 A skill is added to the scheduler with a description:
 
 ```cpp
-// in ScenarioLogic::setup(robotik::SimulatedMission& p_mission, ...)
+// in ScenarioLogic::setup(robotik::Simulation& p_mission, ...)
 robotik::ResourceManager const& resources = p_mission.cell().robot().resources();
 
 robotik::SkillSpec grasp;
@@ -352,11 +352,11 @@ There is no global state such as "greeting" or "walking". Two behaviors that use
 
 The sections above say what each part does. This section says in which order the code calls them in one step, and why. It is useful when you debug a tree that seems one step late, or when you write a new kind of controller.
 
-`Mission::step` decides first and moves after. The tree does not call the skills: it only asks the scheduler, and the scheduler calls the skills. So one class alone gives and takes the resources.
+`Mission::update` decides first and moves after. The tree does not call the skills: it only asks the scheduler, and the scheduler calls the skills. So one class alone gives and takes the resources.
 
 ```mermaid
 sequenceDiagram
-    participant M as Mission::step
+    participant M as Mission::update
     participant T as Tree (BlackThorn)
     participant A as Action node (SkillNodes)
     participant S as SkillScheduler
@@ -394,7 +394,7 @@ The scheduler numbers the skills when you add them (`SkillId`) and keeps one arr
 
 ### 🚧 Limits of the tick
 
-- `Mission::step` with a clock that did not move skips the decision part: the tree is not ticked, the team still steps.
+- `Mission::update` with a clock that did not move skips the decision part: the tree is not ticked, the team still steps.
 - The real-time witness (`make rt-witness`) counts the allocations of the robot step only. The tree, the scheduler and the skills are not counted yet. A skill should still not allocate on its success path ([Real-time design](../architecture/14-the-real-time-core.md)).
 - The planner is a controller like the tree, but it can search for a long time inside one step ([The PDDL planner](08-pddl-planner.md#-how-robotik-implements-the-planner)).
 

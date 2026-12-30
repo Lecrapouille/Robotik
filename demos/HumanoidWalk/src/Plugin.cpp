@@ -91,7 +91,7 @@ public:
         // The epsilon absorbs rounding: 0.01 s is ten steps, not nine.
         while (m_lag + 1e-9 >= step.value())
         {
-            simulation->step(step);
+            simulation->advancePhysics(step);
             m_lag -= step.value();
         }
     }

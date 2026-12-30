@@ -30,7 +30,7 @@
 //!   them; skills read beliefs (@ref robotik::Beliefs).
 //! - Limits: @c make check-layers keeps @c Autonomy/ away from these
 //!   headers. One path copies them into the beliefs on purpose: a scenario
-//!   with @c perception.fidelity: truth asks @c SimulatedMission to do it (a
+//!   with @c perception.fidelity: truth asks @c Simulation to do it (a
 //!   mock of the detectors), and the run report says so.
 // ****************************************************************************
 

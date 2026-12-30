@@ -10,7 +10,7 @@
 #include "RobotIK/Hal/Clock.hpp"
 #include "RobotIK/Hal/Pacer.hpp"
 #include "RobotIK/Hal/RobotIo.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <array>
 #include <cmath>
@@ -155,23 +155,25 @@ TEST(Clock, TheCellReadsOneClockForTheMission)
     robotik::CellDesc desc;
     desc.entities = { arm };
     auto opened =
-        robotik::require(robotik::SimulatedMission::open(std::move(desc)));
-    robotik::SimulatedMission& mission = *opened;
+        robotik::require(robotik::Simulation::openWorld(std::move(desc)));
+    robotik::Simulation& simulation = *opened;
 
     // By default: the time of the physics.
-    mission.step(0.01_s);
-    mission.step(0.01_s);
-    EXPECT_NEAR(mission.cell().time().value(), 0.02, 1e-9);
-    EXPECT_NEAR(mission.cell().time().value(), mission.cell().runtime().time().value(), 1e-12);
+    simulation.step(0.01_s);
+    simulation.step(0.01_s);
+    EXPECT_NEAR(simulation.cell().time().value(), 0.02, 1e-9);
+    EXPECT_NEAR(simulation.cell().time().value(),
+                simulation.cell().runtime().time().value(),
+                1e-12);
 
-    // Another clock: the mission and the skills read it, not the robot.
+    // Another clock: the simulation and the skills read it, not the robot.
     HandClock wall;
-    mission.cell().useClock(wall);
-    mission.reset();
-    EXPECT_DOUBLE_EQ(mission.cell().time().value(), 0.0);
+    simulation.cell().useClock(wall);
+    simulation.reset();
+    EXPECT_DOUBLE_EQ(simulation.cell().time().value(), 0.0);
     wall.m_now = 5.0_s;
-    mission.step(0.01_s);
-    EXPECT_DOUBLE_EQ(mission.cell().time().value(), 5.0);
-    EXPECT_DOUBLE_EQ(mission.requireContext().time.value(), 5.0);
-    EXPECT_DOUBLE_EQ(mission.cell().time().value(), 5.0);
+    simulation.step(0.01_s);
+    EXPECT_DOUBLE_EQ(simulation.cell().time().value(), 5.0);
+    EXPECT_DOUBLE_EQ(simulation.mission().requireContext().time.value(), 5.0);
+    EXPECT_DOUBLE_EQ(simulation.cell().time().value(), 5.0);
 }

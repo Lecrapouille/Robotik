@@ -7,10 +7,10 @@
 
 #include "HelloLogic.hpp"
 
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 // -----------------------------------------------------------------------------
-void HelloLogic::reset(robotik::SimulatedMission& /*p_mission*/,
+void HelloLogic::reset(robotik::Simulation& /*p_simulation*/,
                        robotik::Seed /*p_seed*/)
 {
     m_ticks = 0.0;
@@ -24,7 +24,7 @@ void HelloLogic::act(robotik::RobotContext& /*p_context*/,
 }
 
 // -----------------------------------------------------------------------------
-void HelloLogic::measure(robotik::SimulatedMission const& /*p_mission*/,
+void HelloLogic::measure(robotik::Simulation const& /*p_simulation*/,
                          robotik::Metrics& p_metrics) const
 {
     p_metrics.set("hello.ticks", m_ticks);

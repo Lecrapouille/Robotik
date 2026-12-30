@@ -12,7 +12,7 @@
 #include "RobotIK/Autonomy/Planning/Observers.hpp"
 #include "RobotIK/Autonomy/Skills/ObjectSkills.hpp"
 #include "RobotIK/Robot/Mobility/MobileBase.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <array>
 #include <cmath>
@@ -69,21 +69,21 @@ static void paintFloor(robotik::SimulatedCell& p_cell)
 }
 
 // -----------------------------------------------------------------------------
-void TidyScenario::setup(robotik::SimulatedMission& p_mission)
+void TidyScenario::setup(robotik::Simulation& p_simulation)
 {
-    paintFloor(p_mission.cell());
-    addSkills(p_mission);
-    addPlanning(p_mission.planning());
+    paintFloor(p_simulation.cell());
+    addSkills(p_simulation);
+    addPlanning(p_simulation.mission().planning());
 }
 
 // -----------------------------------------------------------------------------
-void TidyScenario::addSkills(robotik::SimulatedMission& p_mission)
+void TidyScenario::addSkills(robotik::Simulation& p_simulation)
 {
     // One line per skill, whatever the number of toys: ?object is any of them.
-    robotik::SkillScheduler& skills = p_mission.skills();
-    robotik::Robot const& arm = p_mission.cell().requireRobot("arm");
+    robotik::SkillScheduler& skills = p_simulation.mission().skills();
+    robotik::Robot const& arm = p_simulation.cell().requireRobot("arm");
     // Reserve the same drive that receives each GoTo command.
-    auto& base = p_mission.cell().requireRobot("base");
+    auto& base = p_simulation.cell().requireRobot("base");
     auto& drive = base.requireActuator<robotik::MobileBase>("drive");
     robotik::addGripperSkills(skills,
                               arm,

@@ -16,7 +16,6 @@
 
 #include "RobotIK/Robot/Sensors/Image.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
 
@@ -68,10 +67,13 @@ class OwnCameraLogic final: public robotik::ScenarioLogic
 public:
 
     // -----------------------------------------------------------------------------
-    void setup(robotik::SimulatedMission& p_mission) override
+    void setup(robotik::Simulation& p_simulation) override
     {
-        p_mission.cell().runtime().sensors().find<robotik::Camera>("wrist_camera")->setSource(
-            &m_gray);
+        p_simulation.cell()
+            .runtime()
+            .sensors()
+            .find<robotik::Camera>("wrist_camera")
+            ->setSource(&m_gray);
     }
 
     //! A camera driver that always has a gray picture.
@@ -100,7 +102,7 @@ TEST(CameraSource, ASensedCameraNeedsAViewBeforeTheFirstStep)
 
     // Nothing draws it: the run would be blind, so the check says why, and
     // the first step refuses to start.
-    auto seen = opened->mission().checkPictures();
+    auto seen = opened->checkPictures();
     ASSERT_FALSE(seen);
     EXPECT_NE(seen.error().find("'robot.wrist_camera'"), std::string::npos) << seen.error();
     EXPECT_NE(seen.error().find("perception.fidelity: truth"), std::string::npos) << seen.error();
@@ -111,7 +113,7 @@ TEST(CameraSource, ASensedCameraNeedsAViewBeforeTheFirstStep)
     auto drawn = robotik::require(
         robotik::Simulation::open(watched(robotik::PerceptionFidelity::Sensed)));
     dark.attach(drawn->feed());
-    EXPECT_TRUE(drawn->mission().checkPictures());
+    EXPECT_TRUE(drawn->checkPictures());
     EXPECT_NE(wristOf(*drawn).source(), nullptr);
     EXPECT_NO_THROW(drawn->step(robotik::Seconds(0.01)));
 }

@@ -13,10 +13,12 @@ Size: S is one session, M is two or three, L is more.
 | `Mission::cell()` gives access to the same robots on hardware and in simulation. | [Cell API](reference/api/robotic-cell.md) |
 | The four factories return the object directly through a unique pointer. | [C++ examples](../examples/README.md) |
 | Read accessors use nouns. | [Migration guide](guides/migrate-cell-api.md) |
+| One final `Mission` borrows a cell. `Simulation` owns the world, mission, story, faults and verdict. | [Clock and reset tests](../tests/Runtime/TestStepTime.cpp) |
+| The hardware loop can keep its cell across jobs. | [Driver test](../tests/Mission/TestMissionWithoutSimulation.cpp) |
 
-Keep the two simulation subclasses while they supply the physics step and
-the decision hooks. Before replacing either hook, compare reset, sensor and
-fault order on the same recorded episode.
+Next, compare the sensor, fault and reset order of a recorded episode in the
+headless host and the viewer. Keep the physics specialization in `SimulatedCell`
+until both hosts can share a simpler driver interface.
 
 ## ✅ Done (pull request 14)
 
@@ -37,7 +39,7 @@ fault order on the same recorded episode.
 | A fact about something else changes neither the plan nor the question; a cancelled goal takes back its question | `Supervisor::learnt`, `MissionDialog` |
 | `Mission` split: methods, cameras, queries and basic skills apart | `src/autonomy/Mission/` |
 | The CI plays the scenarios of ten plugins | `make check-demos` |
-| The tree, the planner or the role decides at its period; the skills move the robot at each step | `controller.decision_period`, `Mission::step` |
+| The tree, the planner or the role decides at its period; the skills move the robot at each step | `controller.decision_period`, `Mission::update` |
 | One request is one person: another one waits, and the answer goes to who asked | `Conversation`, `two_visitors` of Reception |
 | What is kept, what is not, what is unknown; somebody moves an object | `mission.keep.*`, `move_object` |
 
@@ -60,7 +62,7 @@ fault order on the same recorded episode.
 | The red button stops every robot (`tidy_room`: the arm and the base together) | `stopSkills`, `ScenePanel.cpp` |
 | The timeline of the simulator in small functions, one per band | `Rows`, `TimelinePanel.cpp` |
 | Each key of a file is named once, with the variable that gets it | `ConfigNode::read` |
-| The checks of a world and of a story, the generated cases, `plugin.yaml`, the straight move and the tick of a plan in small functions; the most complex function of the core has 25 branches, it had 72 | `CellDesc.cpp`, `SimulatedMissionSpec.cpp`, `Experiment.cpp`, `PluginCatalog.cpp`, `LinearMove.cpp`, `PlanExecutor.cpp` |
+| The checks of a world and of a story, the generated cases, `plugin.yaml`, the straight move and the tick of a plan in small functions; the most complex function of the core has 25 branches, it had 72 | `CellDesc.cpp`, `ValidateScenario.cpp`, `Experiment.cpp`, `PluginCatalog.cpp`, `LinearMove.cpp`, `PlanExecutor.cpp` |
 | Facts left in the older place are a load error; the tests read every scenario of the demos | `MissionFile.cpp`, `Demos.EveryScenarioIsReadable` |
 | One run per skill in one struct; the views of a story; the rollers of the wheels apart | `SkillScheduler`, `Story::requireEvent`, `MujocoRollers.cpp` |
 | Which piece for which job, how a mission decides, a robot that reasons in 20 lines of C++ | [concept 14](concepts/14-which-piece-for-which-job.md), [architecture 16](architecture/16-how-a-mission-decides.md), [tutorial 13](tutorials/13-a-robot-that-reasons.md) |
@@ -74,7 +76,7 @@ fault order on the same recorded episode.
 | An action and its skills in one declaration, beside the domain file | `PlanningDomain::action` |
 | Stop holds from the next step, not from the next decision, and for the skills that a program asked for | `Mission::stop`, `Supervisor::stop` |
 | A fact may come before the first goal | `Mission::learn` |
-| A program gives a goal and waits for it, with the reason of a failure | `Mission::run(goal, limit)` |
+| A program gives a goal and waits for it, with the reason of a failure | `robotik::run(host, goal, limit)` |
 | The name of a skill has one spelling, whatever its spaces | `parseSkillCall`, `toString` |
 | A recipe is checked for every object with one read of its file, and makes no skill | `checkTreeFile`, `SkillScheduler::canObtain` |
 | What 1,000 objects cost is measured: the search, and nothing else | `tests/Mission/BenchManyObjects.cpp`, [concept 08](concepts/08-pddl-planner.md#-real-time-and-the-clock) |

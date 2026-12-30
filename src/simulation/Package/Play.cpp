@@ -208,9 +208,7 @@ static RunRecord playPlanned(Experiment const& p_experiment,
         // Let go before the simulation (declared after it).
         std::shared_ptr<void> const watching =
             p_options.watch ? p_options.watch(*opened.value()) : nullptr;
-        if (Result<void> seen =
-                opened.value()->mission().checkPictures();
-            !seen)
+        if (Result<void> seen = opened.value()->checkPictures(); !seen)
         {
             return failedRun(seen.error(), scenario, item.id, p_planned.seed);
         }
@@ -318,7 +316,7 @@ void playFactory(Factory& p_factory, Pacer const& p_pace)
 // ----------------------------------------------------------------------------
 void writeTrace(Simulation const& p_simulation, std::ostream& p_out)
 {
-    if (Story const* story = p_simulation.mission().story())
+    if (Story const* story = p_simulation.story())
     {
         for (std::string const& line : story->log())
         {

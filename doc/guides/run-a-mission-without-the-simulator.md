@@ -2,7 +2,7 @@
 
 [⏫ Guides](README.md)
 
-In the simulator, a plugin gets a `SimulatedMission`: a mission with a simulated world, a story and faults around it. On a real robot there is no simulated world. This guide builds the same kind of mission on a **robot team** (the robots that run together, with one clock), with a driver instead of a physics engine. The result links `librobotik-autonomy` and `librobotik-runtime` only: no MuJoCo, no 3D world, no YAML.
+The same `Mission` runs in a simulation and on hardware. Here the application owns a cell, connects a driver, then lends the cell to a mission. A second job can use the same cell without resetting its clock.
 
 You need a built RobotIK ([Getting started](../tutorials/01-getting-started.md)) and a URDF file of your robot. The example uses `tests/data/robots/simple_revolute_robot.urdf`, an arm with one joint named `revolute_joint`.
 
@@ -61,12 +61,13 @@ A `Mission` takes the team and a `MissionSpec` (what to do: an identifier, and o
 ```cpp
 robotik::MissionSpec spec;
 spec.id = "bench";
+team.activate();
 robotik::Mission mission(team, spec);
 
 robotik::SkillId const raise = mission.skills().add<robotik::MoveJointSkill>(
     { .name = "Raise", .resources = { team.resources().require("joints") } },
     "revolute_joint", 0.5_rad);                          // move one joint to 0.5 rad
-mission.start();                                         // activates the robots, adds Home and Stop
+mission.start();                                         // adds Home and Stop
 ```
 
 The skill declares the resource `joints`, because it moves a joint of this group. Without this line, the first command throws, even when no other skill runs ([Two guards](../architecture/08-resources.md#-two-guards-who-may-act-who-may-write)).
@@ -75,21 +76,26 @@ The skill declares the resource `joints`, because it moves a joint of this group
 
 ## ▶ 4. Run it
 
-`Mission::run` requests a skill and steps the mission until the skill ends or the time limit passes:
+`robotik::run` in `RobotIK/Mission/Run.hpp` requests a skill and steps the mission until the skill ends or the time limit passes:
 
 ```cpp
-robotik::SkillState const state = mission.run(raise, 5.0_s);
+robotik::SkillState const state = robotik::run(mission, raise, 5.0_s);
 std::printf("Raise %s at %.2f s\n",
             state == robotik::SkillState::Succeeded ? "succeeded" : "did not succeed",
             team.time().value());
 ```
 
-On a real robot, the program calls `mission.step(dt)` once per control period instead, at the pace of the hardware (`Hal/Pacer.hpp`), and reads `mission.status()`:
+On a real robot, the program calls `robotik::stepMission(mission, dt)` once per control period instead, at the pace of the hardware (`Hal/Pacer.hpp`), and reads `mission.status()`:
 
 ```cpp
 while (mission.status() == robotik::Status::RUNNING || mission.status() == robotik::Status::IDLE)
 {
-    mission.step(0.01_s);   // decide, then write, read and sense every robot
+    mission.update(0.01_s);
+    if (team.step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
+    {
+        break;
+    }
+    mission.afterStep();
 }
 ```
 

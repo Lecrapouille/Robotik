@@ -183,10 +183,10 @@ The plugin advances MuJoCo in 1 ms steps. The network runs once every 10 physics
 
 | Order | Operation | What changes |
 |---|---|---|
-| 1 | [Mission::step](../../src/autonomy/Mission/Mission.cpp) | Apply faults, tick the controller, then update the skill scheduler. |
+| 1 | [Mission::update](../../src/autonomy/Mission/Mission.cpp) | Apply faults, tick the controller, then update the skill scheduler. |
 | 2 | Active skill | `Stand` commands the default posture. `WalkTo` or `Transfer` updates the shared drive. |
 | 3 | Robot team | Apply joint commands, advance physics and read the sensors. |
-| 4 | [SimulatedMission::afterMove](../../src/simulation/Package/SimulatedMission.cpp) | Refresh the object beliefs from the simulated poses. |
+| 4 | [Simulation::advancePhysics](../../src/simulation/Package/Simulation.cpp) | Refresh the object beliefs from the simulated poses. |
 | 5 | `WalkScenario::act` | After startup, run the drive with zero speed if no skill ran it this cycle. |
 | 6 | `WalkScenario::simulate` | Move the tray and any carried or released cup in the scene. |
 | 7 | `WalkScenario::observe` | Measure the true pelvis pose for statistics. |
@@ -414,7 +414,7 @@ The robot saw no cup yet, so `(on espresso table2)` and `(on coffee table2)` are
 
 Why not `(at table2)`? The robot is there as soon as it stops, before the camera had the time to see. The goal of `look` must be true once the robot has seen, not when it can see.
 
-The planner does not replan when a belief changes during a step: the skill that watches the surface ends its step (`cup_elsewhere`), and the planner replans on that failure. This keeps one place for the decision, the skill that looks. The story action `move_cup: { cup, to }` belongs to the café logic (`SimulatedMission::addStoryAction`): it moves the truth only, and the robot learns it with its camera.
+The planner does not replan when a belief changes during a step: the skill that watches the surface ends its step (`cup_elsewhere`), and the planner replans on that failure. This keeps one place for the decision, the skill that looks. The story action `move_cup: { cup, to }` belongs to the café logic (`Simulation::addStoryAction`): it moves the truth only, and the robot learns it with its camera.
 
 The pictures need a GPU: run these scenarios with `robotik-sim` (`--headless` draws offscreen). `robotik-run` refuses them with an explicit message.
 

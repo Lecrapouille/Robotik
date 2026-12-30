@@ -7,7 +7,7 @@
 
 #include "LookLogic.hpp"
 
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -21,21 +21,20 @@ static constexpr robotik::Seconds LOST_AFTER{ 1.0 };
 static constexpr robotik::Seconds SMOOTHING{ 0.3 };
 
 // -----------------------------------------------------------------------------
-void LookLogic::setup(robotik::SimulatedMission& p_mission)
+void LookLogic::setup(robotik::Simulation& p_simulation)
 {
-    WatchLogic::setup(p_mission);
-    robotik::ConfigNode const& parameters = p_mission.parameters();
+    WatchLogic::setup(p_simulation);
+    robotik::ConfigNode const& parameters = p_simulation.parameters();
     m_lost_after =
         robotik::require(parameters.quantity("lost_after", LOST_AFTER));
     m_smoothing = robotik::require(parameters.quantity("smoothing", SMOOTHING));
 }
 
 // -----------------------------------------------------------------------------
-void LookLogic::reset(robotik::SimulatedMission& p_mission,
-                      robotik::Seed p_seed)
+void LookLogic::reset(robotik::Simulation& p_simulation, robotik::Seed p_seed)
 {
-    WatchLogic::reset(p_mission, p_seed);
-    robotik::JointSet const& joints = p_mission.cell().robot().joints();
+    WatchLogic::reset(p_simulation, p_seed);
+    robotik::JointSet const& joints = p_simulation.cell().robot().joints();
     m_yaw = joints.requireRevolute("joint1");
     m_pitch = joints.requireRevolute("joint5");
     m_shoulder = joints.requireRevolute("joint2");
@@ -89,10 +88,10 @@ void LookLogic::act(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 }
 
 // -----------------------------------------------------------------------------
-void LookLogic::measure(robotik::SimulatedMission const& p_mission,
+void LookLogic::measure(robotik::Simulation const& p_simulation,
                         robotik::Metrics& p_metrics) const
 {
-    WatchLogic::measure(p_mission, p_metrics);
+    WatchLogic::measure(p_simulation, p_metrics);
     // Where the arm looks, from its home pose (rad): left is positive.
     p_metrics.set("webcam.yaw", (m_yaw_target - m_yaw_home).value());
     p_metrics.set("webcam.pitch", (m_pitch_target - m_pitch_home).value());

@@ -48,7 +48,7 @@
 namespace robotik
 {
 
-class SimulatedMission;
+class Mission;
 
 // ****************************************************************************
 //! What @ref checkLiveness found.
@@ -97,6 +97,6 @@ struct LivenessReport
 //! @return The report, or a failure when the mission has no GRAFCET.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Result<LivenessReport>
-checkLiveness(SimulatedMission const& p_mission, std::size_t p_limit = 200000U);
+checkLiveness(Mission const& p_mission, std::size_t p_limit = 200000U);
 
 } // namespace robotik

@@ -8,6 +8,7 @@
 // Two visitors at the desk: the answer goes to the one who asked, whoever the
 // robot looks at when it speaks.
 
+#include "RobotIK/Mission/Run.hpp"
 #include "main.hpp"
 
 #include "ReceptionSkills.hpp"
@@ -35,6 +36,7 @@ TEST(CheckIn, AnswersThePersonWhoAskedNotTheOneItLooksAt)
     robotik::MissionSpec spec;
     spec.id = "desk";
     spec.start_of_day = robotik::Seconds(36000.0);
+    team.activate();
     robotik::Mission mission(team, spec);
     reception::VisitorRegister visitors;
     robotik::require(
@@ -67,7 +69,7 @@ appointments:
         (void)mission.skills().request(check_in);
         for (int i = 0; i < 1500; ++i)
         {
-            mission.step(0.01_s);
+            robotik::stepMission(mission, 0.01_s);
             for (robotik::Speaker::Sentence const& words : voice.takeSaid())
             {
                 rooms[words.to] =
@@ -106,6 +108,7 @@ appointments:
     robotik::MissionSpec spec;
     spec.id = "desk";
     spec.start_of_day = robotik::Seconds(36000.0);
+    team.activate();
     robotik::Mission mission(team, spec);
     auto const check_in = mission.skills().add<reception::CheckInSkill>(
         { .name = "CheckIn",
@@ -128,7 +131,7 @@ appointments:
     (void)mission.skills().request(check_in);
     for (int i = 0; i < 100; ++i)
     {
-        mission.step(0.01_s);
+        robotik::stepMission(mission, 0.01_s);
     }
     EXPECT_EQ(mission.beliefs().recall("registered_alice"), 1.0);
     EXPECT_EQ(visitors.countArrivals(), 1U);

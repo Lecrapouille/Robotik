@@ -70,13 +70,14 @@
 
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
 #include "RobotIK/Common/Result.hpp"
+#include "RobotIK/Mission/MissionSpec.hpp"
 #include "RobotIK/Simulation/Assets/AssetResolver.hpp"
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Faults/Faults.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMissionSpec.hpp"
 #include "RobotIK/Simulation/Scenario/Assertions.hpp"
 #include "RobotIK/Simulation/Scenario/Trajectory.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
+#include "RobotIK/Simulation/Story/StorySpec.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -177,13 +178,13 @@ inline constexpr double DIALOG_TIMEOUT_S = 120.0;
 
 // ****************************************************************************
 //! Interpreted scenario: a @ref CellDesc (what exists) and a
-//! @ref SimulatedMissionSpec (what the robots must do), plus how the run is judged
+//! @ref MissionSpec (what the robots must do), plus how the run is judged
 //! (time limit, stop condition, assertions).
 //!
 //! A scenario keeps the same descriptions used by a C++ program. A test can
 //! load them, change a controller or position, then build the run. The run does
 //! not change these descriptions. Project-specific settings go in @c
-//! mission.parameters; the project reads and checks them. The standard readers
+//! scenario.parameters; the project reads and checks them. The standard readers
 //! check all other keys during loading.
 //!
 //! @code
@@ -192,15 +193,20 @@ inline constexpr double DIALOG_TIMEOUT_S = 120.0;
 //! std::cout << scenario.mission.id << ": " << scenario.cell.entities.size()
 //!           << " entities, timeout " << scenario.timeout.value() << " s\n";
 //! double const h = robotik::require(
-//!     scenario.mission.parameters.number("approach_height", 0.1));
+//!     scenario.parameters.number("approach_height", 0.1));
 //! @endcode
 // ****************************************************************************
 struct Scenario
 {
     //! What exists: robots, objects, physics fidelity (the world file).
     CellDesc cell;
-    //! What the robots must do: controller, faults, beliefs, story.
-    SimulatedMissionSpec mission;
+    //! The job shared by real and simulated robots.
+    MissionSpec mission;
+    //! World events and plugin settings belong to an episode.
+    std::vector<Fault> faults;
+    std::vector<RandomFault> random_faults;
+    StorySpec story;
+    ConfigNode parameters;
     //! Free text for the user.
     std::string description;
     //! File the scenario was read from.
@@ -310,5 +316,8 @@ checkConstraints(std::vector<std::string> const& p_constraints,
     ROBOTIK_TRY_LET(source, loadScenarioSource(p_path));
     return readScenario(source, p_assets);
 }
+
+//! Validate the physical world and all references from the story.
+[[nodiscard]] Result<void> validate(Scenario const& p_scenario);
 
 } // namespace robotik

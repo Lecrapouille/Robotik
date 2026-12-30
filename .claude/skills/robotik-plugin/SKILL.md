@@ -52,16 +52,22 @@ perception + BT: `demos/PickAndPlace/`.
 
 ## Skeleton
 
+Use `setup(robotik::Mission&)` for skills, planning and dialog shared with
+hardware. Override `setup(robotik::Simulation&)` instead when setup needs
+parameters, story actions or a simulated cell. Its default calls the mission
+overload. Keep the clock in the host and use `simulation.mission()` to reach
+the same job from an episode callback. Rebuild plugins after changing this ABI.
+
 ```cpp
 class MyLogic final: public robotik::ScenarioLogic
 {
 public:
-    void setup(robotik::SimulatedMission& p_mission) override; // skills, detectors; the look is world data (cell().paintGround, openCanvas)
-    void reset(robotik::SimulatedMission& p_mission, robotik::Seed p_seed) override;      // clear episode state
+    void setup(robotik::Mission& p_mission) override; // register skills and detectors
+    void reset(robotik::Simulation& p_mission, robotik::Seed p_seed) override;      // clear episode state
     void act(robotik::RobotContext& p_ctx, Seconds p_dt) override;         // command: robot + beliefs, no truth
     void simulate(robotik::SimulatedCell& p_cell, Seconds p_dt) override;           // the world itself (conveyor, ink); sim only
-    void observe(robotik::SimulatedMission const& p_mission, Seconds p_dt) override;      // truth, read only: count for metrics
-    void measure(robotik::SimulatedMission const& p_mission, robotik::Metrics& p_m) const override; // p_m.set("my.x", v)
+    void observe(robotik::Simulation const& p_mission, Seconds p_dt) override;      // truth, read only: count for metrics
+    void measure(robotik::Simulation const& p_mission, robotik::Metrics& p_m) const override; // p_m.set("my.x", v)
     [[nodiscard]] robotik::Status status(robotik::RobotContext const& p_ctx) const override; // only without BT
 };
 
@@ -92,7 +98,7 @@ Plugin methods return `void` and throw on error (caught at the C border:
 
 Lifecycle: manifest read → dlopen on scenario choice → `setup` (no
 simulation yet) → Simulation built (`ScenarioLogic::setup`, `reset`) → `start` →
-[`Simulation::step` (→ `Mission::step` → `SimulatedCell::step`, then `ScenarioLogic::act|simulate|observe`) → `Plugin::update`]* → `stop` →
+[`Simulation::step` (→ `Mission::update` → `SimulatedCell::step`, then `ScenarioLogic::act|simulate|observe`) → `Plugin::update`]* → `stop` →
 `shutdown` (simulation already destroyed).
 
 Host services: `bindLogic`, `simulation()` (null before attach), `log`,

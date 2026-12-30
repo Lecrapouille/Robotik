@@ -11,11 +11,8 @@
 //! devices, updates what the robots believe and talks with the people. It
 //! works the same on real robots and in the simulator.
 //!
-//! The cell is what moves (@ref robotik::RoboticCell: robots, devices,
-//! clock); the mission is what the robots do. On real robots a program
-//! builds one on its cell; in the simulator the Package layer builds a
-//! @c SimulatedMission, which adds physics and ground truth, the story of
-//! the people and the faults around this class.
+//! The hardware application or simulation owns the cell and its clock.
+//! A mission borrows that cell for the duration of a job.
 //!
 //! @par Contract
 //! - Promises: the mission reads no truth: its beliefs come from the
@@ -24,8 +21,8 @@
 //!   (@c make @c check-layers) and links with librobotik-autonomy.
 //! - Expects: the skills and the observers are added, then
 //!   @ref robotik::Mission::start is called once (the first
-//!   @ref robotik::Mission::step or @ref robotik::Mission::submit calls it),
-//!   then one @ref robotik::Mission::step per control period.
+//!   @ref robotik::Mission::update or @ref robotik::Mission::submit calls it),
+//!   then one @ref robotik::Mission::update per control period.
 //! - Errors: descriptions that cannot be built (a behavior tree, a GRAFCET,
 //!   a domain) throw @c std::runtime_error in @ref robotik::Mission::start;
 //!   a name written in C++ that the cell does not have throws
@@ -115,31 +112,16 @@ struct Diagnostics
 //! This class holds it, on a @ref RoboticCell: it never reads the truth, it
 //! needs no physics and no ECS world.
 //!
-//! When: a program runs a job on real robots (its cell has the drivers),
-//! or a test runs one on robots without physics. In the simulator, use
-//! @c SimulatedMission (Package layer), which derives from this class.
-//!
-//! How: each step performs these operations in order:
-//! - before the decision, the simulation may inject its faults;
-//! - update the controller (behavior tree, planner or GRAFCET), which
-//!   requests skills;
-//! - start eligible skills and update running skills;
-//! - step the cell: commands out, physics (in a simulation), measures in,
-//!   sensors, cameras to beliefs;
-//! - the dialog hears the microphones and answers with the speaker;
-//! - the simulation plays its story and its scenario logic.
-//!
-//! The same descriptions and seed reproduce the same run.
-//!
-//! Limits: the mission does not judge a run (time limit, assertions): that
-//! is the job of the @c Simulation of the Package layer. The controller
-//! stops being ticked once it succeeds or fails (see @ref status), or when
-//! @ref stopController is called; the robots keep running.
+//! Use the same mission with drivers and in a simulation. The caller owns
+//! the cell, activates it and advances it exactly once per cycle. A new
+//! mission leaves the clock, posture and devices of its predecessor intact.
+//! Register skills before start. Finish active commands before switching jobs.
 //!
 //! A program says what the robot can do and see, then what it wants:
 //! @code
 //! robotik::RoboticCell cell;
 //! cell.addRobot("arm", urdf).connect(std::move(driver)); // a real driver
+//! cell.activate();
 //! robotik::MissionSpec spec;
 //! spec.knowledge.domain = "room.domain.pddl";
 //! robotik::Mission mission(cell, spec, objects);
@@ -147,11 +129,22 @@ struct Diagnostics
 //! mission.planning().observe("holding", robotik::observers::isHolding);
 //! auto const goal = mission.submit("(holding ball)").take();
 //! while (!robotik::isOver(*mission.goalState(goal)))
-//!     mission.step(robotik::Seconds(0.01));
+//! {
+//!     mission.update(dt);
+//!     if (cell.step(dt) != robotik::RobotRuntime::StepStatus::OK)
+//!     {
+//!         break;
+//!     }
+//!     mission.afterStep();
+//! }
 //! @endcode
 // ****************************************************************************
-class Mission: private compages::NotCopiable
+class Mission final: private compages::NotCopiable
 {
+    // The scenario host interleaves story events with sensor and dialog
+    // processing. No simulation header or runtime dependency is needed.
+    friend class Simulation;
+
 public:
 
     // -------------------------------------------------------------------------
@@ -171,15 +164,15 @@ public:
             MissionSpec p_spec,
             std::vector<PlanningEntity> p_entities = {},
             std::string p_cell_id = {});
-    virtual ~Mission();
+    ~Mission();
 
     // --- 1. Run: what a program calls ------------------------------------------
 
     // -------------------------------------------------------------------------
-    //! Activates the robots, adds the skills @c Home and @c Stop, reads the
+    //! Adds the skills @c Home and @c Stop, reads the
     //! domain and its rules, checks the role, builds the tree or the GRAFCET,
     //! starts the dialog, then resets with the seed of the mission. Does
-    //! nothing the second time. @ref step, @ref run and @ref submit call it.
+    //! nothing the second time. @ref update and @ref submit call it.
     //! @throws std::runtime_error when a file does not agree with the world or
     //!   with the C++ code. The mission cannot start any more: build another
     //!   one.
@@ -187,29 +180,13 @@ public:
     // -------------------------------------------------------------------------
     void start();
 
-    // -------------------------------------------------------------------------
-    //! Advance the run by one step, in the order described above. @c
-    //! RobotContext::dt is the time since the previous decision update. The
-    //! first update uses @p p_dt. Decisions are not updated if the clock has
-    //! not advanced; see @ref Diagnostics::stalled_steps. With a decision period
-    //! (@c MissionSpec::controller.decision_period), the tree, the planner or
-    //! the role decides once the period went by; the skills and the robots
-    //! move at each step in between. Calls @ref start first if it was not called.
-    //!
-    //! @code
-    //! while (mission.status() == robotik::Status::RUNNING ||
-    //!        mission.status() == robotik::Status::IDLE)
-    //!     mission.step(robotik::Seconds(0.01));
-    //! @endcode
-    //!
-    //! @param p_dt Duration asked for the step (the control period).
-    //! @return What the robots did: @c UNHEALTHY when a backend lost its
-    //!   robot (its actuators are in their safe state and its skills see a
-    //!   fault, see @ref RoboticCell::healthStatus); a supervisor decides
-    //!   what follows (stop, wait for the link, call an operator).
-    //! @throws std::invalid_argument when @p p_dt is not positive.
-    // -------------------------------------------------------------------------
-    RobotRuntime::StepStatus step(Seconds p_dt);
+    //! Issue commands for this tick. The application advances the cell.
+    //! With a stalled cell clock, skip the decision and the skills.
+    //! @throws std::invalid_argument for a nonpositive or nonfinite period.
+    void update(Seconds p_dt);
+
+    //! Consume new pictures and microphone input after a successful cell step.
+    void afterStep();
 
     //! @return How the mission goes (goals, behavior tree, GRAFCET, or scenario
     //!   logic without them); @c IDLE before the first decision.
@@ -219,17 +196,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Starts a new episode: the robots, the beliefs, the skills and the
-    //! controller start again.
-    //!
-    //! @code
-    //! mission.reset(robotik::Seed{ 42 });   // same seed, same episode
-    //! @endcode
-    //!
-    //! @param p_seed Seed of the episode (a simulation derives the layout,
-    //!   the faults and the sensor noise from it).
-    // -------------------------------------------------------------------------
-    virtual void reset(Seed p_seed);
+    //! Restart only the task. Cell time, devices and faults are unchanged.
+    void reset(Seed p_seed);
 
     //! New episode with the seed of the mission.
     void reset()
@@ -238,58 +206,6 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Requests a skill and steps until it ends: run one skill without a
-    //! scenario logic, a tree or a planner.
-    //!
-    //! @code
-    //! auto const raise = mission.skills().add<robotik::MoveJointSkill>(
-    //!     { .name = "Raise" }, "joint2", robotik::Radians(0.5));
-    //! mission.run(raise, robotik::Seconds(10.0));   // SkillState::Succeeded
-    //! @endcode
-    //!
-    //! @param p_skill Skill registered on @ref skills.
-    //! @param p_limit Time allowed on the clock of the cell, from now.
-    //! @param p_dt Step.
-    //! @return The final state, or @c Waiting / @c Running at the limit.
-    // -------------------------------------------------------------------------
-    SkillState
-    run(SkillId p_skill, Seconds p_limit, Seconds p_dt = Seconds(0.01));
-
-    // -------------------------------------------------------------------------
-    //! Reaches one goal, and waits for it: a script, a test, a tutorial. A
-    //! robot that serves several persons uses @ref submit and @ref step.
-    //!
-    //! @code
-    //! if (auto const done = mission.run("(sorted apple)", 60.0_s); !done)
-    //!     std::cerr << done.error() << '\n';
-    //! // Any clean cup, whichever: the planner chooses it.
-    //! mission.run("(exists (?c - cup) (and (clean ?c) (on ?c table1)))", 60.0_s);
-    //! @endcode
-    //!
-    //! @param p_goal The goal, as for @ref submit.
-    //! @param p_limit Time allowed on the clock of the cell, from now; the
-    //!   goal is cancelled after it, and the call waits until the skills it
-    //!   cancelled have stopped (@ref SkillSpec::stop_timeout at most). It does
-    //!   not wait while the mission is suspended (@ref suspend): these skills
-    //!   end after the operator.
-    //! @param p_dt Step.
-    //! @return Nothing once the goal is reached, else why it is not.
-    // -------------------------------------------------------------------------
-    Result<void>
-    run(std::string_view p_goal, Seconds p_limit, Seconds p_dt = Seconds(0.01));
-    //! Same, for a goal made in C++.
-    Result<void>
-    run(Goal p_goal, Seconds p_limit, Seconds p_dt = Seconds(0.01));
-
-    // -------------------------------------------------------------------------
-    //! Steps until the controller ends (behavior tree, plan, or the status of
-    //! the scenario logic), or until the limit.
-    //! @param p_limit Time allowed on the clock of the cell, from now.
-    //! @param p_dt Step.
-    //! @return @ref status at the end: @c RUNNING at the limit.
-    // -------------------------------------------------------------------------
-    Status run(Seconds p_limit, Seconds p_dt = Seconds(0.01));
-
     // -------------------------------------------------------------------------
     //! Gives a goal: the agenda does it when its turn comes, with a recipe or
     //! with the planner, and asks a person when something is missing. The
@@ -300,7 +216,7 @@ public:
     //! robotik::GoalId const box =
     //!     mission.submit("(in red_cube box)").take();
     //! while (!robotik::isOver(*mission.goalState(box)))
-    //!     mission.step(dt);
+    //!     robotik::stepMission(mission, dt);
     //! @endcode
     //!
     //! @param p_goal What to reach.
@@ -576,7 +492,7 @@ public:
     //! @throws std::invalid_argument for an unknown query, a wrong number of
     //!   arguments or an unknown entity.
     // -------------------------------------------------------------------------
-    [[nodiscard]] virtual std::optional<double>
+    [[nodiscard]] std::optional<double>
     requireQuery(std::string_view p_name,
                  std::vector<std::string> const& p_args) const;
 
@@ -594,7 +510,7 @@ public:
     //! at each step keeps the table: its strings are reused (Metrics.hpp).
     //! @param p_metrics Table to fill; its values are cleared first.
     // -------------------------------------------------------------------------
-    virtual void measure(Metrics& p_metrics) const;
+    void measure(Metrics& p_metrics) const;
 
     // -------------------------------------------------------------------------
     //! The words a condition may use now: to read a condition once, then
@@ -610,7 +526,7 @@ public:
     //! @return The metrics published now and every query, for
     //!   @ref compileCondition.
     // -------------------------------------------------------------------------
-    [[nodiscard]] virtual ConditionVocabulary vocabulary() const;
+    [[nodiscard]] ConditionVocabulary vocabulary() const;
 
     //! @return The robots of the mission (the cell, in a simulation).
     [[nodiscard]] RoboticCell& cell()
@@ -654,71 +570,11 @@ public:
         return m_controller_stopped;
     }
 
-protected:
+private:
 
-    //! Build a mission that owns its cell. The cell outlives the scheduler
-    //! and the device references held by skills, even during unwinding.
-    Mission(std::unique_ptr<RoboticCell> p_cell,
-            MissionSpec p_spec,
-            std::vector<PlanningEntity> p_entities,
-            std::string p_cell_id);
-
-    // --- What a simulation adds around the decision --------------------------
-
-    // -------------------------------------------------------------------------
-    //! Before the controller decides: a simulation injects its faults.
-    //! @param p_now Clock of the cell.
-    //! @param p_elapsed Time since the last decision.
-    // -------------------------------------------------------------------------
-    virtual void beforeDecide(Seconds /*p_now*/, Seconds /*p_elapsed*/)
-    {
-        // Nothing on real robots.
-    }
-
-    // -------------------------------------------------------------------------
-    //! After the cell moved, also in operator mode: a simulation copies the
-    //! truth into the beliefs (perception fidelity).
-    // -------------------------------------------------------------------------
-    virtual void afterMove()
-    {
-        // Nothing on real robots.
-    }
-
-    // -------------------------------------------------------------------------
-    //! Before the dialog reads the microphones: a simulation plays its
-    //! story, and its microphones hear the sentences said.
-    //! @param p_dt Duration of the step.
-    // -------------------------------------------------------------------------
-    virtual void beforeListen(Seconds /*p_dt*/)
-    {
-        // Nothing on real robots: a driver feeds the microphones.
-    }
-
-    // -------------------------------------------------------------------------
-    //! At the end of a step: a simulation runs its scenario logic.
-    //! @param p_dt Duration asked for the step.
-    //! @param p_measured Duration of the step on the clock of the cell.
-    // -------------------------------------------------------------------------
-    virtual void afterStep(Seconds /*p_dt*/, Seconds /*p_measured*/)
-    {
-        // Nothing on real robots.
-    }
-
-    // -------------------------------------------------------------------------
-    //! At the end of @ref start, before the first reset: a simulation
-    //! builds its story, which names the metrics of the mission.
-    // -------------------------------------------------------------------------
-    virtual void started()
-    {
-        // Nothing on real robots.
-    }
-
-    // -------------------------------------------------------------------------
-    //! Puts the robots back at the start of an episode (@ref reset). A
-    //! simulation also places the objects with the seed.
-    //! @param p_seed Seed of the episode.
-    // -------------------------------------------------------------------------
-    virtual void resetRobots(Seed p_seed);
+    void processPictures();
+    void listen();
+    void decideAt(Seconds p_now, Seconds p_dt);
 
     // -------------------------------------------------------------------------
     //! Gives the time of the tick to the cell context and to each robot
@@ -778,7 +634,6 @@ private:
     void decide();
 
     //! The robots, their devices and their clock.
-    std::unique_ptr<RoboticCell> m_owned_cell;
     RoboticCell& m_cell;
     //! What the robots were asked to do.
     MissionSpec m_spec;

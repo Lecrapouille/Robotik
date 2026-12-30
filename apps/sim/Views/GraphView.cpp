@@ -84,7 +84,7 @@ struct Arrow
 //! for a name that is not a skill.
 static std::string detailOf(App const& p_app, std::string const& p_name)
 {
-    robotik::SimulatedMission const& mission = p_app.simulation->mission();
+    robotik::Mission const& mission = p_app.simulation->mission();
     robotik::SkillId const id = mission.skills().find(p_name);
     if (id == robotik::NO_SKILL)
     {
@@ -599,7 +599,7 @@ static void planHeader(robotik::PlanExecutor const& p_executor)
 //! resources, why it waits, and Request or Cancel.
 static void skillCells(App& p_app, robotik::SkillId p_id)
 {
-    robotik::SimulatedMission& mission = p_app.simulation->mission();
+    robotik::Mission& mission = p_app.simulation->mission();
     robotik::SkillScheduler& skills = mission.skills();
     robotik::ResourceManager const& resources = mission.cell().resources();
     robotik::SkillSpec const& description = skills.description(p_id);
@@ -886,7 +886,7 @@ void graphView(App& p_app, bool p_preview)
     {
         return;
     }
-    robotik::SimulatedMission& mission = p_app.simulation->mission();
+    robotik::Mission& mission = p_app.simulation->mission();
     robotik::Diagnostics const now = mission.diagnostics();
     bt::Tree const* tree = now.tree;
     // Without a plan in progress, a recipe may run: its tree is drawn.

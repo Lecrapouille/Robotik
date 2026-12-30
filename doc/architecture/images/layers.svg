@@ -31,7 +31,7 @@ rect { stroke-width: 1.8; }
 <path d="M450 98V122" class="line"/>
 <rect x="24" y="122" width="852" height="76" rx="10" class="sim"/>
 <text x="450.0" y="153.0" class="label blue" text-anchor="middle">Package</text>
-<text x="450.0" y="181.0" class="detail" text-anchor="middle">SimulatedMission · Scenarios · Assertions · Plugins</text>
+<text x="450.0" y="181.0" class="detail" text-anchor="middle">Simulation · Scenarios · Assertions · Plugins</text>
 <path d="M231 198V554M669 198V554M368 414V430H535V446M450 630V662" class="line"/>
 <rect x="24" y="230" width="414" height="76" rx="10" class="sim"/>
 <text x="231.0" y="261.0" class="label blue" text-anchor="middle">Cell</text>

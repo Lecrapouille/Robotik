@@ -126,12 +126,12 @@ Use this layer if your program has its own control loop and needs objects, a flo
 
 ![Mission layer: register Raise, then run the mission until the skill succeeds or the time limit is reached.](images/task-skill-run.svg)
 
-The third program has the same two items, and the cube sits on the floor. What the robots must do (a behavior tree, faults) would go in a `SimulatedMissionSpec`; this program needs none. The program opens a mission on this world, adds a skill and runs it:
+The third program has the same two items, and the cube sits on the floor. What the robots must do (a behavior tree or goals) would go in a `MissionSpec`; this program needs none. The program opens a mission on this world, adds a skill and runs it:
 
 ```cpp
 // Describe the arm and the cube, then build their world.
 auto opened = robotik::require(
-    robotik::SimulatedMission::open(robotik::require(robotik::parseWorld(R"(
+    robotik::Simulation::openWorld(robotik::require(robotik::parseWorld(R"(
         entities:
           - { id: arm, use: robotik.robots.generic.arm6.arm_6axis }
           - id: cube
@@ -139,16 +139,16 @@ auto opened = robotik::require(
             shape: { type: box, size: [0.04, 0.04, 0.04] }
             pose: { position: [0.4, 0.2, 0.02] }
     )"))));
-robotik::SimulatedMission& mission = *opened;
+robotik::Mission& mission = opened->mission();
 
 // Register Raise and run it with a ten-second limit.
 auto const raise = mission.skills().add<robotik::MoveJointSkill>({ .name = "Raise" }, "joint2", robotik::Radians(0.5));
-EXPECT_EQ(mission.run(raise, robotik::Seconds(10.0)), robotik::SkillState::Succeeded);
+EXPECT_EQ(robotik::run(*opened, raise, robotik::Seconds(10.0)), robotik::SkillState::Succeeded);
 ```
 
-The `id` is the name of the item in the world. Positions are in metres, with z up: the centre of the cube is 2 cm above the floor. For a robot alone, `SimulatedMission::openRobot("robotik.robots.generic.arm6.arm_6axis")` replaces the text.
+The `id` is the name of the item in the world. Positions are in metres, with z up: the centre of the cube is 2 cm above the floor. For a robot alone, `Simulation::openRobot("robotik.robots.generic.arm6.arm_6axis")` replaces the text.
 
-`SimulatedMission::open` builds the world and its physics, without a window. The mission belongs to `opened`: keep `opened` alive while you use `mission`.
+`Simulation::openWorld` builds the world and its physics, without a window. The mission belongs to `opened`: keep `opened` alive while you use `mission`.
 
 `add<MoveJointSkill>` registers a skill named `Raise` that moves `joint2` to 0.5 radians. The skill does not start yet. It reserves the arm by itself, because it knows the joint that it moves: another skill cannot move the arm at the same time. `run` asks the scheduler to start it, then steps the mission until the skill ends. The skill succeeds when the measured position of the joint reaches its target.
 
@@ -156,7 +156,7 @@ The ten seconds are a limit of simulated time. If the skill has not ended at the
 
 Use this layer without a controller if your C++ code chooses the next skill. A behavior tree or a plan uses the same scheduler to run its skills.
 
-A mission can also receive a goal instead of a skill, with `mission.run("(sorted apple)", 60.0_s)`: a planner then chooses the skills. [A robot that reasons](13-a-robot-that-reasons.md#-the-same-robot-without-a-plugin) shows such a program.
+A mission can also receive a goal instead of a skill, with `robotik::run(*opened, "(sorted apple)", 60.0_s)`: a planner then chooses the skills. [A robot that reasons](13-a-robot-that-reasons.md#-the-same-robot-without-a-plugin) shows such a program.
 
 ## 📦 4. Load a scenario: the Package layer
 
@@ -209,7 +209,7 @@ The scenario file is short, but the layers of the first three programs are still
 | The scenario file, the keys `controller` (a `behavior_tree`), `mission` (goals for the planner) and `perception` | Mission | Program 3: the mission, and the code that chooses the skills and runs them |
 | The scenario file, the keys `seed`, `timeout` and `assertions` | Package | Program 4: the end of the run and its verdict |
 
-A world file is the text of programs 2 and 3, in its own file. The keys `controller` and `mission` replace the calls to `mission.run`: a behavior tree or a planner chooses the next skill. Read each key of a YAML file with this table: it tells you which layer reads the key, and where to look when the key does not do what you expect.
+A world file is the text of programs 2 and 3, in its own file. The keys `controller` and `mission` replace the calls to `robotik::run`: a behavior tree or a planner chooses the next skill. Read each key of a YAML file with this table: it tells you which layer reads the key, and where to look when the key does not do what you expect.
 
 The lower layers stay available. A scenario logic still gives targets to the joints (Robot), reads the true pose of an object for a metric (Cell), and registers skills on the scheduler (Mission). The files only save you the code that builds them.
 

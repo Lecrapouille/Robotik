@@ -96,7 +96,7 @@ In `worlds/look.world.yaml` the camera is a sensor of the robot, with the same l
 A RobotIK camera does not make its images. It asks a *frame source* ([Camera.hpp](../../include/RobotIK/Robot/Sensors/Camera.hpp), `FrameSource`). In the simulator the source is the renderer. Here it is `UsbCamera`, in `src/UsbCamera.cpp`. The scenario logic of `watch`, `WatchLogic` (`src/WatchLogic.cpp`), finds the camera on the cell (`watch`) or on the robot (`look`), then connects the webcam in `setup`. The logic of `look`, `LookLogic`, derives from it and adds the arm:
 
 ```cpp
-robotik::SimulatedCell& cell = p_mission.cell();
+robotik::SimulatedCell& cell = p_simulation.cell();
 auto* found = cell.devices().sensors().find<robotik::Camera>("webcam");
 // ... else on each robot of cell.runtimes()
 auto webcam = std::make_unique<UsbCamera>();

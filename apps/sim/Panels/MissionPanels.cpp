@@ -330,7 +330,7 @@ static void faultForm(App& p_app)
 //! The fault plan of the scenario: past entries greyed out.
 static void scenarioFaults(App& p_app)
 {
-    robotik::FaultInjector& injector = p_app.simulation->mission().faults();
+    robotik::FaultInjector& injector = p_app.simulation->faults();
     if (injector.scheduled().empty() && injector.random().empty())
     {
         ImGui::TextDisabled("The scenario injects no fault.");

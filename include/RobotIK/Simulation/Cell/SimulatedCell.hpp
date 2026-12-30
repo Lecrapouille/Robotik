@@ -104,8 +104,6 @@ struct Shape;
 // ****************************************************************************
 class SimulatedCell final: public RoboticCell
 {
-    // An opened mission transfers its world to the cell that uses it.
-    friend class SimulatedMission;
 
 public:
 
@@ -163,7 +161,7 @@ public:
     //! its own: a camera of the simulated world, which waits for the
     //! pictures of a view. A camera whose source a scenario logic gave in its
     //! setup (a real USB camera, a procedural picture) is not listed. Call it
-    //! after that setup; @ref SimulatedMission calls it when a perception
+    //! after that setup; @ref Simulation calls it when a perception
     //! level is @c sensed, and only then.
     // -------------------------------------------------------------------------
     void feedCameras();
@@ -330,7 +328,7 @@ public:
     //! rotor settings. The world still adds its floor.
     //!
     //! @code
-    //! void Walk::setup(robotik::SimulatedMission& p_mission)
+    //! void Walk::setup(robotik::Simulation& p_mission)
     //! {
     //!     p_mission.cell().physicsOptions().floating_base = true;
     //!     p_mission.cell().physicsOptions().gravity_compensation = false;

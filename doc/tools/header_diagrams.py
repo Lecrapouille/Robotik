@@ -377,7 +377,7 @@ def layer(name, contents, library):
 
 d = Layers("", "RobotIK public headers",
            "Each folder is a layer. Dashed arrows show which layers use others. "
-           "Each arrow says why: Viewer draws the world of Simulation; SimulatedMission derives from Mission, adds skills, builds the robots and reads their truth, and implements RobotBackend with MuJoCo; Mission runs skills and steps a RoboticCell; Autonomy has a restricted view of the robot, without truth. Every layer uses Common.")
+           "Each arrow says why: Viewer draws the world of Simulation; Simulation owns a Mission, adds skills, builds the robots and reads their truth, and implements RobotBackend with MuJoCo; Mission updates skills on a borrowed RoboticCell; Autonomy has a restricted view of the robot, without truth. Every layer uses Common.")
 d.row(layer("Viewer", "RenderedScene, Viewer, Mosaic, OffscreenGpu", "viewer (OpenGL)"))
 d.row(layer("Simulation", "Backends, Scene, Assets, Config, Cell, Story, Faults, Learning, Scenario, Package", "simulation"))
 d.row(layer("Mission", "Mission, MissionSpec", "autonomy"),
@@ -386,7 +386,7 @@ d.row(layer("Robot", "RoboticCell, RobotRuntime, Robot", "runtime"),
       layer("Hal", "RobotBackend, RobotIo, Clock", "runtime"), gap=120)
 d.row(layer("Common", "Math, Result, Signal, Condition", "runtime"))
 d.link("Viewer", "Simulation", "use", "draws its world (SceneFeed)")
-d.link("Simulation", "Mission", "use", "SimulatedMission derives Mission")
+d.link("Simulation", "Mission", "use", "owns a Mission")
 d.link("Simulation", "Autonomy", "use", "scenario logic adds skills")
 d.link("Simulation", "Robot", "use", "builds robots, reads the truth")
 d.link("Simulation", "Hal", "use", "MuJoCo implements RobotBackend")
@@ -680,10 +680,10 @@ d.save()
 # Mission
 # ************************************************************************
 d = Uml("Mission", "Mission: the job of a team of robots",
-        "UML class diagram. A Mission works on a RoboticCell, holds a copy of its MissionSpec, and owns the Beliefs, the SkillScheduler, one Knowledge when it has a PDDL domain, a MethodRunner, a Supervisor when it has goals to reach, and an optional MissionDialog. The Supervisor reads the Agenda, chooses the method and the MethodRunner runs it: one of a behavior tree, a PlanExecutor and a GrafcetController. The MissionDialog owns a Conversation. SimulatedMission, in the Simulation layer, derives from Mission.")
+        "UML class diagram. A Mission works on a RoboticCell, holds a copy of its MissionSpec, and owns the Beliefs, the SkillScheduler, one Knowledge when it has a PDDL domain, a MethodRunner, a Supervisor when it has goals to reach, and an optional MissionDialog. The Supervisor reads the Agenda, chooses the method and the MethodRunner runs it: one of a behavior tree, a PlanExecutor and a GrafcetController. The MissionDialog owns a Conversation. Simulation owns a Mission.")
 d.row(C("MissionSpec", ["knowledge, role, planner", "controller, perception", "dialog"], stereo="struct"),
-      C("Mission", ["+ start()", "+ step(dt)", "+ submit(goal), cancel(id)", "+ evaluate(literal)", "+ diagnostics()", "# beforeDecide(), afterStep()"]),
-      C("SimulatedMission", ["Simulation/Package/"]))
+      C("Mission", ["+ start()", "+ update(dt)", "+ submit(goal), cancel(id)", "+ evaluate(literal)", "+ diagnostics()", "+ afterStep()"]),
+      C("Simulation", ["Simulation/Package/"]))
 d.row(C("RoboticCell"), C("Beliefs"), C("SkillScheduler"), C("Knowledge"),
       C("MethodRunner", ["+ runTree, runPlan, runGrafcet", "+ tick(), pause(), drop()"], stereo="private"),
       C("Supervisor", ["+ decide()"], stereo="private"),
@@ -705,7 +705,7 @@ d.link("MethodRunner", "bt::Tree", "compose", "0..1")
 d.link("MethodRunner", "PlanExecutor", "compose", "0..1")
 d.link("MethodRunner", "GrafcetController", "compose", "0..1")
 d.link("MissionDialog", "Conversation", "compose")
-d.link("SimulatedMission", "Mission", "inherit")
+d.link("Simulation", "Mission", "compose")
 d.save()
 
 # ************************************************************************
@@ -715,7 +715,7 @@ d = Packages("Simulation", "Simulation: the folders of librobotik-simulation",
         "UML package diagram. Package uses Cell, Scenario, Story, Faults and Learning uses Package. Cell uses Scene, Backends and Assets. Scenario uses Cell, Assets and Config. Assets uses Config. Backends implement the interfaces of Hal. Every folder uses Robot; Package also uses Mission.")
 d.row(P("Learning", ["Environment, EnvironmentPool"]))
 d.row(P("Mission", ["librobotik-autonomy"]),
-      P("Package", ["SimulatedMission, Simulation", "ScenarioLogic, Play, Plugin/"]),
+      P("Package", ["Simulation", "ScenarioLogic, Play, Plugin/"]),
       P("Scenario", ["World, Scenario, Experiment", "Assertions, FactoryFile"]))
 d.row(P("Story", ["Story, StorySpec"]), P("Faults", ["FaultInjector"]),
       P("Cell", ["SimulatedCell, CellDesc", "Grasp/"]))
@@ -909,33 +909,32 @@ d.link("ScenarioEnvironment", "Simulation", "compose")
 d.save()
 
 d = Uml("Simulation/Package", "Simulation/Package: a scenario played from start to verdict",
-        "UML class diagram. A Simulation owns a Scenario, a SimulatedMission and an AssertionEngine; it steps the mission and judges the conditions. SimulatedMission derives from Mission and owns a SimulatedCell, a FaultInjector and an optional Story, and calls the ScenarioLogic of the plugin through setup, act, simulate and observe. Simulation.openPlugin creates the world and loads the plugin. Play gives the loops of robotik-run, which fill a RunReport. Factory runs several Simulations on one clock.")
+        "A Simulation owns a Scenario, Mission, SimulatedCell, faults, an optional Story and an AssertionEngine. The mission borrows the cell. ScenarioLogic supplies the plugin callbacks.")
 d.row(C("Play", ["+ openScenario(file)", "+ playRun(...)", "+ playExperiment(...)", "+ playFactory(...)"], stereo="free functions"),
       C("Factory", ["+ open(desc): Result", "+ step()"]),
       C("RunReport", ["experiment, runs", "writeJson(...)"], stereo="struct"))
 d.row(C("PluginSession", ["Plugin/"]),
       C("Simulation", ["+ open(path): Result", "+ step()", "+ finished()", "+ passed()", "ended: Signal"]),
       C("AssertionEngine", ["Scenario/"]), C("Scenario", ["Scenario/"]))
-d.row(C("ScenarioLogic", ["+ setup(mission)", "+ act(RobotContext&)", "+ simulate(SimulatedCell&)", "+ observe(mission) const", "+ measure(metrics)"], stereo="abstract", abstract=True),
-      C("SimulatedMission", ["+ cell(): SimulatedCell", "+ parameters()", "+ checkPictures()"]),
+d.row(C("ScenarioLogic", ["+ setup(mission)", "+ act(RobotContext&)", "+ simulate(SimulatedCell&)", "+ observe(simulation) const", "+ measure(metrics)"], stereo="abstract", abstract=True),
       C("Mission", ["Mission/"]))
 d.row(C("YourLogic", [], kind="yours"),
       C("SimulatedCell", ["Cell/"]), C("FaultInjector", ["Faults/"]), C("Story", ["Story/"]),
-      C("SimulatedMissionSpec", ["faults, story, parameters"], stereo="struct"))
+      C("MissionSpec", ["controller, perception"], stereo="struct"))
 d.entry("Play", "openScenario(file)", "Play.hpp")
 d.link("Play", "Simulation", "use")
 d.link("Play", "RunReport", "use", "fills")
 d.link("Simulation", "PluginSession", "compose", "0..1")
 d.link("Factory", "Simulation", "compose", "*")
-d.link("Simulation", "SimulatedMission", "compose")
+d.link("Simulation", "Mission", "compose")
 d.link("Simulation", "AssertionEngine", "compose")
 d.link("Simulation", "Scenario", "compose")
-d.link("SimulatedMission", "Mission", "inherit")
-d.link("SimulatedMission", "ScenarioLogic", "assoc")
-d.link("SimulatedMission", "SimulatedCell", "compose")
-d.link("SimulatedMission", "FaultInjector", "compose")
-d.link("SimulatedMission", "Story", "compose", "0..1")
-d.link("SimulatedMission", "SimulatedMissionSpec", "compose")
+d.link("Simulation", "ScenarioLogic", "assoc")
+d.link("Simulation", "SimulatedCell", "compose")
+d.link("Simulation", "FaultInjector", "compose")
+d.link("Simulation", "Story", "compose", "0..1")
+d.link("Scenario", "MissionSpec", "compose")
+d.link("Mission", "SimulatedCell", "assoc", "borrows as RoboticCell")
 d.link("YourLogic", "ScenarioLogic", "inherit")
 d.save()
 
@@ -992,13 +991,13 @@ d.link("Experiment", "Scenario", "use", "overrides")
 d.save()
 
 d = Uml("Simulation/Story", "Simulation/Story: people played by a script",
-        "UML class diagram. A StorySpec holds StoryEvent items, each with a condition and a list of StoryAction items, and StoryPlace items. A Story plays a StorySpec in simulation time on a StoryWorld, an interface for which the SimulatedMission gives its own world, or a bridge to another simulator. storyQueries gives the conditions such as said, at and story_var.")
+        "UML class diagram. A StorySpec holds StoryEvent items, each with a condition and a list of StoryAction items, and StoryPlace items. A Story plays a StorySpec in simulation time on a StoryWorld, an interface for which the Simulation gives its own world, or a bridge to another simulator. storyQueries gives the conditions such as said, at and story_var.")
 d.row(C("StorySpec", ["events, places", "variables"], stereo="struct"),
       C("Story", ["+ reset(world, seed)", "+ step(world, dt)"]),
       C("StoryWorld", ["+ time()", "+ placeActor(...)", "+ animateActor(...)", "+ showSpeech(...)"], stereo="interface", abstract=True))
 d.row(C("StoryEvent", ["actor, start", "stop_when, actions"], stereo="struct"),
       C("StoryQueries", ["+ storyQueries(story)"], stereo="free functions"),
-      C("SimulatedMission", ["Package/"]),
+      C("Simulation", ["Package/"]),
       C("x.story.yaml", [], kind="file", stereo="file"))
 d.row(C("StoryAction", ["type: walk_to, say, wait,", "play, show, choose..."], stereo="struct"))
 d.entry("Story", "Story(spec, desc, compile, custom)", "Story.hpp")
@@ -1007,7 +1006,7 @@ d.link("Story", "StoryWorld", "assoc", "plays on")
 d.link("StorySpec", "StoryEvent", "compose", "*")
 d.link("StoryEvent", "StoryAction", "compose", "*")
 d.link("StoryQueries", "Story", "use")
-d.link("SimulatedMission", "StoryWorld", "use", "gives its world")
+d.link("Simulation", "StoryWorld", "use", "gives its world")
 d.link("StorySpec", "x.story.yaml", "use")
 d.save()
 
@@ -1095,7 +1094,7 @@ d.save()
 d = Packages("src/simulation", "src/simulation: the folders and what they hide",
              "UML package diagram. Learning uses Package. Package uses Scenario, Story, Faults and Cell. Cell uses Scene and Backends. Scenario uses Config. Backends/Mujoco alone includes MuJoCo, Config alone includes the YAML reader. Package/Plugin loads the libraries of the plugins.")
 d.row(P("Learning", ["EnvironmentPool"]), P("Package/Plugin", ["PluginManager.hpp (private)", "loads their libraries"]), gap=150)
-d.row(P("Story", ["Story", "StoryQueries"]), P("Package", ["Simulation, SimulatedMission", "Play, RunReport"]), P("Scenario", ["World, Scenario", "MissionFile.hpp (private)"]), gap=110)
+d.row(P("Story", ["Story", "StoryQueries"]), P("Package", ["Simulation", "Play, RunReport"]), P("Scenario", ["World, Scenario", "MissionFile.hpp (private)"]), gap=110)
 d.row(P("Faults", ["Faults"]), P("Cell", ["SimulatedCell, CellPhysics.hpp", "Grasp/GraspModel.hpp (private)"]), P("Config", ["ConfigNode"]), gap=110)
 d.row(P("Scene", ["RobotScene, SceneFeed", "ModelFile.hpp (private)"]), P("Backends", ["Mujoco/, Kinematic/", "External/"]), lib("YAML", "ConfigNode.cpp only"), gap=90)
 d.row(P("Assets", ["AssetPack", "AssetResolver"]), lib("MuJoCo", "Backends/Mujoco/ only"), gap=140)

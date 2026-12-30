@@ -96,7 +96,7 @@ static void runFor(robotik::Simulation& p_simulation, double p_limit)
 static std::string logOf(robotik::Simulation const& p_simulation)
 {
     std::string text;
-    for (std::string const& line : p_simulation.mission().story()->log())
+    for (std::string const& line : p_simulation.story()->log())
     {
         text += line + '\n';
     }
@@ -146,7 +146,7 @@ TEST(Story, ReadsEveryActionKeyword)
         actions: [ { wait: 1 } ]
 )")
                                            .take();
-    robotik::StorySpec const& story = scenario.mission.story;
+    robotik::StorySpec const& story = scenario.story;
     ASSERT_EQ(story.events.size(), 2U);
     EXPECT_DOUBLE_EQ(story.places.at("desk_front").point.x, 2.2);
     EXPECT_DOUBLE_EQ(story.variables.at("checked_in"), 0.0);
@@ -290,8 +290,7 @@ TEST(Story, APlaceWithoutAtIsWhereItsEntityStands)
     - { condition: (at visitor desk_place 0.6) }
 )")
                                            .take();
-    robotik::StoryPlace const& place =
-        scenario.mission.story.places.at("desk_place");
+    robotik::StoryPlace const& place = scenario.story.places.at("desk_place");
     EXPECT_EQ(place.of, "desk");
     EXPECT_DOUBLE_EQ(place.point.x, 0.0);
     EXPECT_DOUBLE_EQ(place.point.y, 0.0);
@@ -341,8 +340,8 @@ TEST(Story, AnActorWalksToAPlaceTurnsAndSpeaks)
     // 3.8 m at 1.2 m/s, after 1 s: then the turn and six words at 2.5 a second.
     EXPECT_GT(simulation.time().value(), 1.0 + 3.8 / 1.2);
     EXPECT_LT(simulation.time().value(), 10.0);
-    ASSERT_EQ(simulation.mission().story()->utterances().size(), 1U);
-    EXPECT_EQ(simulation.mission().story()->utterances()[0].to, "robot");
+    ASSERT_EQ(simulation.story()->utterances().size(), 1U);
+    EXPECT_EQ(simulation.story()->utterances()[0].to, "robot");
 }
 
 // -----------------------------------------------------------------------------
@@ -459,7 +458,7 @@ sortedLog(std::vector<std::string> const& p_events)
     robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 4.0);
-    std::vector<std::string> log = simulation.mission().story()->log();
+    std::vector<std::string> log = simulation.story()->log();
     robotik::SimulatedCell const& cell = simulation.cell();
     for (char const* const actor : { "visitor", "child" })
     {
@@ -723,8 +722,7 @@ TEST(Story, AnEventAddedDoesNotChangeTheDrawsOfTheOthers)
         robotik::Simulation& simulation = *opened;
         simulation.reset(robotik::Seed{ 7U });
         runFor(simulation, 4.0);
-        for (std::string const& line :
-             opened->mission().story()->log())
+        for (std::string const& line : opened->story()->log())
         {
             if (line.find("drawn: done") != std::string::npos)
             {
@@ -743,9 +741,9 @@ class RingLogic final: public robotik::ScenarioLogic
 public:
 
     // -----------------------------------------------------------------------------
-    void setup(robotik::SimulatedMission& p_mission) override
+    void setup(robotik::Simulation& p_simulation) override
     {
-        p_mission.addStoryAction(
+        p_simulation.addStoryAction(
             { .keyword = "ring",
               .needs_actor = true,
               .check = [](robotik::ConfigNode const& p_options)
@@ -769,13 +767,13 @@ public:
                              ? robotik::StoryOutcome::Done
                              : robotik::StoryOutcome::Busy;
               } });
-        EXPECT_THROW(p_mission.addStoryAction(
+        EXPECT_THROW(p_simulation.addStoryAction(
                          { .keyword = "ring",
                            .play = [](auto const&) noexcept
                            { return robotik::StoryOutcome::Done; } }),
                      std::invalid_argument)
             << "a keyword is added once";
-        EXPECT_THROW(p_mission.addStoryAction(
+        EXPECT_THROW(p_simulation.addStoryAction(
                          { .keyword = "walk_to",
                            .play = [](auto const&) noexcept
                            { return robotik::StoryOutcome::Done; } }),
@@ -1113,9 +1111,8 @@ TEST(Story, AFollowerWalksBesideItsTarget)
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 7.0);
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
-    robotik::SimulatedMission const& mission = simulation.mission();
-    double const child = mission.cell().requirePose("child").position.y;
-    double const visitor = mission.cell().requirePose("visitor").position.y;
+    double const child = simulation.cell().requirePose("child").position.y;
+    double const visitor = simulation.cell().requirePose("visitor").position.y;
     EXPECT_NEAR(child - visitor, 0.6, 0.15) << "at her right, not behind her";
 
     // Errors.
@@ -1240,8 +1237,7 @@ TEST(Story, ABehaviorIsWrittenOnceAndCalledByEvents)
     - { condition: (said child second_2), eventually: true }
 )")
                                            .take();
-    std::vector<robotik::StoryEvent> const& events =
-        scenario.mission.story.events;
+    std::vector<robotik::StoryEvent> const& events = scenario.story.events;
     ASSERT_EQ(events.size(), 2U);
     // The calls are gone: their actions are in the event, arguments in place.
     ASSERT_EQ(events[0].actions.size(), 2U);
@@ -1300,8 +1296,7 @@ TEST(Story, AnActorAnswersWithWhatItKnowsForEachSlot)
     - { condition: (event_done answer_host), eventually: true }
 )";
     robotik::Scenario const scenario = scenarioWith(body).take();
-    std::vector<robotik::StoryEvent> const& events =
-        scenario.mission.story.events;
+    std::vector<robotik::StoryEvent> const& events = scenario.story.events;
     ASSERT_EQ(events.size(), 3U) << "one event per slot";
     EXPECT_EQ(events[1].id, "answer_name");
     EXPECT_EQ(events[2].id, "answer_host");
@@ -1321,13 +1316,11 @@ TEST(Story, AnActorAnswersWithWhatItKnowsForEachSlot)
         simulation.reset(robotik::Seed{ seed });
         runFor(simulation, 12.0);
         EXPECT_TRUE(simulation.passed()) << logOf(simulation);
-        std::string const first =
-            simulation.mission().story()->utterances().front().text;
+        std::string const first = simulation.story()->utterances().front().text;
         said.insert(first);
         simulation.reset(robotik::Seed{ seed });
         runFor(simulation, 1.0);
-        EXPECT_EQ(simulation.mission().story()->utterances().front().text,
-                  first);
+        EXPECT_EQ(simulation.story()->utterances().front().text, first);
     }
     EXPECT_EQ(said, (std::set<std::string>{ "Hello", "Good morning" }));
 }
@@ -1461,7 +1454,7 @@ story:
     - { condition: (= (story_var greeted) 1), eventually: true }
 )")
                                            .take();
-    EXPECT_TRUE(scenario.mission.story.places.contains("counter"));
+    EXPECT_TRUE(scenario.story.places.contains("counter"));
     auto opened =
         robotik::require(robotik::Simulation::open(scenario));
     robotik::Simulation& simulation = *opened;
@@ -1635,7 +1628,7 @@ TEST(Story, PlaysOnAWorldWithoutMission)
     robotik::ConditionVocabulary const vocabulary{ { "time" }, {} };
     std::vector<robotik::CustomStoryAction> const none;
     robotik::Story story(
-        scenario.mission.story,
+        scenario.story,
         scenario.cell,
         [&vocabulary](std::string_view p_text)
         { return robotik::compileCondition(p_text, vocabulary); },
@@ -1690,7 +1683,7 @@ TEST(Story, APlaceFollowsItsEntity)
     robotik::ConditionVocabulary const vocabulary{ { "time" }, {} };
     std::vector<robotik::CustomStoryAction> const none;
     robotik::Story story(
-        scenario.mission.story,
+        scenario.story,
         scenario.cell,
         [&vocabulary](std::string_view p_text)
         { return robotik::compileCondition(p_text, vocabulary); },

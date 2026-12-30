@@ -223,14 +223,14 @@ for name, here, page in [
 
 # README and architecture 01: the layers of RobotIK and the class to open at each one.
 s = Overview(842, "The layers of RobotIK",
-             "Read from the bottom. The hardware abstraction (HAL) hides MuJoCo or the drivers of the motors and sensors. The real-time robot layer moves the joints; open it with RoboticCell. Autonomy decides with skills, behavior trees and the PDDL planner; open it with Mission. The optional dialog turns the words of a person into a goal or a skill. The scenario layer adds the simulated world, faults and assertions; open it with RobotScene, SimulatedCell, SimulatedMission or Simulation. The 3D simulator, the tests and Python use the scenario layer; a robot program uses Mission and RoboticCell directly.")
+             "Read from the bottom. The hardware abstraction (HAL) hides MuJoCo or the drivers of the motors and sensors. The real-time robot layer moves the joints; open it with RoboticCell. Autonomy decides with skills, behavior trees and the PDDL planner; open it with Mission. The optional dialog turns the words of a person into a goal or a skill. The scenario layer adds the simulated world, faults and assertions; open it with RobotScene, SimulatedCell or Simulation. The 3D simulator, the tests and Python use the scenario layer; a robot program uses Mission and RoboticCell directly.")
 s.center(450, 43, s.title, "heading")
 for x, name in [(24, "3D simulator"), (242, "Automated tests"), (460, "Python, RL"), (676, "Robot program")]:
     s.box(x, 66, 200, 52, name, kind="item", center=True)
 s.path("M124 118V146M342 118V146M560 118V146M776 118V274", "line")
 s.panel(24, 146, 636, 100, "sim", "Scenarios (simulation only)",
         "World, physics, faults, assertions, experiments",
-        "Simulation · SimulatedMission · SimulatedCell · RobotScene")
+        "Simulation · SimulatedCell · RobotScene")
 s.path("M342 246V274", "line")
 s.path("M450 350V378M450 478V506M450 606V634", "line")
 s.panel(24, 274, 852, 76, "core", "Dialog (optional)", "A language model turns words into a goal or a skill")
@@ -409,7 +409,7 @@ s = Overview(760, "Which layers can use each other?",
              "Read downwards. Viewer, the only layer that draws with OpenGL, sits on Package. Package combines Cell and Mission. Sim uses both Backends and Robot. Autonomy sees Robot but cannot see the simulation. Backends and Robot share Hal and Common.")
 s.panel(24, 22, 852, 76, "sim", "Viewer", "RenderedScene · Viewer · OffscreenGpu · Mosaic (OpenGL)")
 s.path("M450 98V122", "line")
-s.panel(24, 122, 852, 76, "sim", "Package", "SimulatedMission · Scenarios · Assertions · Plugins")
+s.panel(24, 122, 852, 76, "sim", "Package", "Simulation · Scenarios · Assertions · Plugins")
 s.path("M231 198V554M669 198V554M368 414V430H535V446M450 630V662", "line")
 for y, left, right in [
     (230, ("Cell", "SimulatedCell · Objects · Ground truth"),
@@ -586,7 +586,7 @@ s.arrow([(450, 344), (450, 365)])
 s.legend(["yours"])
 s.save(f"{G}/rl-environment.svg")
 
-# Chapter 3: normal, active path through Mission::step and Simulation::settle.
+# Chapter 3: normal, active path through Simulation::step and Simulation::settle.
 s = Overview(652, "One simulation step",
              "Apply faults and update decisions. Move all robots, refresh the scene, sample sensors and update perception. Run the story, dialog and scenario logic. Check assertions before choosing whether to finish.")
 s.center(450, 40, "One simulation step", "heading")
@@ -644,7 +644,7 @@ st = [
     ("setup(scenario id)", "create the ScenarioLogic (ScenarioPlugin), menus, panels"),
     ("Simulation built", "world + scenario; ScenarioLogic::setup, then reset"),
     ("start", ""),
-    ("loop", "Mission::step → act, simulate, observe → Plugin::update(dt)"),
+    ("loop", "Simulation::step → act, simulate, observe → Plugin::update(dt)"),
     ("stop", "the simulation still exists"),
     ("shutdown", "the simulation is destroyed: free the scenario logic; the .so can stay loaded"),
 ]

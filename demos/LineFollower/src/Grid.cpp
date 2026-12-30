@@ -5,15 +5,15 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "../../common/PlanarMotion.hpp"
 #include "Grid.hpp"
+#include "../../common/PlanarMotion.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Robot/Mobility/MobileBase.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "RobotIK/Simulation/Backends/Kinematic/KinematicBase.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 
 #include <algorithm>
@@ -338,11 +338,11 @@ void GridScenario::aim(GridGoal p_goal)
 }
 
 // -----------------------------------------------------------------------------
-void GridScenario::setup(SimulatedMission& p_mission)
+void GridScenario::setup(Simulation& p_simulation)
 {
-    m_goal = require(readGoal(p_mission.parameters()));
+    m_goal = require(readGoal(p_simulation.parameters()));
     m_next.reset();
-    auto& cell = p_mission.cell();
+    auto& cell = p_simulation.cell();
     m_base = &cell.requireRuntime("base");
     auto& robot = m_base->robot();
     // The robot file says which wheels: the logic is the same for all.
@@ -372,7 +372,7 @@ void GridScenario::setup(SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void GridScenario::reset(SimulatedMission&, Seed p_seed)
+void GridScenario::reset(Simulation&, Seed p_seed)
 {
     // The real wheels are not the size of the robot file: each radius
     // within 2 %. The robot commands and estimates with the robot file, so
@@ -555,7 +555,7 @@ void GridScenario::simulate(SimulatedCell&, Seconds)
 }
 
 // -----------------------------------------------------------------------------
-void GridScenario::observe(SimulatedMission const&, Seconds)
+void GridScenario::observe(Simulation const&, Seconds)
 {
     auto const& pose = m_base->trueBase().pose;
     auto const& p = pose.position;
@@ -590,7 +590,7 @@ void GridScenario::observe(SimulatedMission const&, Seconds)
 }
 
 // -----------------------------------------------------------------------------
-void GridScenario::measure(SimulatedMission const&, Metrics& p_metrics) const
+void GridScenario::measure(Simulation const&, Metrics& p_metrics) const
 {
     auto const& pose = m_base->trueBase().pose;
     p_metrics.set("grid.distance",

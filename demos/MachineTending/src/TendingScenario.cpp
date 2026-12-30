@@ -10,9 +10,9 @@
 #include "RobotIK/Autonomy/Skills/CellSkill.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
-#include "RobotIK/Simulation/Cell/SimulatedCell.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Simulation/Cell/SimulatedCell.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 
 #include <algorithm>
@@ -88,9 +88,9 @@ static void moveDoors(robotik::SimulatedCell& p_cell,
 }
 
 // -----------------------------------------------------------------------------
-void TendingScenario::setup(robotik::SimulatedMission& p_mission)
+void TendingScenario::setup(robotik::Simulation& p_simulation)
 {
-    robotik::ConfigNode const& parameters = p_mission.parameters();
+    robotik::ConfigNode const& parameters = p_simulation.parameters();
     robotik::Seconds const u1 = robotik::require(parameters.quantity("u1", 10.0_s));
     robotik::Seconds const u2 = robotik::require(parameters.quantity("u2", 6.0_s));
     robotik::Seconds const move = robotik::require(parameters.quantity("move", 1.0_s));
@@ -99,11 +99,11 @@ void TendingScenario::setup(robotik::SimulatedMission& p_mission)
 
     // A machine is a resource: the skills that load or unload it reserve
     // it, so that the chronometer sees the flow of the parts.
-    robotik::ResourceManager& resources = p_mission.cell().resources();
+    robotik::ResourceManager& resources = p_simulation.cell().resources();
     (void)resources.add("m1");
     (void)resources.add("m2");
 
-    robotik::SimulatedCell& cell = p_mission.cell();
+    robotik::SimulatedCell& cell = p_simulation.cell();
     m_machines = doorsOf(cell);
     // The skills give smooth paths with exact durations: the motors follow
     // them at once (no slower reference), and stiffer.
@@ -123,7 +123,7 @@ void TendingScenario::setup(robotik::SimulatedMission& p_mission)
     }
 
     std::vector<std::string> const parts(PARTS.begin(), PARTS.end());
-    robotik::SkillScheduler& skills = p_mission.skills();
+    robotik::SkillScheduler& skills = p_simulation.mission().skills();
     // All three transfers use the same cup for the life of this cell.
     auto* cup = arm.actuators().findFirst<robotik::VacuumGripper>();
     using tending::CarrySkill;
@@ -231,8 +231,8 @@ void TendingScenario::runBelt(robotik::SimulatedCell& p_cell, robotik::Seconds p
 }
 
 // -----------------------------------------------------------------------------
-void TendingScenario::reset(robotik::SimulatedMission& /*p_mission*/,
-                         robotik::Seed /*p_seed*/)
+void TendingScenario::reset(robotik::Simulation& /*p_simulation*/,
+                            robotik::Seed /*p_seed*/)
 {
     m_outputs.clear();
     m_read = 0U;
@@ -245,10 +245,10 @@ void TendingScenario::reset(robotik::SimulatedMission& /*p_mission*/,
 }
 
 // -----------------------------------------------------------------------------
-void TendingScenario::observe(robotik::SimulatedMission const& p_mission,
-                           robotik::Seconds)
+void TendingScenario::observe(robotik::Simulation const& p_simulation,
+                              robotik::Seconds)
 {
-    robotik::SkillScheduler const& skills = p_mission.skills();
+    robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     robotik::SkillId const unload = skills.find("Unload");
     std::span<robotik::SkillRun const> const trace = skills.trace();
     // The last phase may still run: read up to the one before.
@@ -263,8 +263,8 @@ void TendingScenario::observe(robotik::SimulatedMission const& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-void TendingScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
-                           robotik::Metrics& p_metrics) const
+void TendingScenario::measure(robotik::Simulation const& /*p_simulation*/,
+                              robotik::Metrics& p_metrics) const
 {
     p_metrics.set("tending.parts", static_cast<double>(m_outputs.size()));
     p_metrics.set("tending.delivered", static_cast<double>(m_delivered));
@@ -277,12 +277,12 @@ void TendingScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
 }
 
 // -----------------------------------------------------------------------------
-void JobsScenario::setup(robotik::SimulatedMission& p_mission)
+void JobsScenario::setup(robotik::Simulation& p_simulation)
 {
-    robotik::ConfigNode const& parameters = p_mission.parameters();
-    robotik::ResourceManager& resources = p_mission.cell().resources();
-    robotik::SkillScheduler& skills = p_mission.skills();
-    m_machines = doorsOf(p_mission.cell());
+    robotik::ConfigNode const& parameters = p_simulation.parameters();
+    robotik::ResourceManager& resources = p_simulation.cell().resources();
+    robotik::SkillScheduler& skills = p_simulation.mission().skills();
+    m_machines = doorsOf(p_simulation.cell());
     // One skill per part and machine, as M1(J2): the machine is its resource.
     for (std::size_t m = 0U; m < m_machines.size(); ++m)
     {
@@ -309,17 +309,19 @@ void JobsScenario::simulate(robotik::SimulatedCell& p_cell, robotik::Seconds p_d
 }
 
 // -----------------------------------------------------------------------------
-void JobsScenario::measure(robotik::SimulatedMission const& p_mission,
-                        robotik::Metrics& p_metrics) const
+void JobsScenario::measure(robotik::Simulation const& p_simulation,
+                           robotik::Metrics& p_metrics) const
 {
     // The trace dates a run by its last update: the machine is free one
     // step later.
     double makespan = 0.0;
-    for (robotik::SkillRun const& run : p_mission.skills().trace())
+    for (robotik::SkillRun const& run : p_simulation.mission().skills().trace())
     {
         if (run.state == robotik::SkillState::Succeeded)
         {
-            makespan = std::max(makespan, (run.end + p_mission.cellContext().dt).value());
+            makespan = std::max(
+                makespan,
+                (run.end + p_simulation.mission().cellContext().dt).value());
         }
     }
     p_metrics.set("tending.makespan", makespan);

@@ -11,7 +11,6 @@
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scenario/DialogFile.hpp"
 #include "RobotIK/Simulation/Scenario/Scenario.hpp"
@@ -90,7 +89,7 @@ class ChatLogic final: public robotik::ScenarioLogic
 public:
 
     // -----------------------------------------------------------------------------
-    void setup(robotik::SimulatedMission& p_mission) override
+    void setup(robotik::Mission& p_mission) override
     {
         robotik::DialogTools& tools = p_mission.dialog().tools();
         tools.bind(
@@ -114,7 +113,7 @@ public:
 std::string saidBy(robotik::Simulation const& p_simulation)
 {
     std::string text;
-    for (std::string const& line : p_simulation.mission().story()->log())
+    for (std::string const& line : p_simulation.story()->log())
     {
         text += line + '\n';
     }
@@ -425,7 +424,7 @@ TEST(MissionDialog, SkillsWithADescriptionAreOffered)
     ChatLogic logic;
     auto opened = robotik::require(
         robotik::Simulation::open(read.value(), &logic));
-    robotik::SimulatedMission const& mission = opened->mission();
+    robotik::Mission const& mission = opened->mission();
     std::vector<std::string> names;
     for (robotik::ToolSpec const& tool :
          mission.findDialog()->offeredTools(mission))
@@ -554,7 +553,7 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    void setup(robotik::SimulatedMission& p_mission) override
+    void setup(robotik::Mission& p_mission) override
     {
         robotik::PlanningDomain& domain = p_mission.planning();
         for (std::string const& goal : m_goals)
@@ -609,7 +608,7 @@ TEST(MissionDialog, TheLogicOffersTheGoals)
     GoalLogic logic({ "near" });
     auto opened = robotik::require(
         robotik::Simulation::open(read.value(), &logic));
-    robotik::SimulatedMission const& mission = opened->mission();
+    robotik::Mission const& mission = opened->mission();
     std::vector<robotik::ToolSpec> const tools =
         mission.findDialog()->offeredTools(mission);
     auto const near = std::ranges::find_if(
@@ -640,8 +639,7 @@ TEST(MissionDialog, AnOfferedGoalNeedsAPlanner)
     auto opened = robotik::Simulation::open(read.value(), &logic);
     ASSERT_TRUE(opened) << opened.error();
     // Without a domain nothing could reach it: the person is not told of it.
-    robotik::SimulatedMission const& mission =
-        opened.value()->mission();
+    robotik::Mission const& mission = opened.value()->mission();
     std::vector<robotik::ToolSpec> const tools =
         mission.findDialog()->offeredTools(mission);
     EXPECT_FALSE(tools.empty());

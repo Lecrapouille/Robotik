@@ -20,7 +20,7 @@ class PickPlaceScenario final: public robotik::ScenarioHooks
 {
 public:
 
-    void setup(robotik::SimulatedMission& p_mission) override;
+    void setup(robotik::Simulation& p_simulation) override;
 
     //! @return The detector, or null in a world without objects.
     [[nodiscard]] ColorDetector* detector() const

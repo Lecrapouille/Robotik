@@ -13,7 +13,6 @@
 #include "main.hpp"
 
 #include "RobotIK/Simulation/Package/Plugin/PluginCatalog.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
 #include "RobotIK/Simulation/Scene/Components/Objects.hpp"
@@ -409,7 +408,7 @@ TEST(RenderedScene, MissionOpensWithItsView)
     }
     // The path of a SimulationEnvironment: a cell and its mission, with a
     // view (the mission is sensed: the view draws its camera too).
-    auto opened = robotik::SimulatedMission::open(viewedScenario().cell, {}, nullptr);
+    auto opened = robotik::Simulation::openWorld(viewedScenario().cell);
     ASSERT_TRUE(opened) << opened.error();
     auto view = std::make_unique<robotik::RenderedScene>(opened.value()->cell().world());
     view->attach(opened.value()->feed());

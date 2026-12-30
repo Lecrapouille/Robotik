@@ -37,7 +37,8 @@ void CameraFeed::connect(RoboticCell& p_team)
             m_taken.reserve(++cameras);
             // In the step of the robots: only note the picture, the
             // detectors run after the move (process).
-            camera->onFrame(
+            m_links.emplace_back(
+                camera->frames,
                 [this, &runtime, camera](CameraFrame const& /*p_frame*/)
                 {
                     bool const noted = std::ranges::any_of(

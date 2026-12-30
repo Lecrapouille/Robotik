@@ -17,7 +17,7 @@
 //! Says whether beliefs are filled from the ground truth.
 static void perceptionLine(robotik::Simulation const& p_simulation)
 {
-    if (robotik::hasPerceptionMock(p_simulation.mission()))
+    if (robotik::hasPerceptionMock(p_simulation))
     {
         badge("MOCK", ORANGE);
         ImGui::SameLine();

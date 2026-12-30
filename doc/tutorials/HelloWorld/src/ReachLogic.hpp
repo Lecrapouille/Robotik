@@ -26,10 +26,10 @@ class ReachLogic final: public robotik::ScenarioLogic
 {
 public:
 
-    void reset(robotik::SimulatedMission& p_mission,
+    void reset(robotik::Simulation& p_simulation,
                robotik::Seed p_seed) override;
     void act(robotik::RobotContext& p_context, robotik::Seconds p_dt) override;
-    void measure(robotik::SimulatedMission const& p_mission,
+    void measure(robotik::Simulation const& p_simulation,
                  robotik::Metrics& p_metrics) const override;
     [[nodiscard]] robotik::Status
     status(robotik::RobotContext const& p_context) const override;

@@ -8,21 +8,21 @@
 // A scenario logic has three sides per step: act (robot and beliefs), simulate (the
 // world) and observe (the truth, read only). The types keep them apart.
 
+#include "RobotIK/Mission/Run.hpp"
 #include "main.hpp"
 
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <string>
 #include <type_traits>
 #include <utility>
 
-// A const mission commands nothing: what observe() gets is read only.
+// A const simulation commands nothing: what observe() gets is read only.
+static_assert(std::is_const_v<std::remove_reference_t<
+                  decltype(std::declval<robotik::Mission const&>().skills())>>);
 static_assert(
     std::is_const_v<std::remove_reference_t<
-        decltype(std::declval<robotik::SimulatedMission const&>().skills())>>);
-static_assert(
-    std::is_const_v<std::remove_reference_t<
-        decltype(std::declval<robotik::SimulatedMission const&>().cell())>>);
+        decltype(std::declval<robotik::Simulation const&>().cell())>>);
 // What simulate() gets is the world only: no skill, no belief.
 template <typename T>
 concept HasSkills = requires(T& p_value) { p_value.skills(); };
@@ -65,11 +65,11 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    void observe(robotik::SimulatedMission const& p_mission,
+    void observe(robotik::Simulation const& p_simulation,
                  robotik::Seconds) override
     {
         calls += "o";
-        last_observe = p_mission.cell().time();
+        last_observe = p_simulation.cell().time();
     }
 
     // -----------------------------------------------------------------------------
@@ -97,11 +97,14 @@ TEST(LogicSides, ActThenSimulateThenObserveAtTheSameTime)
     description.entities = { arm };
 
     SidesLogic logic;
-    auto opened = robotik::SimulatedMission::open(std::move(description), {}, &logic);
+    robotik::Scenario scenario;
+    scenario.cell = std::move(description);
+    auto opened = robotik::Simulation::open(std::move(scenario), &logic);
     ASSERT_TRUE(opened) << opened.error();
-    robotik::SimulatedMission& mission = *opened.value();
+    robotik::Simulation& simulation = *opened.value();
 
-    EXPECT_EQ(mission.run(robotik::Seconds(1.0)), robotik::Status::SUCCESS);
+    EXPECT_EQ(robotik::run(simulation, robotik::Seconds(1.0)),
+              robotik::Status::SUCCESS);
     EXPECT_EQ(logic.calls, "asoasoaso")
         << "one act, simulate, observe per step";
     EXPECT_EQ(logic.last_act, logic.last_observe)

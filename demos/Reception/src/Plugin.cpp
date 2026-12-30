@@ -25,7 +25,7 @@
 #include "RobotIK/Mission/MissionDialog.hpp"
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
 #include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 // ****************************************************************************
 //! The hall of a reception robot. The people are moved by the story of the
@@ -41,12 +41,13 @@ public:
     // -----------------------------------------------------------------------------
     //! The skills and the nodes. The sentences come from the parameters of
     //! the scenario: one skill Say(id) per sentence.
-    void setup(robotik::SimulatedMission& p_mission) override
+    void setup(robotik::Simulation& p_simulation) override
     {
-        robotik::ResourceManager const& resources = p_mission.cell().resources();
-        robotik::SkillScheduler& skills = p_mission.skills();
+        robotik::ResourceManager const& resources =
+            p_simulation.cell().resources();
+        robotik::SkillScheduler& skills = p_simulation.mission().skills();
         // Bind devices once. Text-only check-in can run without a microphone.
-        auto& robot = p_mission.cell().robot();
+        auto& robot = p_simulation.cell().robot();
         auto* voice = robot.actuators().findFirst<robotik::Speaker>();
         auto const* ear = robot.sensors().findFirst<robotik::Microphone>();
         robotik::SkillSpec look;
@@ -56,7 +57,7 @@ public:
         skills.add<reception::LookAtSkill>(look, m_attention,
                                            reception::LookAtSkill::Settings{});
         robotik::ConfigNode const& sentences =
-            p_mission.parameters().at("sentences");
+            p_simulation.parameters().at("sentences");
         for (auto const& [id, text] : sentences.entries())
         {
             robotik::SkillSpec say;
@@ -67,14 +68,14 @@ public:
                 say, voice, m_attention, id, text.scalar());
         }
         robotik::require(
-            m_visitors.configure(p_mission.parameters().at("reception")));
+            m_visitors.configure(p_simulation.parameters().at("reception")));
         robotik::SkillSpec check_in;
         check_in.name = "CheckIn";
         check_in.resources = { resources.require("voice") };
         check_in.priority = robotik::priority::INTERACTION;
-        auto const& escort = p_mission.parameters().at("escort");
+        auto const& escort = p_simulation.parameters().at("escort");
         bool const mobile = !escort.isNull();
-        bool const dialog = p_mission.findDialog() != nullptr;
+        bool const dialog = p_simulation.mission().findDialog() != nullptr;
         skills.add<reception::CheckInSkill>(check_in,
                                             voice,
                                             ear,
@@ -84,16 +85,16 @@ public:
                                             dialog ? &m_said : nullptr);
         if (dialog)
         {
-            bindTools(p_mission.dialog());
+            bindTools(p_simulation.mission().dialog());
         }
         if (mobile)
         {
             m_escort_settings =
                 robotik::require(reception::readEscortSettings(escort));
-            auto& base =
-                p_mission.cell().runtime().addActuator<reception::PlanarBase>(
-                    "navigation");
-            p_mission.cell().runtime().connect(
+            auto& base = p_simulation.cell()
+                             .runtime()
+                             .addActuator<reception::PlanarBase>("navigation");
+            p_simulation.cell().runtime().connect(
                 std::make_unique<reception::PlanarBackend>(base));
             robotik::SkillSpec guide;
             guide.name = "Guide";
@@ -109,29 +110,30 @@ public:
         }
         // No camera picture with the perception truth: nothing reads the
         // detectors, so their networks are not loaded.
-        if (robotik::fidelityOf(p_mission.spec().perception, "") ==
+        if (robotik::fidelityOf(p_simulation.mission().spec().perception, "") ==
             robotik::PerceptionFidelity::Sensed)
         {
-            addEyes(p_mission);
+            addEyes(p_simulation);
         }
 
         reception::registerNodes(
-            p_mission.factory(),
+            p_simulation.mission().factory(),
             { "greeted", "answered" },
-            p_mission.cell().robot(),
-            p_mission.beliefs(),
-            [&p_mission]() noexcept { return p_mission.cell().time(); },
+            p_simulation.cell().robot(),
+            p_simulation.mission().beliefs(),
+            [&p_simulation]() noexcept { return p_simulation.cell().time(); },
             m_attention);
     }
 
     // -----------------------------------------------------------------------------
     //! The chain that finds people, follows them and knows their faces.
-    void addEyes(robotik::SimulatedMission& p_mission)
+    void addEyes(robotik::Simulation& p_simulation)
     {
-        robotik::AssetResolver const& assets = p_mission.cell().desc().assets;
+        robotik::AssetResolver const& assets =
+            p_simulation.cell().desc().assets;
         auto model = [&assets](char const* p_key)
         { return robotik::require(assets.resolveModel(std::string("robotik.reception.") + p_key)); };
-        robotik::PerceptionPipeline& eyes = p_mission.perception();
+        robotik::PerceptionPipeline& eyes = p_simulation.mission().perception();
         // YOLOX: the eyes of the LimX, shared with HumanoidWalk.
         eyes.add<vision::YoloxDetector>(
             robotik::require(assets.resolveModel("robotik.limx.object_detector")),
@@ -189,7 +191,7 @@ public:
 
     // -----------------------------------------------------------------------------
     //! A new run: nobody attended to.
-    void reset(robotik::SimulatedMission& /*p_mission*/,
+    void reset(robotik::Simulation& /*p_simulation*/,
                robotik::Seed /*p_seed*/) override
     {
         m_said.clear();
@@ -205,10 +207,11 @@ public:
 
     // -----------------------------------------------------------------------------
     //! Arrivals recorded by the robot, independently of the story.
-    void measure(robotik::SimulatedMission const& p_mission,
+    void measure(robotik::Simulation const& p_simulation,
                  robotik::Metrics& p_metrics) const override
     {
-        auto const& detections = p_mission.perception().detections().items;
+        auto const& detections =
+            p_simulation.mission().perception().detections().items;
         auto const people = std::ranges::count_if(
             detections, [](robotik::Detection const& p_detection)
             { return p_detection.label == robotik::PERSON_LABEL; });
@@ -216,7 +219,7 @@ public:
         p_metrics.set("reception.registered",
                       static_cast<double>(m_visitors.countArrivals()));
         auto const& velocity =
-            p_mission.cell().runtime().trueBase().twist.linear;
+            p_simulation.cell().runtime().trueBase().twist.linear;
         p_metrics.set("reception.base_speed",
                       std::hypot(velocity.x.value(), velocity.y.value()));
         p_metrics.set("reception.navigation_mock",
@@ -231,20 +234,24 @@ public:
         // estimated name, such as person_3, can differ from the actor name.
         double gaze = 0.0;
         robotik::WorldPerson const* belief =
-            p_mission.beliefs().findPerson(m_attention.person);
+            p_simulation.mission().beliefs().findPerson(m_attention.person);
         if (belief != nullptr)
         {
-            robotik::Vector3 const believed = robotik::beliefFrame(p_mission) * belief->position;
+            robotik::Vector3 const believed =
+                robotik::beliefFrame(p_simulation.mission()) * belief->position;
             std::string actor;
             double nearest = 1.0;
-            for (robotik::EntityDesc const& entity : p_mission.cell().desc().entities)
+            for (robotik::EntityDesc const& entity :
+                 p_simulation.cell().desc().entities)
             {
                 if (entity.type != robotik::EntityDesc::Type::Actor ||
-                    p_mission.requireQuery("shown", { entity.id }).value_or(0.0) <= 0.0)
+                    p_simulation.requireQuery("shown", { entity.id })
+                            .value_or(0.0) <= 0.0)
                 {
                     continue;
                 }
-                robotik::Vector3 const at = p_mission.cell().requirePose(entity.id).position;
+                robotik::Vector3 const at =
+                    p_simulation.cell().requirePose(entity.id).position;
                 double const d = std::hypot(at.x - believed.x, at.y - believed.y);
                 if (d < nearest)
                 {
@@ -254,13 +261,14 @@ public:
             }
             if (!actor.empty())
             {
-                robotik::Robot const& robot = p_mission.cell().robot();
+                robotik::Robot const& robot = p_simulation.cell().robot();
                 robotik::Pose const head =
                     robot.base().pose * robot.requireFramePose("head_pitch_link");
                 robotik::Vector3 const forward =
                     head * robotik::Vector3(1.0, 0.0, 0.0) - head.position;
                 robotik::Vector3 const to =
-                    p_mission.cell().requirePose(actor).position - head.position;
+                    p_simulation.cell().requirePose(actor).position -
+                    head.position;
                 gaze = std::abs(std::remainder(
                     std::atan2(to.y, to.x) - std::atan2(forward.y, forward.x),
                     2.0 * std::numbers::pi));

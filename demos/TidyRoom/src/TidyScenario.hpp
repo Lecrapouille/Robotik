@@ -34,11 +34,11 @@ class TidyScenario final: public robotik::ScenarioHooks
 {
 public:
 
-    void setup(robotik::SimulatedMission& p_mission) override;
+    void setup(robotik::Simulation& p_simulation) override;
 
 private:
 
-    void addSkills(robotik::SimulatedMission& p_mission);
+    void addSkills(robotik::Simulation& p_simulation);
     void addPlanning(robotik::PlanningDomain& p_domain);
 };
 

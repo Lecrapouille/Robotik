@@ -9,15 +9,15 @@ opening a window or writing a plugin.
 ## Start an application
 
 For a single simulated robot, these statements are the working part of
-[RunSkill.cpp](RunSkill.cpp). The mission keeps its world alive.
+[RunSkill.cpp](RunSkill.cpp). The simulation owns the cell and the mission.
 
 ```cpp
 using namespace robotik::literals;
-auto mission = robotik::require(robotik::SimulatedMission::openRobot(
+auto simulation = robotik::require(robotik::Simulation::openRobot(
     "robotik.robots.generic.arm6.arm_6axis"));
-auto raise = mission->skills().add<robotik::MoveJointSkill>(
+auto raise = simulation->mission().skills().add<robotik::MoveJointSkill>(
     { .name = "Raise" }, "joint2", 0.5_rad);
-auto result = mission->run(raise, 10.0_s);
+auto result = robotik::run(*simulation, raise, 10.0_s);
 ```
 
 `openRobot` takes a robot of an asset pack (`arm_6axis`: a home posture
@@ -27,7 +27,7 @@ joint together. `MoveJointSkill` reserves the arm by itself. A skill that
 you write says it in `needs`, or you give `.resources` when you add it.
 
 To put objects beside the robot, write the world as a text, as
-[DropCube.cpp](DropCube.cpp) does, and give it to `SimulatedMission::open`:
+[DropCube.cpp](DropCube.cpp) does, and give it to `Simulation::openWorld`:
 
 ```cpp
 auto cell = robotik::require(robotik::parseWorld(R"(
@@ -38,7 +38,7 @@ entities:
     shape: { type: box, size: [0.04, 0.04, 0.04] }
     pose: { position: [0.4, 0.2, 0.02] }
 )"));
-auto mission = robotik::require(robotik::SimulatedMission::open(std::move(cell)));
+auto simulation = robotik::require(robotik::Simulation::openWorld(std::move(cell)));
 ```
 
 Use [openWorld](LearnFact.cpp) for an existing world file. These shortcuts
@@ -100,7 +100,7 @@ relative to the repository root. Run the remaining examples from the same direct
 | 5. [LearnFact](LearnFact.cpp) | A goal, a missing fact and the same goal again | The first attempt on the pear fails. After the retry the pear is inside the fruit box. |
 
 Compare the first and third programs. In the first, your program chooses how
-long to drive the joint. In the third, `mission.run` steps the skill and
+long to drive the joint. In the third, `robotik::run` steps the skill and
 returns when it ends or the deadline expires. Both programs read the
 measured angle separately.
 

@@ -80,9 +80,9 @@ TEST(Experiment, CaseAppliesOverridesFaultsAndAssertions)
         "demos/PickAndPlace/experiments/pick_and_place.experiment.yaml")).take();
     robotik::Scenario const camera =
         robotik::scenarioOf(picking, find(picking, "camera_down_at_start"), testAssets()).take();
-    ASSERT_EQ(camera.mission.faults.size(), 2U);
-    EXPECT_TRUE(camera.mission.faults[0].disable);
-    EXPECT_DOUBLE_EQ(camera.mission.faults[1].at.value(), 1.5);
+    ASSERT_EQ(camera.faults.size(), 2U);
+    EXPECT_TRUE(camera.faults[0].disable);
+    EXPECT_DOUBLE_EQ(camera.faults[1].at.value(), 1.5);
     EXPECT_EQ(camera.assertions.size(), 6U);
     EXPECT_EQ(camera.assertions.back().phase, robotik::AssertionPhase::Always);
     robotik::Scenario const wide =

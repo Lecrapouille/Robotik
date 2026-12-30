@@ -287,25 +287,30 @@ TEST(PlannerScenario, BeliefAssertionsSeeAWrongLabelWhenItHappens)
     auto opened = robotik::require(robotik::Simulation::open(scenario(
             "demos/PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml"), &logic));
     robotik::Simulation& simulation = *opened;
-    robotik::SimulatedMission& mission = simulation.mission();
     robotik::Condition const agrees =
         robotik::compileCondition("(= (believed (holding red_cube)) "
-                     "(holding gripper red_cube))", mission.vocabulary())
+                                  "(holding gripper red_cube))",
+                                  simulation.vocabulary())
             .take();
     robotik::Condition const error =
-        robotik::compileCondition("(belief_error red_cube)", mission.vocabulary()).take();
-    EXPECT_FALSE(robotik::compileCondition("(believed (no_such_predicate x))", mission.vocabulary()));
-    EXPECT_FALSE(robotik::compileCondition("(believed holding red_cube)", mission.vocabulary()));
+        robotik::compileCondition("(belief_error red_cube)",
+                                  simulation.vocabulary())
+            .take();
+    EXPECT_FALSE(robotik::compileCondition("(believed (no_such_predicate x))",
+                                           simulation.vocabulary()));
+    EXPECT_FALSE(robotik::compileCondition("(believed holding red_cube)",
+                                           simulation.vocabulary()));
 
     // Before the grasp: the robot sees the cube where it is.
     simulation.reset(robotik::Seed{ 42 });
     simulation.step(robotik::Seconds(0.01));
-    robotik::Evaluation const seen = robotik::evaluate(error, mission.metrics());
+    robotik::Evaluation const seen =
+        robotik::evaluate(error, simulation.metrics());
     ASSERT_TRUE(seen.known) << seen.detail;
     EXPECT_LT(seen.value, 1e-6);
 
     // Step until the cup holds the cube and says so.
-    auto* cup = mission.cell()
+    auto* cup = simulation.cell()
                     .robot()
                     .actuators()
                     .findFirst<robotik::VacuumGripper>();
@@ -316,11 +321,11 @@ TEST(PlannerScenario, BeliefAssertionsSeeAWrongLabelWhenItHappens)
         simulation.step(robotik::Seconds(0.01));
     }
     ASSERT_EQ(cup->label(), "red_cube");
-    EXPECT_TRUE(robotik::evaluate(agrees, mission.metrics()).holds);
+    EXPECT_TRUE(robotik::evaluate(agrees, simulation.metrics()).holds);
     // Carried: nobody tracks its belief.
-    EXPECT_FALSE(robotik::evaluate(error, mission.metrics()).known);
+    EXPECT_FALSE(robotik::evaluate(error, simulation.metrics()).known);
 
     // A wrong label: the robot believes it holds something else.
     cup->setLabel("box");
-    EXPECT_FALSE(robotik::evaluate(agrees, mission.metrics()).holds);
+    EXPECT_FALSE(robotik::evaluate(agrees, simulation.metrics()).holds);
 }

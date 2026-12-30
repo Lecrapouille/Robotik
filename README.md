@@ -66,7 +66,7 @@ A **mission** is the job of the robot. Its actions, the **skills**, are in C++. 
 
 RobotIK is cut in **layers**, as a building is cut in floors: each layer uses only the layers below it and works without the layers above it. The table at the top of this page lists them. The diagram shows them from the bottom, with the classes that open each one:
 
-![The layers of RobotIK from the bottom: the hardware abstraction (HAL) over MuJoCo or the drivers of the motors and sensors, the real-time robot (RoboticCell), autonomy (Mission), the optional dialog, and the scenarios (Simulation, SimulatedMission, SimulatedCell, RobotScene), used by the 3D simulator, the tests and Python. A robot program uses Mission and RoboticCell directly.](doc/architecture/images/stack.svg)
+![The layers of RobotIK from the bottom: the hardware abstraction (HAL) over MuJoCo or the drivers of the motors and sensors, the real-time robot (RoboticCell), autonomy (Mission), the optional dialog, and the scenarios (Simulation, SimulatedCell, RobotScene), used by the 3D simulator, the tests and Python. A robot program uses Mission and RoboticCell directly.](doc/architecture/images/stack.svg)
 
 Start with the lowest layer that does your job. Each class in the next table opens a layer and builds the layers below it:
 
@@ -74,7 +74,7 @@ Start with the lowest layer that does your job. Each class in the next table ope
 |--------------|------|--------------|---------|
 | move one robot | `robotik::RobotScene::open`, with a URDF or the name of a robot of an asset pack | the robot, its tool, its joints and sensors, in a physics simulation, without a world file nor a plugin | simulation |
 | put robots and objects together | `robotik::SimulatedCell::open`, with the list of robots and objects | one physics for all, and the true state of the world | simulation |
-| give a job to robots | `robotik::Mission` on a `robotik::RoboticCell` (real robots), or `robotik::SimulatedMission::open` (simulated) | skills, a behavior tree or a PDDL plan, beliefs; the same decision code in both cases | autonomy |
+| give a job to robots | `robotik::Mission` on a `robotik::RoboticCell` (real robots), or `robotik::Simulation::openWorld` (simulated) | skills, a behavior tree or a PDDL plan, beliefs; the same decision code in both cases | autonomy |
 | test a job with files | `robotik::Simulation`, with a scenario and its plugin | faults, assertions, experiments, reports: what the simulator and `robotik-run` use | simulation |
 
 [Four small programs](doc/tutorials/02-four-small-programs.md) writes one program for each row. A program that drives motors links `librobotik-runtime` alone ([The layers](doc/architecture/02-the-layers.md)).
@@ -90,7 +90,7 @@ Each of these layers is optional and uses the one below it ([The decision layers
 Words, rules and gestures are three kinds of knowledge, and one tool is good at each. A **language model** reads what a person says and fills a form. **Logic** (PDDL and Prolog) finds what follows and which steps lead to the goal, and says "unknown" instead of inventing. A **skill** moves the arm. Here is all the C++ of an arm that sorts a table this way ([Sorter](doc/tutorials/Sorter/src/Plugin.cpp)):
 
 ```cpp
-void setup(robotik::SimulatedMission& p_mission) override
+void setup(robotik::Mission& p_mission) override
 {
     // What it can do: Hover, Reach, Grasp and Release, for every object.
     robotik::addGripperSkills(p_mission.skills(), p_mission.cell().robot());

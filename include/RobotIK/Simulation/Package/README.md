@@ -2,9 +2,9 @@
 
 [⏫ Simulation](../README.md)
 
-This is the top of the simulation: a scenario played from its start to its verdict. `SimulatedMission` derives from `Mission` and adds the cell, the story, the faults and the scenario logic of a plugin. `Simulation` owns a scenario, a simulated mission and the assertions; it steps and judges. The `Play` functions are the loops of robotik-run, shared by robotik-sim `--headless` and the C interface, so all three play a run the same way.
+A `Simulation` owns the scenario, cell, mission and assertion engine. It coordinates physics, story, perception, faults and plugin callbacks. The headless host and the C interface share the loops in `Play`.
 
-![UML class diagram of Simulation/Package: Play uses Simulation and fills a RunReport; Simulation can own a PluginSession; Factory owns Simulations; Simulation owns a Scenario, an AssertionEngine and a SimulatedMission; SimulatedMission derives from Mission, owns a SimulatedCell, a FaultInjector, a Story and its spec, and calls the ScenarioLogic; your logic derives from ScenarioLogic.](architecture.svg)
+![Simulation owns the cell and the mission that borrows it.](architecture.svg)
 
 The figure is a UML diagram drawn by [header_diagrams.py](../../../../doc/tools/header_diagrams.py); the colours are explained in [Read the diagrams](../../../../doc/README.md#-read-the-diagrams).
 
@@ -12,8 +12,6 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../../doc/tools/
 
 | File | What it is for |
 |------|----------------|
-| [SimulatedMission.hpp](SimulatedMission.hpp) | a `Mission` with a `SimulatedCell`, a story, faults and a scenario logic |
-| [SimulatedMissionSpec.hpp](SimulatedMissionSpec.hpp) | a `MissionSpec` plus faults, story and parameters |
 | [ScenarioLogic.hpp](ScenarioLogic.hpp) | the C++ of a plugin: `setup`, `act`, `simulate`, `observe`, `measure` |
 | [Simulation.hpp](Simulation.hpp) | steps a scenario, evaluates the assertions, gives the verdict; `ended` signal |
 | [Play.hpp](Play.hpp) | `playRun`, `playExperiment`, `playFactory`, `openScenario`, `writeTrace` |
@@ -27,7 +25,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../../doc/tools/
 
 ## 🔁 The three sides of a step
 
-A step of the scenario logic has three sides, kept apart by the types. `act(RobotContext&)` commands from the robot and its beliefs, without truth. `simulate(SimulatedCell&)` is what the world does by itself. `observe(SimulatedMission const&)` reads the truth for the metrics and commands nothing. The logic publishes metrics; the assertions of the scenario file decide the verdict, never C++.
+A step of the scenario logic has three sides, kept apart by the types. `act(RobotContext&)` commands from the robot and its beliefs, without truth. `simulate(SimulatedCell&)` is what the world does by itself. `observe(Simulation const&)` reads the truth for the metrics and commands nothing. The logic publishes metrics; the assertions of the scenario file decide the verdict, never C++.
 
 ## 🔗 See also
 

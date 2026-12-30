@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Simulation/Package/SimulatedMissionSpec.hpp"
+#include "RobotIK/Simulation/Scenario/Scenario.hpp"
 
 #include "runtime/Common/Text.hpp"
 
@@ -243,13 +243,11 @@ static Result<void> validateStory(CellDesc const& p_world,
 }
 
 // -----------------------------------------------------------------------------
-Result<void> validate(CellDesc const& p_cell,
-                      SimulatedMissionSpec const& p_mission)
+Result<void> validate(Scenario const& p_scenario)
 {
-    ROBOTIK_TRY(validate(p_cell));
-    ROBOTIK_TRY(validatePhysics(p_cell));
-    ROBOTIK_TRY(validateStory(p_cell, p_mission.story));
-    return success();
+    ROBOTIK_TRY(validate(p_scenario.cell));
+    ROBOTIK_TRY(validatePhysics(p_scenario.cell));
+    return validateStory(p_scenario.cell, p_scenario.story);
 }
 
 } // namespace robotik

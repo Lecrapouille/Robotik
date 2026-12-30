@@ -16,7 +16,7 @@ Think of a building. The ground floor holds the floors above it, but it does not
 | `Backends` | what fits the plug in a simulation: MuJoCo, or another simulator over a socket | `MujocoBackend`, `ExternalWorld` | simulation |
 | `Sim` | one robot drawn in the 3D world, the asset packs, the YAML trees | `RobotScene`, `RobotScene`, `AssetResolver`, `ConfigNode` | simulation |
 | `Cell` | the simulated world: several robots, objects, and what is really true | `SimulatedCell`, `CellDesc`, `GraspModel` | simulation |
-| `Package` | the simulation of a job and its files: story, faults, scenarios, verdicts, plugins, learning | `SimulatedMission`, `Simulation`, `ScenarioLogic`, `PluginSession` | simulation |
+| `Package` | the simulation of a job and its files: story, faults, scenarios, verdicts, plugins, learning | `Simulation`, `ScenarioLogic`, `PluginSession` | simulation |
 
 `Sim`, `Cell` and `Package` are layers, not folders: their files are in `Simulation/` ([Source layout](15-source-layout.md) gives the folders).
 
@@ -32,7 +32,7 @@ Some layers are on the same floor and must not see each other. Each pair protect
 
 `Cell` and `Autonomy` do not see each other. `Cell` knows the truth: where the cube really is. `Autonomy` decides, and a real robot never knows the truth, only what its sensors told it. If a skill could read the truth, it would work in simulation and fail on the real robot ([What a skill sees](06-what-a-skill-sees.md)).
 
-`Cell` and `Mission` do not see each other. A `Mission` runs on a `RoboticCell`: the robots, their devices and their clock. On real robots, a program builds the team and the mission, and nothing else. In a simulation, `SimulatedCell` derives from `RoboticCell` and adds the world, and `SimulatedMission` (in `Package`) derives from `Mission` and adds the faults, the story of the people, the perception mocks and the scenario logic. The decision code is the same object in both cases.
+A `Mission` borrows a `RoboticCell`. On hardware the application activates the cell and runs the control loop. In a world, `Simulation` owns both a `SimulatedCell` and a `Mission`. Only the cell specializes the hardware interface for shared physics.
 
 ## 📚 Which library does a program link?
 

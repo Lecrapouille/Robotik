@@ -75,7 +75,9 @@ namespace robotik
 //!     robotik::ThreadedBackend::Settings{ .period = robotik::Seconds(0.001) }));
 //! team.activate();               // the motor thread starts
 //! while (running)
-//!     mission.step(robotik::Seconds(0.01));
+//! {
+//!     robotik::stepMission(mission, robotik::Seconds(0.01));
+//! }
 //! @endcode
 //!
 //! Limits: the measures the skills read are those of the last period, and a

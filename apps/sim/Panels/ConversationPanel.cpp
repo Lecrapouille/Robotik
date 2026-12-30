@@ -141,8 +141,8 @@ static void bubble(robotik::Utterance const& p_said,
 static void chatView(App& p_app)
 {
     robotik::Simulation& simulation = *p_app.simulation;
-    robotik::SimulatedMission& mission = simulation.mission();
-    robotik::Story const* story = mission.story();
+    robotik::Mission& mission = simulation.mission();
+    robotik::Story const* story = simulation.story();
     robotik::MissionDialog const* dialog = mission.findDialog();
 
     float const footer = ImGui::GetFrameHeightWithSpacing() * 2.2F;
@@ -227,7 +227,7 @@ static void chatView(App& p_app)
     {
         try
         {
-            mission.sayAs(ui.chat_actor, ui.chat_text);
+            simulation.sayAs(ui.chat_actor, ui.chat_text);
             ui.chat_text.clear();
         }
         catch (std::exception const& p_error)
@@ -244,7 +244,7 @@ static void chatView(App& p_app)
 //! The tools offered, as the model receives them.
 static void toolsView(App& p_app, robotik::MissionDialog const& p_dialog)
 {
-    robotik::SimulatedMission const& mission = p_app.simulation->mission();
+    robotik::Mission const& mission = p_app.simulation->mission();
     for (robotik::ToolSpec const& tool : p_dialog.offeredTools(mission))
     {
         if (!ImGui::TreeNodeEx(tool.name.c_str(),

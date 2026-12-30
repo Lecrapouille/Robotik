@@ -65,7 +65,7 @@ Two borders matter more than the others.
 | the object that is somewhere now, whatever its name | `(and (now (on ?c table2)) (on ?c table1))`: the robot asks when two fit | wherever a goal is written |
 | the compiler to check the goals of my program | `Entity<"cup">`, `Predicate<Cup, Place> on{ "on" }`, then `on(cup, table1)` | C++, compared with the domain file by `expect` |
 | to write an action and its skills in one place | `domain.action({ .name = "pick", … })` | C++, instead of the domain file |
-| my program to give a goal | `mission.submit("(sorted apple)")`, or `mission.run("(sorted apple)", 60.0_s)` to wait for it | C++ |
+| my program to give a goal | `mission.submit("(sorted apple)")`, or `robotik::run(mission, "(sorted apple)", 60.0_s)` to wait for it | C++ |
 | people around the robot, in the simulator | actors and a story | the world, `x.story.yaml` |
 | to know if the run is good | a metric, then an assertion | C++, then the scenario |
 

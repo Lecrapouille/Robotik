@@ -8,7 +8,7 @@
 #include "RobotIK/Simulation/Package/EventGraph.hpp"
 
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 
 // Only this file of Package includes TimedPetriNetEditor.
 #include "Analysis/Analysis.hpp"
@@ -298,7 +298,7 @@ CycleAnalysis analyseEventGraph(EventGraph const& p_graph)
 }
 
 // -----------------------------------------------------------------------------
-std::vector<TimedRun> timedRuns(SimulatedMission const& p_mission)
+std::vector<TimedRun> timedRuns(Mission const& p_mission)
 {
     SkillScheduler const& skills = p_mission.skills();
     ResourceManager const& resources = skills.resources();
@@ -324,7 +324,7 @@ std::vector<TimedRun> timedRuns(SimulatedMission const& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-CellTiming measureCell(SimulatedMission const& p_mission)
+CellTiming measureCell(Mission const& p_mission)
 {
     CellTiming timing;
     timing.runs = timedRuns(p_mission);

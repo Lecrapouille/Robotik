@@ -121,12 +121,12 @@ template <typename T>
 #define ROBOTIK_TRY_ASSIGN(target, expr) COMPAGES_TRY_ASSIGN(target, expr)
 
 //! Declares @p name, a reference to the value of a Result, or returns its
-//! error at once. For a type that is not assigned (@c std::unique_ptr<SimulatedMission>,
+//! error at once. For a type that is not assigned (@c std::unique_ptr<Simulation>,
 //! @c std::unique_ptr<RobotScene>, @c std::unique_ptr<Simulation>): the value stays in the
 //! Result, which lives until the end of the enclosing block. Not inside a
 //! single-statement @c if: it declares two names in the enclosing block.
 //! @code
-//! ROBOTIK_TRY_LET(opened, robotik::SimulatedMission::open(std::move(description)));
+//! ROBOTIK_TRY_LET(opened, robotik::Simulation::openWorld(std::move(description)));
 //! opened->cell().step(robotik::Seconds(0.01));
 //! @endcode
 #define ROBOTIK_TRY_LET(name, expr)                                   \

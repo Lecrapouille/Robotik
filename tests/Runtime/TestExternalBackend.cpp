@@ -12,7 +12,6 @@
 
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scenario/Scenario.hpp"
 
@@ -41,11 +40,11 @@ TEST(ExternalBackend, OnlyTheExternalBackendHasAnExternalWorld)
 {
     robotik::CellDesc mujoco = externalCell();
     mujoco.physics.backend = robotik::PhysicsSpec::Backend::Mujoco;
-    auto opened = robotik::SimulatedMission::open(std::move(mujoco));
+    auto opened = robotik::Simulation::openWorld(std::move(mujoco));
     ASSERT_TRUE(opened) << opened.error();
     EXPECT_EQ(opened.value()->cell().external(), nullptr);
 
-    auto external = robotik::SimulatedMission::open(externalCell());
+    auto external = robotik::Simulation::openWorld(externalCell());
     ASSERT_TRUE(external) << external.error();
     EXPECT_NE(external.value()->cell().external(), nullptr);
 }
@@ -53,10 +52,10 @@ TEST(ExternalBackend, OnlyTheExternalBackendHasAnExternalWorld)
 // -----------------------------------------------------------------------------
 TEST(ExternalBackend, TheRobotIsWhereTheOtherSimulatorPutsIt)
 {
-    auto opened = robotik::SimulatedMission::open(externalCell());
+    auto opened = robotik::Simulation::openWorld(externalCell());
     ASSERT_TRUE(opened) << opened.error();
-    robotik::SimulatedMission& mission = *opened.value();
-    robotik::SimulatedCell& cell = mission.cell();
+    robotik::Simulation& simulation = *opened.value();
+    robotik::SimulatedCell& cell = simulation.cell();
     robotik::ExternalWorld& world = *cell.external();
 
     world.setTime(robotik::Seconds(2.5));
@@ -66,7 +65,7 @@ TEST(ExternalBackend, TheRobotIsWhereTheOtherSimulatorPutsIt)
                                      robotik::Radians(0.5),
                                      robotik::Vector3(0.0, 0.0, 1.0)) });
     world.setJoint("arm", "joint2", 0.25);
-    mission.step(robotik::Seconds(0.05));
+    simulation.step(robotik::Seconds(0.05));
 
     EXPECT_DOUBLE_EQ(cell.time().value(), 2.5)
         << "the clock is the time of the other simulator";
@@ -85,7 +84,7 @@ TEST(ExternalBackend, TheRobotIsWhereTheOtherSimulatorPutsIt)
 // -----------------------------------------------------------------------------
 TEST(ExternalBackend, NothingIsSimulatedHere)
 {
-    auto opened = robotik::SimulatedMission::open(externalCell());
+    auto opened = robotik::Simulation::openWorld(externalCell());
     ASSERT_TRUE(opened) << opened.error();
     robotik::ExternalWorld& world = *opened.value()->cell().external();
     EXPECT_FALSE(world.raycast({}, { 1.0, 0.0, 0.0 }, robotik::Length(10.0)));
@@ -98,7 +97,7 @@ TEST(ExternalBackend, NothingIsSimulatedHere)
 // -----------------------------------------------------------------------------
 TEST(ExternalBackend, ALostTransportFailsItsActuatorsAndClearRestoresHealth)
 {
-    auto opened = robotik::SimulatedMission::open(externalCell());
+    auto opened = robotik::Simulation::openWorld(externalCell());
     ASSERT_TRUE(opened) << opened.error();
     auto& cell = opened.value()->cell();
     auto& runtime = cell.requireRuntime("arm");
@@ -173,10 +172,10 @@ TEST(ExternalBackend, PropsActorsAndRobotsStartWhereTheOtherSimulatorPutsThem)
     visitor.type = robotik::EntityDesc::Type::Actor;
     visitor.pose.position = { 3.0, 0.0, 0.0 };
     description.entities.push_back(visitor);
-    auto opened = robotik::SimulatedMission::open(std::move(description));
+    auto opened = robotik::Simulation::openWorld(std::move(description));
     ASSERT_TRUE(opened) << opened.error();
-    robotik::SimulatedMission& mission = *opened.value();
-    robotik::SimulatedCell& cell = mission.cell();
+    robotik::Simulation& simulation = *opened.value();
+    robotik::SimulatedCell& cell = simulation.cell();
     robotik::ExternalWorld& world = *cell.external();
 
     robotik::Quaternion const facing_y = robotik::Quaternion::fromAngleAxis(
@@ -184,7 +183,7 @@ TEST(ExternalBackend, PropsActorsAndRobotsStartWhereTheOtherSimulatorPutsThem)
     world.setPose("box", robotik::Pose{ { -1.0, 4.0, 0.0 }, {} });
     world.setPose("visitor", robotik::Pose{ { 0.5, 5.0, 0.0 }, facing_y });
     world.setBase("arm", robotik::Pose{ { 7.0, 8.0, 0.0 }, {} });
-    mission.reset(robotik::Seed{ 1U });
+    simulation.reset(robotik::Seed{ 1U });
 
     EXPECT_NEAR(cell.requirePose("box").position.x, -1.0, 1e-6);
     EXPECT_NEAR(cell.requirePose("box").position.y, 4.0, 1e-6);
@@ -194,7 +193,7 @@ TEST(ExternalBackend, PropsActorsAndRobotsStartWhereTheOtherSimulatorPutsThem)
     EXPECT_NEAR(cell.robot().base().pose.position.x, 7.0, 1e-9);
 
     world.clear();
-    mission.reset(robotik::Seed{ 1U });
+    simulation.reset(robotik::Seed{ 1U });
     EXPECT_NEAR(cell.requirePose("visitor").position.x, 3.0, 1e-6)
         << "without a pose sent, the world file places the actor";
 }
@@ -210,20 +209,20 @@ TEST(ExternalBackend, AModelBodyIsWhereTheOtherSimulatorPutsIt)
     easel.physics = robotik::EntityDesc::Physics::Fixed;
     easel.pose.position = { 0.65, 0.0, 0.0 };
     description.entities.push_back(easel);
-    auto opened = robotik::SimulatedMission::open(std::move(description));
+    auto opened = robotik::Simulation::openWorld(std::move(description));
     ASSERT_TRUE(opened) << opened.error();
-    robotik::SimulatedMission& mission = *opened.value();
-    robotik::SimulatedCell& cell = mission.cell();
+    robotik::Simulation& simulation = *opened.value();
+    robotik::SimulatedCell& cell = simulation.cell();
     robotik::ExternalWorld& world = *cell.external();
 
     world.setPose("easel", robotik::Pose{ { -3.0, 2.0, 0.0 }, {} });
-    mission.reset(robotik::Seed{ 1U });
+    simulation.reset(robotik::Seed{ 1U });
     EXPECT_NEAR(cell.requirePose("easel").position.x, -3.0, 1e-6);
     EXPECT_NEAR(cell.requirePose("easel").position.y, 2.0, 1e-6);
 
     world.setTime(robotik::Seconds(0.05));
     world.setPose("easel", robotik::Pose{ { 1.0, -1.0, 0.0 }, {} });
-    mission.step(robotik::Seconds(0.05));
+    simulation.step(robotik::Seconds(0.05));
     EXPECT_NEAR(cell.requirePose("easel").position.x, 1.0, 1e-6)
         << "a body moves where the other simulator moves it";
 }

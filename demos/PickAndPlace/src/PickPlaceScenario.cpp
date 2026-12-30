@@ -12,7 +12,7 @@
 #include "PickPlacePlanning.hpp"
 #include "PickPlaceSkills.hpp"
 #include "RobotIK/Autonomy/Skills/ObjectSkills.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 
 #include <functional>
@@ -54,7 +54,7 @@ static bool isGripperEmpty(robotik::RobotContext const& p_context)
 }
 
 // -----------------------------------------------------------------------------
-void PickPlaceScenario::setup(robotik::SimulatedMission& p_mission)
+void PickPlaceScenario::setup(robotik::Simulation& p_simulation)
 {
     using robotik::Args;
     using robotik::Length;
@@ -63,7 +63,7 @@ void PickPlaceScenario::setup(robotik::SimulatedMission& p_mission)
     // its walls, from the world file, set how deep the cup goes.
     using Boxes = std::map<std::string, robotik::ecs::Shape, std::less<>>;
     Boxes boxes;
-    for (robotik::EntityDesc const& prop : p_mission.cell().desc().entities)
+    for (robotik::EntityDesc const& prop : p_simulation.cell().desc().entities)
     {
         if (prop.type != robotik::EntityDesc::Type::Prop)
         {
@@ -71,7 +71,8 @@ void PickPlaceScenario::setup(robotik::SimulatedMission& p_mission)
         }
         if (m_detector == nullptr)
         {
-            m_detector = &p_mission.perception().add<ColorDetector>();
+            m_detector =
+                &p_simulation.mission().perception().add<ColorDetector>();
         }
         m_detector->add(prop.id, prop.shape->color);
         if (prop.shape->type == robotik::ShapeDesc::Type::Container)
@@ -87,8 +88,8 @@ void PickPlaceScenario::setup(robotik::SimulatedMission& p_mission)
         }
     }
 
-    robotik::SkillScheduler& skills = p_mission.skills();
-    robotik::Robot const& robot = p_mission.cell().robot();
+    robotik::SkillScheduler& skills = p_simulation.mission().skills();
+    robotik::Robot const& robot = p_simulation.cell().robot();
     // Resolve resources once for all parameterized skills. Detection can
     // share a camera while the arm and cup require exclusive access.
     robotik::ActuatorSet const& actuators = robot.actuators();
@@ -136,5 +137,5 @@ void PickPlaceScenario::setup(robotik::SimulatedMission& p_mission)
                                         .resources = gripper,
                                         .priority = robotik::priority::TASK });
 
-    registerPlanning(p_mission.planning());
+    registerPlanning(p_simulation.mission().planning());
 }

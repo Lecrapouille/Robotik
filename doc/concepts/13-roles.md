@@ -154,7 +154,7 @@ mission.evaluate("(on espresso table1)"); // what the robot believes now
 
 mission.submit("(on ?cup table1)");       // any cup: the planner chooses it
 mission.submit("(and (now (on ?c table2)) (on ?c table1))");  // the cup of table2
-mission.run("(on tea table2)", 60.0_s);   // a goal, and wait for its end
+robotik::run(mission, "(on tea table2)", 60.0_s);   // a goal, and wait for its end
 mission.stop();                           // drop everything, from the next step
 ```
 

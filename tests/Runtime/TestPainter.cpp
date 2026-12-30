@@ -55,7 +55,7 @@ TEST(Painter, StrokesAreDrawnInTheFrameOfTheEasel)
     // half.
     std::vector<robotik::Pose> const red =
         robotik::toPoses(std::get<robotik::CartesianTrajectory>(
-            simulation.mission().requireTrajectory("red")));
+            simulation.requireTrajectory("red")));
     ASSERT_EQ(red.size(), 5U);
     robotik::Vector3 const local =
         simulation.cell().requirePose("canvas").inverse() * red[2].position;
@@ -68,7 +68,7 @@ TEST(Painter, StrokesAreDrawnInTheFrameOfTheEasel)
         simulation.cell().requirePose("canvas").rotation *
         robotik::Vector3(-1.0, 0.0, 0.0);
     EXPECT_NEAR(robotik::norm(axis - into), 0.0, 1e-6);
-    EXPECT_THROW((void)simulation.mission().requireTrajectory("purple"),
+    EXPECT_THROW((void)simulation.requireTrajectory("purple"),
                  std::invalid_argument);
 }
 

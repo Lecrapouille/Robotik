@@ -9,7 +9,6 @@
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Simulation/Backends/External/ExternalWorld.hpp"
 #include "RobotIK/Common/Metrics.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 
@@ -131,16 +130,16 @@ private:
 };
 
 // -----------------------------------------------------------------------------
-void PollenScenario::setup(robotik::SimulatedMission& p_mission)
+void PollenScenario::setup(robotik::Simulation& p_simulation)
 {
-    if (p_mission.cell().desc().physics.backend !=
+    if (p_simulation.cell().desc().physics.backend !=
         robotik::PhysicsSpec::Backend::External)
     {
         throw std::invalid_argument(
             "Pollen scenarios require physics.backend: external");
     }
-    m_robot = robotik::onlyRobot(p_mission.cell().desc()).id;
-    auto& runtime = p_mission.cell().requireRuntime(m_robot);
+    m_robot = robotik::onlyRobot(p_simulation.cell().desc()).id;
+    auto& runtime = p_simulation.cell().requireRuntime(m_robot);
     auto const& joints = runtime.robot().joints();
     for (std::size_t i = 0; i < PollenLink::JOINTS.size(); ++i)
     {
@@ -152,7 +151,7 @@ void PollenScenario::setup(robotik::SimulatedMission& p_mission)
         }
     }
     auto& drive = runtime.addActuator<PollenDrive>("pollen_drive");
-    auto const& parameters = p_mission.parameters();
+    auto const& parameters = p_simulation.parameters();
     m_socket = parameters.text("robot_socket",
                                ".cache/microduck-env/state/duck-a.sock");
     m_launcher = parameters.text("launcher", ".cache/microduck-env/duck-sim");
@@ -182,8 +181,9 @@ void PollenScenario::setup(robotik::SimulatedMission& p_mission)
     skill.name = "Walk";
     skill.priority = robotik::priority::TASK;
     skill.resources = { runtime.resources().require("pollen_drive") };
-    p_mission.skills().add<PollenWalk>(skill, drive, m_command, m_head, duration);
-    addActivities(p_mission.skills(),
+    p_simulation.mission().skills().add<PollenWalk>(
+        skill, drive, m_command, m_head, duration);
+    addActivities(p_simulation.mission().skills(),
                   skill,
                   [this, &drive](robotik::PlanarVelocity const& p_command)
                   {
@@ -193,16 +193,16 @@ void PollenScenario::setup(robotik::SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void PollenScenario::reset(robotik::SimulatedMission& p_mission, robotik::Seed)
+void PollenScenario::reset(robotik::Simulation& p_simulation, robotik::Seed)
 {
-    auto& world = *p_mission.cell().external();
+    auto& world = *p_simulation.cell().external();
     world.clear();
     m_error.clear();
     m_published = false;
     m_last = robotik::Seconds{};
     m_displacement = robotik::Length{};
     auto& drive =
-        p_mission.cell().requireRobot(m_robot).requireActuator<PollenDrive>(
+        p_simulation.cell().requireRobot(m_robot).requireActuator<PollenDrive>(
             "pollen_drive");
     drive.setCommand({});
     drive.setHead({});
@@ -222,23 +222,23 @@ void PollenScenario::reset(robotik::SimulatedMission& p_mission, robotik::Seed)
         m_height = robotik::Length{};
         m_min_height = m_height;
         restartSpeeds(robotik::Seconds{}, robotik::Pose{});
-        p_mission.cell().requireRuntime(m_robot).reset();
+        p_simulation.cell().requireRuntime(m_robot).reset();
         return;
     }
     m_origin = sample.value().time;
     m_start = sample.value().base.position;
     m_height = robotik::Length(m_start.z);
     m_min_height = m_height;
-    receive(p_mission, sample.value());
-    p_mission.cell().requireRuntime(m_robot).reset();
+    receive(p_simulation, sample.value());
+    p_simulation.cell().requireRuntime(m_robot).reset();
     restartSpeeds(robotik::Seconds{}, sample.value().base);
 }
 
 // -----------------------------------------------------------------------------
-void PollenScenario::receive(robotik::SimulatedMission& p_mission,
-                          PollenLink::Sample const& p_sample)
+void PollenScenario::receive(robotik::Simulation& p_simulation,
+                             PollenLink::Sample const& p_sample)
 {
-    auto& world = *p_mission.cell().external();
+    auto& world = *p_simulation.cell().external();
     world.setTime(p_sample.time - m_origin);
     world.setBase(m_robot, p_sample.base);
     for (auto const& [name, index] : m_joints)
@@ -261,7 +261,7 @@ void PollenScenario::advance(robotik::Simulation& p_simulation,
         if (!m_published)
         {
             m_published = true;
-            p_simulation.step(robotik::Seconds(0.02));
+            p_simulation.advancePhysics(robotik::Seconds(0.02));
         }
         return;
     }
@@ -300,8 +300,8 @@ void PollenScenario::advance(robotik::Simulation& p_simulation,
         m_origin = m_origin + (elapsed - m_last) - robotik::Seconds(STEP_S);
     }
     auto const step = sample.time - m_origin - m_last;
-    receive(p_simulation.mission(), sample);
-    p_simulation.step(step);
+    receive(p_simulation, sample);
+    p_simulation.advancePhysics(step);
     m_last = m_last + step;
     auto const& drive =
         p_simulation.cell().requireRobot(m_robot).requireActuator<PollenDrive>(
@@ -333,7 +333,7 @@ void PollenScenario::loseLink(robotik::Simulation& p_simulation,
     p_simulation.cell().external()->setHealth(m_robot, false, m_error);
     // Read the failed health and publish the disconnected metric. The external
     // timestamp stays at its last sample; no simulation time is invented.
-    p_simulation.step(robotik::Seconds(0.02));
+    p_simulation.advancePhysics(robotik::Seconds(0.02));
 }
 
 // -----------------------------------------------------------------------------
@@ -343,24 +343,24 @@ void PollenScenario::stop() noexcept
 }
 
 // -----------------------------------------------------------------------------
-void PollenScenario::observe(robotik::SimulatedMission const& p_mission,
-                          robotik::Seconds)
+void PollenScenario::observe(robotik::Simulation const& p_simulation,
+                             robotik::Seconds)
 {
     if (!m_link.isOpen())
     {
         return;
     }
-    auto const base = p_mission.cell().requirePose(m_robot);
+    auto const base = p_simulation.cell().requirePose(m_robot);
     m_height = robotik::Length(base.position.z);
     m_min_height = std::min(m_min_height, m_height);
     m_displacement = robotik::Length(
         std::hypot(base.position.x - m_start.x, base.position.y - m_start.y));
-    sampleSpeeds(p_mission.cell().time(), base);
+    sampleSpeeds(p_simulation.cell().time(), base);
 }
 
 // -----------------------------------------------------------------------------
-void PollenScenario::measure(robotik::SimulatedMission const&,
-                          robotik::Metrics& p_metrics) const
+void PollenScenario::measure(robotik::Simulation const&,
+                             robotik::Metrics& p_metrics) const
 {
     p_metrics.set("duck.height_min", m_min_height.value());
     p_metrics.set("duck.displacement", m_displacement.value());

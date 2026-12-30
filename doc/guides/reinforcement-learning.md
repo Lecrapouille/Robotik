@@ -46,7 +46,7 @@ A **privileged** dimension comes from the simulator ground truth: a real robot c
 
 ## 🎬 An environment from a scenario
 
-`robotik::SimulationEnvironment` turns a robot cell into an environment (a scenario file, or a `CellDesc` and a `SimulatedMissionSpec` written in C++), from three swappable parts:
+`robotik::SimulationEnvironment` turns a robot cell into an environment (a `Scenario` loaded from a file or built in C++), from three swappable parts:
 
 ![Inside an environment: ActionAdapter, Mission, ObservationBuilder, RewardEvaluator.](images/rl-environment.svg)
 
@@ -70,7 +70,7 @@ timing.control_period = Seconds(0.1);   // one action held for 10 physics steps
 timing.max_steps = 100;                 // then TimeLimit
 
 robotik::SimulationEnvironment environment(
-    robotik::Scenario::load(path, assets), std::move(parts), timing);
+    robotik::require(robotik::loadScenario(path, assets)), std::move(parts), timing);
 ```
 
 The scenario keeps its world, its faults and its perception policy. Its controller, `timeout`, `stop_when` and assertions are removed: the agent drives, the reward judges. An exception in a part or in the simulation ends the episode as `Aborted`; the reason is in `abortReason()`.
@@ -113,7 +113,7 @@ Today `SimulationEnvironment` drives one robot. Several agents in one shared wor
 
 | Question | Answer in RobotIK |
 |----------|-------------------|
-| Does a reset put every state back? | Yes: `Mission::reset` (resources, faults, beliefs, then its cell: robot, sensors, objects), then `reset` of each part. Checked by a replay test |
+| Does a reset put every state back? | Yes: `Simulation::reset` (resources, faults, beliefs, then its cell: robot, sensors, objects), then `reset` of each part. Checked by a replay test |
 | Explicit observation and action spaces? | `Space`: name, bounds, unit per dimension |
 | Observations consistent with the available sensors? | Pick-and-place reads the robot beliefs; the only ground-truth dimension is flagged privileged |
 | How long is an action applied? | `EnvironmentTiming::control_period`, a whole multiple of the physics step |

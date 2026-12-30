@@ -170,7 +170,7 @@ void Factory::move()
     for (std::size_t i = 0; i < m_cells.size(); ++i)
     {
         Counters& counters = m_counters[i];
-        Metrics const metrics = m_cells[i]->mission().metrics();
+        Metrics const metrics = m_cells[i]->metrics();
         double const parts_in = counterOf(metrics, PARTS_IN);
         double const parts_out = counterOf(metrics, PARTS_OUT);
         auto const taken = static_cast<std::size_t>(

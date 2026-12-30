@@ -15,7 +15,7 @@
 #include "RobotIK/Robot/Resources.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "RobotIK/Simulation/Backends/Kinematic/KinematicBase.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <cmath>
 #include <numbers>
@@ -53,12 +53,12 @@ void LineFollowerScenario::placeTags()
 }
 
 // -----------------------------------------------------------------------------
-void LineFollowerScenario::bindCamera(robotik::SimulatedMission& p_mission)
+void LineFollowerScenario::bindCamera(robotik::Simulation& p_simulation)
 {
     // The camera of the world file (worlds/line_track.world.yaml): the
     // runtime gives it writable, to set its mount and its picture source.
     robotik::Camera* camera =
-        p_mission.cell().runtime().sensors().find<robotik::Camera>(
+        p_simulation.cell().runtime().sensors().find<robotik::Camera>(
             "front_camera");
     if (camera == nullptr)
     {
@@ -74,10 +74,11 @@ void LineFollowerScenario::bindCamera(robotik::SimulatedMission& p_mission)
     m_source = std::make_unique<FloorCamera>(*m_floor, *m_runtime);
     camera->setSource(m_source.get());
     camera->onFrame(
-        [this, &p_mission](robotik::CameraFrame const& p_frame)
+        [this, &p_simulation](robotik::CameraFrame const& p_frame)
         {
             if (auto fix = robotik::localize(
-                    p_mission.perception().detections(), m_floor->landmarks());
+                    p_simulation.mission().perception().detections(),
+                    m_floor->landmarks());
                 fix && m_navigation->fix(*fix, p_frame.stamp))
             {
                 Pose2 const truth = toPose2(m_runtime->trueBase().pose);
@@ -92,9 +93,9 @@ void LineFollowerScenario::bindCamera(robotik::SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void LineFollowerScenario::setup(robotik::SimulatedMission& p_mission)
+void LineFollowerScenario::setup(robotik::Simulation& p_simulation)
 {
-    m_runtime = &p_mission.cell().runtime();
+    m_runtime = &p_simulation.cell().runtime();
     robotik::Robot& robot = m_runtime->robot();
     m_base = robot.findActuator<robotik::MobileBase>("drive");
     if (m_base == nullptr)
@@ -107,13 +108,14 @@ void LineFollowerScenario::setup(robotik::SimulatedMission& p_mission)
     // (dynamic) has its own errors, slip and contacts.
     m_backend = dynamic_cast<robotik::KinematicBase*>(m_runtime->backend());
 
-    p_mission.perception().add<AprilTagDetector>(robotik::Length(TAG_SIZE_M));
-    p_mission.perception().add<LineDetector>();
-    bindCamera(p_mission);
+    p_simulation.mission().perception().add<AprilTagDetector>(
+        robotik::Length(TAG_SIZE_M));
+    p_simulation.mission().perception().add<LineDetector>();
+    bindCamera(p_simulation);
 
     m_navigation = std::make_unique<Navigation>(m_track);
 
-    robotik::ResourceManager& resources = p_mission.cell().resources();
+    robotik::ResourceManager& resources = p_simulation.cell().resources();
     robotik::SkillSpec describe;
     describe.priority = robotik::priority::TASK;
     describe.resources = { resources.require("drive"),
@@ -122,29 +124,32 @@ void LineFollowerScenario::setup(robotik::SimulatedMission& p_mission)
 
     Wheels const wheels{ *m_base };
     describe.name = "Localize";
-    p_mission.skills().add<LocalizeSkill>(describe, wheels, *m_navigation);
+    p_simulation.mission().skills().add<LocalizeSkill>(
+        describe, wheels, *m_navigation);
     describe.name = "ReachLine";
-    p_mission.skills().add<ReachLineSkill>(describe, wheels, *m_navigation);
+    p_simulation.mission().skills().add<ReachLineSkill>(
+        describe, wheels, *m_navigation);
     describe.name = "FollowLine";
-    m_follow = p_mission.skills().add<FollowLineSkill>(describe,
-                                                       wheels,
-                                                       *m_navigation,
-                                                       p_mission.perception(),
-                                                       m_laps,
-                                                       FOLLOW_SPEED);
+    m_follow = p_simulation.mission().skills().add<FollowLineSkill>(
+        describe,
+        wheels,
+        *m_navigation,
+        p_simulation.mission().perception(),
+        m_laps,
+        FOLLOW_SPEED);
     m_follow_skill = &static_cast<FollowLineSkill const&>(
-        p_mission.skills().skill(m_follow));
+        p_simulation.mission().skills().skill(m_follow));
 
     // The track on the ground, for the eye: data in the world.
     robotik::Image const& image = m_floor->image();
     robotik::Length const width(image.width() * 0.004);
     robotik::Length const height(image.height() * 0.004);
-    p_mission.cell().paintGround(image, width, height);
+    p_simulation.cell().paintGround(image, width, height);
 }
 
 // -----------------------------------------------------------------------------
-void LineFollowerScenario::reset(robotik::SimulatedMission& p_mission,
-                              robotik::Seed p_seed)
+void LineFollowerScenario::reset(robotik::Simulation& p_simulation,
+                                 robotik::Seed p_seed)
 {
     robotik::Random start(p_seed.derive("start"));
     Track::Point const near = m_track.at(
@@ -178,7 +183,7 @@ void LineFollowerScenario::reset(robotik::SimulatedMission& p_mission,
         m_backend->setLayout(
             robotik::require(robotik::WheelLayout::create(wheels)));
     }
-    p_mission.cell().runtime().setStartPose(toPose(pose));
+    p_simulation.cell().runtime().setStartPose(toPose(pose));
 
     m_navigation->restart(Pose2{});
 
@@ -209,14 +214,14 @@ void LineFollowerScenario::act(robotik::RobotContext& /*p_context*/,
 }
 
 // -----------------------------------------------------------------------------
-void LineFollowerScenario::observe(robotik::SimulatedMission const& p_mission,
-                                robotik::Seconds p_dt)
+void LineFollowerScenario::observe(robotik::Simulation const& p_simulation,
+                                   robotik::Seconds p_dt)
 {
     if (m_base == nullptr || m_navigation == nullptr)
     {
         return;
     }
-    robotik::SkillScheduler const& skills = p_mission.skills();
+    robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     bool const following =
         m_follow != robotik::NO_SKILL &&
         skills.state(m_follow) == robotik::SkillState::Running;
@@ -258,8 +263,8 @@ void LineFollowerScenario::observe(robotik::SimulatedMission const& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-void LineFollowerScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
-                                robotik::Metrics& p_metrics) const
+void LineFollowerScenario::measure(robotik::Simulation const& /*p_simulation*/,
+                                   robotik::Metrics& p_metrics) const
 {
     p_metrics.set("laps", followProgress() / m_track.perimeter().value());
     p_metrics.set("cross_track.max", m_cross_max);

@@ -7,8 +7,8 @@
 
 #include "RobotIK/Autonomy/Planning/Observers.hpp"
 #include "RobotIK/Autonomy/Skills/ObjectSkills.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 // ****************************************************************************
 //! All the C++ of a robot that reasons: what it can do, what it sees, and how
@@ -20,7 +20,7 @@ class SorterLogic final: public robotik::ScenarioLogic
 public:
 
     // -----------------------------------------------------------------------------
-    void setup(robotik::SimulatedMission& p_mission) override
+    void setup(robotik::Mission& p_mission) override
     {
         // What it can do: Hover(?object), Reach(?object), Grasp(?object) and
         // Release, for every object of the world.

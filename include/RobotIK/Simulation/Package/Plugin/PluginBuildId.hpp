@@ -64,7 +64,7 @@
 //! The build of RobotIK this code is compiled with.
 // The C++ layout changed with RoboticCell. Keep the C entry point version
 // separate so a host can reject an older C++ plugin before attaching it.
-#define ROBOTIK_PLUGIN_BUILD_ID                                    \
+#define ROBOTIK_PLUGIN_BUILD_ID                                          \
     "robotik " ROBOTIK_SIMULATION_VERSION " abi " ROBOTIK_BUILD_ID_TEXT( \
-        ROBOTIK_PLUGIN_ABI_VERSION) " cpp 2 compiler " __VERSION__       \
+        ROBOTIK_PLUGIN_ABI_VERSION) " cpp 3 compiler " __VERSION__       \
         ROBOTIK_BUILD_ID_STDLIB ROBOTIK_BUILD_ID_DEBUG

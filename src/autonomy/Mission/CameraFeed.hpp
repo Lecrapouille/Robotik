@@ -30,6 +30,8 @@
 
 #include "Compages/Core/NotCopiable.hpp"
 
+#include "RobotIK/Common/Signal.hpp"
+
 #include <vector>
 
 namespace robotik
@@ -85,6 +87,8 @@ private:
     };
 
     std::vector<TakenPicture> m_taken;
+    // Disconnect first, while both the cameras and this feed still exist.
+    std::vector<ScopedConnection<CameraFrame const&>> m_links;
     Camera const* m_last = nullptr; //!< See @ref last.
 };
 

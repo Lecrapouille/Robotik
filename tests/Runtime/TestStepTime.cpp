@@ -7,9 +7,10 @@
 
 // A step moves the clock forward, and the physics covers the same time.
 
+#include "RobotIK/Mission/Run.hpp"
 #include "main.hpp"
 
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <limits>
 #include <stdexcept>
@@ -38,17 +39,36 @@ static robotik::CellDesc fallingCube()
 // -----------------------------------------------------------------------------
 TEST(StepTime, AStepThatDoesNotMoveTheClockIsRefused)
 {
-    auto opened = robotik::SimulatedMission::open(fallingCube());
+    auto opened = robotik::Simulation::openWorld(fallingCube());
     ASSERT_TRUE(opened) << opened.error();
-    robotik::SimulatedMission& mission = *opened.value();
+    robotik::Simulation& simulation = *opened.value();
     double const nan = std::numeric_limits<double>::quiet_NaN();
-    EXPECT_THROW(mission.step(robotik::Seconds(0.0)), std::invalid_argument);
-    EXPECT_THROW(mission.step(robotik::Seconds(-0.01)), std::invalid_argument);
-    EXPECT_THROW(mission.step(robotik::Seconds(nan)), std::invalid_argument);
-    EXPECT_THROW((void)mission.run(robotik::Seconds(1.0), robotik::Seconds(0.0)),
+    EXPECT_THROW(simulation.step(robotik::Seconds(0.0)), std::invalid_argument);
+    EXPECT_THROW(simulation.step(robotik::Seconds(-0.01)),
                  std::invalid_argument);
-    EXPECT_THROW((void)mission.run(robotik::Seconds(-1.0)), std::invalid_argument);
-    EXPECT_EQ(mission.cell().time(), robotik::Seconds(0.0));
+    EXPECT_THROW(simulation.step(robotik::Seconds(nan)), std::invalid_argument);
+    EXPECT_THROW((void)robotik::run(
+                     simulation, robotik::Seconds(1.0), robotik::Seconds(0.0)),
+                 std::invalid_argument);
+    EXPECT_THROW((void)robotik::run(simulation, robotik::Seconds(-1.0)),
+                 std::invalid_argument);
+    EXPECT_EQ(simulation.cell().time(), robotik::Seconds(0.0));
+}
+
+// -----------------------------------------------------------------------------
+TEST(StepTime, OnlyTheSimulationRestartsTheWorld)
+{
+    auto simulation =
+        robotik::require(robotik::Simulation::openWorld(fallingCube()));
+    auto& mission = simulation->mission();
+    ASSERT_EQ(&mission.cell(), &simulation->cell());
+    simulation->step(robotik::Seconds(0.01));
+    EXPECT_DOUBLE_EQ(simulation->time().value(), 0.01);
+    mission.reset();
+    EXPECT_DOUBLE_EQ(simulation->time().value(), 0.01);
+    simulation->reset();
+    EXPECT_DOUBLE_EQ(simulation->time().value(), 0.0);
+    EXPECT_FALSE(simulation->finished());
 }
 
 // -----------------------------------------------------------------------------
@@ -61,7 +81,7 @@ TEST(StepTime, ThePhysicsCoversTheTimeOfTheStep)
     double const steps[2] = { 0.01, 0.0025 };
     for (int i = 0; i < 2; ++i)
     {
-        auto opened = robotik::SimulatedMission::open(fallingCube());
+        auto opened = robotik::Simulation::openWorld(fallingCube());
         ASSERT_TRUE(opened) << opened.error();
         robotik::SimulatedCell& cell = opened.value()->cell();
         while (cell.time().value() < 0.1 - 1e-9)

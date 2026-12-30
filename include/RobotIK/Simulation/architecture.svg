@@ -53,7 +53,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <path d="M364.0 292V270Q364.0 266 368.0 266H476.0Q480.0 266 480.0 270V292" class="box"/>
 <rect x="364.0" y="292" width="256.0" height="58" rx="4" class="box"/>
 <text x="378.0" y="285" class="name">Package</text>
-<text x="380.0" y="318" class="small">SimulatedMission, Simulation</text>
+<text x="380.0" y="318" class="small">Simulation</text>
 <text x="380.0" y="338" class="small">ScenarioLogic, Play, Plugin/</text>
 </g>
 <path d="M768.0 292V270Q768.0 266 772.0 266H892.0Q896.0 266 896.0 270V292" class="box"/>

@@ -175,7 +175,7 @@ TEST(Simulation, GroundTruthIsNotGivenUnlessTheScenarioAsks)
         DarkView dark;
         robotik::Simulation blind(world, build("sensed"), &logic);
         dark.attach(blind.cell().feed());
-        EXPECT_FALSE(robotik::hasPerceptionMock(blind.mission()));
+        EXPECT_FALSE(robotik::hasPerceptionMock(blind));
         // A camera without pictures: the robot never sees the cube.
         for (int i = 0; i < 300 && !blind.finished(); ++i)
         {
@@ -189,6 +189,6 @@ TEST(Simulation, GroundTruthIsNotGivenUnlessTheScenarioAsks)
         PickPlaceScenario logic;
         compages::world::World world;
         robotik::Simulation mocked(world, build("truth"), &logic);
-        EXPECT_TRUE(robotik::hasPerceptionMock(mocked.mission()));
+        EXPECT_TRUE(robotik::hasPerceptionMock(mocked));
     }
 }

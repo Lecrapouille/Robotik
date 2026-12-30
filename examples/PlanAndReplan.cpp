@@ -11,6 +11,7 @@
 // ****************************************************************************
 
 #include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Mission/Run.hpp"
 #include "RobotIK/Robot/RoboticCell.hpp"
 
 #include <exception>
@@ -30,6 +31,7 @@ int main()
         robotik::MissionSpec spec;
         spec.knowledge.domain = "examples/walk.domain.pddl";
         spec.planner.latency = 0.1_s;
+        cell.activate();
         robotik::Mission mission(cell, spec, { { "a", "place" },
                                               { "b", "place" },
                                               { "c", "place" } });
@@ -48,9 +50,9 @@ int main()
 
         // Start planning at a. Before the result arrives, move the robot to c.
         auto const goal = robotik::require(mission.submit("(at b)"));
-        mission.step(0.01_s);
+        robotik::stepMission(mission, 0.01_s);
         place = "c";
-        mission.run(3.0_s);
+        robotik::run(mission, 3.0_s);
 
         // Reaching b alone would hide a stale departure point.
         auto const* planner = mission.diagnostics().planner;

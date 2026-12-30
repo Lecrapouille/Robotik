@@ -17,7 +17,6 @@
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Story/Story.hpp"
 
@@ -506,16 +505,16 @@ private:
 
 // -----------------------------------------------------------------------------
 //! Index the stops and distinguish sensed cups from known props.
-void Cafe::readLayout(robotik::SimulatedMission& p_mission)
+void Cafe::readLayout(robotik::Simulation& p_simulation)
 {
     using namespace robotik;
-    auto const& layout = p_mission.cell().desc();
+    auto const& layout = p_simulation.cell().desc();
     for (auto const& entity : layout.entities)
     {
         if (entity.kind == "cup")
         {
             m_cups.push_back(entity.id);
-            if (perceptionOf(p_mission, entity.id) ==
+            if (perceptionOf(p_simulation, entity.id) ==
                 PerceptionFidelity::Sensed)
             {
                 m_sensed.push_back(entity.id);
@@ -543,10 +542,11 @@ void Cafe::readLayout(robotik::SimulatedMission& p_mission)
 
 // -----------------------------------------------------------------------------
 //! Bind the named actions after all stops have stable addresses.
-void Cafe::addSkills(robotik::SimulatedMission& p_mission, robotik::SkillSpec p_spec)
+void Cafe::addSkills(robotik::Simulation& p_simulation,
+                     robotik::SkillSpec p_spec)
 {
     using namespace robotik;
-    auto& skills = p_mission.skills();
+    auto& skills = p_simulation.mission().skills();
     auto const add = [&](char const* p_name, SkillMaker p_maker)
     {
         p_spec.name = p_name;
@@ -600,13 +600,13 @@ void Cafe::addSkills(robotik::SimulatedMission& p_mission, robotik::SkillSpec p_
 
 // -----------------------------------------------------------------------------
 //! Attach visual models without changing the prop geometry.
-void Cafe::dressCups(robotik::SimulatedMission& p_mission)
+void Cafe::dressCups(robotik::Simulation& p_simulation)
 {
     using namespace robotik;
     // The look of a cup: a mesh of a pack hung on its prop, as data of the
     // world (any view draws it; headless, nothing is read but the URDF).
-    auto& cell = p_mission.cell();
-    ConfigNode const& looks = p_mission.parameters().at("cup_looks");
+    auto& cell = p_simulation.cell();
+    ConfigNode const& looks = p_simulation.parameters().at("cup_looks");
     for (auto const& cup : m_cups)
     {
         std::string const model = looks.text(cup);
@@ -630,10 +630,10 @@ void Cafe::dressCups(robotik::SimulatedMission& p_mission)
 
 // -----------------------------------------------------------------------------
 //! Relate physical observations to the predicates of the service domain.
-void Cafe::addPlanning(robotik::SimulatedMission& p_mission)
+void Cafe::addPlanning(robotik::Simulation& p_simulation)
 {
     using namespace robotik;
-    auto& domain = p_mission.planning();
+    auto& domain = p_simulation.mission().planning();
     domain.observe("ready",
                    [this](CellContext const&, Args) noexcept
                    { return ready && !hasFault(); });
@@ -678,10 +678,10 @@ void Cafe::addPlanning(robotik::SimulatedMission& p_mission)
 
 // -----------------------------------------------------------------------------
 //! Only the vision domain tracks searches and accepts location corrections.
-void Cafe::addSearch(robotik::SimulatedMission& p_mission)
+void Cafe::addSearch(robotik::Simulation& p_simulation)
 {
     using namespace robotik;
-    auto& domain = p_mission.planning();
+    auto& domain = p_simulation.mission().planning();
     domain.observe("looked",
                    [](CellContext const& p_context, Args p_args)
                    {
@@ -718,35 +718,35 @@ void Cafe::addSearch(robotik::SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void Cafe::setup(robotik::SimulatedMission& p_mission,
+void Cafe::setup(robotik::Simulation& p_simulation,
                  robotik::SkillSpec p_spec,
                  WalkDrive& p_drive)
 {
     m_drive = &p_drive;
 
     // Skills keep references into the layout. Finish growing it first.
-    readLayout(p_mission);
-    addSkills(p_mission, std::move(p_spec));
-    dressCups(p_mission);
-    addEyes(p_mission);
-    addMoves(p_mission);
+    readLayout(p_simulation);
+    addSkills(p_simulation, std::move(p_spec));
+    dressCups(p_simulation);
+    addEyes(p_simulation);
+    addMoves(p_simulation);
 
     // Known props need no search history.
-    addPlanning(p_mission);
+    addPlanning(p_simulation);
     if (!m_sensed.empty())
     {
-        addSearch(p_mission);
+        addSearch(p_simulation);
     }
 }
 
 // -----------------------------------------------------------------------------
-void Cafe::addMoves(robotik::SimulatedMission& p_mission)
+void Cafe::addMoves(robotik::Simulation& p_simulation)
 {
     using namespace robotik;
     // A person moves a cup: (move_cup: { cup: espresso, to: table2 }), or
     // takes it away (to: away). Only the truth moves: the robot learns it
     // with its camera, or not at all.
-    p_mission.addStoryAction(
+    p_simulation.addStoryAction(
         { .keyword = "move_cup",
           .check = [this](ConfigNode const& p_options) -> Result<void>
           {
@@ -782,7 +782,7 @@ void Cafe::addMoves(robotik::SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void Cafe::addEyes(robotik::SimulatedMission& p_mission)
+void Cafe::addEyes(robotik::Simulation& p_simulation)
 {
     if (m_sensed.empty())
     {
@@ -792,7 +792,7 @@ void Cafe::addEyes(robotik::SimulatedMission& p_mission)
     // The reference colour of each cup: parameters.cup_colours, red, green
     // and blue in [0, 1] (the glaze of its mug).
     std::vector<CupColours::Colour> colours;
-    ConfigNode const& table = p_mission.parameters().at("cup_colours");
+    ConfigNode const& table = p_simulation.parameters().at("cup_colours");
     for (auto const& cup : m_sensed)
     {
         std::vector<double> rgb;
@@ -808,10 +808,10 @@ void Cafe::addEyes(robotik::SimulatedMission& p_mission)
         }
         colours.push_back({ cup, CupColours::hueOf(rgb[0], rgb[1], rgb[2]) });
     }
-    AssetResolver const& assets = p_mission.cell().desc().assets;
+    AssetResolver const& assets = p_simulation.cell().desc().assets;
     vision::YoloxDetector::Settings eyes;
     eyes.classes = { "cup" };
-    PerceptionPipeline& pipeline = p_mission.perception();
+    PerceptionPipeline& pipeline = p_simulation.mission().perception();
     pipeline.add<vision::YoloxDetector>(
         require(assets.resolveModel("robotik.limx.object_detector")), eyes);
     pipeline.add<CupColours>(std::move(colours));
@@ -966,9 +966,10 @@ void Cafe::simulate(robotik::SimulatedCell& p_cell)
 }
 
 // -----------------------------------------------------------------------------
-void Cafe::observe(robotik::SimulatedMission const& p_mission)
+void Cafe::observe(robotik::Simulation const& p_simulation)
 {
-    robotik::Detections const& seen = p_mission.perception().detections();
+    robotik::Detections const& seen =
+        p_simulation.mission().perception().detections();
     if (m_sensed.empty() || seen.stamp <= m_counted)
     {
         return;

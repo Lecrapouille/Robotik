@@ -7,7 +7,7 @@
 
 #include "RobotIK/Simulation/Learning/SimulationEnvironment.hpp"
 
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -17,17 +17,7 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-//! The agent drives and the reward judges: the behavior tree of the cell does
-//! not run.
-static SimulatedMissionSpec forLearning(SimulatedMissionSpec p_spec)
-{
-    p_spec.controller.behavior_tree.clear();
-    return p_spec;
-}
-
-// -----------------------------------------------------------------------------
-SimulationEnvironment::SimulationEnvironment(CellDesc p_desc,
-                                             SimulatedMissionSpec p_spec,
+SimulationEnvironment::SimulationEnvironment(Scenario p_scenario,
                                              Parts p_parts,
                                              EnvironmentTiming p_timing)
     : m_parts(std::move(p_parts)), m_timing(p_timing)
@@ -53,12 +43,18 @@ SimulationEnvironment::SimulationEnvironment(CellDesc p_desc,
 
     // A description that cannot be built is a mistake of the program that
     // makes the environment: it throws, with the message of the Result.
-    m_cell = robotik::require(SimulatedMission::open(std::move(p_desc),
-                                                 forLearning(std::move(p_spec)),
-                                                 m_parts.logic.get()));
-    m_parts.observation->setup(*m_cell);
-    m_parts.action->setup(*m_cell);
-    m_parts.reward->setup(*m_cell);
+    // Keep the world, story, faults and plugin parameters. The agent
+    // drives the robots and the reward decides when the episode ends.
+    p_scenario.mission.controller = {};
+    p_scenario.mission.role = {};
+    p_scenario.timeout = {};
+    p_scenario.stop_when.clear();
+    p_scenario.assertions.clear();
+    m_simulation = robotik::require(
+        Simulation::open(std::move(p_scenario), m_parts.logic.get()));
+    m_parts.observation->setup(*m_simulation);
+    m_parts.action->setup(*m_simulation);
+    m_parts.reward->setup(*m_simulation);
 }
 
 SimulationEnvironment::~SimulationEnvironment() = default;
@@ -68,11 +64,11 @@ void SimulationEnvironment::reset(Seed p_seed, std::span<float> p_observation)
 {
     m_abort.clear();
     m_clock.steps = 0;
-    m_cell->reset(p_seed);
-    m_parts.action->reset(*m_cell);
-    m_parts.reward->reset(*m_cell);
-    m_parts.observation->reset(*m_cell);
-    m_parts.observation->observe(*m_cell, m_clock, p_observation);
+    m_simulation->reset(p_seed);
+    m_parts.action->reset(*m_simulation);
+    m_parts.reward->reset(*m_simulation);
+    m_parts.observation->reset(*m_simulation);
+    m_parts.observation->observe(*m_simulation, m_clock, p_observation);
 }
 
 // -----------------------------------------------------------------------------
@@ -82,18 +78,18 @@ StepResult SimulationEnvironment::step(std::span<float const> p_action,
     StepResult result;
     try
     {
-        m_parts.action->apply(p_action, *m_cell);
+        m_parts.action->apply(p_action, *m_simulation);
         for (std::uint32_t i = 0; i < m_substeps; ++i)
         {
-            m_cell->step(m_timing.physics_step);
+            m_simulation->step(m_timing.physics_step);
         }
         ++m_clock.steps;
-        result = m_parts.reward->evaluate(*m_cell);
+        result = m_parts.reward->evaluate(*m_simulation);
         if (!done(result) && m_clock.steps >= m_timing.max_steps)
         {
             result.end = EpisodeEnd::TimeLimit;
         }
-        m_parts.observation->observe(*m_cell, m_clock, p_observation);
+        m_parts.observation->observe(*m_simulation, m_clock, p_observation);
     }
     catch (std::exception const& error)
     {

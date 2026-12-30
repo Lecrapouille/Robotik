@@ -52,7 +52,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    void measure(robotik::SimulatedMission const&,
+    void measure(robotik::Simulation const&,
                  robotik::Metrics& p_metrics) const override
     {
         p_metrics.set(robotik::Factory::PARTS_IN, m_in);

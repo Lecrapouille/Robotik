@@ -9,6 +9,7 @@
 // world, story nor scenario. The skills run, the beliefs stay empty of
 // truth, and a person talks to the robot through its microphone.
 
+#include "RobotIK/Mission/Run.hpp"
 #include "main.hpp"
 
 #include "RobotIK/Autonomy/Perception/CameraDetector.hpp"
@@ -103,10 +104,37 @@ static robotik::RobotRuntime& addArm(robotik::RoboticCell& p_team)
 }
 
 // -----------------------------------------------------------------------------
+TEST(MissionWithoutSimulation, TwoJobsUseOneCellWithoutRewindingTheDriver)
+{
+    robotik::RoboticCell cell;
+    auto driver = std::make_unique<ServoDriver>();
+    ServoDriver const& servo = *driver;
+    addArm(cell).connect(std::move(driver));
+    cell.activate();
+
+    for (int job = 0; job != 2; ++job)
+    {
+        auto const before = cell.time();
+        int const writes = servo.writes;
+        robotik::Mission mission(cell, {});
+        mission.update(0.01_s);
+        EXPECT_EQ(cell.time(), before);
+        EXPECT_EQ(servo.writes, writes);
+
+        ASSERT_EQ(cell.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
+        mission.afterStep();
+        mission.reset();
+        EXPECT_EQ(cell.time(), before + 0.01_s);
+        EXPECT_EQ(servo.writes, writes + 1);
+    }
+}
+
+// -----------------------------------------------------------------------------
 TEST(MissionWithoutSimulation, AnInstantActionOnlyRunsWhenScheduled)
 {
     std::vector<std::string> visits;
     robotik::RoboticCell team;
+    team.activate();
     robotik::Mission mission(team, {});
     auto& skills = mission.skills();
     skills.add({ .name = "Visit(?place)" },
@@ -124,9 +152,12 @@ TEST(MissionWithoutSimulation, AnInstantActionOnlyRunsWhenScheduled)
     ASSERT_NE(closed, robotik::NO_SKILL);
     EXPECT_TRUE(visits.empty());
 
-    EXPECT_EQ(mission.run(hall, 1.0_s), robotik::SkillState::Succeeded);
-    EXPECT_EQ(mission.run(closed, 1.0_s), robotik::SkillState::Failed);
-    EXPECT_EQ(mission.run(hall, 1.0_s), robotik::SkillState::Succeeded);
+    EXPECT_EQ(robotik::run(mission, hall, 1.0_s),
+              robotik::SkillState::Succeeded);
+    EXPECT_EQ(robotik::run(mission, closed, 1.0_s),
+              robotik::SkillState::Failed);
+    EXPECT_EQ(robotik::run(mission, hall, 1.0_s),
+              robotik::SkillState::Succeeded);
     EXPECT_EQ(visits, (std::vector<std::string>{ "hall", "closed", "hall" }));
     EXPECT_THROW((void)robotik::instantAction({}), std::invalid_argument);
 }
@@ -135,13 +166,14 @@ TEST(MissionWithoutSimulation, AnInstantActionOnlyRunsWhenScheduled)
 TEST(MissionWithoutSimulation, AnInstantActionSaysWhyItFailed)
 {
     robotik::RoboticCell team;
+    team.activate();
     robotik::Mission mission(team, {});
     auto const open = mission.skills().add(
         { .name = "Open" },
         robotik::instantAction(
             [](robotik::Args) -> robotik::Result<void>
             { return robotik::failure("the lock is jammed"); })({}));
-    EXPECT_EQ(mission.run(open, 1.0_s), robotik::SkillState::Failed);
+    EXPECT_EQ(robotik::run(mission, open, 1.0_s), robotik::SkillState::Failed);
     EXPECT_EQ(mission.skills().trace().back().failure.why,
               "the lock is jammed");
 }
@@ -156,6 +188,7 @@ TEST(MissionWithoutSimulation, ASkillRunsOnARobotWithoutPhysics)
 
     robotik::MissionSpec spec;
     spec.id = "bench";
+    team.activate();
     robotik::Mission mission(team, spec);
     robotik::SkillId const raise =
         mission.skills().add<robotik::MoveJointSkill>(
@@ -165,7 +198,8 @@ TEST(MissionWithoutSimulation, ASkillRunsOnARobotWithoutPhysics)
             0.5_rad);
     mission.start();
 
-    EXPECT_EQ(mission.run(raise, 5.0_s), robotik::SkillState::Succeeded);
+    EXPECT_EQ(robotik::run(mission, raise, 5.0_s),
+              robotik::SkillState::Succeeded);
     robotik::Revolute const joint =
         arm.robot().joints().requireRevolute("revolute_joint");
     EXPECT_NEAR(arm.robot().joints().position(joint).value(), 0.5, 0.02);
@@ -193,6 +227,7 @@ TEST(MissionWithoutSimulation, TheRobotsMoveAtEachStepAndDecideAtTheirPeriod)
         robotik::MissionSpec spec;
         spec.id = "bench";
         spec.controller.decision_period = robotik::Seconds(period);
+        team.activate();
         robotik::Mission mission(team, spec);
         auto skill = std::make_unique<CountTicks>();
         CountTicks const& counter = *skill;
@@ -202,7 +237,8 @@ TEST(MissionWithoutSimulation, TheRobotsMoveAtEachStepAndDecideAtTheirPeriod)
         int const writes_before = servo.writes;
         for (int i = 0; i < 100; ++i)
         {
-            ASSERT_EQ(mission.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
+            ASSERT_EQ(robotik::stepMission(mission, 0.01_s),
+                      robotik::RobotRuntime::StepStatus::OK);
         }
 
         // The commands go to the robot at each step, whatever the period.
@@ -231,13 +267,17 @@ TEST(MissionWithoutSimulation, AStepSaysWhenARobotIsLost)
     arm.connect(std::move(owned));
     robotik::MissionSpec spec;
     spec.id = "bench";
+    team.activate();
     robotik::Mission mission(team, spec);
 
-    EXPECT_EQ(mission.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
+    EXPECT_EQ(robotik::stepMission(mission, 0.01_s),
+              robotik::RobotRuntime::StepStatus::OK);
     driver.link = false;
-    EXPECT_EQ(mission.step(0.01_s), robotik::RobotRuntime::StepStatus::UNHEALTHY);
+    EXPECT_EQ(robotik::stepMission(mission, 0.01_s),
+              robotik::RobotRuntime::StepStatus::UNHEALTHY);
     driver.link = true;
-    EXPECT_EQ(mission.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
+    EXPECT_EQ(robotik::stepMission(mission, 0.01_s),
+              robotik::RobotRuntime::StepStatus::OK);
 }
 
 // ****************************************************************************
@@ -290,6 +330,7 @@ TEST(MissionWithoutSimulation, TheDetectorsRunAfterTheStepOfTheRobots)
     arm.connect(std::make_unique<ServoDriver>());
     robotik::MissionSpec spec;
     spec.id = "bench";
+    team.activate();
     robotik::Mission mission(team, spec);
     int runs = 0;
     mission.perception().add<CountingDetector>(runs);
@@ -301,9 +342,8 @@ TEST(MissionWithoutSimulation, TheDetectorsRunAfterTheStepOfTheRobots)
     EXPECT_GT(camera.countSamples(), 0U);
     EXPECT_EQ(runs, 0);
 
-    // The step of the mission gives the last picture of the camera to the
-    // detectors, once, after the move.
-    mission.step(0.01_s);
+    // Finish this same cycle without sending another command.
+    mission.afterStep();
     EXPECT_EQ(runs, 1);
     EXPECT_EQ(mission.diagnostics().detection_camera, &camera);
 }
@@ -322,6 +362,7 @@ TEST(MissionWithoutSimulation, APersonTalksThroughTheMicrophone)
     spec.id = "hall";
     spec.dialog = robotik::DialogSpec{};
     spec.dialog->script = { { .heard = "Go home", .call = "home" } };
+    team.activate();
     robotik::Mission mission(team, spec);
     mission.start();
     EXPECT_EQ(mission.dialog().robot(), "arm");
@@ -340,7 +381,7 @@ TEST(MissionWithoutSimulation, APersonTalksThroughTheMicrophone)
     std::vector<std::string> said;
     for (int i = 0; i < 200 && said.empty(); ++i)
     {
-        mission.step(0.01_s);
+        robotik::stepMission(mission, 0.01_s);
         for (robotik::Speaker::Sentence const& sentence : voice->takeSaid())
         {
             said.push_back(sentence.text);
@@ -349,7 +390,7 @@ TEST(MissionWithoutSimulation, APersonTalksThroughTheMicrophone)
     ASSERT_FALSE(said.empty()) << "the robot answered nothing";
     for (int i = 0; i < 10; ++i)
     {
-        mission.step(0.01_s);
+        robotik::stepMission(mission, 0.01_s);
     }
     EXPECT_EQ(mission.requireQuery("skill_started", { "Home" }), 1.0)
         << said.front();
@@ -371,6 +412,7 @@ TEST(MissionWithoutSimulation, TheAnswerWaitsForTheSkillThatSpeaks)
     spec.id = "hall";
     spec.dialog = robotik::DialogSpec{};
     spec.dialog->script = { { .heard = "Go home", .call = "home" } };
+    team.activate();
     robotik::Mission mission(team, spec);
     mission.start();
     auto speech = team.resources().acquire(
@@ -385,13 +427,13 @@ TEST(MissionWithoutSimulation, TheAnswerWaitsForTheSkillThatSpeaks)
                                          .asks = {} });
     for (int i = 0; i < 200; ++i)
     {
-        ASSERT_NO_THROW(mission.step(0.01_s));
+        ASSERT_NO_THROW(robotik::stepMission(mission, 0.01_s));
     }
     EXPECT_FALSE(voice.hasSaid());
     EXPECT_FALSE(mission.dialog().isIdle(mission));
 
     speech.release();
-    mission.step(0.01_s);
+    robotik::stepMission(mission, 0.01_s);
     auto const said = voice.takeSaid();
     ASSERT_EQ(said.size(), 1U);
     EXPECT_EQ(said[0].id, "acknowledge");

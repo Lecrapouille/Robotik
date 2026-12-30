@@ -370,7 +370,7 @@ bool watch(rk_view_maker const* p_view, robotik::SceneFeed& p_feed)
 // ----------------------------------------------------------------------------
 void requirePictures(robotik::Simulation& p_opened)
 {
-    if (robotik::Result<void> seen = p_opened.mission().checkPictures(); !seen)
+    if (robotik::Result<void> seen = p_opened.checkPictures(); !seen)
     {
         fail(seen.error());
     }
@@ -1006,7 +1006,7 @@ RK_API char const* rk_simulation_evaluate(rk_simulation* p_sim,
         // A condition that does not compile is an error, not a value unknown
         // now.
         auto const compiled = robotik::compileCondition(
-            p_condition, handle.simulation().mission().vocabulary());
+            p_condition, handle.simulation().vocabulary());
         if (!compiled)
         {
             fail(compiled.error());

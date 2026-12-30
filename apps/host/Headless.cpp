@@ -510,8 +510,7 @@ static int printTools(Options const& p_options)
         std::cerr << opened.error() << '\n';
         return 1;
     }
-    robotik::SimulatedMission const& mission =
-        opened.value()->mission();
+    robotik::Mission const& mission = opened.value()->mission();
     robotik::MissionDialog const* dialog = mission.findDialog();
     if (dialog == nullptr)
     {
@@ -785,8 +784,7 @@ static bool runScenarioHere(Options const& p_options,
     // Let go before the simulation (declared after it).
     std::shared_ptr<void> const watching =
         s_watch ? s_watch(*opened.value()) : nullptr;
-    if (auto seen = opened.value()->mission().checkPictures();
-        !seen)
+    if (auto seen = opened.value()->checkPictures(); !seen)
     {
         return refuse(seen.error());
     }

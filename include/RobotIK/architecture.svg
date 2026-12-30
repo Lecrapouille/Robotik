@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 742" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">RobotIK public headers</title>
-<desc id="desc">Each folder is a layer. Dashed arrows show which layers use others. Each arrow says why: Viewer draws the world of Simulation; SimulatedMission derives from Mission, adds skills, builds the robots and reads their truth, and implements RobotBackend with MuJoCo; Mission runs skills and steps a RoboticCell; Autonomy has a restricted view of the robot, without truth. Every layer uses Common.</desc>
+<desc id="desc">Each folder is a layer. Dashed arrows show which layers use others. Each arrow says why: Viewer draws the world of Simulation; Simulation owns a Mission, adds skills, builds the robots and reads their truth, and implements RobotBackend with MuJoCo; Mission updates skills on a borrowed RoboticCell; Autonomy has a restricted view of the robot, without truth. Every layer uses Common.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
 <marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
 <marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
@@ -82,7 +82,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <path d="M235.0 524V614" class="umld" marker-end="url(#open)"/>
 <path d="M665.0 524V614" class="umld" marker-end="url(#open)"/>
 <text x="458.0" y="190.0" class="lbl">draws its world (SceneFeed)</text>
-<text x="243.0" y="318.0" class="lbl">SimulatedMission derives Mission</text>
+<text x="243.0" y="318.0" class="lbl">owns a Mission</text>
 <text x="673.0" y="318.0" class="lbl">scenario logic adds skills</text>
 <text x="450.0" y="369.0" class="lbl" text-anchor="middle">runs skills</text>
 <text x="243.0" y="446.0" class="lbl">steps a RoboticCell</text>

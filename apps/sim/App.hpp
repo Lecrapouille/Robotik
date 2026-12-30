@@ -51,7 +51,7 @@ enum class Workspace : std::uint8_t
 {
     Plugin, //!< What is loaded: package, scenarios, world, assertions, files.
     Robot,  //!< Joints, limits, plots, teach pendant, cameras.
-    SimulatedMission, //!< Execution, planning, timeline, resources.
+    Mission,          //!< Execution, planning, timeline, resources.
     Autonomy,         //!< Beliefs against truth, perception.
 };
 
@@ -350,11 +350,11 @@ struct EventsView
 // ****************************************************************************
 struct UiState
 {
-    Workspace workspace = Workspace::SimulatedMission;
+    Workspace workspace = Workspace::Mission;
     //! Rebuild the dock layout of the current workspace.
     bool reset_layout = false;
     //! One visibility and identity per editor, shared by all layout presets.
-    PanelVisibility panels = defaultPanels(Workspace::SimulatedMission);
+    PanelVisibility panels = defaultPanels(Workspace::Mission);
     bool layout_checked = false;
     //! Workspace to show from the next frame (a click mid-frame).
     std::optional<Workspace> pending_workspace;

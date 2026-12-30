@@ -199,15 +199,15 @@ auto const fruit = robotik::any<Fruit>("fruit");
 Box const fruit_box{ "fruit_box" };
 Box const brick_box{ "brick_box" };
 
-mission.run(sorted(fruit), 60.0_s);                            // any fruit
-mission.run(now(in(fruit, fruit_box)) && in(fruit, brick_box), 60.0_s);
+robotik::run(mission, sorted(fruit), 60.0_s);                            // any fruit
+robotik::run(mission, now(in(fruit, fruit_box)) && in(fruit, brick_box), 60.0_s);
 mission.evaluate(!in(Fruit{ "apple" }, fruit_box));
 for (robotik::Match const& match : mission.query(in(fruit, fruit_box)).take())
 {
     Fruit const found = match.of(fruit);
 }
 
-mission.run(in(fruit_box, fruit), 60.0_s);                     // does not compile
+robotik::run(mission, in(fruit_box, fruit), 60.0_s);                     // does not compile
 ```
 
 | Mistake | Who finds it | When |
@@ -463,7 +463,7 @@ The sections above explain what the planner does for a scenario. This section ex
 
 ### 🧱 The classes
 
-A mission has one planner for all its goals. The supervisor gives it one goal after the other, and `Mission::step` ticks it before it updates the scheduler ([How a mission decides](../architecture/16-how-a-mission-decides.md)). It lives in `Autonomy/`, so it reads the beliefs and never the truth of the simulator.
+A mission has one planner for all its goals. The supervisor gives it one goal after the other, and `Mission::update` ticks it before it updates the scheduler ([How a mission decides](../architecture/16-how-a-mission-decides.md)). It lives in `Autonomy/`, so it reads the beliefs and never the truth of the simulator.
 
 | Class | Where | What it does |
 |-------|-------|--------------|
