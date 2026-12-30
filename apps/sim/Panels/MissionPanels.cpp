@@ -39,7 +39,7 @@ holdersOf(robotik::SkillScheduler const& p_skills,
     std::vector<std::string> names;
     if (p_resources.owner(p_id) != robotik::NO_OWNER)
     {
-        names.push_back(skillOwnerName(p_skills, p_resources.owner(p_id)));
+        names.push_back(skillOwnerName(p_skills, p_id));
         return names;
     }
     std::uint16_t const shared = p_resources.countUsers(p_id);

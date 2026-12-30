@@ -13,7 +13,9 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../../../doc/too
 | File | What it is for |
 |------|----------------|
 | [PluginABI.h](PluginABI.h) | the C table between a plugin and its host; no exception crosses it |
-| [PluginAPI.hpp](PluginAPI.hpp) | `Plugin`, `ScenarioPlugin`, `ROBOTIK_EXPORT_PLUGIN`: C calls to virtual calls, exceptions to errors |
+| [PluginAPI.hpp](PluginAPI.hpp) | `Plugin`, `ScenarioPlugin`, `Host`: what the author of a plugin writes and calls. It gives the two files below |
+| [PluginCanvas.hpp](PluginCanvas.hpp) | `Canvas`: what a plugin draws in its panel |
+| [PluginExport.hpp](PluginExport.hpp) | `ROBOTIK_EXPORT_PLUGIN`: C calls to virtual calls, exceptions to errors |
 | [PluginBuildId.hpp](PluginBuildId.hpp) | the id of the RobotIK build, compiler and standard library |
 | [PluginCatalog.hpp](PluginCatalog.hpp) | finds plugin folders and reads their `plugin.yaml` |
 | [PluginSession.hpp](PluginSession.hpp) | loads a plugin, prepares its scenario, unloads in the safe order |

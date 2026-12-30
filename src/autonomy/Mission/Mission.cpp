@@ -116,10 +116,18 @@ Mission::~Mission() = default;
 // -----------------------------------------------------------------------------
 void Mission::start()
 {
-    if (m_start == Start::Done)
+    if (m_start != Start::Done)
     {
-        return;
+        prepare();
+        m_start = Start::Failed; // Until the end: a reset builds the tree.
+        reset();
+        m_start = Start::Done;
     }
+}
+
+// -----------------------------------------------------------------------------
+void Mission::prepare()
+{
     if (m_start == Start::Failed)
     {
         throw std::logic_error("Mission::start: the mission failed to start; "
@@ -155,7 +163,6 @@ void Mission::start()
     {
         m_dialog->start(*this);
     }
-    reset();
     m_start = Start::Done;
 }
 
@@ -201,9 +208,7 @@ void Mission::reset(Seed p_seed)
         m_supervisor->reset();
     }
     m_runner->reset(p_seed);
-    // In a simulation, the scenario resets its logic itself, once the world is
-    // in place (Simulation::resetWorld).
-    if (m_logic != nullptr && !m_logic_of_scenario)
+    if (m_logic != nullptr)
     {
         m_logic->reset(p_seed);
     }

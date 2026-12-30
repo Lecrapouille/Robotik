@@ -287,33 +287,29 @@ Result<void> SimulatedCell::activate()
 // -----------------------------------------------------------------------------
 Result<void> SimulatedCell::buildPhysics()
 {
-    // A scenario logic may have plugged its own backend in its setup.
-    bool const plugged = std::ranges::any_of(
-        runtimes(),
-        [this](std::unique_ptr<RobotRuntime> const& p_robot) noexcept
-        {
-            return p_robot->backend() != nullptr &&
-                   std::ranges::find(m_moved_bases, p_robot.get()) ==
-                       m_moved_bases.end();
-        });
-    if (!m_moved_bases.empty())
+    // One robot with its own backend (from the setup of a scenario logic, or a
+    // base that moves outside the physics) and this physics is not built: the
+    // others need theirs too, or they would stay still without a word.
+    auto const isPlugged = [](std::unique_ptr<RobotRuntime> const& p_robot)
+    { return p_robot->backend() != nullptr; };
+    if (std::ranges::any_of(runtimes(), isPlugged))
     {
-        // The bases move outside the physics: nothing can share one with
-        // them yet (dynamic locomotion, doc/reference/04-scenario-file.md).
-        for (std::unique_ptr<RobotRuntime> const& robot : runtimes())
+        auto const missing = std::ranges::find_if_not(runtimes(), isPlugged);
+        if (missing != runtimes().end())
         {
-            if (robot->backend() == nullptr)
-            {
-                return failure(
-                    "robot '" + robot->robot().id() +
-                    "' has no backend: the mobile bases of this world move "
-                    "outside the physics engine (physics.locomotion " +
-                    toString(locomotionOf(m_desc.physics)) +
-                    "), so its scenario logic must plug one");
-            }
+            return failure(
+                "robot '" + (*missing)->robot().id() +
+                "' has no backend, and " +
+                (m_moved_bases.empty()
+                     ? std::string("another robot has its own")
+                     : std::string("the mobile bases of this world move "
+                                   "outside the physics engine "
+                                   "(physics.locomotion ") +
+                           toString(locomotionOf(m_desc.physics)) + ")") +
+                ": the scenario logic must plug one for each robot");
         }
     }
-    else if (!plugged)
+    else
     {
         std::vector<PhysicsEntity> entities;
         entities.reserve(m_records.size());
@@ -805,25 +801,15 @@ void SimulatedCell::track()
     }
 }
 // -----------------------------------------------------------------------------
-RobotRuntime::StepStatus SimulatedCell::step(Seconds p_dt)
+void SimulatedCell::syncWorld()
 {
-    // The simulation keeps its exceptions: a bad period is a mistake of the
-    // program that runs the loop.
-    if (!isValidPeriod(p_dt))
-    {
-        throw std::invalid_argument(
-            "SimulatedCell::step: dt must be positive and finite");
-    }
-    // Every robot sends its commands, the physics of the cell advances
-    // once, every robot reads its measures (the order of the team).
-    write(p_dt);
-    advance(p_dt);
-    read(p_dt);
-    // One time for all: the entities take the bodies of this physics step
-    // before the sensors, the grippers and the truth beliefs read them.
     syncBodies();
     syncScenes();
-    sense();
+}
+
+// -----------------------------------------------------------------------------
+void SimulatedCell::updateWorld()
+{
     for (auto& scene : m_scenes)
     {
         scene->publishReadings();
@@ -843,7 +829,6 @@ RobotRuntime::StepStatus SimulatedCell::step(Seconds p_dt)
         }
     }
     track();
-    return healthStatus();
 }
 
 // -----------------------------------------------------------------------------

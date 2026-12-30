@@ -256,3 +256,24 @@ TEST(SkillTemplates, OneSkillServesEveryObject)
     EXPECT_EQ(call.name, "Put");
     EXPECT_EQ(call.args, (std::vector<std::string>{ "cup", "box" }));
 }
+
+// -----------------------------------------------------------------------------
+TEST(ReasoningRobot, TheCupDoesNotNameTheAskedObjectWhenItTookAnother)
+{
+    auto opened = table();
+    robotik::SkillScheduler& skills = opened->mission().skills();
+    // The arm goes to the pear, and something asks for the apple.
+    for (char const* const name : { "Hover(pear)", "Reach(pear)" })
+    {
+        ASSERT_EQ(robotik::run(*opened, skills.obtain(name), 10.0_s),
+                  robotik::SkillState::Succeeded)
+            << name;
+    }
+    robotik::SkillId const grasp = skills.obtain("Grasp(apple)");
+    EXPECT_EQ(robotik::run(*opened, grasp, 10.0_s),
+              robotik::SkillState::Failed);
+    EXPECT_EQ(skills.skill(grasp).failure().code, "wrong_object");
+    EXPECT_EQ(robotik::heldObject(opened->cell().robot()), "pear");
+    // The planner knows what is in the hand: it can still do its job.
+    EXPECT_TRUE(robotik::run(*opened, "(sorted apple)", 60.0_s));
+}

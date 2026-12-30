@@ -133,8 +133,10 @@ private:
 
 // ****************************************************************************
 //! Starts the suction and waits until the cup holds something, then writes the
-//! name of the object with @c VacuumGripper::setLabel. Failures:
-//! @c no_gripper, @c grasp_not_confirmed.
+//! name of what is held with @c VacuumGripper::setLabel: the object asked, or
+//! another one when the beliefs show that the cup touches that one. The cup
+//! keeps the wrong object, so that a plan can put it back. Failures:
+//! @c no_gripper, @c grasp_not_confirmed, @c wrong_object.
 // ****************************************************************************
 class GraspSkill final: public Skill
 {

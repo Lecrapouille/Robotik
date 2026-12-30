@@ -7,6 +7,10 @@
 
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
+#include "PerceptionMock.hpp"
+#include "StoryTalk.hpp"
+
+#include "RobotIK/Mission/Run.hpp"
 #include "RobotIK/Simulation/Assets/AssetResolver.hpp"
 
 #include <cmath>
@@ -99,10 +103,14 @@ bool Simulation::run(Seconds p_limit, Seconds p_dt)
     {
         return false;
     }
+    // The limit is a time of the clock: what already ran counts.
+    RunClock clock(Seconds{});
+    clock.read(time());
     // Through step: a plugin gets its calls too.
-    while (!finished() && time() < p_limit)
+    while (!finished() && clock.elapsed() < p_limit && !clock.isStopped())
     {
         step(p_dt);
+        clock.read(time());
     }
     return finished() && passed();
 }

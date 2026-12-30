@@ -432,6 +432,13 @@ RK_API int rk_pool_buffers(rk_pool* p_pool,
                            uint8_t const** p_dones,
                            uint8_t const** p_ends);
 
+//! What each environment saw at the end of its last finished episode, before
+//! it started again (@ref rk_pool_buffers gives the observation after): the
+//! observation to use for the value of an episode cut by the time.
+//! @return A buffer as the observations, valid until the pool is closed, or
+//!   NULL.
+RK_API float const* rk_pool_final_observations(rk_pool* p_pool);
+
 //! Starts every environment again with its own seed.
 //! @return @ref RK_OK or @ref RK_ERROR.
 RK_API int rk_pool_reset(rk_pool* p_pool);

@@ -295,7 +295,7 @@ void TrayScenario::observe(robotik::Simulation const& p_simulation,
     }
 
     // A tool on its workpiece: ground truth, for the metric only.
-    if (!p_simulation.mission().controllerStopped() &&
+    if (!p_simulation.finished() &&
         std::ranges::any_of(m_touches,
                             [&](std::vector<std::string> const& p_pair)
                             {
@@ -317,7 +317,7 @@ void TrayScenario::observe(robotik::Simulation const& p_simulation,
             busy.insert(skills.description(id).robot);
         }
     }
-    if (busy.size() >= 2U && !p_simulation.mission().controllerStopped())
+    if (busy.size() >= 2U && !p_simulation.finished())
     {
         m_overlap += p_dt.value();
     }

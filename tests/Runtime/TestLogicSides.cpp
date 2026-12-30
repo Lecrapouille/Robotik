@@ -110,3 +110,54 @@ TEST(LogicSides, ActThenSimulateThenObserveAtTheSameTime)
     EXPECT_EQ(logic.last_act, logic.last_observe)
         << "the robot side sees the time after the physics step";
 }
+
+//! Writes the order of the calls that build a run.
+class StartLogic final: public robotik::ScenarioLogic
+{
+public:
+
+    // -------------------------------------------------------------------------
+    void setup(robotik::Mission&) override
+    {
+        calls += "robot ";
+    }
+    // -------------------------------------------------------------------------
+    void setup(robotik::Simulation&) override
+    {
+        calls += "world ";
+    }
+    // -------------------------------------------------------------------------
+    void reset(robotik::Seed) override
+    {
+        calls += "reset-robot ";
+    }
+    // -------------------------------------------------------------------------
+    void reset(robotik::Simulation& p_simulation, robotik::Seed) override
+    {
+        calls += "reset-world ";
+        active = p_simulation.cell().isActive();
+    }
+
+    std::string calls;
+    bool active = false;
+};
+
+// -----------------------------------------------------------------------------
+TEST(LogicSides, BothSidesAreSetUpAndResetOnceEach)
+{
+    StartLogic logic;
+    robotik::Scenario scenario;
+    robotik::EntityDesc arm;
+    arm.id = "arm";
+    arm.type = robotik::EntityDesc::Type::Robot;
+    arm.model =
+        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf");
+    scenario.cell.entities = { arm };
+    auto opened = robotik::Simulation::open(std::move(scenario), &logic);
+    ASSERT_TRUE(opened) << opened.error();
+    EXPECT_EQ(logic.calls, "robot world reset-robot reset-world ");
+    EXPECT_TRUE(logic.active) << "the world is there at the first episode";
+    logic.calls.clear();
+    opened.value()->reset();
+    EXPECT_EQ(logic.calls, "reset-robot reset-world ");
+}

@@ -119,7 +119,8 @@ public:
     //! @param p_urdf URDF of the robot.
     //! @param p_tool Tool mounted on the robot (URDF, flange and mount
     //!   links), or none.
-    //! @param p_resources Shared with the other robots of the world, or null.
+    //! @param p_resources Shared with the other robots of the cell that makes
+    //!   this one and steps it, or null for a robot alone.
     //! @throws std::runtime_error if the URDF or the tool cannot be loaded.
     // -------------------------------------------------------------------------
     explicit RobotRuntime(std::filesystem::path const& p_urdf,
@@ -167,6 +168,10 @@ public:
         //! moved. A step never starts a robot by itself: the program
         //! says when the drivers are ready, and a stopped robot stays stopped.
         NOT_ACTIVE,
+        //! Refused: the robot belongs to a cell; nothing moved. Step the cell
+        //! (@c RoboticCell::step): alone, this robot would move the physics
+        //! and the clock of the others.
+        IN_CELL,
     };
 
     // -------------------------------------------------------------------------
@@ -249,8 +254,8 @@ public:
     //! it is one) advances, the backend reads the measures, then the robot
     //! updates its kinematics and its sensors. It is
     //! @ref secure, @ref write, @c PhysicsWorld::advance, @ref read and
-    //! @ref sense in a row; several robots that share one physics call the
-    //! parts themselves, and advance the physics once.
+    //! @ref sense in a row. For a robot alone: the robots of a cell step
+    //! together (@c StepStatus::IN_CELL).
     //!
     //! It does not throw for a problem of the robot nor for a bad period: it
     //! says it in its result. A sensor supplied by a plugin may throw.
@@ -709,6 +714,8 @@ private:
 
 private:
 
+    //! A cell made this robot and steps it.
+    bool m_in_cell;
     //! The robot that the skills get.
     Robot m_robot;
     //! Tool mounted on the robot (no URDF when none).

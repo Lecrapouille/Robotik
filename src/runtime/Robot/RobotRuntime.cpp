@@ -200,6 +200,10 @@ RobotRuntime::StepStatus RobotRuntime::move(Seconds p_dt)
     {
         return StepStatus::INVALID_PERIOD;
     }
+    if (m_in_cell)
+    {
+        return StepStatus::IN_CELL;
+    }
     if (m_stage != Stage::ACTIVE)
     {
         return StepStatus::NOT_ACTIVE;

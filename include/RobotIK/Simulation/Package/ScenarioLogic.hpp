@@ -64,7 +64,8 @@ class Simulation;
 //! rewards.
 //!
 //! Two sides, two classes. What commands the robots is a @ref MissionLogic
-//! (@c setup(Mission&), @c act, @c status): it also runs on real robots. This
+//! (@c setup(Mission&), @c reset(Seed), @c act, @c status): the @ref Mission
+//! calls it, here as on real robots, and does not know about this class. This
 //! class adds what exists in a simulation only: the world that moves by itself
 //! (@ref simulate) and the truth that is measured (@ref observe,
 //! @ref measure). A job that needs only the first side derives from
@@ -122,9 +123,12 @@ public:
     //! @c cell().paintGround, @c cell().openCanvas.
     //! @param p_simulation The simulation running the scenario logic.
     // -------------------------------------------------------------------------
-    virtual void setup(Simulation& p_simulation);
-    //! The portable setup, called by the default one: enough for a logic that
-    //! adds nothing to the world.
+    virtual void setup(Simulation& /*p_simulation*/)
+    {
+        // Nothing to do by default.
+    }
+    //! The setup of the robot side, called just before: enough for a logic
+    //! that adds nothing to the world.
     using MissionLogic::setup;
 
     // -------------------------------------------------------------------------
@@ -133,10 +137,11 @@ public:
     //! @param p_simulation The simulation running the scenario logic.
     //! @param p_seed Seed of the episode; derive random streams from it.
     // -------------------------------------------------------------------------
-    virtual void reset(Simulation& /*p_simulation*/, Seed p_seed)
+    virtual void reset(Simulation& /*p_simulation*/, Seed /*p_seed*/)
     {
-        reset(p_seed);
+        // Nothing to do by default.
     }
+    //! The reset of the robot side, called before the objects are placed.
     using MissionLogic::reset;
 
     // -------------------------------------------------------------------------

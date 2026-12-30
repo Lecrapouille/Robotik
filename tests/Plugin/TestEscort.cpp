@@ -71,13 +71,12 @@ TEST_F(ReceptionEscort, ASkillDrivesTheBaseThatItHoldsOnly)
 {
     robotik::ResourceManager& resources = platform->runtime().resources();
     {
-        auto const nothing = resources.acquire({}, 1U);
+        auto const nothing = resources.acquire({});
         robotik::WriterScope const skill(nothing);
         EXPECT_THROW(base.drive(0.1_mps, 0.0_mps), std::logic_error);
         EXPECT_EQ(base.velocity().x.value(), 0.0);
     }
-    auto const lease =
-        resources.acquire({ resources.require("navigation") }, 1U);
+    auto const lease = resources.acquire({ resources.require("navigation") });
     robotik::WriterScope const skill(lease);
     EXPECT_NO_THROW(base.drive(0.1_mps, 0.0_mps));
 }

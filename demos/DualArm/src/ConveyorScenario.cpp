@@ -171,7 +171,7 @@ void ConveyorScenario::observe(robotik::Simulation const& p_simulation,
             busy.push_back(robot);
         }
     }
-    if (busy.size() >= 2U && !p_simulation.mission().controllerStopped())
+    if (busy.size() >= 2U && !p_simulation.finished())
     {
         m_overlap += p_dt.value();
     }

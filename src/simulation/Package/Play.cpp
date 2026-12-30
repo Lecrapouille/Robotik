@@ -9,6 +9,7 @@
 
 #include "RobotIK/Mission/Agenda.hpp"
 #include "RobotIK/Mission/MissionDialog.hpp"
+#include "RobotIK/Mission/Run.hpp"
 #include "RobotIK/Simulation/Package/Factory.hpp"
 #include "RobotIK/Simulation/Story/Story.hpp"
 
@@ -108,15 +109,14 @@ RunRecord playRun(Simulation& p_opened, RunOptions const& p_options)
     {
         simulation.reset(Seed{ *p_options.seed });
     }
-    // Simulated time is summed across resets: a plugin that owns the clock
-    // may restart episodes and rewind it. The scenario timeout bounds the
-    // whole run; the host time bounds a plugin that never advances it.
+    // The scenario timeout bounds the whole run, over every episode of a
+    // plugin that owns the clock; the host time bounds a plugin that never
+    // advances it.
     double const dt = HEADLESS_STEP.value();
     double const timeout = simulation.scenario().timeout.value();
     double const limit = timeout > 0.0 ? timeout : HEADLESS_TIMEOUT.value();
-    double simulated = 0.0;
+    RunClock simulated(simulation.time());
     double host = 0.0;
-    Seconds last = simulation.time();
     // While a real language model thinks, its delay is wall time: the run
     // follows the wall clock at x1 (neither faster nor slower), and that
     // time is left out of the pace of the rest of the run.
@@ -141,7 +141,7 @@ RunRecord playRun(Simulation& p_opened, RunOptions const& p_options)
     double thinking_host = 0.0;
     double thought_wall = 0.0;
     double thought_host = 0.0;
-    while (!simulation.finished() && simulated < limit &&
+    while (!simulation.finished() && simulated.elapsed().value() < limit &&
            host < HEADLESS_TIMEOUT.value())
     {
         if (dialog != nullptr && dialog->isThinkingInWallTime())
@@ -168,9 +168,7 @@ RunRecord playRun(Simulation& p_opened, RunOptions const& p_options)
                 p_options.pace, thought_wall, host - thought_host + dt, start);
         }
         p_opened.step(HEADLESS_STEP);
-        Seconds const now = simulation.time();
-        simulated += now >= last ? (now - last).value() : now.value();
-        last = now;
+        simulated.read(simulation.time());
         host += dt;
         if (p_options.stepped && !p_options.stepped(simulation))
         {

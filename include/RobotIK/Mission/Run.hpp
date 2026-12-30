@@ -7,12 +7,24 @@
 
 // ****************************************************************************
 //! @file Run.hpp
-//! Blocking loops for examples and tests. An application with its own
-//! clock can call Mission::update, RoboticCell::step and Mission::afterStep.
+//! Makes the time of a mission pass: one period (@ref stepMission), or a loop
+//! until a skill, a goal or the whole job ends (@ref run). A control loop
+//! that puts its own work between the parts calls @ref Mission::update,
+//! @ref RoboticCell::step and @ref Mission::afterStep itself.
 //!
 //! @par Contract
 //! Use a prepared Mission on an active cell, or a Simulation. One call
 //! advances one host at a time. The time limit is relative to the cell clock.
+//! A loop throws @c std::runtime_error when the cell cannot run, or when its
+//! clock is stopped (@ref RunClock::MAX_STILL_STEPS steps): it never waits
+//! forever.
+//!
+//! Which call makes the time pass depends on what the program holds:
+//! | The program holds | One period | Until the end |
+//! |-------------------|------------|---------------|
+//! | a @ref RoboticCell: motors and sensors, no decision | @c cell.step(dt) | its own loop |
+//! | a @ref Mission on a cell: a robot at work | @ref stepMission | @c run(mission, ...) |
+//! | a @c Simulation: a world, a story, a verdict | @c simulation.step(dt) | @c run(simulation, ...), @c simulation.run(limit) |
 // ****************************************************************************
 
 #pragma once
@@ -40,51 +52,121 @@ inline RobotRuntime::StepStatus stepMission(Mission& p_mission, Seconds p_dt)
     return result;
 }
 
+// ****************************************************************************
+//! The time of a blocking loop, read on the clock of the cell.
+//!
+//! Why: such a loop ends when the clock reaches its limit. A clock that does
+//! not move (a driver that repeats its last stamp, a plugin that owns the
+//! clock and waits) would hold it forever, and one that goes back to zero (a
+//! new episode) would give it the whole limit again.
+// ****************************************************************************
+class RunClock
+{
+public:
+
+    //! Steps in a row without a move of the clock before a loop gives up.
+    static constexpr std::size_t MAX_STILL_STEPS = 1000U;
+
+    //! @param p_now The time of the cell at the start of the loop.
+    explicit RunClock(Seconds p_now) : m_last(p_now) {}
+
+    //! Reads the clock after a step.
+    void read(Seconds p_now)
+    {
+        // A clock behind the last time was reset: it counts from zero.
+        m_elapsed = m_elapsed + (p_now >= m_last ? p_now - m_last : p_now);
+        m_still = p_now == m_last ? m_still + 1U : 0U;
+        m_last = p_now;
+    }
+
+    //! @return The time since the start of the loop.
+    [[nodiscard]] Seconds elapsed() const
+    {
+        return m_elapsed;
+    }
+
+    //! @return True when waiting longer is useless: the clock is stopped.
+    [[nodiscard]] bool isStopped() const
+    {
+        return m_still >= MAX_STILL_STEPS;
+    }
+
+private:
+
+    Seconds m_last;
+    Seconds m_elapsed{};
+    std::size_t m_still = 0U;
+};
+
 namespace detail
 {
-template <typename Host>
-Mission& job(Host& p_host)
-{
-    if constexpr (std::is_same_v<Host, Mission>)
-    {
-        return p_host;
-    }
-    else
-    {
-        return p_host.mission();
-    }
-}
 
+//! What the loops below share: the mission of the host, one step of the host,
+//! and the limit.
 template <typename Host>
-void advanceJob(Host& p_host, Seconds p_dt)
+class Loop
 {
-    if constexpr (std::is_same_v<Host, Mission>)
+public:
+
+    Loop(Host& p_host, Seconds p_limit, Seconds p_dt)
+        : m_host(p_host),
+          m_limit(p_limit),
+          m_dt(p_dt),
+          m_clock(mission().cell().time())
     {
-        if (stepMission(p_host, p_dt) != RobotRuntime::StepStatus::OK)
+        if (!(p_limit.value() >= 0.0) || !std::isfinite(p_limit.value()) ||
+            !(p_dt.value() > 0.0) || !std::isfinite(p_dt.value()))
         {
-            throw std::runtime_error("The cell could not run the mission");
+            throw std::invalid_argument(
+                "run: the limit must be >= 0 and dt > 0, both finite");
         }
     }
-    else
-    {
-        p_host.step(p_dt);
-    }
-}
 
-// -----------------------------------------------------------------------------
-//! A run has a limit >= 0 and steps of dt > 0, both finite: otherwise the
-//! clock never reaches the end and the loop never stops.
-inline void checkRun(Seconds p_limit, Seconds p_dt)
-{
-    if (!(p_limit.value() >= 0.0) || !std::isfinite(p_limit.value()) ||
-        !(p_dt.value() > 0.0) || !std::isfinite(p_dt.value()))
+    [[nodiscard]] Mission& mission()
     {
-        throw std::invalid_argument(
-            "run: the limit must be >= 0 and dt > 0, both finite");
+        if constexpr (std::is_same_v<Host, Mission>)
+        {
+            return m_host;
+        }
+        else
+        {
+            return m_host.mission();
+        }
     }
-}
 
-// -----------------------------------------------------------------------------
+    [[nodiscard]] bool isInTime() const
+    {
+        return m_clock.elapsed() < m_limit;
+    }
+
+    void step()
+    {
+        if constexpr (std::is_same_v<Host, Mission>)
+        {
+            if (stepMission(m_host, m_dt) != RobotRuntime::StepStatus::OK)
+            {
+                throw std::runtime_error("The cell could not run the mission");
+            }
+        }
+        else
+        {
+            m_host.step(m_dt);
+        }
+        m_clock.read(mission().cell().time());
+        if (m_clock.isStopped())
+        {
+            throw std::runtime_error("run: the clock of the cell is stopped");
+        }
+    }
+
+private:
+
+    Host& m_host;
+    Seconds m_limit;
+    Seconds m_dt;
+    RunClock m_clock;
+};
+
 } // namespace detail
 
 //! Request one skill and wait for its result.
@@ -94,22 +176,21 @@ SkillState run(Host& p_host,
                Seconds p_limit,
                Seconds p_dt = Seconds(0.01))
 {
-    detail::checkRun(p_limit, p_dt);
-    Mission& mission = detail::job(p_host);
+    detail::Loop<Host> loop(p_host, p_limit, p_dt);
+    Mission& mission = loop.mission();
     mission.start();
     mission.skills().request(p_skill);
-    Seconds const end = mission.cell().time() + p_limit;
     for (;;)
     {
         SkillState const state = mission.skills().state(p_skill);
         bool const over = state == SkillState::Succeeded ||
                           state == SkillState::Failed ||
                           state == SkillState::Cancelled;
-        if (over || mission.cell().time() >= end)
+        if (over || !loop.isInTime())
         {
             return state;
         }
-        detail::advanceJob(p_host, p_dt);
+        loop.step();
     }
 }
 
@@ -118,16 +199,15 @@ template <typename Host>
 Result<void>
 run(Host& p_host, Goal p_goal, Seconds p_limit, Seconds p_dt = Seconds(0.01))
 {
-    detail::checkRun(p_limit, p_dt);
-    Mission& mission = detail::job(p_host);
+    detail::Loop<Host> loop(p_host, p_limit, p_dt);
+    Mission& mission = loop.mission();
     std::string const text = toString(p_goal);
     ROBOTIK_TRY_LET(goal, mission.submit(std::move(p_goal)));
     auto const isRunning = [&]
     { return !isOver(mission.goalState(goal).value_or(GoalState::Cancelled)); };
-    Seconds const end = mission.cell().time() + p_limit;
-    while (isRunning() && mission.cell().time() < end)
+    while (isRunning() && loop.isInTime())
     {
-        detail::advanceJob(p_host, p_dt);
+        loop.step();
     }
     if (mission.goalState(goal) == GoalState::Reached)
     {
@@ -141,7 +221,7 @@ run(Host& p_host, Goal p_goal, Seconds p_limit, Seconds p_dt = Seconds(0.01))
         std::vector<RunId> runs = mission.skills().stopping();
         while (!runs.empty() && !mission.suspended())
         {
-            detail::advanceJob(p_host, p_dt);
+            loop.step();
             std::vector<RunId> const left = mission.skills().stopping();
             std::erase_if(
                 runs,
@@ -172,14 +252,13 @@ Result<void> run(Host& p_host,
 template <typename Host>
 Status run(Host& p_host, Seconds p_limit, Seconds p_dt = Seconds(0.01))
 {
-    detail::checkRun(p_limit, p_dt);
-    Mission& mission = detail::job(p_host);
+    detail::Loop<Host> loop(p_host, p_limit, p_dt);
+    Mission& mission = loop.mission();
     mission.start();
-    Seconds const end = mission.cell().time() + p_limit;
     while (mission.status() != Status::SUCCESS &&
-           mission.status() != Status::FAILURE && mission.cell().time() < end)
+           mission.status() != Status::FAILURE && loop.isInTime())
     {
-        detail::advanceJob(p_host, p_dt);
+        loop.step();
     }
     return mission.status();
 }

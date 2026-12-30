@@ -12,6 +12,8 @@
 #include "RobotIK/Simulation/Scenario/World.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
+#include "Compages/World/World.hpp"
+
 #include <memory>
 #include <string>
 
@@ -123,4 +125,43 @@ TEST(OpenRobotScene, BuildsTheBackendItIsGiven)
     joints.moveTo(joint, 0.4_rad);
     arm->step(0.01_s);
     EXPECT_NEAR(joints.position(joint).value(), 0.4, 1e-9);
+}
+
+// ----------------------------------------------------------------------------
+TEST(OpenSimulatedCell, StepsWithTheContractOfEveryCell)
+{
+    using Status = robotik::RobotRuntime::StepStatus;
+    auto opened = robotik::require(robotik::SimulatedCell::open(armAndCube()));
+    robotik::RoboticCell& cell = *opened;
+    EXPECT_EQ(cell.step(0.0_s), Status::INVALID_PERIOD);
+    EXPECT_EQ(cell.step(0.01_s), Status::OK);
+
+    // Stopped, nothing moves: not the clock, not the cube that falls.
+    cell.deactivate();
+    double const height = opened->requirePose("cube").position.z;
+    EXPECT_EQ(cell.step(0.01_s), Status::NOT_ACTIVE);
+    EXPECT_NEAR(cell.time().value(), 0.01, 1e-12);
+    EXPECT_EQ(opened->requirePose("cube").position.z, height);
+    robotik::require(cell.activate());
+    EXPECT_EQ(cell.step(0.01_s), Status::OK);
+    EXPECT_LT(opened->requirePose("cube").position.z, height);
+}
+
+// ----------------------------------------------------------------------------
+TEST(OpenSimulatedCell, OneRobotWithItsBackendAsksForTheOthers)
+{
+    // Without this, the second robot stayed still for the whole run.
+    compages::world::World world;
+    robotik::SimulatedCell cell(world, robotik::require(robotik::parseWorld(R"(
+        entities:
+          - { id: left, use: robotik.robots.generic.arm6.arm_6axis }
+          - id: right
+            use: robotik.robots.generic.arm6.arm_6axis
+            pose: { position: [1.0, 0.0, 0.0] }
+    )")));
+    cell.requireRuntime("left").connect(std::make_unique<InstantDriver>());
+    auto const started = cell.activate();
+    ASSERT_FALSE(started);
+    EXPECT_NE(started.error().find("'right' has no backend"), std::string::npos)
+        << started.error();
 }

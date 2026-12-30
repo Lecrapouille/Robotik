@@ -496,7 +496,7 @@ static std::string holdersLine(robotik::SkillScheduler const& p_skills,
         }
         else if (p_resources.owner(id) != robotik::NO_OWNER)
         {
-            who = skillOwnerName(p_skills, p_resources.owner(id));
+            who = skillOwnerName(p_skills, id);
         }
         else if (p_resources.countUsers(id) > 0U)
         {

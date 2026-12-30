@@ -372,6 +372,19 @@ SkillId SkillScheduler::find(std::string_view p_name) const
 }
 
 // -----------------------------------------------------------------------------
+SkillId SkillScheduler::holder(ResourceId p_resource) const
+{
+    OwnerId const owner = m_resources.owner(p_resource);
+    auto const found =
+        std::ranges::find_if(m_entries,
+                             [owner](Entry const& p_entry) noexcept
+                             { return p_entry.lease.owner() == owner; });
+    return owner == NO_OWNER || found == m_entries.end()
+               ? NO_SKILL
+               : static_cast<SkillId>(found - m_entries.begin());
+}
+
+// -----------------------------------------------------------------------------
 Precondition const* SkillScheduler::precondition(SkillId p_id) const
 {
     Entry const& entry = m_entries[p_id];
@@ -817,9 +830,9 @@ bool SkillScheduler::victims(SkillId p_by, Victim& p_blocker)
     // Adds every holder of the resource itself; false when one of them stays.
     auto const addHoldersOf = [&](ResourceId p_id, Access p_access)
     {
-        if (OwnerId const owner = m_resources.owner(p_id); owner != NO_OWNER)
+        if (m_resources.owner(p_id) != NO_OWNER)
         {
-            return add(static_cast<SkillId>(owner), p_id);
+            return add(holder(p_id), p_id);
         }
         if (p_access == Access::Shared)
         {
@@ -829,13 +842,13 @@ bool SkillScheduler::victims(SkillId p_by, Victim& p_blocker)
         // reservation made outside the scheduler has no lease here, so the
         // scheduler cannot stop its owner.
         std::size_t found = 0U;
-        for (SkillId holder = 0; holder < m_entries.size(); ++holder)
+        for (SkillId user = 0; user < m_entries.size(); ++user)
         {
-            auto const held = m_entries[holder].lease.resources();
+            auto const held = m_entries[user].lease.resources();
             if (std::ranges::find(held, p_id, &ResourceRequirement::id) !=
                 held.end())
             {
-                if (!add(holder, p_id))
+                if (!add(user, p_id))
                 {
                     return false;
                 }
@@ -952,7 +965,7 @@ void SkillScheduler::admit(SkillId p_id)
         }
     }
 
-    entry.lease = m_resources.acquire(spec.resources, p_id, faults);
+    entry.lease = m_resources.acquire(spec.resources, faults);
     run.state = SkillState::Running;
     run.reason = SkillReason::None;
     run.blocker = NO_RESOURCE;
@@ -1080,7 +1093,9 @@ void SkillScheduler::update(CellContext& p_cell,
         }
         else if (status == Status::FAILURE)
         {
-            finish(id, SkillState::Failed, SkillReason::Failed, now);
+            // It says that it cannot go on, not that the hardware is still: it
+            // stops as a cancelled run, a base that drives must slow down.
+            stop(id, SkillState::Failed, SkillReason::Failed, false);
         }
         else
         {

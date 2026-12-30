@@ -47,17 +47,12 @@ using ResourceId = std::uint16_t;
 //! No resource (e.g. not found, no conflict).
 inline constexpr ResourceId NO_RESOURCE = 0xFFFFU;
 
-//! Identifies the owner of reserved devices: a skill id or a caller-provided
-//! number.
-using OwnerId = std::uint32_t;
-//! No owner.
-inline constexpr OwnerId NO_OWNER = 0xFFFFFFFFU;
-//! Identifies a caller outside the scheduler that reserves devices or sends
-//! commands, such as scenario logic, a teach pendant or a test.
-inline constexpr OwnerId ANONYMOUS = 0xFFFFFFFEU;
-//! Writer of the safe states (a failed actuator, a reset): it may write to
-//! any resource. Only the robot writes in this name (@ref SafetyScope).
-inline constexpr OwnerId SAFETY = 0xFFFFFFFDU;
+//! The number of a reservation. The manager gives it and never gives it twice,
+//! so two holders cannot be taken for one another. To know which skill holds a
+//! resource, ask @c SkillScheduler::holder.
+using OwnerId = std::uint64_t;
+//! No reservation.
+inline constexpr OwnerId NO_OWNER = 0U;
 
 //! Why a resource is unavailable. Several causes may hold at once, and each
 //! ends on its own: the resource works again only when none is left, so the
@@ -230,7 +225,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! @return The skill allowed to command the reserved resources.
+    //! @return The number of this reservation (@ref ResourceManager::owner).
     // -------------------------------------------------------------------------
     [[nodiscard]] OwnerId owner() const
     {
@@ -250,7 +245,7 @@ private:
     //! The manager that made this reservation, or null for an empty
     //! reservation.
     ResourceManager* m_manager = nullptr;
-    //! Owner of the reservation.
+    //! Its number, given by the manager.
     OwnerId m_owner = NO_OWNER;
     //! Resources held (the first @ref m_count).
     std::array<ResourceRequirement, CAPACITY> m_items{};
@@ -295,9 +290,10 @@ private:
 class ResourceManager
 {
     // One object releases reserved devices; the other marks which caller is
-    // sending commands.
+    // sending commands; the third opens the scope of the safe states.
     friend class ResourceLease;
     friend class WriterScope;
+    friend class SafetyScope;
 
 public:
 
@@ -306,26 +302,24 @@ public:
     //! duplicate requests first; see @ref normalize.
     //! @param p_requirements Resources wanted (at most
     //!   @ref ResourceLease::CAPACITY different ones).
-    //! @param p_owner Who holds the lease (a skill id).
     //! @param p_faults Whether a failed resource is a reason to refuse.
     //! @return The lease; an empty lease on conflict (ask
     //!   @ref findConflict why).
     // -------------------------------------------------------------------------
     [[nodiscard]] ResourceLease
     acquire(std::span<ResourceRequirement const> p_requirements,
-            OwnerId p_owner = ANONYMOUS,
             Faults p_faults = Faults::Refuse);
 
     // -------------------------------------------------------------------------
-    //! @copydoc acquire(std::span<ResourceRequirement const>, OwnerId)
+    //! @copydoc acquire(std::span<ResourceRequirement const>, Faults)
     // -------------------------------------------------------------------------
     [[nodiscard]] ResourceLease
     acquire(std::initializer_list<ResourceRequirement> p_requirements,
-            OwnerId p_owner = ANONYMOUS)
+            Faults p_faults = Faults::Refuse)
     {
         return acquire(std::span<ResourceRequirement const>(
                            p_requirements.begin(), p_requirements.size()),
-                       p_owner);
+                       p_faults);
     }
 
     // -------------------------------------------------------------------------
@@ -397,9 +391,9 @@ public:
     //!
     //! | Writer | May command |
     //! |--------|-------------|
-    //! | A skill | what it holds alone, nothing else: a free resource that it did not declare is refused too |
-    //! | @ref ANONYMOUS, the code outside the skills | what nobody else holds |
-    //! | @ref SAFETY | everything |
+    //! | The holder of a lease, in its @ref WriterScope (a skill) | what it holds alone, nothing else: a free resource that it did not declare is refused too |
+    //! | The code in no scope | what nobody holds |
+    //! | The robot, for a safe state | everything |
     //!
     //! Why a skill may not use a free resource: the same command would fail on
     //! the day when another skill holds it. The mistake is thus found at the
@@ -590,8 +584,8 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! @return Who sends the commands now: the skill ticked by the
-    //!   scheduler, else @ref ANONYMOUS (see @ref WriterScope).
+    //! @return The reservation that sends the commands now, or @ref NO_OWNER
+    //!   outside every @ref WriterScope.
     // -------------------------------------------------------------------------
     [[nodiscard]] OwnerId writer() const
     {
@@ -671,7 +665,12 @@ private:
     //! Number of shared holders of each resource.
     std::vector<std::uint16_t> m_users;
     //! Who sends the commands now (see @ref WriterScope).
-    OwnerId m_writer = ANONYMOUS;
+    OwnerId m_writer = NO_OWNER;
+    //! The number of the last reservation.
+    OwnerId m_last_owner = NO_OWNER;
+    //! The writer of the safe states (@ref SafetyScope): above every number
+    //! that a reservation can have.
+    static constexpr OwnerId SAFETY = ~OwnerId{ 0U };
 };
 
 // ****************************************************************************
@@ -688,14 +687,15 @@ private:
 //! - the holder of a lease: this class;
 //! - the robot itself, for a safe state: @ref SafetyScope, private to
 //!   @ref RobotRuntime;
-//! - @ref ANONYMOUS, everything else (a teach pendant, the logic of a mission,
-//!   a test): no scope is open, and only what nobody holds may move.
+//! - everything else (a teach pendant, the logic of a mission, a test): no
+//!   scope is open, and only what nobody holds may move. Such code reserves an
+//!   arm to keep it for itself, then opens a scope with its lease as below.
 //!
 //! @code
-//! auto const lease = resources.acquire({ resources.require("arm") }, skill_id);
+//! auto const lease = resources.acquire({ resources.require("arm") });
 //! {
 //!     robotik::WriterScope const scope(lease);
-//!     skill.tick(context, dt); // its commands are checked against its lease
+//!     arm.command(targets); // checked against this lease
 //! }
 //! @endcode
 // ****************************************************************************
@@ -762,11 +762,11 @@ class SafetyScope: private compages::NotCopiable
     friend class RobotRuntime;
 
     explicit SafetyScope(ResourceManager& p_resources)
-        : m_scope(p_resources, SAFETY)
+        : m_scope(p_resources, ResourceManager::SAFETY)
     {
     }
 
-    //! The scope, in the name of @ref SAFETY.
+    //! The scope that may command everything.
     WriterScope m_scope;
 };
 

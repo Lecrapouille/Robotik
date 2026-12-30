@@ -82,6 +82,19 @@ Result<Factory> Factory::open(FactoryDesc p_desc,
                 " sets its pace, so it cannot follow the clock of "
                 "the factory");
         }
+        // The contract of a cell: without its counters, its parts would never
+        // move and the factory would wait for its timeout.
+        Metrics const published = p_cells[i]->metrics();
+        for (std::string_view const counter : { PARTS_IN, PARTS_OUT })
+        {
+            if (!published.get(counter))
+            {
+                return failure(
+                    "factory '" + p_desc.id + "', cell '" + p_desc.cells[i].id +
+                    "': its scenario logic does not publish '" +
+                    std::string(counter) + "' (ScenarioLogic::measure)");
+            }
+        }
     }
     Factory factory;
     factory.m_desc = std::move(p_desc);

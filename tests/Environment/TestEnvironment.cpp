@@ -207,3 +207,25 @@ TEST(EnvironmentPool, AnExceptionOfAWorkerIsThrownByStep)
         EXPECT_EQ(pool.observation(0)[0], 2.0F);
     }
 }
+
+// -----------------------------------------------------------------------------
+TEST(EnvironmentPool, KeepsTheLastObservationOfAnEpisode)
+{
+    robotik::EnvironmentPool pool(
+        2U,
+        [](std::size_t) { return std::make_unique<WalkEnvironment>(); },
+        robotik::Seed{ 1 },
+        1U);
+    pool.reset();
+    std::ranges::fill(pool.actions(), 0.0F);
+    float const start = pool.observation(1)[0];
+    EXPECT_EQ(pool.finalObservation(1)[1], 0.0F) << "no episode ended";
+    for (int t = 0; t < 50; ++t)
+    {
+        pool.step();
+    }
+    ASSERT_EQ(pool.dones()[1], 1U);
+    EXPECT_EQ(pool.observation(1)[1], 0.0F) << "the next episode";
+    EXPECT_EQ(pool.finalObservation(1)[0], start);
+    EXPECT_EQ(pool.finalObservation(1)[1], 50.0F) << "the old one";
+}

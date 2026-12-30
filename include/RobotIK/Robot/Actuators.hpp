@@ -357,7 +357,7 @@ private:
 //! a blue one. The skill that took the object writes its name with
 //! @ref setLabel, because the program knows what it went to take. The label
 //! is the same in simulation and on hardware. When the vacuum is lost, the
-//! label is cleared. A wrong label (the cup took another object) is found
+//! label is cleared. A wrong label is found
 //! by the assertions of the scenario, which read the truth.
 //!
 //! @code

@@ -11,6 +11,7 @@
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <numbers>
@@ -19,6 +20,9 @@
 
 namespace robotik
 {
+
+//! How far a believed position may be from the true one.
+static constexpr double SEEN_ERROR_M = 0.03;
 
 // -----------------------------------------------------------------------------
 //! What a skill that closes or opens a gripper reserves.
@@ -157,6 +161,41 @@ GraspSkill::needs(Robot const& p_robot) const
 }
 
 // -----------------------------------------------------------------------------
+//! What the cup holds, by the beliefs: a vacuum tells that something is held,
+//! not what. The answer is the asked object, unless the cup is away from it
+//! and touches another one.
+//! @return A name of the beliefs, or @p p_asked when they tell nothing else.
+static std::string identify(RobotContext const& p_context,
+                            VacuumGripper const& p_cup,
+                            std::string const& p_asked)
+{
+    Vector3 const tip = p_cup.tip(p_context.robot);
+    auto const isTouched = [&](WorldObject const& p_object)
+    {
+        // Under the cup, by the size of the object and the error of a camera.
+        Vector3 const at = toBase(p_context,
+                                  { p_object.position.x,
+                                    p_object.position.y,
+                                    top(p_object).value() });
+        double const reach =
+            0.5 * std::max(p_object.size.x, p_object.size.y) + SEEN_ERROR_M;
+        return std::hypot(at.x - tip.x, at.y - tip.y) <= reach &&
+               std::abs(at.z - tip.z) <= SEEN_ERROR_M;
+    };
+    WorldObject const* const asked = p_context.beliefs.find(p_asked);
+    if (asked == nullptr || isTouched(*asked))
+    {
+        return p_asked;
+    }
+    auto const objects = p_context.beliefs.objects();
+    auto const other = std::ranges::find_if(
+        objects,
+        [&](WorldObject const& p_object)
+        { return observed(p_object) && isTouched(p_object); });
+    return other != objects.end() ? other->name : p_asked;
+}
+
+// -----------------------------------------------------------------------------
 Status GraspSkill::tick(RobotContext& p_context, Seconds p_dt)
 {
     VacuumGripper* gripper = findGripper(p_context.robot, m_gripper);
@@ -167,9 +206,14 @@ Status GraspSkill::tick(RobotContext& p_context, Seconds p_dt)
     gripper->setSuction(true);
     if (gripper->isHolding())
     {
-        // The cup took the object it was sent to.
-        gripper->setLabel(m_object);
-        return Status::SUCCESS;
+        // The label says what is held, not what was asked: a plan that goes on
+        // with the wrong name would put the wrong object in the box.
+        std::string const taken = identify(p_context, *gripper, m_object);
+        gripper->setLabel(taken);
+        return taken == m_object
+                   ? Status::SUCCESS
+                   : fail("wrong_object",
+                          "the cup took " + taken + " instead of " + m_object);
     }
     m_waited += p_dt;
     if (m_waited <= m_timeout)

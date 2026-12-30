@@ -250,7 +250,9 @@ RobotRuntime::RobotRuntime(std::filesystem::path const& p_urdf,
 RobotRuntime::RobotRuntime(Urdf const& p_urdf,
                            ToolMount const& p_tool,
                            std::shared_ptr<ResourceManager> p_resources)
-    : m_robot(p_urdf, p_tool, std::move(p_resources)), m_tool(p_tool)
+    : m_in_cell(p_resources != nullptr),
+      m_robot(p_urdf, p_tool, std::move(p_resources)),
+      m_tool(p_tool)
 {
     UrdfRobot const urdf = require(parseUrdf(p_urdf));
     Robot::Model model;
