@@ -33,7 +33,9 @@ See [Four small programs, one per layer](../../tutorials/02-four-small-programs.
 | `cell()` | `RoboticCell&`: the robots, their devices and their clock (the cell, in a simulation) |
 | `skills()` | `SkillScheduler&` |
 | `beliefs()` | `Beliefs&`: beliefs shared by the robots |
-| `perception()` | `PerceptionPipeline&`: add detectors here |
+| `perception()`, `perception("left.wrist")` | `PerceptionPipeline&`: add the detectors of every camera, or those of one camera (before `start`) |
+| `findDetections(camera)` | What this camera saw on its last picture, with the time of the picture; null before the first one |
+| `useLogic(logic)` | A [`MissionLogic`](scenario-logic.md): C++ code that runs at each step, on real robots too |
 | `requireContext(id)`, `requireContext()` | `RobotContext&` (the cell context plus the robot): the context passed to the skills of robot `id`; without id, the robot of a cell that has one (several robots: throws); an unknown id throws |
 | `cellContext()` | `CellContext const&`: what the planner, the tree conditions, the observers and the skills of the cell read: the shared beliefs, the time, the robots (`robots`, read only) and the devices of the cell; it names no robot |
 | `factory()` | `bt::NodeFactory&`: register custom tree nodes (include `RobotIK/Autonomy/Skills/SkillNodes.hpp`) |
@@ -92,7 +94,7 @@ arm.connect(std::make_unique<ServoDriver>());   // the driver of the robot
 
 robotik::MissionSpec spec;
 spec.id = "bench";
-cell.activate();
+robotik::require(cell.activate());                // all the robots start, or none
 robotik::Mission mission(cell, spec);
 robotik::SkillId const raise = mission.skills().add<robotik::MoveJointSkill>(
     { .name = "Raise", .resources = { cell.resources().require("joints") } },
@@ -114,7 +116,7 @@ Use `robotik::run(host, ...)` for a blocking call. Pass the application’s `Mis
 | `status()` | The controller’s `robotik::Status` (`IDLE` before the first tick) |
 | `seed()` | The seed for the current episode |
 | `reset(Seed)`, `reset()` | Restarts the task and clears its beliefs. The driver, clock and physical state stay in place. |
-| `update(dt)`, `afterStep()` | Update the decisions and scheduler before `cell.step(dt)`, then consume the new inputs. `robotik::stepMission(mission, dt)` performs this sequence and returns the cell status. |
+| `update(dt)`, `afterStep()` | Update the decisions and scheduler before `cell.step(dt)`, then read the pictures, listen, and let the logic act. `robotik::stepMission(mission, dt)` performs this sequence and returns the cell status. |
 | `pause()`, `resume()` | The controller does nothing new; the goal and its skills stay as they are |
 | `stopController()` | Stops ticking the controller until reset; the scheduler, physics and scenario logic continue |
 
@@ -194,7 +196,7 @@ If you pass a `ScenarioLogic*`, keep it alive until then.
 | `Simulation::openPlugin(path)` | A scenario run with its world and plugin | `simulation->step(dt)` |
 
 Only step the outer object. Stepping its cell too advances the same robots twice.
-On shutdown the simulation stops the plugin and detaches its callbacks.
+On shutdown the simulation stops the plugin and detaches its callbacks. A plugin that fails during the run ends it: `outcome()` is `PluginFailed`, `error()` says why, and `passed()` is false.
 It destroys the mission before unloading the library and releasing the world.
 
 
@@ -213,7 +215,7 @@ classDiagram
 
 The simulation validates the scenario and constructs the cell before the mission.
 It calls the plugin setup while skills, camera sources and drivers can still
-be configured. It then connects the cell and starts the mission. Finally it
+be configured. It then activates the cell (the physics is built there) and starts the mission. Finally it
 builds the story and resets the world for the first episode.
 
 Use `simulation.reset(seed)` to restart the whole episode. It resets the task,

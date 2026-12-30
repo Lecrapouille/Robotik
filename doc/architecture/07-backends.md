@@ -16,7 +16,7 @@ The folder `Hal/` holds only the shape of the plug, never a backend. It has two 
 |--------|---------------------------|---------------------------|
 | `attach(io)` | once, in `RobotRuntime::connect`, while the runtime is configured | find the joints by name, keep their handles, open the bus, reserve the buffers |
 | `reset(io)` | at the start of each run, and when the program places the robot (`hold`) | put the motors at rest on the current positions |
-| `activate(io)` | in `RobotRuntime::activate`, before the first step; not in the cycle | power the drives, release the brakes; return `false` when the robot cannot start (the runtime stays not active, `health()` says why). Default: nothing |
+| `activate(io)` | in `RobotRuntime::activate`, before the first step; not in the cycle | power the drives, release the brakes; return `false` when the robot cannot start (the runtime stays not active, `RobotRuntime::activate` returns the words of `health()`). Default: nothing |
 | `write(io, dt)` | at every control period, first | send the targets or the efforts of the period |
 | `read(io)` | at every control period, after the time passed | write the measured positions, speeds and base, and the motors in fault (`measureFault`) |
 | `time()` | after `read` | the time of the measure, or nothing when the backend has no clock |

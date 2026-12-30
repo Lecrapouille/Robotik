@@ -43,7 +43,7 @@ Rebuild C++ plugins with the updated headers. Scenario YAML keeps its keys.
 |---|---|
 | `SimulatedMission` | `simulation.mission()` returns a `Mission&` |
 | `SimulatedMissionSpec` | `Scenario::mission` holds a `MissionSpec`. Story, faults, random faults and parameters are fields of `Scenario`. |
-| `SimulationEnvironment(cell, spec, parts, timing)` | `SimulationEnvironment(std::move(scenario), parts, timing)` keeps the scenario faults and parameters. |
+| `SimulationEnvironment(cell, spec, parts, timing)` | `SimulationEnvironment::open(std::move(scenario), parts, timing)` returns a `Result` and keeps the scenario faults and parameters. |
 | `mission.step(dt)` on hardware | Activate the cell once. Call `mission.update(dt)`, `cell.step(dt)`, then `mission.afterStep()` on success, or use `robotik::stepMission(mission, dt)`. |
 | `mission.step(dt)` in a world | `simulation.step(dt)` |
 | `mission.run(goal, limit)` | Include `RobotIK/Mission/Run.hpp` and use `robotik::run(mission, goal, limit)` or `robotik::run(simulation, goal, limit)`. |
@@ -53,3 +53,23 @@ Rebuild C++ plugins with the updated headers. Scenario YAML keeps its keys.
 Use `setup(Mission&)` to share a skill or planner with hardware. For world
 configuration use `setup(Simulation&)`. The default implementation delegates
 to the mission overload. Episode callbacks receive the simulation.
+
+## 🔑 Start, errors and rights
+
+| Previous C++ API | Current API |
+|---|---|
+| `cell.activate()`, `runtime.activate()` (no result) | They return a `Result<void>`: write `robotik::require(cell.activate())`, or read the error. A cell starts all its robots or none. |
+| `simulated_cell.connect()` | `simulated_cell.activate()` |
+| `RobotScene::open(model)`, then `addSensor` | Add the devices in `Setup::devices`: the robot that `open` returns is active. |
+| `RobotScene scene(world, runtime)`, then `scene.step(dt)` | Call `runtime.activate()` first. |
+| `ScenarioHooks` | `ScenarioLogic`, or `MissionLogic` for code that also runs on hardware |
+| `std::unique_ptr<Skill>` returned by a skill maker | It still works. A maker of both kinds returns `std::unique_ptr<SkillBase>`. |
+| `WriterScope(resources, id)` | `WriterScope(lease)` |
+| `session.prepare(file) != PluginPrepare::Ready`, `session.error()` | `session.prepare(file)` returns a `Result<void>`. |
+| `session.attach`, `start`, `afterStep`, `stop`, `detach` | `simulation.plug(session)` once, then `simulation.step(dt)` |
+| `simulation.advancePhysics(dt)` in a plugin that owns the clock | `simulation.step(dt)` |
+| `ExternalSession session(simulation, step)` | `ExternalSession::open(simulation)`. The simulation runs its plugin itself. |
+| `ScenarioEnvironment::open(opened, spec)` | `openScenarioEnvironment(opened, task)`. The periods are in `task.timing`. |
+| `perception().detections()` with several cameras | `mission.findDetections(camera)` |
+| `demos/common/YoloxDetector.hpp` (`vision::`), `PolicyRuntime.hpp` (`policy_support::`) | `onnx/YoloxDetector.hpp`, `onnx/PolicyRuntime.hpp` (`robotik::onnx::`), with `$(eval $(ROBOTIK_ONNX))` in the `.mk` |
+| `demo_motion::servo`, `minimumJerk`, `inBase` | `robotik::servoTool`, `robotik::minimumJerk` (`Robot/Motion/Servo.hpp`), `robotik::toBaseVelocity` (`Common/Math.hpp`) |

@@ -112,7 +112,7 @@ src/<library>/...  implementation and private headers, `"runtime/Common/Text.hpp
             only src/runtime/Robot/Motion/Ruckig/ includes Ruckig),
             Kinematics (Pinocchio)
   Autonomy/ what decides: Context (CellContext, RobotContext), Beliefs,
-            Skills/ (Skill, CellSkill, SkillScheduler (one skill for every object: `add({ .name = "Grasp(?o)" }, maker)`,
+            Skills/ (Skill, CellSkill (two SkillBase), SkillScheduler (one skill for every object: `add({ .name = "Grasp(?o)" }, maker)`,
             `obtain`, `serves`), ObjectSkills (Detect, Above, Grasp, Release, addGripperSkills), SkillNodes),
             Perception/ (CameraDetector, PersonTracker), Planning/ (Pddl,
             PlannerSpec (KnowledgeSpec: domain, facts, rules; PlannerSpec: how it searches), PlanningDomain,
@@ -122,7 +122,7 @@ src/<library>/...  implementation and private headers, `"runtime/Common/Text.hpp
             src/: PlanningEngine, PlanGraph, Backchaining, Kairos/), Agents/
             (Agent, AgentObservation), Dialog/ (DialogTools,
             Conversation, LanguageModel: a person talks, a model fills a form)
-  Mission/  the job of a cell, on real robots or simulated: MissionSpec (data:
+  Mission/  the job of a cell, on real robots or simulated: MissionLogic (C++ code of each step), MissionSpec (data:
             controller, perception, dialog), Mission (on a RoboticCell&: step
             loop, start(), controllers, scheduler, beliefs, cameras; goals: `submit`, `cancel`, `goalState`, the only way
             to give one; what an interface shows: `diagnostics()`; hooks a simulation overrides), MissionDialog (microphone, model, speaker),
@@ -152,7 +152,7 @@ src/<library>/...  implementation and private headers, `"runtime/Common/Text.hpp
               truth and world queries), SimulatedCell, Grasp/
     Story/    actors, events, actions (`move_object`: somebody moves an object) and queries
     Faults/   fault injection
-    Learning/ RL environments: SimulationEnvironment (three parts), ScenarioEnvironment
+    Learning/ RL environments: SimulationEnvironment (three parts), openScenarioEnvironment
               (a scenario file + conditions, behind rk_pool_open), EnvironmentPool
     Scenario/ World, Scenario, Experiment, FactoryFile, Assertions,
               Trajectory, PackagePath, FileRole
@@ -180,6 +180,10 @@ extensions/llm-http/  robotik-llm-http (shared, desktop): language models over H
 extensions/prolog/  robotik-prolog (shared, desktop, only when `pkg-config swipl` answers: `ROBOTIK_PROLOG` in prolog.mk,
              `ROBOTIK_HAS_PROLOG` in C++): `addPrologRules()` in the hosts' main reads `rules: x.pl`; three values by
              tabling and `undefined/0` (PrologProgram.hpp); one module and one thread per mission; no `->` nor `findall`
+extensions/onnx/  headers on ONNX Runtime (`#include "onnx/YoloxDetector.hpp"`, `robotik::onnx`): PolicyRuntime, PolicySkills (StandSkill),
+             OnnxVision + YoloxDetector (any COCO kind: people in Reception, cups in HumanoidWalk); a plugin asks for them in its
+             `.mk`: `$(eval $(ROBOTIK_ONNX))` + `DEPENDS := robotik-onnx onnxruntime`. The network of one robot stays in its plugin
+             (demos/HumanoidWalk/src/LimxWalk.hpp). No shared folder between demos: what two of them need is core or extension
 bindings/c/  robotik-c (shared, desktop): the C interface `robotik_c.h` (`rk_*`, opaque handles, RK_ERROR +
              `rk_last_error`, no exception crosses it) over RobotScene/Simulation and EnvironmentPool;
              loaded by PyRobotIK with ctypes; a change of a function raises RK_API_VERSION; tests in tests/CApi;
@@ -188,9 +192,6 @@ bindings/c/  robotik-c (shared, desktop): the C interface `robotik_c.h` (`rk_*`,
              own error `rkv_last_error`) over librobotik-viewer: window or EGL context, the maker, draw, picture, path of a tool (`rkv_trail`) and marks
 demos/<Name>/  a demo plugin: plugin.yaml, <Name>.mk, src/, worlds/, scenarios/, experiments/, factories/, data/
 doc/tutorials/HelloWorld/  the tutorial plugin (read by tutorials 3-6)
-demos/common/  headers shared by demos: PolicyRuntime (ONNX policy), OnnxVision + YoloxDetector,
-             LimxWalk (LimX walking policy, WalkDrive, Stand/Walk skills)
-             (YOLOX, any COCO kind: people in Reception, cups in HumanoidWalk)
 demos/plugin.mk  shared plugin build recipe        data/packs/<id>/  asset packs (URDF)
 examples/    small programs over the libraries, built, not run by the tests (robotik-example-view: a window)
 tests/       GoogleTest; tests/Plugin uses doc/tutorials/HelloWorld as fixture
@@ -289,7 +290,7 @@ sources. At run time the hosts find the built packages with
   the runtime only (`measureJoint`, `measureHolding`, `measureBase`,
   faults, `addSensor`, `addActuator`). Devices and the backend are added
   while the runtime is `CONFIGURED` (a logic's `setup`, before
-  `SimulatedCell::connect`, which activates it); later they throw
+  `SimulatedCell::activate`); later they throw
   `std::logic_error`. After `activate`, a step of a robot without sensors
   allocates nothing (`make rt-witness`).
   `Robot::base()` is the estimated base (`localization: truth` copies the
@@ -393,6 +394,24 @@ sources. At run time the hosts find the built packages with
   motor in fault with `RobotIo::measureFault` in `read` (only its narrowest
   actuator fails, `FaultCause::MOTOR`; `RoboticCell::describeFaults` for a person).
 - Devices of a type: `sensors.each<Camera>()`, no loop with `dynamic_cast`.
+- Start: one word, `activate()`, a `Result`, on `RobotRuntime`, `RoboticCell`
+  (all the robots or none) and `SimulatedCell` (builds the physics first). A
+  constructor leaves an object to activate; an `open` returns an active one
+  (devices of a lone robot: `RobotScene::Setup::devices`). A step never
+  activates: it answers `NOT_ACTIVE`.
+- Who may command comes from a lease only: `WriterScope(lease)` (the scheduler),
+  `SafetyScope` (private to `RobotRuntime`), else `ANONYMOUS`. Never a number.
+- What a plugin returns is never dropped: `PluginSession` answers a `Result`,
+  `Simulation::plug` starts it, `Simulation::step` updates it (no host writes
+  that loop); a failure ends the run (`Outcome::PluginFailed`, `error()`).
+- `Skill` and `CellSkill` are two kinds of `SkillBase`, side by side: no
+  `dynamic_cast` between them; the scheduler gives both contexts.
+- `MissionLogic` (Mission, hardware too): `setup(Mission&)`, `reset(Seed)`, `act`,
+  `status`, called by `Mission`. `ScenarioLogic` derives from it and adds the
+  world and the truth.
+- A picture has its own time and base (`CameraFrame::stamp`, `base`): place what
+  it shows with them, never with the robot of now. One camera:
+  `mission.perception("robot.camera")`, `mission.findDetections(camera)`.
 - One way to give a goal: `Mission::submit` (a dialog, a scenario, a program; `run(goal, limit)` submits and waits). No other path to the planner.
 - A `Goal` is literals; a variable `?cup` is any object, one in the whole goal, chosen by the planner; `Goal::now` says which one by what is true before (`resolve` in Resolution.hpp reasons and moves nothing; `Supervisor::chooseObjects` acts: one fits, or the robot looks (`PlanningDomain::look`), or a person is asked, or the goal fails with the names); a variable of `now` alone is never a choice (`findSubject`), and `now` without a choice is a condition to start (`NotNow`). The names of the variables change nothing. No PDDL text in it: `parseGoal` reads one, `toPddl` writes one. Another formula is a `:derived` rule.
 - Typed goals (`Words.hpp`: `Entity`, `Predicate`, `any`, `now`, `&&`, `!`) build a `Goal`, nothing else; the domain file stays the source, `PlanningDomain::expect` compares. No C++ twin for the rules, the scenarios or the language model. Kairos gets texts only.
@@ -454,7 +473,7 @@ sources. At run time the hosts find the built packages with
   decides if cameras are drawn (`sensed`: the feed lists them; `truth` /
   `noisy_truth`: never drawn). A camera given a source in `setup`
   (`Camera::setSource`: USB, procedural) is never drawn.
-  `SimulatedCell::feedCameras` runs after the logic setup, before `connect`.
+  `SimulatedCell::feedCameras` runs after the logic setup, before `activate`.
   A host attaches its view after the open, then `Simulation::checkPictures()`;
   each step throws the same error if a fed camera has no source (robotik-run:
   exit 1; a view that goes during the run stops it, never a blind run;

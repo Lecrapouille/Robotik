@@ -26,6 +26,15 @@ public:
 p_mission.perception().add<RedBlobDetector>();
 ```
 
+**Several cameras.** `perception()` runs on the pictures of every camera. A stage that follows things from one picture to the next, such as `PersonTracker`, would mix the pictures of two cameras: give each camera its own detectors, by name.
+
+```cpp
+p_mission.perception("left.wrist").add<RedBlobDetector>();
+p_mission.perception("cell.hall").add<robotik::PersonTracker>();
+```
+
+`Mission::findDetections(camera)` gives what one camera saw on its last picture. The pictures of a step are read from the oldest to the newest. A picture that comes late is placed where the robot was when the camera took it (`CameraFrame::base`), and a sighting older than what is known changes nothing.
+
 `Detection`: `label`, `id` (fiducial id or -1), `confidence`, `box` (pixels), `center` (pixels), `position` (optional, optical frame), `pose` (optional).
 
 **Read beliefs** (in a skill, through `p_context.beliefs`):

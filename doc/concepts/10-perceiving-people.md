@@ -18,7 +18,7 @@ flowchart LR
     beliefs --> tree[Behavior tree<br/>approaching, seen, heard]
 ```
 
-`DepthEstimator` and `PersonTracker` are in the core: they work for any robot. The networks are in the demos, with ONNX Runtime: `YoloxDetector` (`demos/common/YoloxDetector.hpp`, any of the 80 COCO kinds, shared with HumanoidWalk, which finds cups with it; its network is `robotik.limx.object_detector`, in the pack of the LimX) and `FaceIdentity` (Reception only).
+`DepthEstimator` and `PersonTracker` are in the core: they work for any robot. The networks need ONNX Runtime, so they are outside the core: `YoloxDetector` (`extensions/onnx/YoloxDetector.hpp`, any of the 80 COCO kinds, shared with HumanoidWalk, which finds cups with it; its network is `robotik.limx.object_detector`, in the pack of the LimX) and `FaceIdentity` (Reception only).
 
 ## 🎭 First a mock
 
@@ -114,7 +114,7 @@ A sentence of the story may carry its meaning: the slots it tells (`name: Alice 
 | `include/RobotIK/Autonomy/Beliefs.hpp` | `WorldPerson`, `approachSpeed`, `remember` |
 | `src/autonomy/BeliefQueries.hpp` (private) | The queries on the beliefs |
 | `include/RobotIK/Robot/Sensors/Microphone.hpp`, `Robot/Actuators.hpp` | The microphone and the speaker |
-| `demos/common/YoloxDetector.hpp` | YOLOX with ONNX Runtime, the kinds of objects chosen by name |
+| `extensions/onnx/YoloxDetector.hpp` | YOLOX with ONNX Runtime, the kinds of objects chosen by name |
 | `demos/Reception/src/PeopleDetectors.cpp` | YuNet and SFace with ONNX Runtime |
 | `demos/Reception/src/ReceptionSkills.cpp` | `LookAt`, `Say`, `Attend`, `Remember` |
 

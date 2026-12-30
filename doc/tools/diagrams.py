@@ -1241,7 +1241,7 @@ def demo_inputs():
     s.path("M 669 262 V 299")
     s.text(669, 322, "Scale and add rest angles", anchor="middle")
     s.text(669, 347, "Send one target per joint.", "small", "middle")
-    s.save(f"{R}/demos/common/inputs.svg")
+    s.save(f"{R}/extensions/onnx/inputs.svg")
 
 
 demo_inputs()

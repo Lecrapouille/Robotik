@@ -55,7 +55,7 @@ You can also write this description by hand, without a world file: see [RobotSet
         return 1;
     }
     robot.connect(std::make_unique<NoMotor>());
-    team.activate();
+    robotik::require(team.activate());
 ```
 
 Replace `NoMotor` by your driver ([Run a mission without the simulator](run-a-mission-without-the-simulator.md)). The program asks for 0.3 m/s forward and 0.1 m/s to the left, and prints the speed of each wheel:

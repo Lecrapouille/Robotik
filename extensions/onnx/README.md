@@ -1,53 +1,21 @@
-# 🧭 Shared motion, vision and walking code
+# 🧠 Neural networks in ONNX files
 
-Two headers share motion calculations across the arm and mobile demos.
-The other five headers adapt ONNX models to the demos. A camera model consumes
-one picture. A walking policy consumes several successive observations and
-its previous action. Their input layouts are different even when both use
-ONNX Runtime.
+[⏫ Extensions](../README.md)
+
+A camera network finds objects in a picture. A learned controller makes a robot walk. Both are files in the ONNX format, and ONNX Runtime runs them. These headers are what every robot with such a network writes again: the preparation of the picture, the decoding of the boxes, the session on one thread, the skill that stands before it walks. They know no robot, no joint and no scenario. The network of one robot, with its own list of inputs, stays in its plugin ([LimxWalk.hpp](../../demos/HumanoidWalk/src/LimxWalk.hpp), [DuckPolicy.cpp](../../demos/MicroDuck/src/DuckPolicy.cpp)).
+
+A camera network reads one picture. A learned controller reads several successive observations and its previous action.
 
 ![A 640 by 480 frame leaves 104 padded rows. A three-sample history places the newest block first.](inputs.svg)
 
-| Header | Start here | Example caller |
+| Header | What it gives (`robotik::onnx`) | Example caller |
 |---|---|---|
-| [ArmMotion.hpp](ArmMotion.hpp) | `minimumJerk`, `servo` | [DualArm](../DualArm/src/TraySkills.cpp), [MachineTending](../MachineTending/src/TendingSkills.cpp) |
-| [PlanarMotion.hpp](PlanarMotion.hpp) | `inBase` | [Grid](../LineFollower/src/Grid.cpp), [TidyRoom](../TidyRoom/src/TidySkills.cpp) |
-| [OnnxVision.hpp](OnnxVision.hpp) | `fillAxis`, `letterbox`, `suppress` | [Reception face detectors](../Reception/src/PeopleDetectors.cpp) |
-| [YoloxDetector.hpp](YoloxDetector.hpp) | `YoloxDetector::detect` | [Café](../HumanoidWalk/src/Cafe.cpp) |
-| [PolicyRuntime.hpp](PolicyRuntime.hpp) | `numbers`, `Session::run` | [MicroDuck](../MicroDuck/src/DuckPolicy.cpp) |
-| [PolicySkills.hpp](PolicySkills.hpp) | `StandSkill`, `damp`, `clamped` | [MicroDuck](../MicroDuck/src/DuckSkills.cpp), [Humanoid walk](../HumanoidWalk/src/WalkScenario.cpp) |
-| [LimxWalk.hpp](LimxWalk.hpp) | `WalkDrive::update`, `WalkPolicy::observe`, `act` | [Humanoid walk](../HumanoidWalk/src/WalkScenario.cpp) |
+| [YoloxDetector.hpp](YoloxDetector.hpp) | `YoloxDetector`: a detector for any of the 80 COCO kinds | [Café](../../demos/HumanoidWalk/src/Cafe.cpp), [Reception](../../demos/Reception/src/Plugin.cpp) |
+| [OnnxVision.hpp](OnnxVision.hpp) | `fillAxis`, `letterbox`, `suppress`, `openModel` | [Reception face detectors](../../demos/Reception/src/PeopleDetectors.cpp) |
+| [PolicyRuntime.hpp](PolicyRuntime.hpp) | `numbers`, `Session::run` | [MicroDuck](../../demos/MicroDuck/src/DuckPolicy.cpp) |
+| [PolicySkills.hpp](PolicySkills.hpp) | `StandSkill`, `damp`, `clamped` | [MicroDuck](../../demos/MicroDuck/src/DuckSkills.cpp), [Humanoid walk](../../demos/HumanoidWalk/src/WalkScenario.cpp) |
 
-## 🦾 From a path to joint targets
-
-For a segment of duration $T>0$, clamp $u=t/T$ to $[0,1]$. The fraction
-of the segment covered is
-
-$$
-s(u)=10u^3-15u^4+6u^5.
-$$
-
-Velocity and acceleration vanish at both ends. The profile only decides
-**how far** to go. DualArm interpolates along a line. MachineTending also
-interpolates the radius and angle to swing around the column.
-
-Call `servo` with the resulting pose in the robot base frame. A failed
-solve leaves the targets unchanged. An optional joint group selects which
-entries of the full solution to send, keeping the drill spindle independent.
-
-## 🧭 From world velocity to wheel commands
-
-`inBase` rotates world velocity by the negative of the estimated yaw
-$\theta$. The inputs are in m/s and rad/s. The angular rate is unchanged.
-
-$$
-v_f = v_x\cos\theta + v_y\sin\theta,\qquad
-v_l = -v_x\sin\theta + v_y\cos\theta.
-$$
-
-Facing world +Y, motion towards world +X means moving right, so the
-lateral command is negative. The caller handles obstacle avoidance and
-speed limits. The drive handles the wheel geometry.
+A plugin asks for them in its `.mk` ([Extensions](../README.md#-use-one)). ONNX Runtime is then downloaded once, at the first build of such a plugin.
 
 ## 📷 From a pixel to a detection
 

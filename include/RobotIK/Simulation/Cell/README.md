@@ -18,7 +18,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../../doc/tools/
 
 ## 🧭 Rules
 
-The truth is for metrics, assertions and rewards. Devices are added before `SimulatedCell::connect`, which activates the runtimes. A device fixed to the cell (camera, microphone) is `cell.<device>`, held by a robot without joints, `devices()`, that is not in `robots()`.
+The truth is for metrics, assertions and rewards. Devices are added before `SimulatedCell::activate`, which builds the physics and starts the robots. A device fixed to the cell (camera, microphone) is `cell.<device>`, held by a robot without joints, `devices()`, that is not in `robots()`.
 
 ## 🔗 See also
 

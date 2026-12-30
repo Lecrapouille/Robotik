@@ -13,6 +13,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../doc/tools/hea
 | File | What it is for |
 |------|----------------|
 | [Mission.hpp](Mission.hpp) | decisions, `start()`, `submit` and `cancel` for the goals, `evaluate` and `learn` for the facts, `diagnostics` for an interface, and the hooks |
+| [MissionLogic.hpp](MissionLogic.hpp) | the C++ code of a job that runs at each step, on real robots and in the simulator |
 | [Run.hpp](Run.hpp) | optional hardware cycle and blocking skill, goal or controller loops |
 | [MissionSpec.hpp](MissionSpec.hpp) | plain data: what the robot knows (domain, facts, rules), its role, how it searches, a tree or a GRAFCET, perception, trajectories, dialog |
 | [Agenda.hpp](Agenda.hpp) | the goals, their order and their state; `Attempt`: how each one was tried |
@@ -20,7 +21,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../doc/tools/hea
 
 ## 🔁 One step
 
-`Mission::update(dt)` updates the controller and scheduler. The hardware host calls `cell.step(dt)` once and then `mission.afterStep()` for pictures and speech. In a simulated world call only `simulation.step(dt)`.
+`Mission::update(dt)` updates the controller and scheduler. The hardware host calls `cell.step(dt)` once and then `mission.afterStep()` for the pictures, the speech and the logic of the program. In a simulated world call only `simulation.step(dt)`.
 
 ## 🧩 Who does what
 

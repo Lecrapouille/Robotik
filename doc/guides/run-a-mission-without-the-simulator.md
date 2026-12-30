@@ -61,7 +61,7 @@ A `Mission` takes the team and a `MissionSpec` (what to do: an identifier, and o
 ```cpp
 robotik::MissionSpec spec;
 spec.id = "bench";
-team.activate();
+robotik::require(team.activate());
 robotik::Mission mission(team, spec);
 
 robotik::SkillId const raise = mission.skills().add<robotik::MoveJointSkill>(
@@ -72,7 +72,7 @@ mission.start();                                         // adds Home and Stop
 
 The skill declares the resource `joints`, because it moves a joint of this group. Without this line, the first command throws, even when no other skill runs ([Two guards](../architecture/08-resources.md#-two-guards-who-may-act-who-may-write)).
 
-`start()` activates the team: from now on, the memory of the control loop is reserved and a step allocates nothing. It also adds the skills `Home` and `Stop`, as in a simulation.
+`activate()` starts the drives of every robot, or of none when one refuses: the result says why. From now on, the memory of the control loop is reserved and a step allocates nothing. `start()` adds the skills `Home` and `Stop`, as in a simulation.
 
 ## ▶ 4. Run it
 

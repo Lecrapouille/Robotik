@@ -49,10 +49,11 @@ runtime.connect(std::move(physics));
 compages::world::World world;                   // only to draw the robot
 robotik::RobotScene scene(world, runtime);
 
+robotik::require(runtime.activate());  // the devices are fixed: the robot starts
 scene.step(robotik::Seconds(0.01));   // backend, joint states, kinematics, scene, sensors
 ```
 
-For a single robot, [`RobotScene::open`](../../src/simulation/Scene/OpenRobotScene.cpp) assembles these parts from a model name. Call `arm->step(dt)` on the standalone robot to update the drawing and the measurements together. A direct `runtime.step(dt)` moves the robot but leaves the drawing where it was.
+For a single robot, [`RobotScene::open`](../../src/simulation/Scene/OpenRobotScene.cpp) assembles these parts from a model name, adds the devices of its `Setup`, and starts the robot. Call `arm->step(dt)` on the standalone robot to update the drawing and the measurements together. A direct `runtime.step(dt)` moves the robot but leaves the drawing where it was.
 
 ## 🔁 The life of a runtime
 
@@ -62,9 +63,9 @@ A runtime is not ready to run as soon as it is built. It goes through stages, so
 |-------|-------------------|-----------------|
 | `CONFIGURED` | the constructor read the URDF; `cleanup()` | add sensors (`addSensor`), actuators (`addActuator`) and the backend (`connect`); anything may allocate or throw |
 | `PREPARED` | `prepare()`; `deactivate()` | nothing is added any more: the memory of the cycle is reserved, each sensor found its link |
-| `ACTIVE` | `activate()` | `step(dt)`, which allocates nothing |
+| `ACTIVE` | `activate()`, unless the driver refuses: the result says why, and the runtime stays `PREPARED` | `step(dt)`, which allocates nothing |
 
-A team does the same for all its robots: `RoboticCell::activate()` activates every robot and the devices fixed to the cell, and `SimulatedCell::connect` calls it once the physics is built. Adding a robot or a device after this throws `std::logic_error`: it is a mistake in the program, found the first time it runs.
+A cell does the same for all its robots. `RoboticCell::activate()` starts every robot and the devices fixed to the cell, or none: when one driver refuses, the robots already started stop again. A `SimulatedCell` builds its physics first, in the same call. `deactivate()` stops them all, and a second `activate()` starts them again. The rule is the same everywhere: a constructor leaves you a robot to configure and to activate, an `open` returns one that runs. No step starts a robot by itself. Adding a robot or a device after this throws `std::logic_error`: it is a mistake in the program, found the first time it runs.
 
 One step has five parts, always in this order: `secure` puts the failed actuators in their safe state, `write` sends the commands, the physics advances (only in a simulation), `read` takes the measures, the health of the driver and the clock, and `sense` samples the sensors. `step(dt)` runs the five parts for one robot and returns a `StepStatus`:
 

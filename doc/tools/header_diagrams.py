@@ -552,28 +552,30 @@ d.link("Context", "Robot", "use", "restricted view: Robot const")
 d.save()
 
 d = Uml("Autonomy/Skills", "Autonomy/Skills: who does, and who allows",
-        "UML class diagram. A Skill is an abstract class with tick, cancel, stopping and reset, described by a SkillSpec that lists its resources, priority and preconditions. CellSkill derives from Skill for a device of the cell. MotionSkills such as HomeSkill and ObjectSkills such as GraspSkill derive from Skill. The SkillScheduler owns the skills, keeps one SkillRun per request, checks the ResourceManager and ticks each running skill with a RobotContext. SkillNodes makes behavior tree nodes that request skills.")
+        "UML class diagram. A Skill is an abstract class with tick, cancel, stopping and reset, described by a SkillSpec that lists its resources, priority and preconditions. Skill drives one robot and CellSkill drives none, a device of the cell; both are a SkillBase, the only thing that the scheduler sees. MotionSkills such as HomeSkill and ObjectSkills such as GraspSkill derive from Skill. The SkillScheduler owns the skills, keeps one SkillRun per request, checks the ResourceManager and ticks each running skill with a RobotContext. SkillNodes makes behavior tree nodes that request skills.")
 d.row(C("SkillNodes", ["+ registerSkills(factory, scheduler)", "+ registerConditions(...)"], stereo="free functions"),
       C("BlackThorn", [], kind="lib", stereo="library"))
 d.row(C("SkillScheduler", ["+ add(skill)", "+ add(Grasp(?object), maker)", "+ request(...): RunId", "+ cancel(run)", "+ update(cell, contexts)", "changed: Signal"]),
       C("ResourceManager", ["Robot/Resources.hpp"]))
 d.row(C("SkillRun", ["skill, state", "reason, blocker"], stereo="struct"),
-      C("Skill", ["+ tick(context): Status", "+ cancel()", "+ stopping(): Status", "+ reset()"], stereo="abstract", abstract=True),
+      C("SkillBase", ["+ reset()", "+ failure()"], stereo="abstract", abstract=True),
       C("SkillSpec", ["name, robot", "resources, priority", "preconditions"], stereo="struct"))
-d.row(C("CellSkill", ["+ tick(CellContext&)"], stereo="abstract", abstract=True),
-      C("MoveJointsSkill", ["HomeSkill, GraspSkill...", "MotionSkills, ObjectSkills"], id="Motion"),
-      C("YourSkill", ["+ tick(context)"], kind="yours"),
+d.row(C("CellSkill", ["+ tick(CellContext&)", "+ cancel(), stopping()"], stereo="abstract", abstract=True),
+      C("Skill", ["+ tick(RobotContext&)", "+ cancel(), stopping()", "+ needs(robot)"], stereo="abstract", abstract=True),
       C("RobotContext", ["Autonomy/Context.hpp"]))
+d.row(C("MoveJointsSkill", ["HomeSkill, GraspSkill...", "MotionSkills, ObjectSkills"], id="Motion"),
+      C("YourSkill", ["+ tick(context)"], kind="yours"))
 d.link("SkillNodes", "SkillScheduler", "use", "request")
 d.link("SkillNodes", "BlackThorn", "use")
-d.link("SkillScheduler", "Skill", "compose", "*")
+d.link("SkillScheduler", "SkillBase", "compose", "*")
 d.link("SkillScheduler", "SkillRun", "compose", "*")
 d.link("SkillScheduler", "ResourceManager", "assoc")
-d.link("Skill", "SkillSpec", "compose")
-d.link("CellSkill", "Skill", "inherit")
+d.link("SkillScheduler", "SkillSpec", "compose", "*")
+d.link("Skill", "SkillBase", "inherit")
+d.link("CellSkill", "SkillBase", "inherit")
 d.link("Motion", "Skill", "inherit")
 d.link("YourSkill", "Skill", "inherit")
-d.link("YourSkill", "RobotContext", "use")
+d.link("Skill", "RobotContext", "use")
 d.save()
 
 d = Uml("Autonomy/Planning", "Autonomy/Planning: from a PDDL goal to skills",
@@ -886,26 +888,26 @@ d.link("SkillScheduler", "ResourceManager", "use", "reads")
 d.save()
 
 d = Uml("Simulation/Learning", "Simulation/Learning: environments for reinforcement learning",
-        "UML class diagram. Environment is the interface of one learning world: reset and step write observations, rewards and flags into the memory of the caller. SimulationEnvironment implements it with three parts: ObservationBuilder, ActionAdapter and RewardEvaluator. ScenarioEnvironment implements it from a scenario file and conditions. An EnvironmentPool owns several environments and steps them together. Space describes each number. EpisodeLog saves the episodes.")
+        "UML class diagram. Environment is the interface of one learning world: reset and step write observations, rewards and flags into the memory of the caller. SimulationEnvironment implements it with three parts: ObservationBuilder, ActionAdapter and RewardEvaluator. openScenarioEnvironment makes one from a scenario file and conditions. An EnvironmentPool owns several environments and steps them together. Space describes each number. EpisodeLog saves the episodes.")
 d.row(C("EnvironmentPool", ["+ reset()", "+ step(actions)", "+ observations()", "+ rewards(), dones()"]),
       C("Space", ["+ add(name, low, high, unit)", "+ size()"], stereo="struct"),
       C("EpisodeLog", ["scenario, policy", "master_seed, spaces"], stereo="struct"))
 d.row(C("Environment", ["+ reset(...)", "+ step(...): StepResult", "+ observationSpace()", "+ actionSpace()"], stereo="interface", abstract=True))
-d.row(C("SimulationEnvironment", ["+ setup(parts)"]),
-      C("ScenarioEnvironment", ["+ open(simulation, spec): Result"]))
+d.row(C("SimulationEnvironment", ["+ open(scenario, parts, timing): Result", "+ abortReason()"]),
+      C("openScenarioEnvironment", ["(simulation, task): Result"], stereo="free function", id="ScenarioEnvironment"))
 d.row(C("ObservationBuilder", [], stereo="interface", abstract=True),
       C("ActionAdapter", [], stereo="interface", abstract=True),
       C("RewardEvaluator", [], stereo="interface", abstract=True),
       C("Simulation", ["Package/"]))
-d.entry("ScenarioEnvironment", "ScenarioEnvironment::open(simulation, spec)", "ScenarioEnvironment.hpp")
+d.entry("ScenarioEnvironment", "openScenarioEnvironment(simulation, task)", "ScenarioEnvironment.hpp")
 d.link("EnvironmentPool", "Environment", "compose", "*")
 d.link("Environment", "Space", "use")
 d.link("SimulationEnvironment", "Environment", "realize")
-d.link("ScenarioEnvironment", "Environment", "realize")
+d.link("ScenarioEnvironment", "SimulationEnvironment", "use", "makes")
 d.link("SimulationEnvironment", "ObservationBuilder", "compose")
 d.link("SimulationEnvironment", "ActionAdapter", "compose")
 d.link("SimulationEnvironment", "RewardEvaluator", "compose")
-d.link("ScenarioEnvironment", "Simulation", "compose")
+d.link("SimulationEnvironment", "Simulation", "compose")
 d.save()
 
 d = Uml("Simulation/Package", "Simulation/Package: a scenario played from start to verdict",
@@ -943,7 +945,7 @@ d = Uml("Simulation/Package/Plugin", "Simulation/Package/Plugin: load a plugin a
 d.row(C("PluginCatalog", ["+ scan(roots)", "+ findScenario(path)"]),
       C("PluginPackage", ["id, version, plugins", "system, thirdparties"], stereo="struct"),
       C("plugin.yaml", [], kind="file", stereo="file"))
-d.row(C("PluginSession", ["+ scan()", "+ prepare(scenario): PluginPrepare", "+ start(), stop()", "+ release(), unload()"]),
+d.row(C("PluginSession", ["+ scan()", "+ prepare(scenario): Result", "+ setPaused(on): Result", "+ release(), unload()"]),
       C("PluginHost", ["+ menus(), panels()", "+ logic()"]),
       C("BuiltinPlugins", ["+ registerBuiltinPlugin(...)"], stereo="free functions"))
 d.row(C("PluginABI.h", ["create, setup, bind_logic...", "build id"], stereo="C interface", id="ABI"),

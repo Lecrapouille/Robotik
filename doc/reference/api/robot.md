@@ -228,7 +228,7 @@ sequenceDiagram
 
 With several robots, the cell calls `secure` and `write` for all of them, advances the shared physics once, then calls `read` and `sense` for all of them. Use `RobotScene::step(dt)` to run a single robot with its scene. This step also advances the physics of the backend, if the backend is one.
 
-The runtime has a life in three stages. It is `CONFIGURED` when it is built: devices and the backend may be added. `prepare()` reserves the memory of the cycle and fixes the devices (`PREPARED`). `activate()` allows the steps (`ACTIVE`). `deactivate()` puts the actuators in their safe state, and `cleanup()` allows devices again. A step never activates: before `activate()`, or after `deactivate()`, it moves nothing and returns `StepStatus::NOT_ACTIVE`, so a stopped robot stays stopped. `SimulatedCell::connect` and `Mission::start` activate every robot of the cell, and `RobotScene::step` activates its runtime at the first step. `prepare()` also lets each sensor find its link once. After `activate`, a step of a robot without sensors allocates no memory, even when it plays a planned move (`MotionPlayer`) and searches joint values with `solveIK` on a frame index: `make rt-witness` checks it.
+The runtime has a life in three stages. It is `CONFIGURED` when it is built: devices and the backend may be added. `prepare()` reserves the memory of the cycle and fixes the devices (`PREPARED`). `activate()` starts the drives and allows the steps (`ACTIVE`); it returns a [`Result`](result.md) that says why a robot did not start (a sensor on a link that is not there, a drive that refuses). `deactivate()` puts the actuators in their safe state, and `cleanup()` allows devices again. A step never activates: before `activate()`, or after `deactivate()`, it moves nothing and returns `StepStatus::NOT_ACTIVE`, so a stopped robot stays stopped. What an `open` returns is active (`RobotScene::open`, `SimulatedCell::open`, `Simulation::open`): the caller only steps it. What you build with a constructor, you activate: `RoboticCell::activate()` starts every robot of the cell or none. `prepare()` also lets each sensor find its link once. After `activate`, a step of a robot without sensors allocates no memory, even when it plays a planned move (`MotionPlayer`) and searches joint values with `solveIK` on a frame index: `make rt-witness` checks it.
 
 `RobotRuntime::step(dt)` does not throw for a problem of the robot. It returns a `StepStatus`: `OK`, `UNHEALTHY` (the backend lost the robot) or `INVALID_PERIOD` (a `dt` that is not positive and finite; nothing moved).
 
@@ -241,15 +241,23 @@ robotik::RobotRuntime& runtime = arm->runtime();              // what runs it
 robotik::Robot& robot = runtime.robot();                      // what a skill gets
 robotik::JointSet& joints = robot.joints();
 joints.moveTo(joints.requireRevolute("joint2"), 0.3_rad);
-arm->step(0.01_s);                                             // activates the runtime, then makes time pass
+arm->step(0.01_s);                                             // makes time pass: open started the robot
 ```
 
-`RobotScene::open(model, setup)` returns a [`Result`](result.md) and takes a URDF file or an asset id ([Assets](assets.md)). Its `RobotScene::Setup` has four fields, all with a default: `tool` (a `ToolMount { urdf, flange = "flange", mount = "tool_mount" }`; no URDF for a robot without tool), `home` (a [`JointPosture`](joints.md#-jointposture)), `physics` (`std::optional<MujocoOptions>`; `std::nullopt` for no physics), and `backend` (a function that builds another backend from the URDF and the tool: a driver of real motors, a kinematic model; when given, `physics` is not used):
+`RobotScene::open(model, setup)` returns a [`Result`](result.md) and takes a URDF file or an asset id ([Assets](assets.md)). Its `RobotScene::Setup` has five fields, all with a default: `tool` (a `ToolMount { urdf, flange = "flange", mount = "tool_mount" }`; no URDF for a robot without tool), `home` (a [`JointPosture`](joints.md#-jointposture)), `physics` (`std::optional<MujocoOptions>`; `std::nullopt` for no physics), and `backend` (a function that builds another backend from the URDF and the tool: a driver of real motors, a kinematic model; when given, `physics` is not used), and `devices` (a function that adds the sensors and the actuators; nothing can be added after `open`, because the robot is then active):
 
 ```cpp
 auto legs = robotik::RobotScene::open(
     "legs.urdf",
     { .physics = robotik::MujocoOptions{ .floating_base = true, .floor = true } });
+```
+
+```cpp
+// A sensor on the wrist. The physics reads the devices when it is connected.
+auto arm = robotik::RobotScene::open(
+    "robotik.robots.generic.arm6.robot_6axis",
+    { .devices = [](robotik::RobotRuntime& p_robot)
+      { p_robot.addSensor<robotik::Imu>("imu", robotik::ImuDesc{ .parent = "link6" }); } });
 ```
 
 ```cpp

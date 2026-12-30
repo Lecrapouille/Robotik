@@ -171,7 +171,7 @@ robotik::addGripperSkills(skills, robot, { .prefix = robot.id() + "." });
 
 ### 🏭 Skills of the cell
 
-A belt that carries a part between two arms belongs to neither of them. Such a skill derives from `CellSkill` and gets the `CellContext`: the beliefs, the time, the robots (read only) and the devices of the cell, with no robot. It leaves `robot` empty and has no precondition. From `demos/DualArm/src/Conveyor.hpp`:
+A belt that carries a part between two arms belongs to neither of them. Such a skill derives from `CellSkill` and gets the `CellContext`: the beliefs, the time, the robots (read only) and the devices of the cell, with no robot. `CellSkill` stands beside `Skill`, not below it, so a method with a robot does not exist there. It leaves `robot` empty and has no precondition. From `demos/DualArm/src/Conveyor.hpp`:
 
 ```cpp
 class ConveySkill final: public robotik::CellSkill

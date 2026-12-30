@@ -69,17 +69,17 @@ timing.physics_step = Seconds(0.01);
 timing.control_period = Seconds(0.1);   // one action held for 10 physics steps
 timing.max_steps = 100;                 // then TimeLimit
 
-robotik::SimulationEnvironment environment(
-    robotik::require(robotik::loadScenario(path, assets)), std::move(parts), timing);
+auto environment = robotik::require(robotik::SimulationEnvironment::open(
+    robotik::require(robotik::loadScenario(path, assets)), std::move(parts), timing));
 ```
 
-The scenario keeps its world, its faults and its perception policy. Its controller, `timeout`, `stop_when` and assertions are removed: the agent drives, the reward judges. An exception in a part or in the simulation ends the episode as `Aborted`; the reason is in `abortReason()`.
+The scenario keeps its world, its faults and its perception policy. Its controller, `timeout`, `stop_when` and assertions are removed: the agent drives, the reward judges. An exception in a part or in the simulation ends the episode as `Aborted`; the reason is in `abortReason()`. `open` also takes a `Simulation` that is already open: nothing is then removed, and the end of the scenario stops the action in progress.
 
 `reset(seed)` rebuilds the full initial state: joints, base, sensors (random streams included), resources, faults, object layout.
 
 The three pick-and-place parts live in `demos/PickAndPlace/src/RlScenario.*` and are shared by the command-line pool and the simulator plugin.
 
-When the task is "move the joints, read the joints, score with conditions", there is no part to write: `robotik::ScenarioEnvironment` ([ScenarioEnvironment.hpp](../../include/RobotIK/Simulation/Learning/ScenarioEnvironment.hpp)) takes an opened scenario and a `Spec`. The action is the target of each joint of the robot. The observation is the positions and the speeds of the joints, then the value of each condition of `observations`. The reward is the sum of the `rewards` conditions times their `weights`, plus `success` or `failure` when the scenario ends. `rk_pool_open` of the C interface and the `VectorEnv` of PyRobotIK use it. Its controller stays: a scenario whose controller runs a skill that reserves a joint of the robot is refused, so give it a `.rl.yaml` file without controller. The test `ScenarioEnvironment.MovesTheJointsAndRewardsTheConditions` shows the calls.
+When the task is "move the joints, read the joints, score with conditions", there is no part to write: `robotik::openScenarioEnvironment` ([ScenarioEnvironment.hpp](../../include/RobotIK/Simulation/Learning/ScenarioEnvironment.hpp)) takes an opened scenario and a `ScenarioTask`, and brings three ready parts to a `SimulationEnvironment`. The action is the target of each joint of the robot. The observation is the positions and the speeds of the joints, then the value of each condition of `observations`. The reward is the sum of the `rewards` conditions times their `weights`, plus `success` or `failure` when the scenario ends. `rk_pool_open` of the C interface and the `VectorEnv` of PyRobotIK use it. The conditions are compiled once: a typo stops the open. Its controller stays: a scenario whose controller runs a skill that reserves a joint of the robot is refused, so give it a `.rl.yaml` file without controller. The test `ScenarioEnvironment.MovesTheJointsAndRewardsTheConditions` shows the calls.
 
 ## 👯 Many environments
 

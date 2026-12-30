@@ -170,7 +170,7 @@ experiments:
 |-----|-------|
 | `library.entrypoint` | A file name ending in `.so`, with no folder and no `..`. Without `library`, the package holds scenarios only: they run without a scenario logic, with the story, the behavior tree or the planner of the scenario, or with [another simulator](10-external-simulator.md) |
 | `resources.packs` | A missing pack, or one with an incompatible version: the scenario is refused with the reason. Version `"1.2"` accepts 1.2.0 and any newer 1.x, not 2.0 |
-| `host.clock: plugin` | The host does not call `Simulation::step`: `update(dt)` advances the simulation. Default for every scenario; an entry can change it with its own `clock:` (the RL scenario of PickAndPlace). It says who steps, not how fast: the host still chooses the pace (`Hal/Pacer.hpp`: real time times the speed in the simulator, as fast as possible or `--real-time` in robotik-run) and gives it as the `dt` of `update` |
+| `host.clock: plugin` | `Simulation::step` calls the plugin only, and its `update(dt)` advances the simulation: it calls `simulation.step(period)` for each period it wants. Default for every scenario; an entry can change it with its own `clock:` (the RL scenario of PickAndPlace). It says who steps, not how fast: the host still chooses the pace (`Hal/Pacer.hpp`: real time times the speed in the simulator, as fast as possible or `--real-time` in robotik-run) and gives it as the `dt` of `update` |
 | `entries[].menu` | Groups the scenario in a submenu of the package in the **Demos** (or **Tutorials**) menu (PickAndPlace: Behavior tree, PDDL planner, Reinforcement learning) |
 | `scenarios.entries` | Without `entries`, every runnable file of the folder is taken: `*.scenario.yaml`, `*.rl.yaml`, `*.experiment.yaml`, and an older YAML file without a role. Trees, domains and trajectories are skipped. The id is the name without the double extension |
 
@@ -216,7 +216,7 @@ endif
 
 `EXCLUDE_OS` at the top of the file applies to all its targets. MyMakefile also leaves out the third parties used only by them (here AprilTag), before it fetches anything. `make list-targets` shows the targets not built and why.
 
-A release of binaries is a target with a `URL`, or a rule that fetches it when a target needs it (ONNX Runtime: `$(eval $(ROBOTIK_ONNXRUNTIME))` of `demos/plugin.mk`). Data made by a script is a Make rule, named in the `STAGE_DEPENDS` of the plugin target so that it is made before the copy (`MicroDuck.mk`). A file that the web page must not hold goes in `STAGE_EXCLUDE` (`FlyBrain.mk`).
+A release of binaries is a target with a `URL`, or a rule that fetches it when a target needs it (ONNX Runtime and the headers of [extensions/onnx](../../extensions/onnx/README.md): `$(eval $(ROBOTIK_ONNX))`, then `robotik-onnx` in `DEPENDS`). Data made by a script is a Make rule, named in the `STAGE_DEPENDS` of the plugin target so that it is made before the copy (`MicroDuck.mk`). A file that the web page must not hold goes in `STAGE_EXCLUDE` (`FlyBrain.mk`).
 
 ## 🔎 Where the hosts look for plugins
 

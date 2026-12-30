@@ -131,6 +131,7 @@ A wrong request gets `{"jsonrpc": "2.0", "id": 1, "error": {"code": -32602, "mes
 | -32700 | The line is not JSON (`id` is then `null`) |
 | -32600 | Not a request: no `"jsonrpc": "2.0"` or no `method` (`id` is then `null`) |
 | -32601 | Unknown `method` |
+| -32603 | The request was right, and RobotIK failed on it (an exception of a skill or of the scenario logic, a plugin): the `message` gives the reason. The world may be half moved: each `step` is refused until a `reset` |
 | -32602 | Wrong `params`: the `message` says why (a time that does not move forward, an unknown joint, the pose of an actor after the `reset`...) |
 
 A notification gets no answer, even when it is refused.
