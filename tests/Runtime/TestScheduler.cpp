@@ -1101,9 +1101,11 @@ TEST_F(GuardedJoints, AStopHoldsAgainTheMotorThatWorksAgain)
     // A fault cuts the motor, as Motor::disable does.
     auto& joints = robot.robot().joints();
     {
-        robotik::WriterScope const safety(robot.resources(),
-                                          robotik::SAFETY);
-        joints.release(0);
+        // What the runtime does for a failed actuator, whoever holds it.
+        robotik::ResourceId const failed = body().id;
+        robot.resources().fail(failed);
+        robot.secure();
+        robot.resources().restore(failed);
     }
     skills.update(context);
     EXPECT_EQ(joints.mode(0), robotik::JointMode::Position);

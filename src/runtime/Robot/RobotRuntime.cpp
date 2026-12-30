@@ -19,7 +19,7 @@ namespace robotik
 RobotRuntime::~RobotRuntime() = default;
 
 // -----------------------------------------------------------------------------
-Result<void> RobotRuntime::reserve()
+Result<void> RobotRuntime::prepare()
 {
     if (m_stage != Stage::CONFIGURED)
     {
@@ -42,7 +42,7 @@ void RobotRuntime::deactivate()
     {
         return;
     }
-    WriterScope const safety(*m_robot.m_resources, SAFETY);
+    SafetyScope const safety(*m_robot.m_resources);
     for (std::size_t i = 0; i < m_robot.m_actuators.countDevices(); ++i)
     {
         m_robot.m_actuators[i].disable(m_robot);
@@ -56,19 +56,26 @@ void RobotRuntime::deactivate()
 }
 
 // -----------------------------------------------------------------------------
-void RobotRuntime::startBackend()
+Result<void> RobotRuntime::activate()
 {
-    if (m_stage != Stage::PREPARED)
+    ROBOTIK_TRY(prepare());
+    if (m_stage == Stage::ACTIVE)
     {
-        return;
+        return {};
     }
     if (m_backend && !m_backend->activate(*m_io))
     {
         // Not started: the steps move nothing, the health says why.
         m_health = m_backend->health();
-        return;
+        if (m_health.ok || m_health.why == nullptr || *m_health.why == '\0')
+        {
+            m_health = { false, "its driver refused and gave no reason" };
+        }
+        return failure("robot '" + m_robot.id() +
+                       "' did not start: " + m_health.why);
     }
     m_stage = Stage::ACTIVE;
+    return {};
 }
 
 // -----------------------------------------------------------------------------
@@ -211,7 +218,7 @@ RobotRuntime::StepStatus RobotRuntime::move(Seconds p_dt)
 void RobotRuntime::secure()
 {
     // A safe state is written whoever holds the actuator.
-    WriterScope const safety(*m_robot.m_resources, SAFETY);
+    SafetyScope const safety(*m_robot.m_resources);
     for (std::size_t i = 0; i < m_robot.m_actuators.countDevices(); ++i)
     {
         if (m_robot.m_actuators.hasFailed(i))

@@ -130,7 +130,8 @@ void DuckScenario::setup(robotik::Simulation& p_simulation)
     describe.resources = { robot.resources().require("body") };
     robotik::SkillScheduler& skills = p_simulation.mission().skills();
     describe.name = "Stand";
-    skills.add<StandSkill>(describe, body.joints, posture, stand);
+    skills.add<robotik::onnx::StandSkill>(
+        describe, body.joints, posture, stand);
     describe.name = "Walk";
     skills.add<WalkSkill>(
         describe, body, *m_policy, m_command, m_head, walk, period);
@@ -203,7 +204,7 @@ void DuckScenario::advance(robotik::Simulation& p_simulation,
     // fall. The verdict is already frozen; the headless host stops at the end.
     while (m_lag + 1e-9 >= m_step.value())
     {
-        p_simulation.advancePhysics(m_step);
+        p_simulation.step(m_step);
         m_lag -= m_step.value();
     }
 }

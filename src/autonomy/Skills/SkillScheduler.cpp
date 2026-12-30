@@ -8,6 +8,7 @@
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 
 #include "RobotIK/Autonomy/Context.hpp"
+#include "RobotIK/Autonomy/Skills/CellSkill.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 #include "runtime/Common/Text.hpp"
 
@@ -183,7 +184,7 @@ void SkillScheduler::useRobots(
 
 // -----------------------------------------------------------------------------
 SkillId SkillScheduler::add(SkillSpec p_description,
-                            std::unique_ptr<Skill> p_skill)
+                            std::unique_ptr<SkillBase> p_skill)
 {
     p_description.name = toString(parseSkillCall(p_description.name));
     if (find(p_description.name) != NO_SKILL)
@@ -192,15 +193,14 @@ SkillId SkillScheduler::add(SkillSpec p_description,
                                     "'");
     }
     checkPriority(p_description);
-    auto* cell_skill = dynamic_cast<CellSkill*>(p_skill.get());
+    bool const drives_robot = p_skill->drivesRobot();
 
     // The author wrote no resource: the skill says what it commands.
-    if (p_description.resources.empty() && cell_skill == nullptr &&
-        m_find_robot)
+    if (p_description.resources.empty() && drives_robot && m_find_robot)
     {
         if (Robot const* robot = m_find_robot(p_description.robot))
         {
-            p_description.resources = p_skill->needs(*robot);
+            p_description.resources = p_skill->listNeeds(*robot);
         }
     }
     p_description.resources = normalize(p_description.resources);
@@ -219,20 +219,20 @@ SkillId SkillScheduler::add(SkillSpec p_description,
     }
 
     // A skill of the cell has no robot, nor a condition that reads one.
-    if (cell_skill != nullptr && !p_description.robot.empty())
+    if (!drives_robot && !p_description.robot.empty())
     {
         throw std::logic_error("Skill '" + p_description.name +
                                "' is a skill of the cell: it drives no "
                                "robot, so its robot must stay empty");
     }
-    if (cell_skill != nullptr && !p_description.preconditions.empty())
+    if (!drives_robot && !p_description.preconditions.empty())
     {
         throw std::logic_error("Skill '" + p_description.name +
                                "' is a skill of the cell: a precondition "
                                "reads a robot, and it has none");
     }
-    Entry& entry = m_entries.emplace_back(
-        std::move(p_skill), cell_skill, std::move(p_description));
+    Entry& entry =
+        m_entries.emplace_back(std::move(p_skill), std::move(p_description));
     entry.ended.reserve(KEPT_ENDS);
     return static_cast<SkillId>(m_entries.size() - 1U);
 }
@@ -337,7 +337,7 @@ SkillId SkillScheduler::obtain(std::string_view p_name)
         return NO_SKILL;
     }
     SkillCall const call = parseSkillCall(p_name);
-    std::unique_ptr<Skill> skill = m_makers[k](call.args);
+    std::unique_ptr<SkillBase> skill = m_makers[k](call.args);
     if (skill == nullptr)
     {
         return NO_SKILL;
@@ -674,11 +674,11 @@ void SkillScheduler::finish(SkillId p_id,
 // -----------------------------------------------------------------------------
 CellContext& SkillScheduler::contextOf(SkillId p_id) const
 {
-    if (m_entries[p_id].cell_skill != nullptr)
+    if (m_entries[p_id].skill->drivesRobot())
     {
-        return *m_cell;
+        return robotContextOf(p_id);
     }
-    return robotContextOf(p_id);
+    return *m_cell;
 }
 
 // -----------------------------------------------------------------------------
@@ -709,36 +709,11 @@ RobotContext& SkillScheduler::robotContextOf(SkillId p_id) const
 }
 
 // -----------------------------------------------------------------------------
-Status SkillScheduler::tickSkill(SkillId p_id)
+SkillBase::Contexts SkillScheduler::contextsOf(SkillId p_id) const
 {
-    if (CellSkill* skill = m_entries[p_id].cell_skill)
-    {
-        return skill->tick(*m_cell, m_cell->dt);
-    }
-    RobotContext& context = robotContextOf(p_id);
-    return m_entries[p_id].skill->tick(context, context.dt);
-}
-
-// -----------------------------------------------------------------------------
-void SkillScheduler::cancelSkill(SkillId p_id)
-{
-    if (CellSkill* skill = m_entries[p_id].cell_skill)
-    {
-        skill->cancel(*m_cell);
-        return;
-    }
-    m_entries[p_id].skill->cancel(robotContextOf(p_id));
-}
-
-// -----------------------------------------------------------------------------
-Status SkillScheduler::stoppingSkill(SkillId p_id)
-{
-    if (CellSkill* skill = m_entries[p_id].cell_skill)
-    {
-        return skill->stopping(*m_cell, m_cell->dt);
-    }
-    RobotContext& context = robotContextOf(p_id);
-    return m_entries[p_id].skill->stopping(context, context.dt);
+    return { *m_cell,
+             m_entries[p_id].skill->drivesRobot() ? &robotContextOf(p_id)
+                                                  : nullptr };
 }
 
 // -----------------------------------------------------------------------------
@@ -763,8 +738,8 @@ void SkillScheduler::stop(SkillId p_id,
         return;
     }
     {
-        WriterScope const writer(m_resources, p_id);
-        cancelSkill(p_id);
+        WriterScope const writer(m_entries[p_id].lease);
+        m_entries[p_id].skill->runCancel(contextsOf(p_id));
     }
     if (p_at_once)
     {
@@ -788,8 +763,8 @@ void SkillScheduler::stopping(SkillId p_id)
     Entry& entry = m_entries[p_id];
     Status status = Status::RUNNING;
     {
-        WriterScope const writer(m_resources, p_id);
-        status = stoppingSkill(p_id);
+        WriterScope const writer(m_entries[p_id].lease);
+        status = entry.skill->runStopping(contextsOf(p_id));
     }
     if (status == Status::RUNNING)
     {
@@ -983,7 +958,7 @@ void SkillScheduler::admit(SkillId p_id)
     run.blocker = NO_RESOURCE;
     run.other = NO_SKILL;
     {
-        WriterScope const writer(m_resources, p_id);
+        WriterScope const writer(m_entries[p_id].lease);
         entry.skill->reset();
     }
     record(p_id, now);
@@ -1096,8 +1071,8 @@ void SkillScheduler::update(CellContext& p_cell,
         Status status = Status::RUNNING;
         {
             // The skill can command only the devices it has reserved.
-            WriterScope const writer(m_resources, id);
-            status = tickSkill(id);
+            WriterScope const writer(m_entries[id].lease);
+            status = m_entries[id].skill->runTick(contextsOf(id));
         }
         if (status == Status::SUCCESS)
         {

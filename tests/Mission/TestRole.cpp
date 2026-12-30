@@ -151,7 +151,7 @@ public:
         {
             p_change(spec);
         }
-        m_team.activate();
+        robotik::require(m_team.activate());
         m_mission = std::make_unique<robotik::Mission>(
             m_team,
             spec,
@@ -2653,7 +2653,7 @@ TEST(Mission, SubmitStartsTheMission)
 
     // Without observers, bindings nor skills: a message, not a crash; and the
     // mission is not half started afterwards.
-    team.activate();
+    robotik::require(team.activate());
     robotik::Mission mission(team, spec, places);
     robotik::Result<robotik::GoalId> const refused =
         mission.submit("(at door)");

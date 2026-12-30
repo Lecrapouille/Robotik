@@ -28,23 +28,26 @@
 //! parts.action = std::make_unique<MyAction>();
 //! parts.reward = std::make_unique<MyReward>();
 //! robotik::Scenario scenario = robotik::require(robotik::loadScenario(path, assets));
-//! robotik::SimulationEnvironment env(
+//! auto env = robotik::require(robotik::SimulationEnvironment::open(
 //!     std::move(scenario),
 //!     std::move(parts),
-//!     robotik::EnvironmentTiming{ .control_period = Seconds(0.1),
-//!                                 .max_steps = 100 });
+//!     { .control_period = Seconds(0.1), .max_steps = 100 }));
 //! @endcode
 //!
 //! @par Contract
 //! - Promises: an episode starts from the seed given to @c reset; a technical
-//!   error aborts the episode instead of the program.
+//!   error aborts the episode instead of the program. The one cycle of every
+//!   learning environment on a simulation: apply the action, hold it for a
+//!   control period, score, observe.
 //! - Expects: the three parts are given.
-//! - Errors: a missing part, or a control period that is not a positive
-//!   multiple of the physics step, throws @c std::invalid_argument.
+//! - Errors: a missing part, a control period that is not a positive multiple
+//!   of the physics step, or a scenario that cannot be built, is a
+//!   @ref robotik::Result of @c open.
 // ****************************************************************************
 
 #pragma once
 
+#include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Simulation/Learning/Environment.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
@@ -60,7 +63,6 @@
 namespace robotik
 {
 
-
 // ****************************************************************************
 //! Progress of the running episode, as the parts see it.
 //!
@@ -73,7 +75,7 @@ struct EpisodeClock
 {
     //! Steps done in the episode.
     std::uint32_t steps = 0;
-    //! Step budget of the episode.
+    //! Step budget of the episode; 0 without a limit.
     std::uint32_t max_steps = 0;
 };
 
@@ -243,7 +245,8 @@ struct EnvironmentTiming
     Seconds physics_step{ 0.01 };
     //! Duration an action is held: a whole number of physics steps.
     Seconds control_period{ 0.1 };
-    //! Steps before the episode is truncated (@ref EpisodeEnd::TimeLimit).
+    //! Steps before the episode is truncated (@ref EpisodeEnd::TimeLimit);
+    //! 0 for no limit.
     std::uint32_t max_steps = 100;
 };
 
@@ -251,8 +254,11 @@ struct EnvironmentTiming
 //! @ref Environment running a @ref SimulatedCell (example in the file
 //! comment).
 //!
-//! The cell keeps its world, faults and perception policy. Its behavior tree
-//! is dropped: the agent drives, and the reward judges the episode.
+//! Two ways to make one. From a @ref Scenario: the cell keeps its world, faults
+//! and perception policy, its behavior tree and its assertions are dropped; the
+//! agent drives, and the reward judges the episode. From a @ref Simulation
+//! already opened (by a plugin, or watched by a view): nothing is dropped, the
+//! episode also stops when the scenario ends (@ref openScenarioEnvironment).
 // ****************************************************************************
 class SimulationEnvironment final: public Environment
 {
@@ -274,19 +280,36 @@ public:
     };
 
     // -------------------------------------------------------------------------
-    //! Builds the cell and calls the @c setup of the
-    //! parts.
+    //! Builds the simulation of a scenario, without its controller nor its
+    //! verdicts, then calls the @c setup of the parts.
     //! @param p_scenario World, events, faults and perception settings. The
     //!   agent and reward replace the controller and scenario checks.
     //! @param p_parts Observation, action, reward and optional scenario logic.
     //! @param p_timing Physics step, control period and step budget.
-    //! @throws std::invalid_argument when a part is missing or the control
-    //!   period is not a positive multiple of the physics step.
+    //! @return The environment, or why a part is missing, the control period is
+    //!   not a positive multiple of the physics step, or the world is wrong.
     // -------------------------------------------------------------------------
-    SimulationEnvironment(Scenario p_scenario,
-                          Parts p_parts,
-                          EnvironmentTiming p_timing);
+    [[nodiscard]] static Result<std::unique_ptr<SimulationEnvironment>>
+    open(Scenario p_scenario, Parts p_parts, EnvironmentTiming p_timing);
+
+    // -------------------------------------------------------------------------
+    //! Same on a simulation already opened, kept as it is: its controller runs,
+    //! and its end stops the steps of the action in progress. The reward says
+    //! what that end means.
+    //! @param p_simulation Now owned. A @c Parts::logic is refused: the
+    //!   simulation already has its own.
+    //! @param p_parts Observation, action and reward.
+    //! @param p_timing Physics step, control period and step budget.
+    //! @return The environment, or why it cannot be made.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static Result<std::unique_ptr<SimulationEnvironment>>
+    open(std::unique_ptr<Simulation> p_simulation,
+         Parts p_parts,
+         EnvironmentTiming p_timing);
+
     ~SimulationEnvironment() override;
+    SimulationEnvironment(SimulationEnvironment&&) = delete;
+    SimulationEnvironment& operator=(SimulationEnvironment&&) = delete;
 
     //! @return Floats of an observation.
     [[nodiscard]] std::size_t observationSize() const override
@@ -341,6 +364,12 @@ public:
 
 private:
 
+    //! See @ref open: everything is checked.
+    SimulationEnvironment(std::unique_ptr<Simulation> p_simulation,
+                          Parts p_parts,
+                          EnvironmentTiming p_timing,
+                          std::uint32_t p_substeps);
+
     //! Observation, action, reward and scenario logic.
     Parts m_parts;
     //! Physics step, control period and step budget.
@@ -356,7 +385,7 @@ private:
     //! Why the last episode was aborted.
     std::string m_abort;
     //! The cell and its world. Declared last: destroyed before the scenario
-    //! logic it uses. Empty only while the constructor runs.
+    //! logic it uses.
     std::unique_ptr<Simulation> m_simulation;
 };
 

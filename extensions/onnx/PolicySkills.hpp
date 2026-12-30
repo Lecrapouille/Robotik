@@ -7,13 +7,12 @@
 
 // ****************************************************************************
 //! @file PolicySkills.hpp
-//! What two robots that walk with a learned controller share (the humanoid and
-//! the duck): stand on the feet, brake the joints, limit a command.
+//! What the robots that walk with a learned controller share, whatever their
+//! body: stand on the feet, brake the joints, limit a command.
 //!
 //! @par Contract
 //! - Errors: none; a joint of the list is found once at setup.
-//! - Header only, as the other files of demos/common: each plugin compiles its
-//!   copy.
+//! - Header only: each plugin compiles its copy.
 // ****************************************************************************
 
 #pragma once
@@ -29,7 +28,7 @@
 #include <utility>
 #include <vector>
 
-namespace policy_support
+namespace robotik::onnx
 {
 
 // -----------------------------------------------------------------------------
@@ -60,8 +59,6 @@ inline robotik::PlanarVelocity clamped(robotik::PlanarVelocity const& p_command,
     command.yaw = std::clamp(p_command.yaw, -p_limit.yaw, p_limit.yaw);
     return command;
 }
-
-} // namespace policy_support
 
 // ****************************************************************************
 //! Holds the default posture of the policy for a while: the robot settles on
@@ -126,3 +123,5 @@ private:
     robotik::Seconds m_elapsed{};
     bool* m_ready;
 };
+
+} // namespace robotik::onnx

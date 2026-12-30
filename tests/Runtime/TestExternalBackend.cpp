@@ -109,7 +109,7 @@ TEST(ExternalBackend, ALostTransportFailsItsActuatorsAndClearRestoresHealth)
     EXPECT_TRUE(world.health("arm").ok);
 
     world.setHealth("arm", false, "test transport disconnected");
-    runtime.activate();
+    robotik::require(runtime.activate());
     runtime.step(robotik::Seconds(0.02));
     EXPECT_FALSE(runtime.health().ok);
     EXPECT_STREQ(runtime.health().why, "test transport disconnected");

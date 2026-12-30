@@ -32,7 +32,7 @@
 
 #include "TendingSkills.hpp"
 
-#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include <array>
 #include <string>
@@ -41,7 +41,7 @@
 // ****************************************************************************
 //! Adds the skills and the machine resources, and counts the parts.
 // ****************************************************************************
-class TendingScenario final: public robotik::ScenarioHooks
+class TendingScenario final: public robotik::ScenarioLogic
 {
 public:
 
@@ -78,7 +78,7 @@ private:
 //! metric tending.makespan is the time when the last part leaves M2.
 //! Johnson's rule gives the order with the shortest makespan.
 // ****************************************************************************
-class JobsScenario final: public robotik::ScenarioHooks
+class JobsScenario final: public robotik::ScenarioLogic
 {
 public:
 

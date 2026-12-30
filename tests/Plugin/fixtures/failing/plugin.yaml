@@ -1,0 +1,14 @@
+# A plugin compiled into the test program (tests/Plugin/TestFailingPlugin.cpp):
+# the library is only a name.
+plugin:
+  id: robotik.failing_test
+  name: Failing plugin
+  version: 1
+  api_version: 1
+library:
+  entrypoint: librobotik_failing_test.so
+scenarios:
+  directory: scenarios
+  entries:
+    - { id: update, name: Fails in its second update, file: update.scenario.yaml }
+    - { id: start, name: Refuses to start, file: start.scenario.yaml }

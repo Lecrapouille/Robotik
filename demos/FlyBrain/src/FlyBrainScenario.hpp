@@ -25,7 +25,7 @@
 #include "FlyEnvironment.hpp"
 
 #include "RobotIK/Hal/RobotBackend.hpp"
-#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include "Compages/World/Entity.hpp"
 
@@ -103,7 +103,7 @@ private:
 //! Builds the fly world from the scenario, plugs @ref FlyBackend and
 //! runs the brain. Draws the three eye beams and the trail when rendered.
 // ****************************************************************************
-class FlyBrainScenario final: public robotik::ScenarioHooks
+class FlyBrainScenario final: public robotik::ScenarioLogic
 {
 public:
 

@@ -36,7 +36,7 @@ TEST(CheckIn, AnswersThePersonWhoAskedNotTheOneItLooksAt)
     robotik::MissionSpec spec;
     spec.id = "desk";
     spec.start_of_day = robotik::Seconds(36000.0);
-    team.activate();
+    robotik::require(team.activate());
     robotik::Mission mission(team, spec);
     reception::VisitorRegister visitors;
     robotik::require(
@@ -108,7 +108,7 @@ appointments:
     robotik::MissionSpec spec;
     spec.id = "desk";
     spec.start_of_day = robotik::Seconds(36000.0);
-    team.activate();
+    robotik::require(team.activate());
     robotik::Mission mission(team, spec);
     auto const check_in = mission.skills().add<reception::CheckInSkill>(
         { .name = "CheckIn",

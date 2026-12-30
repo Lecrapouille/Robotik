@@ -486,8 +486,13 @@ struct UiState
     //! Keep the latest detection boxes visible between detector updates. A
     //! detector can run at 10 Hz while its camera runs at 30 Hz. Also keep the
     //! detection time. This prevents boxes from blinking between images.
-    std::vector<robotik::Detection> held_detections;
-    double held_at = -1.0;
+    struct HeldDetections
+    {
+        std::vector<robotik::Detection> items;
+        double at = -1.0; //!< Time of the last picture that showed one.
+    };
+    //! Per camera; the camera is a key only, never read.
+    std::map<robotik::Camera const*, HeldDetections> held_detections;
     //! Joints drawn in the plots.
     std::vector<bool> plotted;
     //! Joint controls start with position only; other columns stay optional.
@@ -656,6 +661,8 @@ private:
     //! A new session on the loaded simulation: its steps move the plugin
     //! and the joint history too.
     void openExternalSession();
+    //! Pauses or resumes the plugin; its refusal shows as @ref error.
+    void pausePlugin(bool p_paused);
 
     robotik::Seconds m_lag{ 0.0 };
     bool m_reported = false;

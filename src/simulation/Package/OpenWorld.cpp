@@ -28,12 +28,14 @@ class SetupLogic final: public ScenarioLogic
 public:
 
     // -----------------------------------------------------------------------------
+    //! @param p_setup Called with the mission, before the physics is built.
     explicit SetupLogic(std::function<void(Mission&)> p_setup)
         : m_setup(std::move(p_setup))
     {
     }
 
     // -----------------------------------------------------------------------------
+    //! Calls the function.
     void setup(Mission& p_mission) override
     {
         m_setup(p_mission);
@@ -41,6 +43,7 @@ public:
 
 private:
 
+    //! The function of the program.
     std::function<void(Mission&)> m_setup;
 };
 
@@ -88,6 +91,8 @@ Simulation::openWorld(CellDesc p_desc,
     {
         logic = std::make_unique<SetupLogic>(std::move(p_setup));
     }
+    // The logic lives as long as the simulation: the skills it added may use
+    // what the function captured.
     ROBOTIK_TRY_LET(simulation, open(std::move(scenario), logic.get()));
     simulation->m_owned_logic = std::move(logic);
     return std::move(simulation);

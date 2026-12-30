@@ -36,6 +36,8 @@ char const* toString(Simulation::Outcome p_outcome)
             return "assertion failed";
         case Simulation::Outcome::Interrupted:
             return "interrupted";
+        case Simulation::Outcome::PluginFailed:
+            return "plugin failed";
     }
     return "?";
 }
@@ -117,32 +119,64 @@ void Simulation::reset(Seed p_seed)
     m_outcome = Outcome::Running;
     m_assertions = AssertionEngine(m_scenario.assertions);
     m_colors.clear();
+    m_error.clear();
+}
+
+// ----------------------------------------------------------------------------
+Result<void> Simulation::plug(PluginSession& p_session)
+{
+    p_session.attach(*this);
+    if (Result<void> started = p_session.start(); !started)
+    {
+        p_session.detach();
+        return started;
+    }
+    m_plugin = &p_session;
+    return success();
 }
 
 // ----------------------------------------------------------------------------
 void Simulation::step(Seconds p_dt)
 {
-    // A plugin that owns the clock calls advancePhysics for each substep.
-    // Only the outer call may dispatch the plugin update.
-    if (!m_plugin || m_dispatching_plugin || !m_plugin->ownsClock())
+    // The plugin that owns the clock makes the periods itself, from its update
+    // below: those calls come back here and move the cell alone.
+    if (m_plugin == nullptr || m_in_plugin || !m_plugin->ownsClock())
     {
-        advancePhysics(p_dt);
+        advance(p_dt);
     }
-    if (m_plugin && !m_dispatching_plugin)
+    if (m_plugin == nullptr || m_in_plugin ||
+        m_outcome == Outcome::PluginFailed)
     {
-        struct Reset
+        return;
+    }
+    // Back to false on an exception of the plugin too.
+    struct InPlugin
+    {
+        // -----------------------------------------------------------------------------
+        explicit InPlugin(bool& p_flag) : flag(p_flag)
         {
-            bool& flag;
-            ~Reset() { flag = false; }
-        };
-        m_dispatching_plugin = true;
-        Reset const reset{ m_dispatching_plugin };
-        m_plugin->afterStep(p_dt);
+            flag = true;
+        }
+        // -----------------------------------------------------------------------------
+        ~InPlugin()
+        {
+            flag = false;
+        }
+        bool& flag;
+    };
+    InPlugin const scope(m_in_plugin);
+    if (Result<void> const updated = m_plugin->update(p_dt);
+        !updated && !finished())
+    {
+        // A plugin that fails measures nothing any more: its numbers would
+        // give a verdict on nothing.
+        m_error = updated.error();
+        finish(Outcome::PluginFailed);
     }
 }
 
 // ----------------------------------------------------------------------------
-void Simulation::advancePhysics(Seconds p_dt)
+void Simulation::advance(Seconds p_dt)
 {
     if (!(p_dt.value() > 0.0) || !std::isfinite(p_dt.value()))
     {
@@ -150,8 +184,7 @@ void Simulation::advancePhysics(Seconds p_dt)
             "Simulation requires a finite positive period");
     }
     Seconds const before = time();
-    Seconds const elapsed =
-        m_mission.m_ticked ? before - m_mission.m_last_tick : p_dt;
+    Seconds const elapsed = m_mission.sinceLastTick(before, p_dt);
     if (!m_mission.suspended() && elapsed.value() > 0.0)
     {
         robotik::require(checkPictures());

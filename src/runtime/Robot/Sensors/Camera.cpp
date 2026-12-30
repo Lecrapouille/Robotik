@@ -95,14 +95,17 @@ bool Camera::sample(RobotRuntime const& p_robot, Seconds p_now) noexcept
 
     // A source without a new picture leaves the last frame as it was.
     Pose const pose = m_frame.pose;
+    Pose const base = m_frame.base;
     Seconds const stamp = m_frame.stamp;
     m_frame.intrinsics = m_config.intrinsics;
     m_frame.pose = p_robot.robot().framePose(m_link) * m_config.mount;
+    m_frame.base = p_robot.robot().base().pose;
     m_frame.stamp = p_now;
     m_frame.frame = name();
     if (!m_source->capture(*this, m_frame))
     {
         m_frame.pose = pose;
+        m_frame.base = base;
         m_frame.stamp = stamp;
         return false;
     }

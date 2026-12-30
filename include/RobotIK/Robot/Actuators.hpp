@@ -573,6 +573,14 @@ public:
     void say(Sentence p_sentence);
 
     // -------------------------------------------------------------------------
+    //! Notes a sentence that was already said by something else than this
+    //! program (another simulator, the robot itself). It is a fact, so no right
+    //! to the speaker is asked; the speaker is busy for the time of its words.
+    //! @param p_sentence The sentence; its @c time is the clock of the robot.
+    // -------------------------------------------------------------------------
+    void recordSaid(Sentence p_sentence);
+
+    // -------------------------------------------------------------------------
     //! @param p_now Clock of the robot.
     //! @return True while the words of the last sentence last: wait before
     //!   the next one.

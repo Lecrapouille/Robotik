@@ -7,9 +7,9 @@
 # web page: no ONNX Runtime there). Paths are relative to this directory.
 
 # Nor on macOS and Windows yet: ONNX Runtime is taken for Linux only
-# (demos/plugin.mk).
+# (extensions/onnx/onnx.mk).
 EXCLUDE_OS := Emscripten Darwin Windows
-$(eval $(ROBOTIK_ONNXRUNTIME))
+$(eval $(ROBOTIK_ONNX))
 TARGETS += microduck_rl robotik_microduck
 
 ### Microduck body and scenes (meshes CC BY-NC-SA 4.0). License: Apache-2.0
@@ -25,7 +25,7 @@ microduck.COMMIT := 600d1236da80cde78352cdf07cb6efb3da3f2020
 
 robotik_microduck.DESCRIPTION := Microduck walking by a learned policy
 robotik_microduck.SOURCES := src/*.cpp
-robotik_microduck.DEPENDS := onnxruntime
+robotik_microduck.DEPENDS := robotik-onnx onnxruntime
 $(eval $(call ROBOTIK_PLUGIN,robotik_microduck,MicroDuck))
 
 # The body, the scenes and the policy, made from microduck_rl.

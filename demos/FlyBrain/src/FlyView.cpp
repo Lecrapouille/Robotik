@@ -118,6 +118,11 @@ bool FlyView::buildScene()
         std::make_unique<robotik::RobotRuntime>(m_scenario.robot_model);
     m_gpu->robot_scene =
         std::make_unique<robotik::RobotScene>(*m_gpu->world, *m_gpu->robot);
+    if (robotik::Result<void> started = m_gpu->robot->activate(); !started)
+    {
+        std::cerr << started.error() << '\n';
+        return false;
+    }
     // The links keep what they look like as data: draw it in this scene.
     if (auto drawn = compages::renderer::drawUrdfVisuals(*m_gpu->scene); !drawn)
     {
@@ -246,7 +251,8 @@ bool FlyView::frame(FlyEnvironment const& p_environment)
 
     FlySnapshot const& snapshot = p_environment.snapshot();
     poseFlyBody(*m_gpu->robot, snapshot);
-    m_gpu->robot->step(robotik::Seconds(p_environment.dt()));
+    // Through the scene: the drawn links follow the pose just written.
+    m_gpu->robot_scene->step(robotik::Seconds(p_environment.dt()));
 
     for (int ray = 0; ray < 3; ++ray)
     {

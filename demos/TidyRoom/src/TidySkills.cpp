@@ -5,7 +5,6 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "../../common/PlanarMotion.hpp"
 #include "TidySkills.hpp"
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
@@ -173,8 +172,11 @@ Status GoToSkill::driveToGoal(robotik::Pose const& p_pose,
         m_drive.stop();
         return fail("no_way", "obstacle at the centre of the base");
     }
-    m_drive.drive(demo_motion::inBase(yaw, vx, vy,
-                                     std::clamp(GAIN * turn, -TURN, TURN)));
+    m_drive.drive(robotik::toBaseVelocity(
+        yaw,
+        robotik::LinearVelocity(vx),
+        robotik::LinearVelocity(vy),
+        robotik::AngularVelocity(std::clamp(GAIN * turn, -TURN, TURN))));
     return Status::RUNNING;
 }
 

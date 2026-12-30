@@ -8,6 +8,7 @@
 #include "main.hpp"
 
 #include "RobotIK/Autonomy/Grafcet/GrafcetController.hpp"
+#include "RobotIK/Autonomy/Skills/CellSkill.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <filesystem>

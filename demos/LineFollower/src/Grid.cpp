@@ -6,7 +6,6 @@
 // See LICENSING.md for details.
 
 #include "Grid.hpp"
-#include "../../common/PlanarMotion.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Robot/Mobility/MobileBase.hpp"
@@ -506,7 +505,10 @@ void GridScenario::driveToGoal(Pose const& p_pose, Radians p_yaw)
     double const vx = std::clamp(3 * tx, -0.55, 0.55);
     double const vy = std::clamp(3 * ty, -0.55, 0.55);
     double const turn = std::clamp(3 * heading, -1.2, 1.2);
-    m_drive->drive(demo_motion::inBase(p_yaw, vx, vy, turn));
+    m_drive->drive(robotik::toBaseVelocity(p_yaw,
+                                           robotik::LinearVelocity(vx),
+                                           robotik::LinearVelocity(vy),
+                                           robotik::AngularVelocity(turn)));
 }
 
 // -----------------------------------------------------------------------------
@@ -618,7 +620,7 @@ Status GridScenario::status(RobotContext const&) const
 }
 
 // -----------------------------------------------------------------------------
-std::unique_ptr<robotik::ScenarioHooks> makeGrid()
+std::unique_ptr<robotik::ScenarioLogic> makeGrid()
 {
     return std::make_unique<GridScenario>();
 }

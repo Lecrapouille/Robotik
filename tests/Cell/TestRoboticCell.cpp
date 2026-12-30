@@ -128,7 +128,7 @@ TEST(RoboticCell, AllCommandsGoOutThenThePhysicsMovesOnceThenAllMeasuresComeIn)
     robotik::RobotRuntime& right = team.addRobot("right", urdf);
     left.connect(std::make_unique<LoggedWorld>(log, "left"));
     right.connect(std::make_unique<LoggedDriver>(log, "right"));
-    team.activate();
+    robotik::require(team.activate());
     EXPECT_NE(team.physics(), nullptr) << "the first robot hosts it";
 
     log.clear();
@@ -167,7 +167,7 @@ TEST(RoboticCell, NamesItsRobotsAndRefusesMistakes)
     EXPECT_EQ(team.robots().size(), 2U);
     EXPECT_TRUE(team.resources().isAvailable("left.arm"));
 
-    team.activate();
+    robotik::require(team.activate());
     EXPECT_THROW((void)team.addRobot("late", urdf), std::logic_error);
     EXPECT_EQ(left.stage(), robotik::RobotRuntime::Stage::ACTIVE);
 

@@ -8,12 +8,15 @@
 #include "RobotIK/Simulation/Learning/ScenarioEnvironment.hpp"
 
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
+#include "RobotIK/Common/Condition.hpp"
+#include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <algorithm>
-#include <cmath>
+#include <limits>
+#include <utility>
 
 namespace robotik
 {
@@ -75,139 +78,256 @@ static Result<void> refuseHeldJoints(Mission const& p_mission,
 }
 
 // -----------------------------------------------------------------------------
-Result<std::unique_ptr<ScenarioEnvironment>>
-ScenarioEnvironment::open(std::unique_ptr<Simulation> p_opened, Spec p_spec)
+//! Compiles the conditions of a list, all at once: a typo stops the open.
+static Result<std::vector<Condition>>
+compileAll(std::vector<std::string> const& p_texts,
+           ConditionVocabulary const& p_vocabulary)
+{
+    std::vector<Condition> conditions;
+    conditions.reserve(p_texts.size());
+    for (std::string const& text : p_texts)
+    {
+        ROBOTIK_TRY_LET(condition, compileCondition(text, p_vocabulary));
+        conditions.push_back(std::move(condition));
+    }
+    return conditions;
+}
+
+// -----------------------------------------------------------------------------
+//! The value of a condition now; 0 while it is unknown.
+static double valueOf(Condition const& p_condition, Metrics const& p_metrics)
+{
+    Evaluation const found = evaluate(p_condition, p_metrics);
+    return found.known ? found.value : 0.0;
+}
+
+// ****************************************************************************
+//! The joints of the robot, their speeds, then the observed conditions.
+// ****************************************************************************
+class JointsAndConditions final: public ObservationBuilder
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    //! @param p_robot The robot read; the simulation owns it.
+    //! @param p_names The texts of @p p_conditions, for the space.
+    //! @param p_conditions The conditions read after the joints.
+    JointsAndConditions(Robot const& p_robot,
+                        std::vector<std::string> p_names,
+                        std::vector<Condition> p_conditions)
+        : m_robot(p_robot),
+          m_names(std::move(p_names)),
+          m_conditions(std::move(p_conditions))
+    {
+    }
+
+    // -----------------------------------------------------------------------------
+    //! The conditions read the truth: they are marked as privileged.
+    [[nodiscard]] Space space() const override
+    {
+        float const any = std::numeric_limits<float>::infinity();
+        JointSet const& joints = m_robot.joints();
+        Space space;
+        for (char const* const what : { ".position", ".velocity" })
+        {
+            for (JointId id = 0; id < joints.countJoints(); ++id)
+            {
+                space.add(std::string(joints.name(id)) + what, -any, any);
+            }
+        }
+        for (std::string const& name : m_names)
+        {
+            space.add(name, -any, any, {}, true);
+        }
+        return space;
+    }
+
+    // -----------------------------------------------------------------------------
+    //! Writes one float per dimension of @ref space.
+    void observe(Simulation const& p_simulation,
+                 EpisodeClock const& /*p_clock*/,
+                 std::span<float> p_observation) override
+    {
+        auto out = p_observation.begin();
+        JointSet const& joints = m_robot.joints();
+        for (double const position : joints.positions())
+        {
+            *out++ = static_cast<float>(position);
+        }
+        for (double const velocity : joints.velocities())
+        {
+            *out++ = static_cast<float>(velocity);
+        }
+        if (m_conditions.empty())
+        {
+            return;
+        }
+        // One measure of the scenario, shared by every condition.
+        p_simulation.measure(m_metrics);
+        for (Condition const& condition : m_conditions)
+        {
+            *out++ = static_cast<float>(valueOf(condition, m_metrics));
+        }
+    }
+
+private:
+
+    Robot const& m_robot;
+    std::vector<std::string> m_names;
+    std::vector<Condition> m_conditions;
+    //! Kept from step to step: its strings are not allocated again.
+    Metrics m_metrics;
+};
+
+// ****************************************************************************
+//! The action is the target of each joint.
+// ****************************************************************************
+class JointTargets final: public ActionAdapter
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    //! @param p_robot The robot driven; the simulation owns it.
+    explicit JointTargets(Robot& p_robot) : m_robot(p_robot) {}
+
+    // -----------------------------------------------------------------------------
+    //! One dimension per joint.
+    [[nodiscard]] Space space() const override
+    {
+        float const any = std::numeric_limits<float>::infinity();
+        JointSet const& joints = m_robot.joints();
+        Space space;
+        for (JointId id = 0; id < joints.countJoints(); ++id)
+        {
+            space.add(std::string(joints.name(id)), -any, any);
+        }
+        return space;
+    }
+
+    // -----------------------------------------------------------------------------
+    //! Sends the targets; the joints refuse them when a skill holds them.
+    void apply(std::span<float const> p_action,
+               Simulation& /*p_simulation*/) override
+    {
+        JointSet& joints = m_robot.joints();
+        for (JointId id = 0; id < joints.countJoints(); ++id)
+        {
+            joints.moveTo(id, static_cast<double>(p_action[id]));
+        }
+    }
+
+private:
+
+    Robot& m_robot;
+};
+
+// ****************************************************************************
+//! The weighted sum of the reward conditions, then the verdict of the scenario.
+// ****************************************************************************
+class ConditionsAndVerdict final: public RewardEvaluator
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    //! @param p_conditions One per weight of @p p_task.
+    //! @param p_task The weights, and what the end of the scenario is worth.
+    ConditionsAndVerdict(std::vector<Condition> p_conditions,
+                         ScenarioTask const& p_task)
+        : m_conditions(std::move(p_conditions)),
+          m_weights(p_task.weights),
+          m_success(p_task.success),
+          m_failure(p_task.failure)
+    {
+    }
+
+    // -----------------------------------------------------------------------------
+    //! Scores the step; the episode ends with the scenario.
+    [[nodiscard]] StepResult evaluate(Simulation const& p_simulation) override
+    {
+        double reward = 0.0;
+        if (!m_conditions.empty())
+        {
+            p_simulation.measure(m_metrics);
+        }
+        for (std::size_t i = 0; i < m_conditions.size(); ++i)
+        {
+            reward += m_weights[i] * valueOf(m_conditions[i], m_metrics);
+        }
+        StepResult result;
+        if (p_simulation.finished())
+        {
+            bool const passed = p_simulation.passed();
+            reward += passed ? m_success : m_failure;
+            result.end = passed ? EpisodeEnd::Success : EpisodeEnd::Failure;
+        }
+        result.reward = static_cast<float>(reward);
+        return result;
+    }
+
+private:
+
+    std::vector<Condition> m_conditions;
+    std::vector<double> m_weights;
+    double m_success;
+    double m_failure;
+    //! Kept from step to step: its strings are not allocated again.
+    Metrics m_metrics;
+};
+
+// -----------------------------------------------------------------------------
+//! The robot a task names, or the only one.
+static Result<Robot*> robotOf(RoboticCell& p_cell, std::string const& p_name)
+{
+    if (!p_name.empty())
+    {
+        Robot* const robot = p_cell.findRobot(p_name);
+        if (robot == nullptr)
+        {
+            return failure("no robot '" + p_name + "' in the scenario");
+        }
+        return robot;
+    }
+    if (p_cell.robots().size() != 1U)
+    {
+        return failure("the scenario has " +
+                       std::to_string(p_cell.robots().size()) +
+                       " robots: name the one the actions drive");
+    }
+    return &p_cell.robot();
+}
+
+// -----------------------------------------------------------------------------
+Result<std::unique_ptr<SimulationEnvironment>>
+openScenarioEnvironment(std::unique_ptr<Simulation> p_opened,
+                        ScenarioTask const& p_task)
 {
     if (!p_opened)
     {
         return failure("the environment needs a simulation");
     }
-    if (!(p_spec.control.value() > 0.0) || !(p_spec.physics.value() > 0.0))
-    {
-        return failure("the control and physics periods must be positive");
-    }
-    if (p_spec.weights.size() != p_spec.rewards.size())
+    if (p_task.weights.size() != p_task.rewards.size())
     {
         return failure("one weight per reward condition is needed: " +
-                       std::to_string(p_spec.rewards.size()) + " conditions, " +
-                       std::to_string(p_spec.weights.size()) + " weights");
+                       std::to_string(p_task.rewards.size()) + " conditions, " +
+                       std::to_string(p_task.weights.size()) + " weights");
     }
-    RoboticCell& team = p_opened->mission().cell();
-    Robot* robot = nullptr;
-    if (p_spec.robot.empty())
-    {
-        if (team.robots().size() != 1U)
-        {
-            return failure("the scenario has " +
-                           std::to_string(team.robots().size()) +
-                           " robots: name the one the actions drive");
-        }
-        robot = &team.robot();
-    }
-    else
-    {
-        robot = team.findRobot(p_spec.robot);
-        if (robot == nullptr)
-        {
-            return failure("no robot '" + p_spec.robot + "' in the scenario");
-        }
-    }
+    ROBOTIK_TRY_LET(robot, robotOf(p_opened->cell(), p_task.robot));
     ROBOTIK_TRY(refuseHeldJoints(p_opened->mission(), *robot));
-    return std::unique_ptr<ScenarioEnvironment>(new ScenarioEnvironment(
-        std::move(p_opened), std::move(p_spec), *robot));
-}
+    ConditionVocabulary const vocabulary = p_opened->vocabulary();
+    ROBOTIK_TRY_LET(
+        observed,
+        within("observation", compileAll(p_task.observations, vocabulary)));
+    ROBOTIK_TRY_LET(rewarded,
+                    within("reward", compileAll(p_task.rewards, vocabulary)));
 
-// -----------------------------------------------------------------------------
-ScenarioEnvironment::ScenarioEnvironment(std::unique_ptr<Simulation> p_opened,
-                                         Spec p_spec,
-                                         Robot& p_robot)
-    : m_spec(std::move(p_spec)),
-      m_opened(std::move(p_opened)),
-      m_robot(&p_robot),
-      m_joints(p_robot.joints().countJoints()),
-      m_substeps(
-          std::max(1,
-                   static_cast<int>(std::lround(m_spec.control.value() /
-                                                m_spec.physics.value()))))
-{
-}
-
-// -----------------------------------------------------------------------------
-std::size_t ScenarioEnvironment::observationSize() const
-{
-    return 2U * m_joints + m_spec.observations.size();
-}
-
-// -----------------------------------------------------------------------------
-std::size_t ScenarioEnvironment::actionSize() const
-{
-    return m_joints;
-}
-
-// -----------------------------------------------------------------------------
-void ScenarioEnvironment::reset(Seed p_seed, std::span<float> p_observation)
-{
-    m_opened->reset(p_seed);
-    m_steps = 0;
-    observe(p_observation);
-}
-
-// -----------------------------------------------------------------------------
-StepResult ScenarioEnvironment::step(std::span<float const> p_action,
-                                     std::span<float> p_observation)
-{
-    Simulation& simulation = *m_opened;
-    JointSet& joints = m_robot->joints();
-    for (JointId i = 0; i < m_joints; ++i)
-    {
-        joints.moveTo(i, static_cast<double>(p_action[i]));
-    }
-    for (int k = 0; k < m_substeps && !simulation.finished(); ++k)
-    {
-        simulation.step(m_spec.physics);
-    }
-    ++m_steps;
-    observe(p_observation);
-
-    StepResult result;
-    double reward = 0.0;
-    for (std::size_t r = 0; r < m_spec.rewards.size(); ++r)
-    {
-        Evaluation const e = simulation.evaluate(m_spec.rewards[r]);
-        reward += m_spec.weights[r] * (e.known ? e.value : 0.0);
-    }
-    if (simulation.finished())
-    {
-        bool const passed = simulation.passed();
-        reward += passed ? m_spec.success : m_spec.failure;
-        result.end = passed ? EpisodeEnd::Success : EpisodeEnd::Failure;
-    }
-    else if (m_spec.max_steps > 0U && m_steps >= m_spec.max_steps)
-    {
-        result.end = EpisodeEnd::TimeLimit;
-    }
-    result.reward = static_cast<float>(reward);
-    return result;
-}
-
-// -----------------------------------------------------------------------------
-void ScenarioEnvironment::observe(std::span<float> p_observation)
-{
-    JointSet const& joints = m_robot->joints();
-    auto const positions = joints.positions();
-    auto const velocities = joints.velocities();
-    for (std::size_t i = 0; i < m_joints; ++i)
-    {
-        p_observation[i] = static_cast<float>(positions[i]);
-        p_observation[m_joints + i] = static_cast<float>(velocities[i]);
-    }
-    for (std::size_t o = 0; o < m_spec.observations.size(); ++o)
-    {
-        Evaluation const e =
-            m_opened->evaluate(m_spec.observations[o]);
-        p_observation[2U * m_joints + o] =
-            static_cast<float>(e.known ? e.value : 0.0);
-    }
+    SimulationEnvironment::Parts parts;
+    parts.observation = std::make_unique<JointsAndConditions>(
+        *robot, p_task.observations, std::move(observed));
+    parts.action = std::make_unique<JointTargets>(*robot);
+    parts.reward =
+        std::make_unique<ConditionsAndVerdict>(std::move(rewarded), p_task);
+    return SimulationEnvironment::open(
+        std::move(p_opened), std::move(parts), p_task.timing);
 }
 
 } // namespace robotik

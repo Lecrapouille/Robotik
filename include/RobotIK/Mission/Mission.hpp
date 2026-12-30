@@ -63,6 +63,7 @@
 namespace robotik
 {
 
+class MissionLogic;
 class CameraFeed;
 class MethodRunner;
 class MissionDialog;
@@ -96,7 +97,7 @@ struct Diagnostics
     bt::Tree const* tree = nullptr;
     //! The camera whose frame gave the last detections of
     //! @ref Mission::perception (a robot's or the cell's), or null before the
-    //! first frame: an interface draws the boxes on that picture only.
+    //! first frame. @ref Mission::findDetections gives them, for any camera.
     Camera const* detection_camera = nullptr;
     //! Steps since the last reset where the clock did not move (the decision
     //! side was not ticked). Zero in a simulation; on hardware, a robot that
@@ -121,7 +122,7 @@ struct Diagnostics
 //! @code
 //! robotik::RoboticCell cell;
 //! cell.addRobot("arm", urdf).connect(std::move(driver)); // a real driver
-//! cell.activate();
+//! robotik::require(cell.activate());
 //! robotik::MissionSpec spec;
 //! spec.knowledge.domain = "room.domain.pddl";
 //! robotik::Mission mission(cell, spec, objects);
@@ -185,7 +186,11 @@ public:
     //! @throws std::invalid_argument for a nonpositive or nonfinite period.
     void update(Seconds p_dt);
 
-    //! Consume new pictures and microphone input after a successful cell step.
+    // -------------------------------------------------------------------------
+    //! Second half of a cycle, once the cell moved: reads the new pictures,
+    //! listens to the people, then lets the logic of the program act
+    //! (@ref useLogic).
+    // -------------------------------------------------------------------------
     void afterStep();
 
     //! @return How the mission goes (goals, behavior tree, GRAFCET, or scenario
@@ -348,6 +353,14 @@ public:
 
     // --- 2. Build: what the robots can do, see and say --------------------------
 
+    // -------------------------------------------------------------------------
+    //! Gives the C++ code that runs at each step (@ref MissionLogic): calls its
+    //! @c setup now, then @c act and @c status in @ref afterStep.
+    //! @param p_logic Not owned; it must outlive the mission.
+    //! @throws std::logic_error once the mission started, or with a second one.
+    // -------------------------------------------------------------------------
+    void useLogic(MissionLogic& p_logic);
+
     //! @return The scheduler of every skill of the cell.
     [[nodiscard]] SkillScheduler& skills()
     {
@@ -444,17 +457,34 @@ public:
         return m_beliefs;
     }
 
-    //! @return Detectors run on every camera frame (empty by default).
-    [[nodiscard]] PerceptionPipeline& perception()
-    {
-        return m_perception;
-    }
+    // -------------------------------------------------------------------------
+    //! Detectors run on the pictures of every camera (none by default). With
+    //! several cameras and a stage that follows things from one picture to the
+    //! next (a person tracker), give each camera its own detectors instead.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] PerceptionPipeline& perception();
 
     //! @copydoc perception()
-    [[nodiscard]] PerceptionPipeline const& perception() const
-    {
-        return m_perception;
-    }
+    [[nodiscard]] PerceptionPipeline const& perception() const;
+
+    // -------------------------------------------------------------------------
+    //! Detectors of one camera, in place of those of @ref perception(). Call it
+    //! before @ref start.
+    //! @code
+    //! mission.perception("left.wrist").add<ColorDetector>();
+    //! mission.perception("cell.hall").add<PersonTracker>();
+    //! @endcode
+    //! @param p_camera @c robot.camera, or the short name when only one camera
+    //!   has it. @ref start throws @c std::invalid_argument when there is none.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] PerceptionPipeline& perception(std::string_view p_camera);
+
+    // -------------------------------------------------------------------------
+    //! @return What @p p_camera saw on its last picture, with the time of that
+    //!   picture; null before its first one.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Detections const*
+    findDetections(Camera const& p_camera) const;
 
     // -------------------------------------------------------------------------
     //! @return What the robot believes, as facts of the PDDL domain; null
@@ -572,9 +602,26 @@ public:
 
 private:
 
+    //! Gives the pictures of the step to the detectors.
     void processPictures();
+    //! Listens to the people, and says what the robots answer.
     void listen();
+    //! Lets the logic act, once per robot.
+    //! @param p_dt Period asked for.
+    //! @param p_measured Duration of the step on the clock of the cell.
+    void act(Seconds p_dt, Seconds p_measured);
+    //! Asks the logic if the job is over, when nothing else decides it.
+    void judge();
+    //! The decisions of a cycle (see @ref update).
+    //! @param p_now Clock before the step.
+    //! @param p_dt Period asked for.
     void decideAt(Seconds p_now, Seconds p_dt);
+    //! @return Time since the last tick of the decisions, or @p p_dt at the
+    //!   first one.
+    [[nodiscard]] Seconds sinceLastTick(Seconds p_now, Seconds p_dt) const
+    {
+        return m_ticked ? p_now - m_last_tick : p_dt;
+    }
 
     // -------------------------------------------------------------------------
     //! Gives the time of the tick to the cell context and to each robot
@@ -583,19 +630,6 @@ private:
     //! @param p_dt Time since the last tick.
     // -------------------------------------------------------------------------
     void setTime(Seconds p_time, Seconds p_dt);
-
-    //! Sets the status of the mission (a scenario logic without
-    //! controller ends the run).
-    void setStatus(Status p_status)
-    {
-        m_status = p_status;
-    }
-
-    //! @return The context of each robot, in the order of the cell.
-    [[nodiscard]] std::span<RobotContext> contexts()
-    {
-        return m_contexts;
-    }
 
     //! @return True when the mission decides (goals, tree, GRAFCET, dialog):
     //!   the scenario logic then never ends the run.
@@ -647,16 +681,19 @@ private:
     Beliefs m_beliefs;
     //! What the planner, the tree conditions and the cell skills read.
     CellContext m_cell_context{ m_beliefs };
-    //! From the pictures of the cameras to the beliefs.
+    //! The detectors, and what each camera saw.
     std::unique_ptr<CameraFeed> m_cameras;
-    //! Detectors run on every camera frame.
-    PerceptionPipeline m_perception;
     //! Scheduler of every skill.
     std::unique_ptr<SkillScheduler> m_scheduler;
     //! One per robot, in the order of the robots of the cell.
     std::vector<RobotContext> m_contexts;
     //! Factory of the behavior tree nodes.
     std::unique_ptr<bt::NodeFactory> m_factory;
+    //! The code of the program that runs at each step, or null; not owned.
+    MissionLogic* m_logic = nullptr;
+    //! @ref m_logic is the one of a scenario: @ref Simulation sets it up and
+    //! resets it, with the world.
+    bool m_logic_of_scenario = false;
     //! Last controller status.
     Status m_status = Status::IDLE;
     //! See @ref start.

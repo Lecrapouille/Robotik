@@ -261,7 +261,7 @@ void PollenScenario::advance(robotik::Simulation& p_simulation,
         if (!m_published)
         {
             m_published = true;
-            p_simulation.advancePhysics(robotik::Seconds(0.02));
+            p_simulation.step(robotik::Seconds(0.02));
         }
         return;
     }
@@ -301,7 +301,7 @@ void PollenScenario::advance(robotik::Simulation& p_simulation,
     }
     auto const step = sample.time - m_origin - m_last;
     receive(p_simulation, sample);
-    p_simulation.advancePhysics(step);
+    p_simulation.step(step);
     m_last = m_last + step;
     auto const& drive =
         p_simulation.cell().requireRobot(m_robot).requireActuator<PollenDrive>(
@@ -333,7 +333,7 @@ void PollenScenario::loseLink(robotik::Simulation& p_simulation,
     p_simulation.cell().external()->setHealth(m_robot, false, m_error);
     // Read the failed health and publish the disconnected metric. The external
     // timestamp stays at its last sample; no simulation time is invented.
-    p_simulation.advancePhysics(robotik::Seconds(0.02));
+    p_simulation.step(robotik::Seconds(0.02));
 }
 
 // -----------------------------------------------------------------------------

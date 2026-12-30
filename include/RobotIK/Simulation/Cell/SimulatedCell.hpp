@@ -24,7 +24,7 @@
 //!   @ref robotik::SimulatedCell::requireQuery, @ref robotik::SimulatedCell::held)
 //!   is for metrics, assertions and RL rewards; @c make @c check-layers
 //!   compiles the skills and the planner without this header.
-//! - Expects: @ref robotik::SimulatedCell::connect once, then one
+//! - Expects: @ref robotik::SimulatedCell::activate once, then one
 //!   @ref robotik::SimulatedCell::step per control period.
 //! - Errors: a description that cannot be built throws @c std::runtime_error
 //!   in the constructor; a name written in C++ that the world does not have
@@ -85,7 +85,7 @@ struct Shape;
 //! real robots uses a @ref RoboticCell.
 //!
 //! The constructor creates robots, devices and world objects from the
-//! description. Call @ref connect after the scenario logic selects its physics
+//! description. Call @ref activate after the scenario logic selects its physics
 //! settings or driver: it builds the physics once for all the robots. Each
 //! step runs the control cycle of RoboticCell, with the world between its parts: the
 //! bodies follow the physics before the sensors read them, then the grasps
@@ -96,7 +96,7 @@ struct Shape;
 //!
 //! @code
 //! robotik::SimulatedCell cell(world, std::move(desc));
-//! cell.connect();
+//! robotik::require(cell.activate());
 //! cell.reset(robotik::Seed{ 1 });
 //! cell.step(robotik::Seconds(0.01));
 //! double const x = cell.requirePose("cube").position.x;   // truth
@@ -104,7 +104,6 @@ struct Shape;
 // ****************************************************************************
 class SimulatedCell final: public RoboticCell
 {
-
 public:
 
     // -------------------------------------------------------------------------
@@ -129,7 +128,7 @@ public:
 
     // -------------------------------------------------------------------------
     //! Builds the robots, their devices and the entities of the description.
-    //! The physics is built later by @ref connect.
+    //! The physics is built later by @ref activate.
     //! @param p_world ECS world receiving the entities; it must outlive the
     //!   cell.
     //! @param p_desc What to build: robots, objects, physics fidelity.
@@ -140,21 +139,25 @@ public:
     ~SimulatedCell();
 
     // -------------------------------------------------------------------------
-    //! Builds the shared MuJoCo physics and connects every robot to it,
-    //! unless a robot already has a backend (a scenario logic plugged its
-    //! own); then holds the home posture of each robot and activates the
-    //! runtimes (RobotRuntime::activate): no device may be added after it.
+    //! Builds the shared physics and gives it to every robot, puts the robots
+    //! at their home position, then starts them (@ref RoboticCell::activate).
+    //! Call it once the devices are added, and before the first step: a step
+    //! of a cell that is not active moves nothing. A backend that the scenario
+    //! logic connected itself is kept: no physics is then built. After
+    //! @ref deactivate, a second call starts the same physics again.
     //!
     //! At @c physics.locomotion @c ideal or @c kinematic, a robot with a
     //! mobile base actuator already has its backend: the constructor
     //! plugged a @ref KinematicBase. Such a base moves outside the physics,
-    //! so the other robots need a backend from the scenario logic. At
-    //! @c dynamic, MuJoCo moves the base with the other robots: a free
-    //! joint, a floor and rollers on its wheels (@ref ChainOptions::rollers).
-    //! @throws std::runtime_error when a robot is left without backend
-    //!   beside a mobile base of the cell.
+    //! so the other robots need a backend from the scenario logic, or the cell
+    //! does not start. At @c dynamic, MuJoCo moves the base with the other
+    //! robots: a free joint, a floor and rollers on its wheels
+    //! (@ref ChainOptions::rollers).
+    //!
+    //! @ref open calls it.
+    //! @return Why the physics could not be built or a robot did not start.
     // -------------------------------------------------------------------------
-    void connect();
+    [[nodiscard]] Result<void> activate() override;
 
     // -------------------------------------------------------------------------
     //! Lists in the feed (@ref feed) each camera that has no source of
@@ -323,7 +326,7 @@ public:
     // --- The scene -----------------------------------------------------------
 
     // -------------------------------------------------------------------------
-    //! Change the physics settings before @ref connect builds the engine. A
+    //! Change the physics settings before @ref activate builds the engine. A
     //! scenario can choose a moving base, gravity compensation, step size and
     //! rotor settings. The world still adds its floor.
     //!
@@ -430,6 +433,9 @@ private:
 
     //! The robots, the devices and the entities of the world.
     void build();
+    //! First part of @ref activate: one physics for every robot, then the
+    //! home position held with it.
+    [[nodiscard]] Result<void> buildPhysics();
     //! Actuators and sensors of one robot and of its mounted tool.
     void buildDevices(RobotRuntime& p_robot,
                       EntityDesc const& p_spec,
@@ -486,8 +492,10 @@ private:
     compages::world::World& m_world;
     //! What the cell was built from.
     CellDesc m_desc;
-    //! Options of the physics built by connectBackend (see physicsOptions).
+    //! Options of the physics built by @ref activate (see physicsOptions).
     MujocoOptions m_physics_options;
+    //! True once the physics is built (@ref activate).
+    bool m_physics_built = false;
     //! Robots the cell moves outside the physics: mobile bases with a
     //! KinematicBase, the robots they carry with KinematicJoints.
     std::vector<RobotRuntime const*> m_moved_bases;

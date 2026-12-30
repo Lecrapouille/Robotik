@@ -180,9 +180,9 @@ TEST_F(RobotSetup, ARefusedActuatorSaysWhy)
 TEST_F(RobotSetup, APreparedOrActiveRobotRefusesAnySetup)
 {
     robot.connect(std::make_unique<Motors>(resets));
-    robot.prepare();
+    robotik::require(robot.prepare());
     expectRefused(robotik::RobotSetup{}, "already prepared or active");
-    robot.activate();
+    robotik::require(robot.activate());
     expectRefused(robotik::RobotSetup{}, "already prepared or active");
 }
 

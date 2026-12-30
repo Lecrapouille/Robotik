@@ -122,6 +122,10 @@ struct CameraFrame: Measurement
     CameraIntrinsics intrinsics;
     //! Optical frame in the robot base frame at capture time.
     Pose pose;
+    //! Estimated base of the robot in the world at capture time: with
+    //! @ref pose, where the camera was when it saw. A picture may be read
+    //! some steps later, when the robot already moved.
+    Pose base;
 };
 
 class Camera;
@@ -156,8 +160,8 @@ public:
     //! @param p_camera Camera asking for the images.
     //! @param p_frame Frame to fill; its pose, stamp and intrinsics are
     //!   already set to the sample. A source whose images show an earlier
-    //!   instant (drawn after the steps) writes that stamp and the pose of
-    //!   then: a frame never mixes the images of one instant with the pose of
+    //!   instant (drawn after the steps) writes that stamp, the pose and the
+    //!   base of then: a frame never mixes the images of one instant with the pose of
     //!   another.
     //! @return False when no image could be produced.
     // -------------------------------------------------------------------------

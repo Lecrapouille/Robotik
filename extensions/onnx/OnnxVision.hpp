@@ -15,11 +15,11 @@
 //! with its own ONNX Runtime.
 //!
 //! @par Contract
-//! - Promises: @ref vision::letterbox reuses the buffers it is given (no
+//! - Promises: @ref robotik::onnx::letterbox reuses the buffers it is given (no
 //!   allocation after the first picture of a size).
-//! - Expects: an RGB or RGBA picture (@ref vision::channels gives 0 for the
+//! - Expects: an RGB or RGBA picture (@ref robotik::onnx::channels gives 0 for the
 //!   others: the caller skips them).
-//! - Errors: @ref vision::openModel throws @c std::runtime_error naming the
+//! - Errors: @ref robotik::onnx::openModel throws @c std::runtime_error naming the
 //!   file: it runs in the setup of a scenario, never in a step.
 // ****************************************************************************
 
@@ -39,7 +39,7 @@
 #include <string>
 #include <vector>
 
-namespace vision
+namespace robotik::onnx
 {
 
 // ****************************************************************************
@@ -250,12 +250,8 @@ inline void letterbox(robotik::Image const& p_image,
              p_region.w,
              p_scale,
              int(p_image.width()));
-    fillAxis(p_rows,
-             p_side,
-             p_region.y,
-             p_region.h,
-             p_scale,
-             int(p_image.height()));
+    fillAxis(
+        p_rows, p_side, p_region.y, p_region.h, p_scale, int(p_image.height()));
     // Output planes in network order: plane k reads source channel order[k].
     std::array<std::size_t, 3> const order =
         p_rgb ? std::array<std::size_t, 3>{ 0U, 1U, 2U }
@@ -306,9 +302,7 @@ struct ResizeTables
 //! The whole image as a region.
 inline Region whole(robotik::Image const& p_image)
 {
-    return {
-        0.0F, 0.0F, float(p_image.width()), float(p_image.height())
-    };
+    return { 0.0F, 0.0F, float(p_image.width()), float(p_image.height()) };
 }
 
 // -----------------------------------------------------------------------------
@@ -353,4 +347,4 @@ suppress(std::vector<std::array<float, 4>> const& p_boxes,
     return kept;
 }
 
-} // namespace vision
+} // namespace robotik::onnx

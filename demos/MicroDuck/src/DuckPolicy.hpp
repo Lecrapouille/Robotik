@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-namespace policy_support
+namespace robotik::onnx
 {
 class Session;
 }
@@ -107,7 +107,7 @@ public:
 
 private:
 
-    std::unique_ptr<policy_support::Session> m_onnx;
+    std::unique_ptr<robotik::onnx::Session> m_onnx;
     DuckContract m_contract;
     std::vector<float> m_observation;
     std::vector<float> m_actions;

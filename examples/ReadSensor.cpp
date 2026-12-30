@@ -24,14 +24,15 @@ int main()
 {
     try
     {
-        auto arm = robotik::require(robotik::RobotScene::open(
-            "robotik.robots.generic.arm6.robot_6axis"));
-
         robotik::ImuDesc config;
         config.parent = "link6";
         config.frequency = robotik::Frequency(100.0);
         config.latency = 0.02_s;
-        auto& imu = arm->runtime().addSensor<robotik::Imu>("imu", config);
+        auto arm = robotik::require(robotik::RobotScene::open(
+            "robotik.robots.generic.arm6.robot_6axis",
+            { .devices = [&config](robotik::RobotRuntime& p_robot)
+              { p_robot.addSensor<robotik::Imu>("imu", config); } }));
+        auto const& imu = arm->robot().requireSensor<robotik::Imu>("imu");
 
         // A 100 Hz device samples at 10 ms. Its first sample arrives at 30 ms.
         for (int tick = 1; tick <= 3; ++tick)

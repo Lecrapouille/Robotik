@@ -19,12 +19,12 @@
 
 #pragma once
 
-#include "../../common/LimxWalk.hpp"
+#include "LimxWalk.hpp"
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
-#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include <string>
 #include <string_view>

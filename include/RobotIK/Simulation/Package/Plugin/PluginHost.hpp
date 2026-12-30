@@ -33,6 +33,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace robotik
@@ -120,11 +121,13 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! @return The last error reported by the plugin, or empty.
+    //! @return The error reported by the plugin since the last call, or empty;
+    //!   it is then forgotten. A host asks it after each frame: a menu or a
+    //!   panel of the plugin that fails has no other way to say it.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& error() const
+    [[nodiscard]] std::string takeError()
     {
-        return m_error;
+        return std::exchange(m_error, {});
     }
 
     // -------------------------------------------------------------------------
@@ -182,8 +185,6 @@ public:
     void clearSubscriptions();
     //! Forgets the bound scenario logic.
     void clearLogic();
-    //! Forgets the last error.
-    void clearError();
 
 private:
 

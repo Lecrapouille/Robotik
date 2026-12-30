@@ -142,7 +142,7 @@ struct Bench
         thread = apart.get();
         arm.connect(std::move(apart));
         joint = arm.robot().joints().requireRevolute("revolute_joint");
-        team.activate();
+        started = bool(team.activate());
     }
 
     robotik::RoboticCell team;
@@ -150,6 +150,7 @@ struct Bench
     BusDriver* driver = nullptr;
     robotik::ThreadedBackend* thread = nullptr;
     robotik::Revolute joint;
+    bool started = false;
 };
 
 // -----------------------------------------------------------------------------
@@ -406,6 +407,7 @@ TEST(ThreadedBackend, StartsAndStopsWithTheRobot)
     EXPECT_EQ(bench.driver->writes, writes) << "the thread ended";
 
     Bench refused(false);
+    EXPECT_FALSE(refused.started);
     std::this_thread::sleep_for(20ms);
     EXPECT_EQ(refused.driver->writes, 0) << "the drives refuse to start";
 }

@@ -30,7 +30,7 @@ static FlyScenario flyScenario()
         repoFile(
             "demos/FlyBrain/scenarios/fly_obstacle_avoidance.scenario.yaml"),
         testAssets()));
-    return FlyScenario::from(loaded.cell, loaded.mission);
+    return FlyScenario::from(loaded.cell, loaded);
 }
 
 // -----------------------------------------------------------------------------

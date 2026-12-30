@@ -28,12 +28,16 @@ class IdealServo final: public robotik::RobotBackend
 {
 public:
 
+    // -----------------------------------------------------------------------------
     void attach(robotik::RobotIo&) override {}
+    // -----------------------------------------------------------------------------
     void reset(robotik::RobotIo&) override {}
 
+    // -----------------------------------------------------------------------------
     // There is no transport. The command remains in the shared I/O buffer.
     void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
 
+    // -----------------------------------------------------------------------------
     void read(robotik::RobotIo& p_io) noexcept override
     {
         p_io.followPositionTargets();
@@ -49,7 +53,7 @@ int main()
         auto& arm = cell.addRobot(
             "arm", std::filesystem::path("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf"));
         arm.connect(std::make_unique<IdealServo>());
-        cell.activate();
+        robotik::require(cell.activate());
 
         // Even an ideal driver must pass through the cell's write and read cycle.
         auto& joints = arm.robot().joints();

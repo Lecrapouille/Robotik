@@ -7,7 +7,7 @@
 
 // ****************************************************************************
 //! @file PolicyRuntime.hpp
-//! Numeric contract input and one-thread ONNX execution shared by walking demos.
+//! Numeric contract input and one-thread ONNX execution for a learned controller.
 //! @par Contract
 //! The policy owns its input layout and its history. This helper keeps the
 //! model alive and runs one input and one output tensor on the calling thread.
@@ -25,7 +25,7 @@
 #include <string>
 #include <vector>
 
-namespace policy_support
+namespace robotik::onnx
 {
 //! Reads a policy contract array and reports a wrong shape or value.
 inline std::vector<double> numbers(robotik::ConfigNode const& p_node,
@@ -56,7 +56,7 @@ inline std::vector<double> numbers(robotik::ConfigNode const& p_node,
 // ****************************************************************************
 //! An ONNX model shared only at the execution boundary of demo policies.
 //! @code
-//! policy_support::Session session(model_file, "walking");
+//! robotik::onnx::Session session(model_file, "walking");
 //! auto output = session.run(observations, shape);
 //! @endcode
 // ****************************************************************************
@@ -123,4 +123,4 @@ private:
     std::string m_input;
     std::string m_output;
 };
-} // namespace policy_support
+} // namespace robotik::onnx

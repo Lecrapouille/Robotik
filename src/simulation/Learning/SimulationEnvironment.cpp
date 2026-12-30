@@ -12,37 +12,46 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 
 namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-SimulationEnvironment::SimulationEnvironment(Scenario p_scenario,
-                                             Parts p_parts,
-                                             EnvironmentTiming p_timing)
-    : m_parts(std::move(p_parts)), m_timing(p_timing)
+//! What every environment checks before a world is built.
+//! @return The physics steps in one control period.
+static Result<std::uint32_t> check(SimulationEnvironment::Parts const& p_parts,
+                                   EnvironmentTiming const& p_timing)
 {
-    if (m_parts.observation == nullptr || m_parts.action == nullptr ||
-        m_parts.reward == nullptr)
+    if (p_parts.observation == nullptr || p_parts.action == nullptr ||
+        p_parts.reward == nullptr)
     {
-        throw std::invalid_argument(
-            "An environment needs an observation, an action and a reward");
+        return failure(
+            "an environment needs an observation, an action and a reward");
+    }
+    if (!(p_timing.control_period.value() > 0.0) ||
+        !(p_timing.physics_step.value() > 0.0))
+    {
+        return failure("the control and physics periods must be positive");
     }
     double const ratio =
-        m_timing.control_period.value() / m_timing.physics_step.value();
-    if (!(m_timing.physics_step.value() > 0.0) || ratio < 1.0 - 1e-9 ||
-        std::abs(ratio - std::round(ratio)) > 1e-9)
+        p_timing.control_period.value() / p_timing.physics_step.value();
+    if (!std::isfinite(ratio) || std::round(ratio) < 1.0 ||
+        std::abs(ratio - std::round(ratio)) > 1e-9 * ratio)
     {
-        throw std::invalid_argument(
-            "The control period must be a whole number of physics steps");
+        return failure(
+            "the control period must be a whole number of physics steps");
     }
-    m_substeps = static_cast<std::uint32_t>(std::lround(ratio));
-    m_clock.max_steps = m_timing.max_steps;
-    m_observation_space = m_parts.observation->space();
-    m_action_space = m_parts.action->space();
+    return static_cast<std::uint32_t>(std::lround(ratio));
+}
 
-    // A description that cannot be built is a mistake of the program that
-    // makes the environment: it throws, with the message of the Result.
+// -----------------------------------------------------------------------------
+Result<std::unique_ptr<SimulationEnvironment>>
+SimulationEnvironment::open(Scenario p_scenario,
+                            Parts p_parts,
+                            EnvironmentTiming p_timing)
+{
+    ROBOTIK_TRY_LET(substeps, check(p_parts, p_timing));
     // Keep the world, story, faults and plugin parameters. The agent
     // drives the robots and the reward decides when the episode ends.
     p_scenario.mission.controller = {};
@@ -50,8 +59,47 @@ SimulationEnvironment::SimulationEnvironment(Scenario p_scenario,
     p_scenario.timeout = {};
     p_scenario.stop_when.clear();
     p_scenario.assertions.clear();
-    m_simulation = robotik::require(
-        Simulation::open(std::move(p_scenario), m_parts.logic.get()));
+    ROBOTIK_TRY_LET(
+        simulation,
+        Simulation::open(std::move(p_scenario), p_parts.logic.get()));
+    return std::unique_ptr<SimulationEnvironment>(new SimulationEnvironment(
+        std::move(simulation), std::move(p_parts), p_timing, substeps));
+}
+
+// -----------------------------------------------------------------------------
+Result<std::unique_ptr<SimulationEnvironment>>
+SimulationEnvironment::open(std::unique_ptr<Simulation> p_simulation,
+                            Parts p_parts,
+                            EnvironmentTiming p_timing)
+{
+    ROBOTIK_TRY_LET(substeps, check(p_parts, p_timing));
+    if (p_simulation == nullptr)
+    {
+        return failure("the environment needs a simulation");
+    }
+    if (p_parts.logic != nullptr)
+    {
+        return failure("the simulation is already open: give its logic to "
+                       "Simulation::open");
+    }
+    return std::unique_ptr<SimulationEnvironment>(new SimulationEnvironment(
+        std::move(p_simulation), std::move(p_parts), p_timing, substeps));
+}
+
+// -----------------------------------------------------------------------------
+SimulationEnvironment::SimulationEnvironment(
+    std::unique_ptr<Simulation> p_simulation,
+    Parts p_parts,
+    EnvironmentTiming p_timing,
+    std::uint32_t p_substeps)
+    : m_parts(std::move(p_parts)),
+      m_timing(p_timing),
+      m_substeps(p_substeps),
+      m_observation_space(m_parts.observation->space()),
+      m_action_space(m_parts.action->space()),
+      m_simulation(std::move(p_simulation))
+{
+    m_clock.max_steps = m_timing.max_steps;
     m_parts.observation->setup(*m_simulation);
     m_parts.action->setup(*m_simulation);
     m_parts.reward->setup(*m_simulation);
@@ -79,13 +127,21 @@ StepResult SimulationEnvironment::step(std::span<float const> p_action,
     try
     {
         m_parts.action->apply(p_action, *m_simulation);
-        for (std::uint32_t i = 0; i < m_substeps; ++i)
+        // The scenario may end in the middle of the period: what follows would
+        // be measured on a world that nobody drives any more.
+        for (std::uint32_t i = 0; i < m_substeps && !m_simulation->finished();
+             ++i)
         {
             m_simulation->step(m_timing.physics_step);
         }
+        if (!m_simulation->error().empty())
+        {
+            throw std::runtime_error(m_simulation->error());
+        }
         ++m_clock.steps;
         result = m_parts.reward->evaluate(*m_simulation);
-        if (!done(result) && m_clock.steps >= m_timing.max_steps)
+        if (!done(result) && m_timing.max_steps > 0U &&
+            m_clock.steps >= m_timing.max_steps)
         {
             result.end = EpisodeEnd::TimeLimit;
         }

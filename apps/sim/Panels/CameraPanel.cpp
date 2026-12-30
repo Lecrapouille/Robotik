@@ -136,9 +136,10 @@ overlay(App& p_app, robotik::Camera const& p_camera, ImVec2 p_at, ImVec2 p_size)
                             IM_COL32(0, 0, 0, 160));
         return;
     }
-    // Perception runs on every camera: draw what it found on the camera of
-    // the last detections only.
-    if (&p_camera != simulation.mission().diagnostics().detection_camera)
+    // Each camera shows what its own last picture gave.
+    robotik::Detections const* const seen =
+        simulation.mission().findDetections(p_camera);
+    if (seen == nullptr)
     {
         return;
     }
@@ -146,20 +147,18 @@ overlay(App& p_app, robotik::Camera const& p_camera, ImVec2 p_at, ImVec2 p_size)
         p_size.x / static_cast<float>(p_camera.intrinsics().width);
     // A detector may skip images: keep the last boxes until it runs again,
     // a short while only, so a box does not stay where nobody is.
-    UiState& ui = p_app.ui;
-    std::vector<robotik::Detection> const& found =
-        simulation.mission().perception().detections().items;
+    UiState::HeldDetections& held = p_app.ui.held_detections[&p_camera];
     double const now = simulation.time().value();
-    if (!found.empty())
+    if (!seen->items.empty())
     {
-        ui.held_detections = found;
-        ui.held_at = now;
+        held.items = seen->items;
+        held.at = now;
     }
-    else if (now - ui.held_at > HOLD_DETECTIONS_S || now < ui.held_at)
+    else if (now - held.at > HOLD_DETECTIONS_S || now < held.at)
     {
-        ui.held_detections.clear();
+        held.items.clear();
     }
-    for (robotik::Detection const& item : ui.held_detections)
+    for (robotik::Detection const& item : held.items)
     {
         ImVec2 const top(p_at.x + static_cast<float>(item.box[0]) * zoom,
                          p_at.y + static_cast<float>(item.box[1]) * zoom);

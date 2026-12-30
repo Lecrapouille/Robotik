@@ -86,7 +86,7 @@ TEST(Mount, TheCarriedBaseFollowsTheLinkOfItsCarrier)
     team.mount(arm, base, "", offset);
     EXPECT_EQ(team.findCarrier(arm), &base);
     EXPECT_EQ(team.findCarrier(base), nullptr);
-    team.activate();
+    robotik::require(team.activate());
 
     for (int i = 0; i < 50; ++i)
     {
@@ -127,6 +127,6 @@ TEST(Mount, RefusesWhatIsNotOneLevelBeforeTheStart)
     {
         robot->connect(std::make_unique<StillJoints>());
     }
-    team.activate();
+    robotik::require(team.activate());
     EXPECT_THROW(team.mount(hand, base, "", here), std::logic_error);
 }

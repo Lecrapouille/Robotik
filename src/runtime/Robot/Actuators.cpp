@@ -221,6 +221,12 @@ void Speaker::say(std::string p_id,
 void Speaker::say(Sentence p_sentence)
 {
     checkWriter();
+    recordSaid(std::move(p_sentence));
+}
+
+// -----------------------------------------------------------------------------
+void Speaker::recordSaid(Sentence p_sentence)
+{
     std::size_t words = 0;
     bool in_word = false;
     for (char const c : p_sentence.text)

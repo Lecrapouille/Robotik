@@ -31,7 +31,7 @@ int main()
         robotik::MissionSpec spec;
         spec.knowledge.domain = "examples/walk.domain.pddl";
         spec.planner.latency = 0.1_s;
-        cell.activate();
+        robotik::require(cell.activate());
         robotik::Mission mission(cell, spec, { { "a", "place" },
                                               { "b", "place" },
                                               { "c", "place" } });

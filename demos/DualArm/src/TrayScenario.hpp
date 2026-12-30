@@ -13,8 +13,8 @@
 
 #pragma once
 
-#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
 #include "RobotIK/Robot/Robot.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include <set>
 #include <string>
@@ -34,7 +34,7 @@ namespace dual_arm
 //! (seconds during which both arms ran a skill) and @c dual_arm.contact
 //! (seconds during which a tool touched one of the entities it works on).
 // ****************************************************************************
-class TrayScenario final: public robotik::ScenarioHooks
+class TrayScenario final: public robotik::ScenarioLogic
 {
 public:
 

@@ -17,9 +17,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <optional>
 #include <sstream>
-#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -41,21 +41,21 @@ static bool isTermOf(std::string const& p_name,
 }
 
 // -----------------------------------------------------------------------------
-ExternalSession::ExternalSession(Simulation& p_simulation,
-                                 std::function<void(Seconds)> p_step)
-    : m_simulation(p_simulation), m_step(std::move(p_step))
+Result<ExternalSession> ExternalSession::open(Simulation& p_simulation)
 {
-    if (!m_step)
+    if (p_simulation.cell().external() == nullptr)
     {
-        m_step = [this](Seconds p_dt) { m_simulation.step(p_dt); };
+        return failure("the scenario " + p_simulation.scenario().file.string() +
+                       " is not played by another simulator: give it physics: "
+                       "{ backend: external }");
     }
-    if (m_simulation.cell().external() == nullptr)
-    {
-        throw std::invalid_argument(
-            "the scenario " + m_simulation.scenario().file.string() +
-            " is not played by another simulator: give it physics: { "
-            "backend: external }");
-    }
+    return ExternalSession(p_simulation);
+}
+
+// -----------------------------------------------------------------------------
+ExternalWorld& ExternalSession::world()
+{
+    return *m_simulation->cell().external();
 }
 
 // ----------------------------------------------------------------------------
@@ -130,16 +130,18 @@ std::string ExternalSession::handle(std::string const& p_line)
     }
     else
     {
-        // The cell throws std::invalid_argument for what it refuses (a
-        // speaker the robot does not have): the request is refused, the
-        // session goes on.
+        // A wrong message is a Result, found before anything moved. What is
+        // thrown comes later, from a skill or from the scenario logic, in the
+        // middle of a step: the run is broken, not the message.
         try
         {
             played = play(method, params);
         }
-        catch (std::invalid_argument const& p_error)
+        catch (std::exception const& p_error)
         {
-            played = failure(p_error.what());
+            m_broken = p_error.what();
+            return notification ? std::string()
+                                : jsonRpcError(id, INTERNAL_ERROR, m_broken);
         }
     }
     if (notification || !m_running)
@@ -149,6 +151,11 @@ std::string ExternalSession::handle(std::string const& p_line)
     if (!played)
     {
         return jsonRpcError(id, INVALID_PARAMS, played.error());
+    }
+    // A plugin that fails ends the run without an exception.
+    if (std::string const& error = m_simulation->error(); !error.empty())
+    {
+        return jsonRpcError(id, INTERNAL_ERROR, error);
     }
     return jsonRpcResult(id, answer());
 }
@@ -167,7 +174,7 @@ Result<void> ExternalSession::play(std::string const& p_method,
     }
     if (p_method == "conclude")
     {
-        m_simulation.conclude();
+        m_simulation->conclude();
         return success();
     }
     m_running = false; // quit
@@ -179,13 +186,13 @@ Result<void> ExternalSession::reset(ConfigNode const& p_message)
 {
     // Without a seed, the episode keeps the seed of the run (the one an
     // experiment chose).
-    Seed seed = m_simulation.seed();
+    Seed seed = m_simulation->seed();
     if (p_message.has("seed"))
     {
         ROBOTIK_TRY_LET(given, p_message.count("seed", 0U));
         seed = Seed{ given };
     }
-    ExternalWorld& world = *m_simulation.cell().external();
+    ExternalWorld& world = this->world();
     ExternalWorld const before = world;
     world.clear();
     if (Result<void> read = this->read(p_message, true); !read)
@@ -193,7 +200,9 @@ Result<void> ExternalSession::reset(ConfigNode const& p_message)
         world = before;
         return read;
     }
-    m_simulation.reset(seed);
+    m_simulation->reset(seed);
+    // Only now: a reset that throws leaves the session broken.
+    m_broken.clear();
     m_said = 0U;
     m_logged = 0U;
     return success();
@@ -202,7 +211,11 @@ Result<void> ExternalSession::reset(ConfigNode const& p_message)
 // -----------------------------------------------------------------------------
 Result<void> ExternalSession::step(ConfigNode const& p_message)
 {
-    ExternalWorld& world = *m_simulation.cell().external();
+    if (!m_broken.empty())
+    {
+        return failure("the run broke (" + m_broken + "): send a reset");
+    }
+    ExternalWorld& world = this->world();
     ROBOTIK_TRY_LET(time, p_message.number("time", world.time().value()));
     Seconds const dt = Seconds(time) - world.time();
     if (!(dt.value() > 0.0))
@@ -219,28 +232,27 @@ Result<void> ExternalSession::step(ConfigNode const& p_message)
         return read;
     }
     world.setTime(Seconds(time));
+    // The other simulator said them already: a fact, not a command, so it needs
+    // no right to the speaker.
+    for (Sentence& sentence : said)
     {
-        // The other simulator said them already: a fact, not a command, so it needs
-        // no right to the speaker.
-        WriterScope const facts(m_simulation.cell().resources(), SAFETY);
-        for (Sentence& sentence : said)
-        {
-            sentence.speaker->say(std::move(sentence.id),
-                                  std::move(sentence.text),
-                                  std::move(sentence.to),
-                                  sentence.now);
-        }
+        sentence.speaker->recordSaid({ sentence.now,
+                                       std::move(sentence.id),
+                                       std::move(sentence.text),
+                                       std::move(sentence.to),
+                                       {},
+                                       {} });
     }
-    m_step(dt);
+    m_simulation->step(dt);
     return success();
 }
 
 // -----------------------------------------------------------------------------
 Result<void> ExternalSession::read(ConfigNode const& p_message, bool p_reset)
 {
-    SimulatedCell const& cell = m_simulation.cell();
+    SimulatedCell const& cell = m_simulation->cell();
     CellDesc const& desc = cell.desc();
-    ExternalWorld& world = *m_simulation.cell().external();
+    ExternalWorld& world = this->world();
 
     // Where things are. RobotIK moves the actors and the props itself: the
     // other simulator may only place them at a reset.
@@ -325,7 +337,7 @@ Result<std::vector<ExternalSession::Sentence>>
 ExternalSession::hear(ConfigNode const& p_said)
 {
     std::vector<Sentence> sentences;
-    SimulatedCell& cell = m_simulation.cell();
+    SimulatedCell& cell = m_simulation->cell();
     for (ConfigNode const& sentence : p_said.items())
     {
         std::string const speaker = sentence.text("speaker");
@@ -353,17 +365,17 @@ ExternalSession::hear(ConfigNode const& p_said)
 std::string ExternalSession::answer()
 {
     std::ostringstream out;
-    out << "{\"time\": " << jsonNumber(m_simulation.time().value())
+    out << "{\"time\": " << jsonNumber(m_simulation->time().value())
         << ", \"actors\": [";
-    Story const* story = m_simulation.story();
+    Story const* story = m_simulation->story();
     char const* comma = "";
-    for (EntityDesc const& entity : m_simulation.cell().desc().entities)
+    for (EntityDesc const& entity : m_simulation->cell().desc().entities)
     {
         if (entity.type != EntityDesc::Type::Actor || story == nullptr)
         {
             continue;
         }
-        Vector3 const at = m_simulation.cell().requirePose(entity.id).position;
+        Vector3 const at = m_simulation->cell().requirePose(entity.id).position;
         Story::ActorView const actor = story->requireActor(entity.id);
         std::string speech;
         if (actor.speaking)
@@ -414,7 +426,7 @@ std::string ExternalSession::answer()
     }
     out << "], \"checks\": [";
     comma = "";
-    for (Check const& check : m_simulation.checks())
+    for (Check const& check : m_simulation->checks())
     {
         out << comma << "{\"name\": " << jsonText(check.text)
             << ", \"phase\": " << jsonText(toString(check.phase))
@@ -424,10 +436,10 @@ std::string ExternalSession::answer()
             << ", \"time\": " << jsonNumber(check.time.value()) << "}";
         comma = ", ";
     }
-    bool const finished = m_simulation.finished();
-    out << "], \"outcome\": " << jsonText(toString(m_simulation.outcome()))
+    bool const finished = m_simulation->finished();
+    out << "], \"outcome\": " << jsonText(toString(m_simulation->outcome()))
         << ", \"passed\": "
-        << (finished ? (m_simulation.passed() ? "true" : "false") : "null")
+        << (finished ? (m_simulation->passed() ? "true" : "false") : "null")
         << "}";
     return out.str();
 }

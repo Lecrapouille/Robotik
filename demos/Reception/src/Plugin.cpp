@@ -7,9 +7,9 @@
 
 #include "PeopleDetectors.hpp"
 
-#include "../../common/YoloxDetector.hpp"
 #include "ReceptionSkills.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
+#include "onnx/YoloxDetector.hpp"
 
 #include "RobotIK/Autonomy/Perception/PersonTracker.hpp"
 
@@ -24,7 +24,7 @@
 
 #include "RobotIK/Mission/MissionDialog.hpp"
 #include "RobotIK/Simulation/Package/Plugin/PluginAPI.hpp"
-#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
 // ****************************************************************************
@@ -34,7 +34,7 @@
 //! attend to, remember what it did); the tree of the scenario says when.
 //! The logic also publishes what a test of the robot judges.
 // ****************************************************************************
-class ReceptionScenario final: public robotik::ScenarioHooks
+class ReceptionScenario final: public robotik::ScenarioLogic
 {
 public:
 
@@ -135,9 +135,10 @@ public:
         { return robotik::require(assets.resolveModel(std::string("robotik.reception.") + p_key)); };
         robotik::PerceptionPipeline& eyes = p_simulation.mission().perception();
         // YOLOX: the eyes of the LimX, shared with HumanoidWalk.
-        eyes.add<vision::YoloxDetector>(
-            robotik::require(assets.resolveModel("robotik.limx.object_detector")),
-            vision::YoloxDetector::Settings{});
+        eyes.add<robotik::onnx::YoloxDetector>(
+            robotik::require(
+                assets.resolveModel("robotik.limx.object_detector")),
+            robotik::onnx::YoloxDetector::Settings{});
         eyes.add<robotik::DepthEstimator>(3);
         m_tracker = &eyes.add<robotik::PersonTracker>();
         m_faces = &eyes.add<reception::FaceIdentity>(

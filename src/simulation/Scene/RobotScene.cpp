@@ -197,22 +197,16 @@ RobotScene::~RobotScene()
 // -----------------------------------------------------------------------------
 RobotRuntime::StepStatus RobotScene::step(Seconds p_dt)
 {
-    // A simulated robot alone starts at its first step (devices may be
-    // added until then); a runtime on hardware waits for activate.
-    if (m_runtime.stage() != RobotRuntime::Stage::ACTIVE &&
-        p_dt.value() > 0.0 && std::isfinite(p_dt.value()))
-    {
-        m_runtime.activate();
-    }
     auto const status = m_runtime.move(p_dt);
-    if (status == RobotRuntime::StepStatus::OK ||
-        status == RobotRuntime::StepStatus::UNHEALTHY)
+    if (status != RobotRuntime::StepStatus::OK &&
+        status != RobotRuntime::StepStatus::UNHEALTHY)
     {
-        followRobot();
-        m_world.update();
-        m_runtime.sense();
-        publishReadings();
+        return status; // Refused: nothing moved, a view has nothing to draw.
     }
+    followRobot();
+    m_world.update();
+    m_runtime.sense();
+    publishReadings();
     if (m_feed)
     {
         m_feed->step(m_runtime.time());

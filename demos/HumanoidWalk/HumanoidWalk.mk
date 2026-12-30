@@ -8,7 +8,7 @@
 # directory.
 
 EXCLUDE_OS := Emscripten Darwin Windows
-$(eval $(ROBOTIK_ONNXRUNTIME))
+$(eval $(ROBOTIK_ONNX))
 TARGETS += humanoid-description humanoid-rl-deploy-cpp robotik_humanoid_walk
 
 ### LimX HU_D04 humanoid: URDF and meshes. License: Apache-2.0
@@ -18,7 +18,7 @@ humanoid-rl-deploy-cpp.GIT := https://github.com/limxdynamics/humanoid-rl-deploy
 
 robotik_humanoid_walk.DESCRIPTION := Humanoid walking by a learned policy
 robotik_humanoid_walk.SOURCES := src/*.cpp
-robotik_humanoid_walk.DEPENDS := onnxruntime
+robotik_humanoid_walk.DEPENDS := robotik-onnx onnxruntime
 $(eval $(call ROBOTIK_PLUGIN,robotik_humanoid_walk,HumanoidWalk))
 
 # The body and the policy, made from the two repositories of LimX, in the

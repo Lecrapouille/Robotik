@@ -88,7 +88,7 @@ inline constexpr std::string_view CELL_DEVICES = "cell";
 //! robotik::RobotRuntime& arm = cell.addRobot("arm", "arm.urdf");
 //! arm.addActuator<robotik::JointGroup>("body");
 //! arm.connect(std::make_unique<MyDriver>());
-//! cell.activate();
+//! robotik::require(cell.activate());
 //! cell.step(robotik::Seconds(0.01));   // at each control period
 //! @endcode
 // ****************************************************************************
@@ -202,17 +202,27 @@ public:
 
     // -------------------------------------------------------------------------
     //! Starts every robot and the devices (@c RobotRuntime::activate): no
-    //! robot and no device may be added after it.
-    //! @throws std::invalid_argument when a sensor does not fit its robot.
+    //! robot and no device may be added after it. All or nothing: when one of
+    //! them refuses, those already started stop again, so that a cell never
+    //! runs with half of its robots. Call it again when the drives are ready.
+    //!
+    //! The one way to start a cell, on hardware or simulated: a simulated
+    //! cell builds its physics here first. Nothing starts by itself at a step.
+    //! @return Why a robot did not start.
     // -------------------------------------------------------------------------
-    void activate()
+    [[nodiscard]] virtual Result<void> activate();
+
+    // -------------------------------------------------------------------------
+    //! Stops every robot and the devices (@c RobotRuntime::deactivate): the
+    //! actuators go to their safe state, the drives stop, and @ref step moves
+    //! nothing until @ref activate.
+    // -------------------------------------------------------------------------
+    void deactivate();
+
+    //! @return True from a successful @ref activate to @ref deactivate.
+    [[nodiscard]] bool isActive() const
     {
-        for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
-        {
-            robot->activate();
-        }
-        m_devices->activate();
-        m_active = true;
+        return m_active;
     }
 
     // -------------------------------------------------------------------------
@@ -577,7 +587,7 @@ private:
     Clock* m_clock = &m_simulated_clock;
     //! Robots carried by others, in the order of @ref mount.
     std::vector<Mount> m_mounts;
-    //! True after @ref activate: no robot may be added.
+    //! True while the robots run: no robot may be added.
     bool m_active = false;
 };
 

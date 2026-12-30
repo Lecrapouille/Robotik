@@ -39,6 +39,8 @@
 #include "Compages/Core/Pose.hpp"
 #include "Compages/Core/Units.hpp"
 
+#include <cmath>
+
 namespace robotik
 {
 
@@ -83,6 +85,25 @@ struct PlanarVelocity
     LinearVelocity lateral{}; //!< Speed along base Y.
     AngularVelocity yaw{};    //!< Turn rate about base Z.
 };
+
+// ----------------------------------------------------------------------------
+//! The command of a base for a velocity known in the world frame: "go north"
+//! becomes "go left" for a base that looks east.
+//! @param p_yaw Heading of the base in the world.
+//! @param p_x Speed along world X.
+//! @param p_y Speed along world Y.
+//! @param p_turn Turn rate, the same in both frames.
+//! @return The velocity in the base frame. It limits nothing.
+// ----------------------------------------------------------------------------
+[[nodiscard]] inline PlanarVelocity toBaseVelocity(Radians p_yaw,
+                                                   LinearVelocity p_x,
+                                                   LinearVelocity p_y,
+                                                   AngularVelocity p_turn)
+{
+    double const c = std::cos(p_yaw.value());
+    double const s = std::sin(p_yaw.value());
+    return { c * p_x + s * p_y, -s * p_x + c * p_y, p_turn };
+}
 
 //! Position (m) or direction, in double precision: the type of
 //! @c Pose::position. A quantity that is not a length has its own type

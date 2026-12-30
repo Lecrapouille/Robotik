@@ -155,7 +155,7 @@ TEST(Clock, ComesFromTheBackend)
     robotik::RobotRuntime robot(
         repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     robot.connect(std::make_unique<OwnClock>(2.0));
-    robot.activate();
+    robotik::require(robot.activate());
     robot.step(robotik::Seconds(0.01));
     robot.step(robotik::Seconds(0.01));
     EXPECT_NEAR(robot.time().value(), 0.04, 1e-12);
@@ -166,7 +166,7 @@ TEST(Clock, CountsTheStepsWithoutABackendClock)
 {
     robotik::RobotRuntime robot(
         repoFile("tests/data/robots/simple_revolute_robot.urdf"));
-    robot.activate();
+    robotik::require(robot.activate());
     robot.step(robotik::Seconds(0.01));
     robot.step(robotik::Seconds(0.01));
     EXPECT_NEAR(robot.time().value(), 0.02, 1e-12);

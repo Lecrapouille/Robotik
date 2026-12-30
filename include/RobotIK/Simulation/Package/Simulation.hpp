@@ -34,24 +34,24 @@
 
 #pragma once
 
-#include "RobotIK/Simulation/Package/Plugin/PluginSession.hpp"
-#include <memory>
-#include <functional>
-#include <filesystem>
-
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Common/Signal.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Simulation/Cell/SimulatedCell.hpp"
+#include "RobotIK/Simulation/Package/Plugin/PluginSession.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 #include "RobotIK/Simulation/Scenario/Assertions.hpp"
 #include "RobotIK/Simulation/Scenario/Scenario.hpp"
 #include "RobotIK/Simulation/Story/Story.hpp"
-#include <map>
 
 #include "Compages/Core/NotCopiable.hpp"
 
 #include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -81,7 +81,7 @@ namespace robotik
 //! auto scenario = robotik::loadScenario("hello.scenario.yaml", assets);
 //! HelloLogic logic;
 //! compages::world::World world;
-//! robotik::Simulation simulation(world, scenario.take(), nullptr, &logic);
+//! robotik::Simulation simulation(world, scenario.take(), &logic);
 //! while (!simulation.finished())
 //!     simulation.step(robotik::Seconds(0.01));
 //! bool const ok = simulation.passed();
@@ -89,13 +89,6 @@ namespace robotik
 // ****************************************************************************
 class Simulation final: private compages::NotCopiable
 {
-    // Keep the module loaded through destruction of every callback and signal.
-    std::unique_ptr<compages::world::World> m_owned_world;
-    std::unique_ptr<PluginSession> m_plugin;
-    bool m_dispatching_plugin = false;
-    // Keep setup captures alive through destruction of skills and sensors.
-    std::unique_ptr<ScenarioLogic> m_owned_logic;
-
 public:
 
     // ************************************************************************
@@ -177,10 +170,34 @@ public:
     //! Return false if the period is invalid or the run did not pass.
     bool run(Seconds p_limit, Seconds p_dt = Seconds(0.01));
 
-    //! Only openPlugin() owns a plugin session.
-    [[nodiscard]] PluginSession* plugin() { return m_plugin.get(); }
-    [[nodiscard]] SceneFeed& feed() { return cell().feed(); }
-    [[nodiscard]] compages::world::World& world() { return cell().world(); }
+    // -------------------------------------------------------------------------
+    //! Runs a plugin with this simulation: starts it now, updates it at each
+    //! @ref step, stops it when the simulation is destroyed. @ref openPlugin
+    //! calls it; a host that shows the menus of the plugin keeps the session
+    //! and calls it itself.
+    //! @param p_session The prepared plugin whose logic this simulation got.
+    //!   Not owned; destroy the simulation, then release the session.
+    //! @return Why the plugin refused to start; it then stays unplugged.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<void> plug(PluginSession& p_session);
+
+    //! @return The plugin that runs with this simulation, or null.
+    [[nodiscard]] PluginSession* plugin()
+    {
+        return m_plugin;
+    }
+
+    //! @return What a view attaches to (the feed of the cell).
+    [[nodiscard]] SceneFeed& feed()
+    {
+        return m_cell.feed();
+    }
+
+    //! @return The world of entities a view draws.
+    [[nodiscard]] compages::world::World& world()
+    {
+        return m_cell.world();
+    }
 
     //! Why a run ended.
     enum class Outcome : std::uint8_t
@@ -191,10 +208,13 @@ public:
         StopCondition,    //!< The @c stop_when condition holds.
         //! The person of @c dialog.user said everything and the robot is done.
         DialogDone,
-        Timeout,          //!< The @c timeout elapsed.
+        Timeout,         //!< The @c timeout elapsed.
         AssertionFailed, //!< An assertion marked @c stop failed.
         //! The host ended the run (@ref conclude).
         Interrupted,
+        //! The plugin failed during the run (@ref error says why): the run
+        //! never passes, whatever its assertions say.
+        PluginFailed,
     };
 
     Simulation(Simulation&&) = delete;
@@ -226,13 +246,13 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Steps the cell, then checks the assertions and the end of the run.
+    //! Steps the cell, checks the assertions and the end of the run, then
+    //! updates the plugin (@ref plug). A plugin that owns the clock (@c clock:
+    //! @c plugin) makes the steps itself in its update: it then calls
+    //! @ref step again for each period, and the cell alone moves.
     //! @param p_dt Duration of the step.
     // -------------------------------------------------------------------------
     void step(Seconds p_dt);
-
-    //! A plugin that owns the clock advances the world by one physics period.
-    void advancePhysics(Seconds p_dt);
 
     //! Ensure every camera required by the scenario has a source.
     [[nodiscard]] Result<void> checkPictures() const;
@@ -411,7 +431,14 @@ public:
     //! @return True when the run finished and every assertion passed.
     [[nodiscard]] bool passed() const
     {
-        return m_assertions.passed();
+        return m_outcome != Outcome::PluginFailed && m_assertions.passed();
+    }
+
+    //! @return Why the run could not go on (@c Outcome::PluginFailed); empty
+    //!   otherwise.
+    [[nodiscard]] std::string const& error() const
+    {
+        return m_error;
     }
 
     // --- Events ---------------------------------------------------------------
@@ -435,11 +462,18 @@ public:
 
 private:
 
-    //! Configure the plugin and drivers before the first episode.
+    //! Configures the logic and the drivers, before the first episode.
     void configure();
+    //! Builds the story, once the logic declared its queries and resources.
     void buildStory();
+    //! Puts the world, the beliefs, the story and the logic at the start.
     void resetWorld(Seed p_seed);
+    //! One period of the world: decisions, physics, senses, story, logic, then
+    //! the verdicts. No plugin here.
+    void advance(Seconds p_dt);
+    //! Plays the story for a period.
     void playStory(Seconds p_dt);
+    //! Lets the logic act, move the world and measure.
     void runLogic(Seconds p_dt, Seconds p_measured);
     //! Update assertions and freeze the verdict when a stop rule holds.
     void settle();
@@ -448,10 +482,28 @@ private:
     //! Emits @ref assertionChanged for the assertions whose color changed.
     void announceChecks();
 
+    // --- What the rest borrows: destroyed last -------------------------------
+
+    //! World made by @ref open; null when the host lends its own.
+    std::unique_ptr<compages::world::World> m_owned_world;
+    //! Plugin made by @ref openPlugin: its library holds the code of every
+    //! callback below.
+    std::unique_ptr<PluginSession> m_owned_plugin;
+    //! Logic made by @ref openWorld.
+    std::unique_ptr<ScenarioLogic> m_owned_logic;
+    //! The plugin that runs with this simulation (@ref plug), or null.
+    PluginSession* m_plugin = nullptr;
+    //! The plugin is in its update: a step it makes moves the cell alone.
+    bool m_in_plugin = false;
+
+    // --- The run -------------------------------------------------------------
+
     //! The scenario being run.
     Scenario m_scenario;
-    //! Own the cell before the job so the job can disconnect its callbacks first.
+    //! The robots and the world. Before the mission, which borrows it and
+    //! disconnects from it first.
     SimulatedCell m_cell;
+    //! The job of the robots.
     Mission m_mission;
     //! The story action @c move_object: somebody moves an object. Only the
     //! truth changes; the robot learns it with its sensors.
@@ -507,6 +559,8 @@ private:
     Metrics m_metrics;
     //! Why the run ended.
     Outcome m_outcome = Outcome::Running;
+    //! See @ref error.
+    std::string m_error;
     //! Last color announced of each assertion: 0 red, 1 green, 2 unknown.
     std::vector<std::uint8_t> m_colors;
 };

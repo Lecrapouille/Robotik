@@ -13,7 +13,7 @@
 #include "Track.hpp"
 
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
-#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include <optional>
 
@@ -26,7 +26,7 @@ class KinematicBase;
 #include <memory>
 #include <vector>
 
-class LineFollowerScenario final: public robotik::ScenarioHooks
+class LineFollowerScenario final: public robotik::ScenarioLogic
 {
 public:
 

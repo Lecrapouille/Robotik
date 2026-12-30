@@ -8,7 +8,7 @@
 #include "Cafe.hpp"
 #include "CupColours.hpp"
 
-#include "../../common/YoloxDetector.hpp"
+#include "onnx/YoloxDetector.hpp"
 
 #include "Compages/World/Import/UrdfLoader.hpp"
 #include "Compages/World/World.hpp"
@@ -809,10 +809,10 @@ void Cafe::addEyes(robotik::Simulation& p_simulation)
         colours.push_back({ cup, CupColours::hueOf(rgb[0], rgb[1], rgb[2]) });
     }
     AssetResolver const& assets = p_simulation.cell().desc().assets;
-    vision::YoloxDetector::Settings eyes;
+    robotik::onnx::YoloxDetector::Settings eyes;
     eyes.classes = { "cup" };
     PerceptionPipeline& pipeline = p_simulation.mission().perception();
-    pipeline.add<vision::YoloxDetector>(
+    pipeline.add<robotik::onnx::YoloxDetector>(
         require(assets.resolveModel("robotik.limx.object_detector")), eyes);
     pipeline.add<CupColours>(std::move(colours));
     pipeline.add<DepthEstimator>(3);

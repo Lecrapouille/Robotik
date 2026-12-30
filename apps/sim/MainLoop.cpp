@@ -257,7 +257,10 @@ void runMainLoop(Window& p_window, App& p_app)
         if (!ImGui::GetIO().WantTextInput &&
             ImGui::IsKeyPressed(ImGuiKey_H, false))
         {
-            p_app.plugins.publishKey('H');
+            if (auto told = p_app.plugins.publishKey('H'); !told)
+            {
+                p_app.error = told.error();
+            }
         }
 
         // Wall time of the frame.
@@ -273,6 +276,12 @@ void runMainLoop(Window& p_window, App& p_app)
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
         drawPanels(p_app);
+        // A menu or a panel of the plugin that failed in this frame.
+        if (std::string failed = p_app.plugins.host().takeError();
+            !failed.empty())
+        {
+            p_app.error = std::move(failed);
+        }
 
         // The run and the 3D pictures shown by the panels at the next frame.
         if (p_window.device_ready && p_app.simulation)

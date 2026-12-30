@@ -55,7 +55,7 @@ int main()
         return 1;
     }
     robot.connect(std::make_unique<NoMotor>());
-    cell.activate();
+    robotik::require(cell.activate());
 
     auto& drive = robot.robot().requireActuator<robotik::MobileBase>("drive");
     (void)drive.drive({ 0.3_mps, 0.1_mps, 0.0_rad_per_s });

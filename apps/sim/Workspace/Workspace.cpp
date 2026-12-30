@@ -821,6 +821,9 @@ static std::string alertOf(App const& p_app, Workspace p_workspace)
             case robotik::Simulation::Outcome::AssertionFailed:
                 line("An assertion failed.");
                 break;
+            case robotik::Simulation::Outcome::PluginFailed:
+                line("The plugin failed: " + simulation.error());
+                break;
             case robotik::Simulation::Outcome::ControllerSucceeded:
             case robotik::Simulation::Outcome::StopCondition:
             case robotik::Simulation::Outcome::DialogDone:
@@ -1024,6 +1027,8 @@ static Outcome outcomeOf(App const& p_app)
             return { "TIMEOUT", RED };
         case robotik::Simulation::Outcome::AssertionFailed:
             return { "ASSERTION FAILED", RED };
+        case robotik::Simulation::Outcome::PluginFailed:
+            return { "PLUGIN FAILED", RED };
         case robotik::Simulation::Outcome::Interrupted:
             return { "INTERRUPTED", GREY };
     }

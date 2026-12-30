@@ -21,26 +21,30 @@
 TEST(SensorBench, DISABLED_ManySensorsOnOneRobot)
 {
     // No physics: measure the sensors, not MuJoCo.
+    auto const addSensors = [](robotik::RobotRuntime& p_robot)
+    {
+        for (int i = 0; i < 64; ++i)
+        {
+            robotik::ImuDesc config;
+            config.parent = "link6";
+            config.frequency = robotik::Frequency(0.0); // every step
+            (void)p_robot.addSensor<robotik::Imu>("imu" + std::to_string(i),
+                                                  config);
+        }
+        for (int i = 0; i < 8; ++i)
+        {
+            robotik::RangeScannerDesc config;
+            config.beams = 32;
+            config.frequency = robotik::Frequency(0.0);
+            (void)p_robot.addSensor<robotik::RangeScanner>(
+                "lidar" + std::to_string(i), config);
+        }
+    };
     auto arm = robotik::RobotScene::open(
-        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string(),
-        { .physics = std::nullopt });
+        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf")
+            .string(),
+        { .physics = std::nullopt, .devices = addSensors });
     ASSERT_TRUE(arm) << arm.error();
-    for (int i = 0; i < 64; ++i)
-    {
-        robotik::ImuDesc config;
-        config.parent = "link6";
-        config.frequency = robotik::Frequency(0.0); // every step
-        (void)arm.value()->runtime().addSensor<robotik::Imu>(
-            "imu" + std::to_string(i), config);
-    }
-    for (int i = 0; i < 8; ++i)
-    {
-        robotik::RangeScannerDesc config;
-        config.beams = 32;
-        config.frequency = robotik::Frequency(0.0);
-        (void)arm.value()->runtime().addSensor<robotik::RangeScanner>(
-            "lidar" + std::to_string(i), config);
-    }
     int constexpr STEPS = 2000;
     auto const start = std::chrono::steady_clock::now();
     for (int i = 0; i < STEPS; ++i)

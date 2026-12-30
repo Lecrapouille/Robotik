@@ -8,6 +8,7 @@
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Mission/Agenda.hpp"
 #include "RobotIK/Mission/MissionDialog.hpp"
+#include "RobotIK/Mission/MissionLogic.hpp"
 
 #include "CameraFeed.hpp"
 #include "MethodRunner.hpp"
@@ -200,6 +201,12 @@ void Mission::reset(Seed p_seed)
         m_supervisor->reset();
     }
     m_runner->reset(p_seed);
+    // In a simulation, the scenario resets its logic itself, once the world is
+    // in place (Simulation::resetWorld).
+    if (m_logic != nullptr && !m_logic_of_scenario)
+    {
+        m_logic->reset(p_seed);
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -226,7 +233,7 @@ void Mission::decideAt(Seconds p_before, Seconds p_dt)
     // a simulation, the true one on hardware. A clock that did not move skips
     // the tick. One thread, one clock: a run stays the same from one time to
     // the next.
-    Seconds const elapsed = m_ticked ? p_before - m_last_tick : p_dt;
+    Seconds const elapsed = sinceLastTick(p_before, p_dt);
     bool const stalled = !(elapsed.value() > 0.0);
     // Half a step of margin: a period of five steps stays five steps when
     // the sum of the steps rounds below it.
@@ -261,16 +268,74 @@ void Mission::decideAt(Seconds p_before, Seconds p_dt)
 void Mission::afterStep()
 {
     processPictures();
-    if (!m_suspended)
+    if (m_suspended)
     {
-        listen();
+        return;
+    }
+    listen();
+    Seconds const measured = m_cell.time() - m_last_tick;
+    act(measured, measured);
+    judge();
+}
+
+// -----------------------------------------------------------------------------
+void Mission::useLogic(MissionLogic& p_logic)
+{
+    if (m_start != Start::No || m_logic != nullptr)
+    {
+        throw std::logic_error("Mission::useLogic: give one logic, before the "
+                               "mission starts");
+    }
+    m_logic = &p_logic;
+    p_logic.setup(*this);
+}
+
+// -----------------------------------------------------------------------------
+void Mission::act(Seconds p_dt, Seconds p_measured)
+{
+    if (m_logic == nullptr || !(p_measured.value() > 0.0))
+    {
+        return; // Nobody to call, or a clock that did not move.
+    }
+    // The robot side sees the time after the step, like the outcome, and the
+    // duration of that step as the clock measured it.
+    setTime(m_cell.time(), p_measured);
+    // Each robot acts with its own context: no robot is the default.
+    for (RobotContext& context : m_contexts)
+    {
+        m_logic->act(context, p_dt);
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Mission::judge()
+{
+    if (m_logic == nullptr || hasController())
+    {
+        return;
+    }
+    // A failure of one robot ends the run; a success needs all.
+    std::size_t successes = 0U;
+    for (RobotContext const& context : m_contexts)
+    {
+        Status const status = m_logic->status(context);
+        if (status == Status::FAILURE)
+        {
+            m_status = Status::FAILURE;
+            return;
+        }
+        successes += status == Status::SUCCESS ? 1U : 0U;
+    }
+    if (successes == m_contexts.size())
+    {
+        m_status = Status::SUCCESS;
     }
 }
 
 // -----------------------------------------------------------------------------
 void Mission::processPictures()
 {
-    m_cameras->process(m_perception, m_cell_context, m_beliefs);
+    m_cameras->process(m_cell_context, m_beliefs);
 }
 
 // -----------------------------------------------------------------------------
@@ -308,6 +373,35 @@ bool Mission::hasController() const
 {
     return !m_runner->isEmpty() || m_dialog != nullptr ||
            m_supervisor != nullptr;
+}
+
+// -----------------------------------------------------------------------------
+PerceptionPipeline& Mission::perception()
+{
+    return m_cameras->detectors();
+}
+
+// -----------------------------------------------------------------------------
+PerceptionPipeline const& Mission::perception() const
+{
+    return std::as_const(*m_cameras).detectors();
+}
+
+// -----------------------------------------------------------------------------
+PerceptionPipeline& Mission::perception(std::string_view p_camera)
+{
+    if (m_start != Start::No)
+    {
+        throw std::logic_error("Mission::perception: give the detectors of a "
+                               "camera before the mission starts");
+    }
+    return m_cameras->detectors(p_camera);
+}
+
+// -----------------------------------------------------------------------------
+Detections const* Mission::findDetections(Camera const& p_camera) const
+{
+    return m_cameras->find(p_camera);
 }
 
 // -----------------------------------------------------------------------------

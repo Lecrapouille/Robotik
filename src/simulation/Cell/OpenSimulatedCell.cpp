@@ -28,7 +28,7 @@ Result<std::unique_ptr<SimulatedCell>> SimulatedCell::open(CellDesc p_desc,
         auto world = std::make_unique<compages::world::World>();
         auto cell = std::make_unique<SimulatedCell>(*world, std::move(p_desc));
         cell->m_owned_world = std::move(world);
-        cell->connect();
+        ROBOTIK_TRY(cell->activate());
         cell->reset(p_seed);
         return cell;
     }

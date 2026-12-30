@@ -5,12 +5,12 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "../../common/ArmMotion.hpp"
 #include "TendingSkills.hpp"
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Robot/Motion/Servo.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 
 #include <algorithm>
@@ -19,8 +19,8 @@
 namespace tending
 {
 
+using robotik::minimumJerk;
 using robotik::Status;
-using demo_motion::minimumJerk;
 
 //! Height of the cup above the floor when it moves between the stations
 //! (world frame, m): above the walls of the machines.
@@ -93,7 +93,7 @@ static bool servo(robotik::Robot& p_robot,
     auto const yaw = robotik::Quaternion::fromRpy(robotik::Radians(0.0),
                                                   robotik::Radians(0.0),
                                                   robotik::Radians(turn));
-    return demo_motion::servo(p_robot, { p_position, yaw * p_down });
+    return robotik::servoTool(p_robot, { p_position, yaw * p_down });
 }
 
 // -----------------------------------------------------------------------------

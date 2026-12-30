@@ -49,6 +49,37 @@ RobotRuntime& RoboticCell::createRobot(std::string const& p_id,
 }
 
 // -----------------------------------------------------------------------------
+Result<void> RoboticCell::activate()
+{
+    auto const start = [this]() -> Result<void>
+    {
+        for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
+        {
+            ROBOTIK_TRY(robot->activate());
+        }
+        return m_devices->activate();
+    };
+    if (Result<void> started = start(); !started)
+    {
+        deactivate(); // those that started before the refusal
+        return started;
+    }
+    m_active = true;
+    return {};
+}
+
+// -----------------------------------------------------------------------------
+void RoboticCell::deactivate()
+{
+    for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
+    {
+        robot->deactivate();
+    }
+    m_devices->deactivate();
+    m_active = false;
+}
+
+// -----------------------------------------------------------------------------
 bool RoboticCell::isValidPeriod(Seconds p_dt)
 {
     return p_dt.value() > 0.0 && std::isfinite(p_dt.value());

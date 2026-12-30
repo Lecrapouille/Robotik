@@ -229,9 +229,10 @@ TEST(PluginSession, RefusesAPackageWhosePackIsMissing)
     session.scan(repo("tests/Plugin/fixtures/nopack"));
     std::filesystem::path const scenario =
         repo("tests/Plugin/fixtures/nopack/scenarios/one.scenario.yaml");
-    EXPECT_EQ(session.prepare(scenario), robotik::PluginPrepare::Failed);
-    EXPECT_NE(session.error().find("robotik.unknown"), std::string::npos)
-        << session.error();
+    robotik::Result<void> const refused = session.prepare(scenario);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().find("robotik.unknown"), std::string::npos)
+        << refused.error();
 }
 
 // -----------------------------------------------------------------------------
@@ -241,10 +242,9 @@ TEST(PluginSession, APackageOfScenariosOnlyRunsWithoutALibrary)
         repo("tests/Plugin/fixtures/scenarios_only/scenarios/desk_walk.scenario.yaml");
     robotik::PluginSession session;
     session.setHeadless(true);
-    ASSERT_EQ(session.prepare(scenario), robotik::PluginPrepare::Ready)
-        << session.error();
+    robotik::Result<void> const ready = session.prepare(scenario);
+    ASSERT_TRUE(ready) << ready.error();
     EXPECT_EQ(session.logic(), nullptr);
-    EXPECT_EQ(session.start(), ROBOTIK_PLUGIN_OK);
 
     auto opened = robotik::Simulation::openPlugin(scenario);
     ASSERT_TRUE(opened) << opened.error();
@@ -302,11 +302,19 @@ TEST(PluginSession, LifecycleKeepsTheLibraryAcrossScenarios)
         package / "scenarios" / "hello.scenario.yaml";
     std::filesystem::path const wave =
         package / "scenarios" / "wave.scenario.yaml";
-    ASSERT_EQ(session.prepare(hello), robotik::PluginPrepare::Ready);
-    EXPECT_EQ(session.start(), ROBOTIK_PLUGIN_OK);
-    // 'H' is a key press and a home request.
-    session.publishKey('H');
-    session.afterStep(robotik::Seconds(0.01));
+    robotik::require(session.prepare(hello));
+    compages::world::World world;
+    {
+        // The simulation starts the plugin, updates it and stops it.
+        robotik::Simulation simulation(
+            world,
+            robotik::require(robotik::loadScenario(hello, session.assets())),
+            session.logic());
+        robotik::require(simulation.plug(session));
+        // 'H' is a key press and a home request.
+        robotik::require(session.publishKey('H'));
+        simulation.step(robotik::Seconds(0.01));
+    }
     EXPECT_NE(drawPanel(session.host()).find("scenario hello"),
               std::string::npos);
     EXPECT_NE(drawPanel(session.host()).find("updates=1 keys=1 homes=1"),
@@ -316,7 +324,7 @@ TEST(PluginSession, LifecycleKeepsTheLibraryAcrossScenarios)
         session.host().menus().front().user);
     EXPECT_NE(drawPanel(session.host()).find("homes=2"), std::string::npos);
 
-    ASSERT_EQ(session.prepare(wave), robotik::PluginPrepare::Ready);
+    robotik::require(session.prepare(wave));
     EXPECT_EQ(session.scenarioName(), "2. Move a joint");
     EXPECT_EQ(drawPanel(session.host()).find("hello"), std::string::npos);
     session.host().menus().front().callback(
@@ -328,9 +336,10 @@ TEST(PluginSession, LifecycleKeepsTheLibraryAcrossScenarios)
     robotik::PluginHost host;
     ASSERT_EQ(manager.create(host.api()), ROBOTIK_PLUGIN_OK);
     EXPECT_EQ(manager.setup("broken"), ROBOTIK_PLUGIN_ERR_SETUP);
-    EXPECT_EQ(host.error(),
+    EXPECT_EQ(host.takeError(),
               "unknown scenario 'broken' (this plugin runs: "
               "hello, wave, reach, skills)");
+    EXPECT_TRUE(host.takeError().empty()) << "told once";
     EXPECT_TRUE(host.menus().empty());
     manager.shutdown();
     manager.destroy();

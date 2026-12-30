@@ -172,17 +172,14 @@ Result<void> ExternalRuns::open(std::size_t p_index)
     {
         simulation.reset(Seed{ *run.seed });
     }
-    try
-    {
-        m_session = std::make_unique<ExternalSession>(
-            simulation, [this](Seconds p_dt) { m_opened->step(p_dt); });
-    }
-    catch (std::invalid_argument const& p_error)
+    Result<ExternalSession> session = ExternalSession::open(simulation);
+    if (!session)
     {
         m_opened.reset();
-        keep(unplayed(run, p_error.what()), nullptr);
-        return failure(p_error.what());
+        keep(unplayed(run, session.error()), nullptr);
+        return failure(session.error());
     }
+    m_session = std::make_unique<ExternalSession>(session.take());
     m_current = p_index;
     return success();
 }

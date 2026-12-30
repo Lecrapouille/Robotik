@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <exception>
 #include <filesystem>
 #include <fstream>
 #include <limits>
@@ -261,7 +262,30 @@ SimulatedCell::SimulatedCell(compages::world::World& p_world, CellDesc p_desc)
 SimulatedCell::~SimulatedCell() = default;
 
 // -----------------------------------------------------------------------------
-void SimulatedCell::connect()
+Result<void> SimulatedCell::activate()
+{
+    // The physics is built once: a cell stopped by deactivate starts again on
+    // the same one.
+    if (!m_physics_built)
+    {
+        // A model file that a physics engine cannot load throws in its
+        // reader: here it becomes a message.
+        try
+        {
+            ROBOTIK_TRY(buildPhysics());
+        }
+        catch (std::exception const& error)
+        {
+            return failure(error.what());
+        }
+        m_physics_built = true;
+    }
+    // The devices are fixed: reserve the memory of the cycle and start.
+    return RoboticCell::activate();
+}
+
+// -----------------------------------------------------------------------------
+Result<void> SimulatedCell::buildPhysics()
 {
     // A scenario logic may have plugged its own backend in its setup.
     bool const plugged = std::ranges::any_of(
@@ -280,7 +304,7 @@ void SimulatedCell::connect()
         {
             if (robot->backend() == nullptr)
             {
-                throw std::runtime_error(
+                return failure(
                     "robot '" + robot->robot().id() +
                     "' has no backend: the mobile bases of this world move "
                     "outside the physics engine (physics.locomotion " +
@@ -311,8 +335,7 @@ void SimulatedCell::connect()
         requireRuntime(spec->id).hold(spec->home);
     }
     syncScenes();
-    // The devices are fixed: reserve the memory of the cycle and start.
-    activate();
+    return {};
 }
 
 // -----------------------------------------------------------------------------

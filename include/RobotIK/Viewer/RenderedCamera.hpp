@@ -154,6 +154,8 @@ private:
     //! picture: in a pool, @ref render draws that world after the steps.
     Seconds m_asked_at{ -1.0 };
     Pose m_asked_pose{};
+    //! Base of the robot at the same instant (@ref CameraFrame::base).
+    Pose m_asked_base{};
     //! A capture asked for a picture: the next @ref render draws it.
     bool m_wanted = false;
     //! @ref m_picture holds a picture no capture took yet.

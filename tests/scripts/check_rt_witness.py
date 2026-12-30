@@ -176,6 +176,16 @@ static void control(Controller& p_controller)
     }
 }
 
+//! Starts the drivers; a refusal ends the program, as on a real machine.
+static void start(robotik::RoboticCell& p_team)
+{
+    if (robotik::Result<void> const started = p_team.activate(); !started)
+    {
+        std::fprintf(stderr, "%s\n", started.error().c_str());
+        std::exit(1);
+    }
+}
+
 //! Runs 1000 steps of an active team, the link lost for 10 steps in each
 //! 100: the path of a failure runs at each period too.
 //! @param p_controller Run at each step when not null.
@@ -183,7 +193,7 @@ static void control(Controller& p_controller)
 static std::size_t run(robotik::RoboticCell& p_team, FakeDriver& p_driver,
                        Controller* p_controller = nullptr)
 {
-    p_team.activate(); // the last place where the team may allocate
+    start(p_team); // the last place where the team may allocate
     g_allocations = 0;
     g_counting = true;
     for (int i = 0; i < 1000; ++i)
@@ -205,7 +215,7 @@ static std::size_t run(robotik::RoboticCell& p_team, FakeDriver& p_driver,
 static std::size_t replay(robotik::RoboticCell& p_team, robotik::Robot& p_robot,
                           robotik::TrajectoryPlayer& p_player, int& p_switches)
 {
-    p_team.activate();
+    start(p_team);
     int index = p_player.targetIndex();
     g_allocations = 0;
     g_counting = true;
@@ -240,7 +250,7 @@ static std::size_t roll(robotik::RoboticCell& p_team,
     std::vector<double> q(now.begin(), now.end());
     robotik::Pose const target{ robotik::Vector3(2.0, 1.0, 0.5), robotik::Quaternion{} };
     p_runtime.setLocalization(robotik::LocalizationFidelity::Plugin);
-    p_team.activate();
+    start(p_team);
     robotik::WheelOdometry odometry;
     odometry.reset(robotik::Pose{});
     g_allocations = 0;
@@ -452,7 +462,11 @@ int main(int argc, char** argv)
     arm.connect(std::make_unique<ServoDriver>());
     robotik::MissionSpec spec;
     spec.id = "witness";
-    team.activate();
+    if (robotik::Result<void> const started = team.activate(); !started)
+    {
+        std::fprintf(stderr, "%s\n", started.error().c_str());
+        return 1;
+    }
     robotik::Mission mission(team, spec);
     robotik::SkillId const raise =
         mission.skills().add<robotik::MoveJointSkill>(
@@ -619,8 +633,14 @@ int main(int argc, char** argv)
     timing.physics_step = robotik::Seconds(0.01);
     timing.control_period = robotik::Seconds(0.02);
     timing.max_steps = 1000U;
-    robotik::SimulationEnvironment environment(
+    auto opened = robotik::SimulationEnvironment::open(
         std::move(scenario), std::move(parts), timing);
+    if (!opened)
+    {
+        std::fprintf(stderr, "%s\\n", opened.error().c_str());
+        return 1;
+    }
+    robotik::SimulationEnvironment& environment = *opened.value();
 
     // Memory of the loop, sized once: the observation and the action.
     robotik::AgentObservation observation;

@@ -5,13 +5,13 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "../../common/ArmMotion.hpp"
 #include "TraySkills.hpp"
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/ObjectSkills.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Robot/Motion/Servo.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Robot/Sensors/ForceTorqueSensor.hpp"
 
@@ -21,8 +21,8 @@
 namespace dual_arm
 {
 
+using robotik::minimumJerk;
 using robotik::Status;
-using demo_motion::minimumJerk;
 
 //! Tool close enough to the end of a straight move (m).
 static constexpr double PATH_TOLERANCE = 0.015;
@@ -107,7 +107,7 @@ Status PathSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
     double const k = minimumJerk(s);
     robotik::Pose const target{ m_from.position + k * (m_to - m_from.position),
                                 m_from.rotation };
-    if (!demo_motion::servo(robot, target, m_arm))
+    if (!robotik::servoTool(robot, target, m_arm))
     {
         return fail("no_ik_solution", "no joint solution on the way");
     }
@@ -307,8 +307,8 @@ bool TraceSkill::driveTool(robotik::RobotContext& p_context,
         }
     }
     auto const at = robotik::toBase(p_context, goal);
-    return demo_motion::servo(p_context.robot,
-                              { at, robotik::pointingDown(at) }, m_arm);
+    return robotik::servoTool(
+        p_context.robot, { at, robotik::pointingDown(at) }, m_arm);
 }
 
 // -----------------------------------------------------------------------------

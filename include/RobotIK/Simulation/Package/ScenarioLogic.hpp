@@ -36,19 +36,15 @@
 
 #pragma once
 
-#include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Common/Random.hpp"
-#include "RobotIK/Common/Status.hpp"
-
-#include "RobotIK/Common/Math.hpp"
+#include "RobotIK/Mission/MissionLogic.hpp"
 
 namespace robotik
 {
 
 class SimulatedCell;
 class Simulation;
-class Mission;
 
 // ****************************************************************************
 //! The C++ code of one scenario: what a YAML file cannot describe (its
@@ -67,8 +63,15 @@ class Mission;
 //! calls @ref measure when it needs the numbers: assertions, reports, RL
 //! rewards.
 //!
+//! Two sides, two classes. What commands the robots is a @ref MissionLogic
+//! (@c setup(Mission&), @c act, @c status): it also runs on real robots. This
+//! class adds what exists in a simulation only: the world that moves by itself
+//! (@ref simulate) and the truth that is measured (@ref observe,
+//! @ref measure). A job that needs only the first side derives from
+//! @ref MissionLogic.
+//!
 //! The types keep the three update methods separate:
-//! - @ref act commands the robot through @ref RobotContext, with the same
+//! - @c act commands the robot through @ref RobotContext, with the same
 //!   measurements and estimates as a skill. It cannot read actual simulated
 //!   object positions.
 //! - @ref observe receives a const @ref Simulation. It reads actual positions
@@ -106,11 +109,9 @@ class Mission;
 //! };
 //! @endcode
 // ****************************************************************************
-class ScenarioLogic
+class ScenarioLogic: public MissionLogic
 {
 public:
-
-    virtual ~ScenarioLogic() = default;
 
     // -------------------------------------------------------------------------
     //! Called once, after the scenario is built and before the first reset.
@@ -122,13 +123,9 @@ public:
     //! @param p_simulation The simulation running the scenario logic.
     // -------------------------------------------------------------------------
     virtual void setup(Simulation& p_simulation);
-
-    //! A portable configuration only needs the mission. The default
-    //! simulation setup calls this overload before connecting physics.
-    virtual void setup(Mission& /*p_mission*/)
-    {
-        // Nothing to do by default.
-    }
+    //! The portable setup, called by the default one: enough for a logic that
+    //! adds nothing to the world.
+    using MissionLogic::setup;
 
     // -------------------------------------------------------------------------
     //! Called at each episode start, after the robot and the objects are
@@ -136,23 +133,11 @@ public:
     //! @param p_simulation The simulation running the scenario logic.
     //! @param p_seed Seed of the episode; derive random streams from it.
     // -------------------------------------------------------------------------
-    virtual void reset(Simulation& /*p_simulation*/, Seed /*p_seed*/)
+    virtual void reset(Simulation& /*p_simulation*/, Seed p_seed)
     {
-        // Nothing to do by default.
+        reset(p_seed);
     }
-
-    // -------------------------------------------------------------------------
-    //! Robot side of a step: command the robot, update what the robot
-    //! itself knows (odometry, a control law). Called after each physics
-    //! step, once per robot with its own context (its teammates are in
-    //! @c p_context.robots).
-    //! @param p_context Robot API, beliefs and time; no ground truth.
-    //! @param p_dt Duration of the step.
-    // -------------------------------------------------------------------------
-    virtual void act(RobotContext& /*p_context*/, Seconds /*p_dt*/)
-    {
-        // Nothing to do by default.
-    }
+    using MissionLogic::reset;
 
     // -------------------------------------------------------------------------
     //! World side of a step, in simulation only: what the world does by
@@ -191,25 +176,6 @@ public:
     {
         // Nothing to do by default.
     }
-
-    // -------------------------------------------------------------------------
-    //! Outcome for scenario logics without behavior tree nor planner. Ignored
-    //! otherwise. It is a decision of the robot, so it sees what @ref act
-    //! sees.
-    //! Called once per robot: a @ref Status::FAILURE of one robot ends the
-    //! episode, a @ref Status::SUCCESS ends it when every robot answers it.
-    //! @param p_context Robot API, beliefs and time of one robot.
-    //! @return @ref Status::SUCCESS, @ref Status::FAILURE, or any other value
-    //!   to go on.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] virtual Status status(RobotContext const& /*p_context*/) const
-    {
-        return Status::IDLE;
-    }
 };
-
-// Use this name for new plugins. Keeping the original class preserves the
-// existing virtual interface, mangled names and forward declarations.
-using ScenarioHooks = ScenarioLogic;
 
 } // namespace robotik

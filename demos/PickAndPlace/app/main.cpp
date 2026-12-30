@@ -154,8 +154,8 @@ makeEnvironment(Options const& p_options)
     timing.physics_step = robotik::Seconds(PICK_PLACE_PHYSICS_STEP_S);
     timing.control_period = robotik::Seconds(PICK_PLACE_CONTROL_PERIOD_S);
     timing.max_steps = MAX_STEPS;
-    return std::make_unique<robotik::SimulationEnvironment>(
-        std::move(scenario), pickPlaceParts(), timing);
+    return robotik::require(robotik::SimulationEnvironment::open(
+        std::move(scenario), pickPlaceParts(), timing));
 }
 
 // -----------------------------------------------------------------------------

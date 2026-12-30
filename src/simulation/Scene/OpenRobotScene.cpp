@@ -43,6 +43,11 @@ Result<std::unique_ptr<RobotScene>> RobotScene::open(std::string const& p_model,
         urdf = std::move(prepared);
         auto world = std::make_unique<compages::world::World>();
         auto runtime = std::make_unique<RobotRuntime>(urdf, p_setup.tool);
+        // The devices first: a backend reads them when it is connected.
+        if (p_setup.devices)
+        {
+            p_setup.devices(*runtime);
+        }
         if (p_setup.backend)
         {
             runtime->connect(p_setup.backend(urdf, p_setup.tool));
@@ -66,6 +71,8 @@ Result<std::unique_ptr<RobotScene>> RobotScene::open(std::string const& p_model,
         frame.rotation(robot->urdfFrame());
         robot->m_feed = std::make_unique<SceneFeed>(robot->m_world);
         robot->m_feed->setFrame(frame);
+        // What open returns is ready: the caller only steps it.
+        ROBOTIK_TRY(within(p_model, robot->m_runtime.activate()));
         return robot;
     }
     catch (std::exception const& error)

@@ -67,6 +67,7 @@ bool RenderedCamera::capture(Camera const& /*p_camera*/,
             {
                 p_frame.stamp = m_picture.stamp;
                 p_frame.pose = m_asked_pose;
+                p_frame.base = m_asked_base;
             }
             std::swap(p_frame.rgb, m_picture.rgb);
             std::swap(p_frame.depth, m_picture.depth);
@@ -76,6 +77,7 @@ bool RenderedCamera::capture(Camera const& /*p_camera*/,
     }
     m_asked_at = p_frame.stamp;
     m_asked_pose = p_frame.pose;
+    m_asked_base = p_frame.base;
     m_wanted = true;
     return false;
 }

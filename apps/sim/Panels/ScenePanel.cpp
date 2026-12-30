@@ -168,6 +168,7 @@ bool runColor(App const& p_app, ImVec4& p_color)
         case robotik::Simulation::Outcome::ControllerFailed:
         case robotik::Simulation::Outcome::Timeout:
         case robotik::Simulation::Outcome::AssertionFailed:
+        case robotik::Simulation::Outcome::PluginFailed:
             p_color = RED;
             return true;
         case robotik::Simulation::Outcome::Interrupted:

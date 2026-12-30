@@ -49,7 +49,7 @@ robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
     auto const* imu = robot.findSensor<robotik::Imu>(m_body.imu);
     if (imu == nullptr || !imu->reading().valid)
     {
-        policy_support::damp(robot.joints(), m_body.joints);
+        robotik::onnx::damp(robot.joints(), m_body.joints);
         return fail("no_imu_reading", "the IMU gives no valid reading");
     }
 
@@ -63,14 +63,13 @@ robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
             m_positions[i] = joints.position(m_body.joints[i]);
             m_velocities[i] = joints.velocity(m_body.joints[i]);
         }
-        DuckInput const input{
-            imu->reading().orientation,
-            robotik::plain(imu->reading().angular_velocity),
-            policy_support::clamped(m_command, m_policy.contract().max_command),
-            m_head,
-            m_positions,
-            m_velocities
-        };
+        DuckInput const input{ imu->reading().orientation,
+                               robotik::plain(imu->reading().angular_velocity),
+                               robotik::onnx::clamped(
+                                   m_command, m_policy.contract().max_command),
+                               m_head,
+                               m_positions,
+                               m_velocities };
         std::span<double const> const targets = m_policy.act(input);
         for (std::size_t i = 0; i < m_body.joints.size(); ++i)
         {

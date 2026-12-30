@@ -571,6 +571,8 @@ struct rk_pool
     std::vector<std::uint8_t> ends;
     //! Episodes of the pool already read.
     std::size_t seen = 0;
+    //! Name of the robot driven, or empty for the only one.
+    std::string driven;
     //! The last text returned to the caller.
     std::string text;
     //! The scene of each copy, made at its first rk_pool_scene.
@@ -581,15 +583,24 @@ struct rk_pool
 
     // -----------------------------------------------------------------------------
     //! Copy @p p_copy, or throws when the pool has none of this index.
-    robotik::ScenarioEnvironment& copy(int p_copy)
+    robotik::SimulationEnvironment& copy(int p_copy)
     {
         if (p_copy < 0 || static_cast<std::size_t>(p_copy) >= pool->size())
         {
             fail("no copy " + std::to_string(p_copy) + " in a pool of " +
                  std::to_string(pool->size()));
         }
-        return static_cast<robotik::ScenarioEnvironment&>(
+        return static_cast<robotik::SimulationEnvironment&>(
             pool->environment(static_cast<std::size_t>(p_copy)));
+    }
+
+    // -----------------------------------------------------------------------------
+    //! The robot that the actions drive, in copy @p p_copy.
+    robotik::Robot& robot(int p_copy)
+    {
+        robotik::SimulatedCell& cell = copy(p_copy).simulation().cell();
+        robotik::Robot* const named = cell.findRobot(driven);
+        return named != nullptr ? *named : cell.robot();
     }
 
     // -----------------------------------------------------------------------------
@@ -610,7 +621,7 @@ struct rk_pool
     //! The joints of the first environment: the same in every copy.
     robotik::JointSet const& joints()
     {
-        return copy(0).robot().joints();
+        return robot(0).joints();
     }
 };
 
@@ -1074,10 +1085,6 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
         {
             fail("a pool needs at least one environment");
         }
-        if (!(p_control > 0.0) || !(p_physics > 0.0))
-        {
-            fail("the control and physics periods must be positive");
-        }
         if (p_shown < 0 || p_shown > p_count)
         {
             fail("the environments shown are between 0 and the count of the pool");
@@ -1085,8 +1092,9 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
         auto handle = std::make_unique<rk_pool>();
         std::string const file = p_file;
         std::string const plugins = p_plugins == nullptr ? "" : p_plugins;
-        robotik::ScenarioEnvironment::Spec spec;
+        robotik::ScenarioTask spec;
         spec.robot = p_robot == nullptr ? "" : p_robot;
+        handle->driven = spec.robot;
         spec.observations = split(p_observe);
         spec.rewards = split(p_rewards);
         if (!spec.rewards.empty() && p_weights == nullptr)
@@ -1099,9 +1107,10 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
         }
         spec.success = p_success;
         spec.failure = p_failure;
-        spec.control = robotik::Seconds(p_control);
-        spec.physics = robotik::Seconds(p_physics);
-        spec.max_steps = static_cast<std::uint32_t>(std::max(0, p_max_steps));
+        spec.timing.control_period = robotik::Seconds(p_control);
+        spec.timing.physics_step = robotik::Seconds(p_physics);
+        spec.timing.max_steps =
+            static_cast<std::uint32_t>(std::max(0, p_max_steps));
         // The makers live in the caller, at least until this call returns.
         rk_view_maker const* const view = p_view != nullptr && p_view->make != nullptr ? p_view : nullptr;
         rk_view_maker const* const eyes = p_eyes;
@@ -1126,7 +1135,8 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
                                                                                            : eyes;
                 watched[p_index] = watch(maker, opened->feed());
                 requirePictures(*opened);
-                return take(robotik::ScenarioEnvironment::open(std::move(opened), spec));
+                return take(
+                    robotik::openScenarioEnvironment(std::move(opened), spec));
             },
             robotik::Seed(p_seed),
             static_cast<std::size_t>(std::max(0, p_threads)));
@@ -1416,9 +1426,13 @@ RK_API int rk_pool_camera_frame(rk_pool* p_pool,
                                 uint8_t* p_out,
                                 long long p_capacity)
 {
-    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
-        return copyFrame(need(p_pool).copy(p_copy).robot(), p_name, p_info, p_out, p_capacity);
-    });
+    return guarded(
+        static_cast<int>(RK_ERROR),
+        [&]() -> int
+        {
+            return copyFrame(
+                need(p_pool).robot(p_copy), p_name, p_info, p_out, p_capacity);
+        });
 }
 
 // ============================================================================

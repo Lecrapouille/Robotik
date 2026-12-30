@@ -29,24 +29,23 @@
 #pragma once
 
 #include "RobotIK/Common/Result.hpp"
-#include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
-#include "RobotIK/Simulation/Scene/SceneFeed.hpp"
-#include <functional>
-#include <memory>
-#include <optional>
-#include <utility>
-#include <filesystem>
-
 #include "RobotIK/Hal/Clock.hpp"
 #include "RobotIK/Hal/ToolMount.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
+#include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
+#include "RobotIK/Simulation/Scene/SceneFeed.hpp"
 
 #include "Compages/Core/NotCopiable.hpp"
 #include "Compages/World/Entity.hpp"
 
 #include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <optional>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace compages::world
@@ -71,6 +70,7 @@ namespace robotik
 //! robotik::RobotRuntime runtime(urdf);
 //! compages::world::World world;
 //! robotik::RobotScene scene(world, runtime);
+//! robotik::require(runtime.activate());
 //! scene.step(0.01_s);
 //! compages::world::Entity link = scene.jointLink(robotik::JointId{ 0 });
 //! @endcode
@@ -112,11 +112,25 @@ public:
         std::function<std::unique_ptr<RobotBackend>(
             std::filesystem::path const& p_urdf, ToolMount const& p_tool)>
             backend{};
+        //! Adds the sensors and the actuators. It is called before the physics
+        //! or the driver is connected, because these read the devices. No
+        //! device can be added after @ref open: the robot is then active.
+        std::function<void(RobotRuntime& p_robot)> devices{};
     };
 
     // -------------------------------------------------------------------------
     //! Load a robot, mount its tool and connect its physics or driver. Send
-    //! commands that hold its home position.
+    //! commands that hold its home position, then start it. The robot returned
+    //! is active: call @ref step, nothing else.
+    //!
+    //! From examples/ReadSensor.cpp:
+    //! @code
+    //! auto arm = robotik::require(robotik::RobotScene::open(
+    //!     "robotik.robots.generic.arm6.robot_6axis",
+    //!     { .devices = [&](robotik::RobotRuntime& p_robot)
+    //!       { p_robot.addSensor<robotik::Imu>("imu", config); } }));
+    //! auto& imu = arm->robot().requireSensor<robotik::Imu>("imu");
+    //! @endcode
     //! @param p_model URDF file, or a model name of an asset pack
     //!   (@c robotik.robots.generic.arm6.robot_6axis, see @ref AssetResolver).
     //! @param p_setup Tool, home position and physics.
@@ -153,7 +167,11 @@ public:
     [[nodiscard]] RobotRuntime& runtime() { return m_runtime; }
     [[nodiscard]] RobotRuntime const& runtime() const { return m_runtime; }
 
-    //! Attach a viewer to a scene opened with open(). In a cell, use the cell feed.
+    // -------------------------------------------------------------------------
+    //! What a view attaches to, for a scene made by @ref open. A robot of a
+    //! cell is drawn with its cell: use the feed of the cell.
+    //! @throws std::logic_error for a robot of a cell.
+    // -------------------------------------------------------------------------
     [[nodiscard]] SceneFeed& feed();
 
     // -------------------------------------------------------------------------
@@ -172,8 +190,10 @@ public:
     //! @c RobotRuntime::sense, @ref publishReadings. The sensors then see the
     //! world of this step. Use the cell's step instead when several robots
     //! share the world: each robot must move before the world is updated.
-    //! @return The status of the runtime; the scene is not changed when the
-    //!   period is invalid.
+    //! It never starts the robot: @ref open did it, and a scene built on a
+    //! runtime leaves @c RobotRuntime::activate to the owner of that runtime.
+    //! @return The status of the runtime. With @c NOT_ACTIVE or
+    //!   @c INVALID_PERIOD, the scene did not change.
     // -------------------------------------------------------------------------
     RobotRuntime::StepStatus step(Seconds p_dt);
 
@@ -269,11 +289,13 @@ private:
     compages::world::Entity holderOf(Holder& p_holder,
                                      std::string const& p_link) const;
 
-    //! ECS world holding the entities.
-    //! Only open() owns its world and driver. A cell lends both.
+    //! World of a scene made by @ref open; null in a cell, which lends its own.
     std::unique_ptr<compages::world::World> m_owned_world;
+    //! Robot of a scene made by @ref open; null in a cell.
     std::unique_ptr<RobotRuntime> m_owned_runtime;
+    //! What a view attaches to; null in a cell, which has one feed for all.
     std::unique_ptr<SceneFeed> m_feed;
+    //! ECS world holding the entities.
     compages::world::World& m_world;
     //! The robot drawn.
     RobotRuntime& m_runtime;

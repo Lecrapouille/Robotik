@@ -70,6 +70,7 @@ RunRecord captureRun(Simulation const& p_simulation,
     record.outcome = toString(p_simulation.outcome());
     record.time = p_simulation.time();
     record.passed = p_simulation.passed();
+    record.error = p_simulation.error();
 
     // What was simulated, and what was given: a pass with true positions
     // proves less than a pass with a camera.

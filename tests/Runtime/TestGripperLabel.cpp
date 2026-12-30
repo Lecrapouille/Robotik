@@ -17,12 +17,12 @@
 //! A 6-axis arm without physics, with a vacuum cup on its tool frame.
 static std::unique_ptr<robotik::RobotScene> armWithCup()
 {
-    auto robot =
-        robotik::require(robotik::RobotScene::open(
-            repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string(),
-            { .physics = std::nullopt }));
-    robot->runtime().addActuator<robotik::VacuumGripper>("vacuum");
-    return robot;
+    return robotik::require(robotik::RobotScene::open(
+        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf")
+            .string(),
+        { .physics = std::nullopt,
+          .devices = [](robotik::RobotRuntime& p_robot)
+          { p_robot.addActuator<robotik::VacuumGripper>("vacuum"); } }));
 }
 
 // ----------------------------------------------------------------------------

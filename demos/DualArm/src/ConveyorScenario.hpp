@@ -15,8 +15,8 @@
 
 #include "Conveyor.hpp"
 
-#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
 #include "RobotIK/Robot/Robot.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 namespace robotik
 {
@@ -31,7 +31,7 @@ namespace dual_arm
 //! Scenario hooks for the conveyor scenarios. Publishes @c dual_arm.overlap:
 //! simulated seconds during which both arms ran a skill.
 // ****************************************************************************
-class ConveyorScenario final: public robotik::ScenarioHooks
+class ConveyorScenario final: public robotik::ScenarioLogic
 {
 public:
 

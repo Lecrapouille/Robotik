@@ -197,6 +197,10 @@ void Simulation::configure()
     addStoryAction(moveObject());
     if (m_logic != nullptr)
     {
+        // The mission calls the robot side at each step; the setup and the
+        // resets come from here, with the world.
+        m_mission.m_logic = m_logic;
+        m_mission.m_logic_of_scenario = true;
         m_logic->setup(*this);
     }
     // Pictures only for a sensed level, whatever the host: a window never
@@ -207,11 +211,15 @@ void Simulation::configure()
     {
         m_cell.feedCameras();
     }
-    m_cell.connect();
+    robotik::require(m_cell.activate());
     m_mission.start();
     buildStory();
-    resetWorld(m_mission.seed());
+    // The first episode starts as the next ones. The mission reset itself when
+    // it started, but on a world without objects yet: what it judged there
+    // (which goal comes first) must go too.
+    reset(m_mission.seed());
 }
+
 // -----------------------------------------------------------------------------
 void Simulation::buildStory()
 {
@@ -448,37 +456,12 @@ void Simulation::runLogic(Seconds p_dt, Seconds p_measured)
     {
         return;
     }
-    // The robot side sees the time after the physics step, like status,
-    // and the duration of that step as the clock measured it.
-    m_mission.setTime(m_cell.time(), p_measured);
-    // Each robot acts with its own context: no robot is the default.
-    for (RobotContext& context : m_mission.contexts())
-    {
-        m_logic->act(context, p_dt);
-    }
+    // The robot side first, as on real robots; then the world and the truth,
+    // which exist here only.
+    m_mission.act(p_dt, p_measured);
     m_logic->simulate(m_cell, p_dt);
     m_logic->observe(std::as_const(*this), p_dt);
-    if (m_mission.hasController())
-    {
-        return;
-    }
-    // A failure of one robot ends the run; a success needs all.
-    std::size_t successes = 0U;
-    std::span<RobotContext> const contexts = m_mission.contexts();
-    for (RobotContext const& context : contexts)
-    {
-        Status const status = m_logic->status(context);
-        if (status == Status::FAILURE)
-        {
-            m_mission.setStatus(Status::FAILURE);
-            return;
-        }
-        successes += status == Status::SUCCESS ? 1U : 0U;
-    }
-    if (successes == contexts.size())
-    {
-        m_mission.setStatus(Status::SUCCESS);
-    }
+    m_mission.judge();
 }
 
 // -----------------------------------------------------------------------------

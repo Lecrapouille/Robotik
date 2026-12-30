@@ -42,7 +42,7 @@
 //! its hue. A table of brown wood has a low value and is mostly cut out.
 //!
 //! @code
-//! pipeline.add<vision::YoloxDetector>(model, eyes);       // "cup"
+//! pipeline.add<robotik::onnx::YoloxDetector>(model, eyes);       // "cup"
 //! pipeline.add<CupColours>(std::vector<CupColours::Colour>{
 //!     { "coffee", CupColours::hueOf(1.0, 0.80, 0.34) },
 //!     { "espresso", CupColours::hueOf(0.93, 0.38, 0.21) } });

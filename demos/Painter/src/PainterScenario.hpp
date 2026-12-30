@@ -9,7 +9,7 @@
 
 #include "PainterScene.hpp"
 
-#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include <map>
 #include <string>
@@ -24,7 +24,7 @@ class PlanningDomain;
 //! The dip, mark and rinse gestures, and the ink left on the rendered canvas.
 //! The easel and the canvas belong to the world, not to the scenario logic.
 // ****************************************************************************
-class PainterScenario final: public robotik::ScenarioHooks
+class PainterScenario final: public robotik::ScenarioLogic
 {
 public:
 

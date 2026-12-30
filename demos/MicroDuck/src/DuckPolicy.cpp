@@ -9,7 +9,7 @@
 
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
 
-#include "../../common/PolicyRuntime.hpp"
+#include "onnx/PolicyRuntime.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -41,16 +41,14 @@ DuckContract DuckContract::load(std::filesystem::path const& p_path)
     {
         throw std::runtime_error("walk.joints: the policy commands 14 servos");
     }
-    contract.kp = policy_support::numbers(walk, "kp", count);
-    contract.kd = policy_support::numbers(walk, "kd", count);
-    contract.damping = policy_support::numbers(walk, "damping", count);
+    contract.kp = robotik::onnx::numbers(walk, "kp", count);
+    contract.kd = robotik::onnx::numbers(walk, "kd", count);
+    contract.damping = robotik::onnx::numbers(walk, "damping", count);
     contract.default_angle =
-        policy_support::numbers(walk, "default_angle", count);
-    contract.action_scale =
-        policy_support::numbers(walk, "action_scale", count);
-    contract.torque_limit =
-        policy_support::numbers(walk, "torque_limit", count);
-    contract.armature = policy_support::numbers(walk, "armature", count);
+        robotik::onnx::numbers(walk, "default_angle", count);
+    contract.action_scale = robotik::onnx::numbers(walk, "action_scale", count);
+    contract.torque_limit = robotik::onnx::numbers(walk, "torque_limit", count);
+    contract.armature = robotik::onnx::numbers(walk, "armature", count);
     contract.decimation = static_cast<int>(
         robotik::require(walk.number("decimation", contract.decimation)));
     contract.physics_step =
@@ -62,7 +60,7 @@ DuckContract DuckContract::load(std::filesystem::path const& p_path)
         throw std::runtime_error("walk.observations must be 61");
     }
     std::vector<double> const command =
-        policy_support::numbers(walk, "max_command", 3U);
+        robotik::onnx::numbers(walk, "max_command", 3U);
     contract.max_command = { robotik::LinearVelocity(command[0]),
                              robotik::LinearVelocity(command[1]),
                              robotik::AngularVelocity(command[2]) };
@@ -78,8 +76,8 @@ DuckPolicy::DuckPolicy(std::filesystem::path const& p_model,
 {
     try
     {
-        m_onnx = std::make_unique<policy_support::Session>(p_model,
-                                                           "robotik_microduck");
+        m_onnx = std::make_unique<robotik::onnx::Session>(p_model,
+                                                          "robotik_microduck");
         auto const in = m_onnx->inputShape();
         auto const out = m_onnx->outputShape();
         if (in.size() != 2U || in.back() != OBS_LEN || out.size() != 2U ||

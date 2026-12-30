@@ -25,7 +25,7 @@
 #pragma once
 
 #include "RobotIK/Robot/Mobility/WheelOdometry.hpp"
-#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include "Compages/World/Entity.hpp"
 
@@ -77,7 +77,7 @@ struct GridGoal
 //! { "grid_mecanum", makeGrid }   // in the plugin table (Plugin.cpp)
 //! @endcode
 // ****************************************************************************
-class GridScenario final: public robotik::ScenarioHooks
+class GridScenario final: public robotik::ScenarioLogic
 {
 public:
 
@@ -171,4 +171,4 @@ private:
 };
 
 //! Create a controller and its simulation for one grid run.
-std::unique_ptr<robotik::ScenarioHooks> makeGrid();
+std::unique_ptr<robotik::ScenarioLogic> makeGrid();

@@ -22,7 +22,7 @@
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Robot/LinkRef.hpp"
 #include "RobotIK/Robot/Mobility/MobileManipulator.hpp"
-#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include "Compages/World/Entity.hpp"
 
@@ -52,7 +52,7 @@ class RobotRuntime;
 //! { "grid_reach", robotik::logic<ReachScenario>() }   // Plugin.cpp
 //! @endcode
 // ****************************************************************************
-class ReachScenario final: public robotik::ScenarioHooks
+class ReachScenario final: public robotik::ScenarioLogic
 {
 public:
 

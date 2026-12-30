@@ -111,7 +111,7 @@ TEST(KinematicBase, IdealBaseFollowsTheTable)
     Base base(0.0_s);
     base.runtime.setStartPose(
         robotik::Pose{ robotik::Vector3(1.0, 2.0, 0.0), {} });
-    base.runtime.activate();
+    robotik::require(base.runtime.activate());
     base.drive(SIDEWAYS);
     base.run(100);
 
@@ -131,7 +131,7 @@ TEST(KinematicBase, IdealBaseFollowsTheTable)
 TEST(KinematicBase, WheelsFollowTheirCommandsWithADelay)
 {
     Base base(0.05_s);
-    base.runtime.activate();
+    robotik::require(base.runtime.activate());
     base.drive(SIDEWAYS);
     base.run(1);
     EXPECT_NEAR(base.speedOf(1), 3.0 * (1.0 - std::exp(-0.2)), 1e-9);
@@ -153,7 +153,7 @@ TEST(KinematicBase, WheelsFollowTheirCommandsWithADelay)
 TEST(KinematicBase, FreeWheelRollsWithTheBase)
 {
     Base base(0.0_s);
-    base.runtime.activate();
+    robotik::require(base.runtime.activate());
     base.drive(SIDEWAYS);
     base.runtime.robot().joints().release(base.ids[0]);
     base.run(100);
@@ -167,7 +167,7 @@ TEST(KinematicBase, FreeWheelRollsWithTheBase)
 TEST(KinematicBase, HeldWheelBrakesTheBase)
 {
     Base base(0.0_s);
-    base.runtime.activate();
+    robotik::require(base.runtime.activate());
     base.drive(SIDEWAYS);
     base.runtime.robot().joints().hold(base.ids[0]);
     base.run(10);

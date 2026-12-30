@@ -7,7 +7,7 @@
 
 #include "PeopleDetectors.hpp"
 
-#include "../../common/OnnxVision.hpp"
+#include "onnx/OnnxVision.hpp"
 
 #include <onnxruntime_cxx_api.h>
 
@@ -20,15 +20,15 @@
 namespace reception
 {
 
-using vision::channels;
-using vision::letterbox;
-using vision::openModel;
-using vision::OnnxModel;
-using vision::Region;
-using vision::ResizeTables;
-using vision::sample;
-using vision::suppress;
-using vision::whole;
+using robotik::onnx::channels;
+using robotik::onnx::letterbox;
+using robotik::onnx::OnnxModel;
+using robotik::onnx::openModel;
+using robotik::onnx::Region;
+using robotik::onnx::ResizeTables;
+using robotik::onnx::sample;
+using robotik::onnx::suppress;
+using robotik::onnx::whole;
 
 //! Side of the square input of YuNet.
 static constexpr int YUNET_SIZE = 640;

@@ -5,55 +5,46 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-//! @file ArmMotion.hpp
-//! Shared position commands for the tray and machine tending demos.
-//! @par Contract
-//! The target is in the robot base frame. A failed IK leaves all joints alone.
-
-#pragma once
+#include "RobotIK/Robot/Motion/Servo.hpp"
 
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 
 #include <algorithm>
 
-namespace demo_motion
+namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-//! Clamp progress to a smooth start and stop with zero endpoint acceleration.
-inline double minimumJerk(double p_s)
+double minimumJerk(double p_progress) noexcept
 {
-    double const s = std::clamp(p_s, 0.0, 1.0);
+    double const s = std::clamp(p_progress, 0.0, 1.0);
     return s * s * s * (10.0 - 15.0 * s + 6.0 * s * s);
 }
 
 // -----------------------------------------------------------------------------
-//! Command all joints unless the caller reserves some for a separate tool.
-inline bool servo(robotik::Robot& p_robot,
-                  robotik::Pose const& p_target,
-                  robotik::JointGroup const* p_arm = nullptr)
+bool servoTool(Robot& p_robot, Pose const& p_target, JointGroup const* p_arm)
 {
     auto const solution = p_robot.inverseKinematics(p_robot.tool(), p_target);
     if (!solution)
     {
         return false;
     }
-    robotik::JointSet& joints = p_robot.joints();
-    // IK returns a full posture indexed by joint ID, even for a sparse group.
+    // The solution is a full posture indexed by joint, even for a sparse group.
+    JointSet& joints = p_robot.joints();
     if (p_arm != nullptr)
     {
-        for (auto const id : p_arm->joints())
+        for (JointId const id : p_arm->joints())
         {
             joints.moveTo(id, (*solution)[id]);
         }
         return true;
     }
-    for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
+    for (JointId id = 0; id < joints.countJoints(); ++id)
     {
         joints.moveTo(id, (*solution)[id]);
     }
     return true;
 }
 
-} // namespace demo_motion
+} // namespace robotik

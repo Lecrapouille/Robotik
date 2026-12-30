@@ -8,30 +8,28 @@
 // ****************************************************************************
 //! @file LimxWalk.hpp
 //! Makes the LimX HU_D04_01 humanoid stand and walk with its trained policy,
-//! for any plugin that uses the pack robotik.limx (HumanoidWalk today).
+//! from the pack robotik.limx.
 //!
 //! The policy (walk.onnx) and what it expects (walk.yaml: joints, gains,
 //! scales) are made by prepare_assets.py of HumanoidWalk from the LimX
 //! repositories. @ref WalkDrive runs the policy at its own period inside
-//! the skill that owns the joints; @ref StandSkill holds the default
+//! the skill that owns the joints; @ref robotik::onnx::StandSkill holds the default
 //! posture; @ref WalkSkill walks at a commanded velocity. Nothing here knows
 //! a scenario: the café of HumanoidWalk builds its skills on top.
 //!
 //! @par Contract
-//! - Expects: a plugin linked with ONNX Runtime (ROBOTIK_ONNXRUNTIME), the
+//! - Expects: a plugin linked with ONNX Runtime (@c ROBOTIK_ONNX of extensions/onnx), the
 //!   joints of the policy found once at setup (@ref WalkBody).
 //! - Errors: a missing or inconsistent walk.yaml or walk.onnx throws
 //!   std::runtime_error at setup; a fall or a lost IMU is a skill failure.
 //! - Limits: the policy commands every joint, the head too: a skill that
 //!   moves the head must not run while the robot walks.
-//! - Header only, as the other files of demos/common: each plugin compiles
-//!   its copy.
 // ****************************************************************************
 
 #pragma once
 
-#include "PolicyRuntime.hpp"
-#include "PolicySkills.hpp"
+#include "onnx/PolicyRuntime.hpp"
+#include "onnx/PolicySkills.hpp"
 
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
@@ -146,7 +144,7 @@ private:
 
     void observe(WalkInput const& p_input);
 
-    std::unique_ptr<policy_support::Session> m_onnx;
+    std::unique_ptr<robotik::onnx::Session> m_onnx;
     WalkContract m_contract;
     std::vector<float> m_observation;
     std::vector<float> m_history;
@@ -252,15 +250,13 @@ inline WalkContract WalkContract::load(std::filesystem::path const& p_path)
     WalkContract contract;
     contract.joints = walk.strings("joints");
     std::size_t const count = contract.joints.size();
-    contract.kp = policy_support::numbers(walk, "kp", count);
-    contract.kd = policy_support::numbers(walk, "kd", count);
+    contract.kp = robotik::onnx::numbers(walk, "kp", count);
+    contract.kd = robotik::onnx::numbers(walk, "kd", count);
     contract.default_angle =
-        policy_support::numbers(walk, "default_angle", count);
-    contract.action_scale =
-        policy_support::numbers(walk, "action_scale", count);
-    contract.torque_limit =
-        policy_support::numbers(walk, "torque_limit", count);
-    contract.armature = policy_support::numbers(walk, "armature", count);
+        robotik::onnx::numbers(walk, "default_angle", count);
+    contract.action_scale = robotik::onnx::numbers(walk, "action_scale", count);
+    contract.torque_limit = robotik::onnx::numbers(walk, "torque_limit", count);
+    contract.armature = robotik::onnx::numbers(walk, "armature", count);
     contract.decimation = static_cast<int>(
         robotik::require(walk.number("decimation", contract.decimation)));
     contract.history = static_cast<int>(
@@ -278,7 +274,7 @@ inline WalkContract WalkContract::load(std::filesystem::path const& p_path)
     contract.scale_dof_vel =
         robotik::require(walk.number("scale_dof_vel", contract.scale_dof_vel));
     std::vector<double> const command =
-        policy_support::numbers(walk, "max_command", 3U);
+        robotik::onnx::numbers(walk, "max_command", 3U);
     contract.max_command = { robotik::LinearVelocity(command[0]),
                              robotik::LinearVelocity(command[1]),
                              robotik::AngularVelocity(command[2]) };
@@ -299,7 +295,7 @@ inline WalkPolicy::WalkPolicy(std::filesystem::path const& p_model,
 {
     try
     {
-        m_onnx = std::make_unique<policy_support::Session>(
+        m_onnx = std::make_unique<robotik::onnx::Session>(
             p_model, "robotik_humanoid_walk");
     }
     catch (Ort::Exception const& e)
@@ -439,7 +435,7 @@ WalkDrive::update(robotik::RobotContext& p_context,
     auto const* imu = m_body.imu;
     if (imu == nullptr || !imu->reading().valid)
     {
-        policy_support::damp(robot.joints(), m_body.joints);
+        robotik::onnx::damp(robot.joints(), m_body.joints);
         return State::NoImu;
     }
     robotik::ImuReading const& reading = imu->reading();
@@ -447,7 +443,7 @@ WalkDrive::update(robotik::RobotContext& p_context,
         reading.orientation.conjugate() * robotik::Vector3(0.0, 0.0, -1.0);
     if (gravity.z > limx_walk_detail::FALLEN_GRAVITY_Z)
     {
-        policy_support::damp(robot.joints(), m_body.joints);
+        robotik::onnx::damp(robot.joints(), m_body.joints);
         return State::Fallen;
     }
 
@@ -465,7 +461,7 @@ WalkDrive::update(robotik::RobotContext& p_context,
         }
         WalkInput const input{ reading.orientation,
                                robotik::plain(reading.angular_velocity),
-                               policy_support::clamped(
+                               robotik::onnx::clamped(
                                    p_command, m_policy.contract().max_command),
                                m_positions,
                                m_velocities };

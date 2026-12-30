@@ -8,7 +8,7 @@
 // ****************************************************************************
 //! @file PeopleDetectors.hpp
 //! Identify the faces of the people found in camera images. YOLOX
-//! (demos/common/YoloxDetector.hpp) finds the people. YuNet finds faces,
+//! (extensions/onnx/YoloxDetector.hpp) finds the people. YuNet finds faces,
 //! and SFace describes each face with 128 numbers. These steps run alongside
 //! the mission depth estimator and person tracker:
 //!
@@ -36,19 +36,19 @@
 #include <memory>
 #include <vector>
 
-namespace vision
+namespace robotik::onnx
 {
 struct OnnxModel;
 struct Region;
 struct ResizeTables;
-} // namespace vision
+} // namespace robotik::onnx
 
 namespace reception
 {
 
-using vision::OnnxModel;
-using vision::Region;
-using vision::ResizeTables;
+using robotik::onnx::OnnxModel;
+using robotik::onnx::Region;
+using robotik::onnx::ResizeTables;
 
 // ****************************************************************************
 //! Tells who a tracked person is from the face (YuNet MIT + SFace

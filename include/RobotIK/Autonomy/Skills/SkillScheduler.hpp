@@ -34,7 +34,6 @@
 
 #pragma once
 
-#include "RobotIK/Autonomy/Skills/CellSkill.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Common/Signal.hpp"
@@ -174,7 +173,7 @@ struct SkillRun
 };
 
 //! Makes a skill for these entities; null when it cannot serve them.
-using SkillMaker = std::function<std::unique_ptr<Skill>(Args)>;
+using SkillMaker = std::function<std::unique_ptr<SkillBase>(Args)>;
 
 // -----------------------------------------------------------------------------
 //! Make a parameterized cell skill that finishes in one tick. Checking
@@ -286,7 +285,7 @@ public:
     //!   resource, or more than @ref ResourceLease::CAPACITY resources
     //!   (duplicates are merged first, see @ref normalize).
     // -------------------------------------------------------------------------
-    SkillId add(SkillSpec p_description, std::unique_ptr<Skill> p_skill);
+    SkillId add(SkillSpec p_description, std::unique_ptr<SkillBase> p_skill);
 
     // -------------------------------------------------------------------------
     //! Gives the robots, so that a skill added without resources reserves what
@@ -307,7 +306,7 @@ public:
     //!   resource, or more than @ref ResourceLease::CAPACITY resources
     //!   (duplicates are merged first, see @ref normalize).
     // -------------------------------------------------------------------------
-    template <std::derived_from<Skill> T, typename... Args>
+    template <std::derived_from<SkillBase> T, typename... Args>
     SkillId add(SkillSpec p_description, Args&&... p_args)
     {
         return add(std::move(p_description),
@@ -563,7 +562,7 @@ public:
     //! @param p_id Skill id.
     //! @return The skill object.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Skill& skill(SkillId p_id) const
+    [[nodiscard]] SkillBase& skill(SkillId p_id) const
     {
         return *m_entries[p_id].skill;
     }
@@ -634,9 +633,7 @@ private:
     //! A skill, its settings and its runs.
     struct Entry
     {
-        std::unique_ptr<Skill> skill;
-        //! The same skill when it is a skill of the cell, else null.
-        CellSkill* cell_skill = nullptr;
+        std::unique_ptr<SkillBase> skill;
         SkillSpec spec;
         Run run{};
         //! Resources held while it runs.
@@ -680,12 +677,8 @@ private:
     [[nodiscard]] CellContext& contextOf(SkillId p_id) const;
     //! Context of the robot skill @p_id drives (during @ref update).
     [[nodiscard]] RobotContext& robotContextOf(SkillId p_id) const;
-    //! Ticks skill @p_id with its context.
-    Status tickSkill(SkillId p_id);
-    //! Calls @ref Skill::cancel of skill @p_id with its context.
-    void cancelSkill(SkillId p_id);
-    //! Calls @ref Skill::stopping of skill @p_id with its context.
-    Status stoppingSkill(SkillId p_id);
+    //! The contexts skill @p_id runs with (during @ref update).
+    [[nodiscard]] SkillBase::Contexts contextsOf(SkillId p_id) const;
     //! Starts a waiting skill whose resources and preconditions are met.
     void admit(SkillId p_id);
     //! Finds in @ref m_victims every holder that blocks @p_by, without

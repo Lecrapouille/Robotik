@@ -101,7 +101,7 @@ void WalkScenario::setup(robotik::Simulation& p_simulation)
     describe.resources = { robot.resources().require("body") };
     m_drive = std::make_unique<WalkDrive>(body, *m_policy, period);
     describe.name = "Stand";
-    p_simulation.mission().skills().add<StandSkill>(
+    p_simulation.mission().skills().add<robotik::onnx::StandSkill>(
         describe, body.joints, posture, stand, &m_cafe.ready);
     m_planned = robotik::hasGoals(p_simulation.mission().spec());
     if (m_planned)

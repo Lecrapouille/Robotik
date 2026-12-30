@@ -9,11 +9,11 @@
 # humanoid of HumanoidWalk.
 
 EXCLUDE_OS := Emscripten Darwin Windows
-$(eval $(ROBOTIK_ONNXRUNTIME))
+$(eval $(ROBOTIK_ONNX))
 TARGETS += robotik_reception
 robotik_reception.DESCRIPTION := A reception robot greets the people a story plays
 robotik_reception.SOURCES := src/*.cpp
-robotik_reception.DEPENDS := onnxruntime
+robotik_reception.DEPENDS := robotik-onnx onnxruntime
 $(eval $(call ROBOTIK_PLUGIN,robotik_reception,Reception))
 
 RECEPTION_DIR := $(abspath $(HERE))

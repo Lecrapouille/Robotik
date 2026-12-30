@@ -17,7 +17,7 @@
 //!   name (@c "person" is @c robotik::PERSON_LABEL, @c "cup"), with its box,
 //!   its centre and the score of the network. Boxes of one kind that cover
 //!   each other too much are kept once (the best). At most one run per
-//!   @ref vision::YoloxDetector::Settings::period of camera time.
+//!   @ref robotik::onnx::YoloxDetector::Settings::period of camera time.
 //! - Expects: the file yolox_nano.onnx (or yolox_s.onnx); an RGB or RGBA
 //!   picture. Without a picture (headless) the stage does nothing.
 //! - Errors: an unknown kind or an empty list throws
@@ -45,7 +45,7 @@
 #include <string_view>
 #include <vector>
 
-namespace vision
+namespace robotik::onnx
 {
 
 //! The 80 kinds of objects of COCO, in the order of the outputs of YOLOX.
@@ -97,9 +97,9 @@ inline constexpr std::array<std::string_view, 80> COCO_NAMES = {
 //!
 //! @code
 //! // demos/HumanoidWalk/src/Cafe.cpp
-//! vision::YoloxDetector::Settings eyes;
+//! robotik::onnx::YoloxDetector::Settings eyes;
 //! eyes.classes = { "cup" };
-//! pipeline.add<vision::YoloxDetector>(model, eyes);
+//! pipeline.add<robotik::onnx::YoloxDetector>(model, eyes);
 //! pipeline.add<robotik::DepthEstimator>(3);
 //! @endcode
 // ****************************************************************************
@@ -253,4 +253,4 @@ private:
     robotik::Seconds m_last{ -1e9 };
 };
 
-} // namespace vision
+} // namespace robotik::onnx

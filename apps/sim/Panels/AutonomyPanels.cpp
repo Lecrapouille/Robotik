@@ -236,9 +236,9 @@ void perceptionPanel(App& p_app)
         ImGui::TextDisabled(
             "The mission may go on with what the beliefs already knows.");
     }
-    robotik::Detections const& detections =
-        simulation.mission().perception().detections();
-    if (detections.items.empty())
+    robotik::Detections const* const seen =
+        simulation.mission().findDetections(*camera);
+    if (seen == nullptr || seen->items.empty())
     {
         ImGui::TextDisabled("Nothing detected in the last frame.");
         ImGui::End();
@@ -258,7 +258,7 @@ void perceptionPanel(App& p_app)
         ImGui::TableSetupColumn("Box (px)");
         ImGui::TableSetupColumn("3D (optical, m)");
         ImGui::TableHeadersRow();
-        for (robotik::Detection const& item : detections.items)
+        for (robotik::Detection const& item : seen->items)
         {
             ImGui::TableNextRow();
             ImGui::TableNextColumn();

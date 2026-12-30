@@ -54,6 +54,12 @@ TEST(RobotScene, LinksFollowTheJointsAndTheTrueBase)
     compages::world::World world;
     robotik::RobotScene scene(world, runtime);
 
+    // A scene does not start its robot: nothing moves before activate.
+    EXPECT_EQ(scene.step(0.01_s),
+              robotik::RobotRuntime::StepStatus::NOT_ACTIVE);
+    EXPECT_EQ(runtime.stage(), robotik::RobotRuntime::Stage::CONFIGURED);
+    robotik::require(runtime.activate());
+
     robotik::JointSet& joints = runtime.robot().joints();
     runtime.placeJoint(joints.requireRevolute("revolute_joint"), 0.4_rad);
     runtime.setStartPose(robotik::Pose{ robotik::Vector3(1.0, 2.0, 0.0), {} });
@@ -76,6 +82,7 @@ TEST(RobotScene, LinksFollowTheJointsAndTheTrueBase)
 TEST(RobotScene, LeavesTheRuntimeWhenItIsDestroyed)
 {
     robotik::RobotRuntime runtime(urdf());
+    robotik::require(runtime.activate());
     {
         compages::world::World world;
         robotik::RobotScene scene(world, runtime);
@@ -92,6 +99,7 @@ TEST(RobotScene, ReadingsGoOnTheEntityOfTheSensorLink)
     imu.parent = "arm_link";
     imu.frequency = robotik::Frequency(0.0); // every step
     (void)runtime.addSensor<robotik::Imu>("imu", imu);
+    robotik::require(runtime.activate());
     compages::world::World world;
     robotik::RobotScene scene(world, runtime);
 
@@ -127,7 +135,7 @@ TEST(RobotScene, ARangeScannerSeesABoxOfTheScene)
         runtime.addSensor<robotik::RangeScanner>("range", range);
 
     // Without a scene there is nothing to hit.
-    runtime.activate();
+    robotik::require(runtime.activate());
     runtime.step(0.01_s);
     ASSERT_TRUE(scanner.reading().valid);
     EXPECT_FLOAT_EQ(scanner.reading().ranges.at(0).value(), 5.0F);

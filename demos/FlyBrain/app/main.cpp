@@ -380,7 +380,8 @@ int main(int p_argc, char** p_argv)
         {
             throw std::runtime_error(loaded.error());
         }
-        FlyScenario scenario = FlyScenario::from(loaded.value().cell, loaded.value().mission);
+        FlyScenario scenario =
+            FlyScenario::from(loaded.value().cell, loaded.value());
         if (!options.replay.empty())
         {
             options.envs = 1;

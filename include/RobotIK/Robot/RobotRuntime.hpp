@@ -191,31 +191,22 @@ public:
     //! @ref addSensor, @ref addActuator and @ref connect throw. Allocation
     //! is allowed here, not in @ref step. Does nothing when already
     //! prepared or active.
-    //! @throws std::invalid_argument when a sensor does not fit the robot
-    //!   (a link it names is not there); the runtime stays configured.
+    //! @return Why a sensor does not fit the robot (a link it names is not
+    //!   there); the runtime then stays configured.
     // -------------------------------------------------------------------------
-    void prepare()
-    {
-        if (Result<void> const reserved = reserve(); !reserved)
-        {
-            raise<std::invalid_argument>(reserved.error());
-        }
-    }
+    [[nodiscard]] Result<void> prepare();
 
     // -------------------------------------------------------------------------
     //! Starts the robot: prepares it if needed, starts the backend
     //! (@c RobotBackend::activate: the drives of a real robot), then allows
-    //! @ref step. A backend that refuses leaves the runtime prepared:
-    //! @ref health says why, and a program on hardware checks
-    //! @ref stage. A @ref step of a runtime that is not active moves
-    //! nothing and answers @c StepStatus::NOT_ACTIVE.
-    //! @throws std::invalid_argument as @ref prepare.
+    //! @ref step. Does nothing when already active. Call it again after a
+    //! refusal, when the drives are ready: a @ref step of a runtime that is
+    //! not active moves nothing and answers @c StepStatus::NOT_ACTIVE.
+    //! @return Why the robot did not start: a sensor that does not fit
+    //!   (@ref prepare), or the words of the backend that refused (also in
+    //!   @ref health); the runtime then stays prepared.
     // -------------------------------------------------------------------------
-    void activate()
-    {
-        prepare();
-        startBackend();
-    }
+    [[nodiscard]] Result<void> activate();
 
     // -------------------------------------------------------------------------
     //! Stops the robot: every actuator writes its safe state, the backend
@@ -692,18 +683,6 @@ private:
     //! @ref cleanup of a runtime that is not active.
     // -------------------------------------------------------------------------
     void release();
-
-    // -------------------------------------------------------------------------
-    //! @ref prepare without exceptions: nothing, or why a sensor does not
-    //! fit the robot. Does nothing when already prepared or active.
-    // -------------------------------------------------------------------------
-    Result<void> reserve();
-
-    // -------------------------------------------------------------------------
-    //! @ref activate of a prepared runtime: starts the backend, and goes
-    //! active unless it refuses. Does nothing when not prepared.
-    // -------------------------------------------------------------------------
-    void startBackend();
 
     // -------------------------------------------------------------------------
     //! @ref connect of a runtime still configured.

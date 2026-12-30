@@ -19,17 +19,28 @@ namespace
 //! A platform with the same runtime interface as the reception robot.
 class ReceptionEscort: public ::testing::Test
 {
+    //! Set while the platform opens, so declared before it.
+    reception::PlanarBase* m_base = nullptr;
+
 protected:
 
     std::unique_ptr<robotik::RobotScene> platform =
         robotik::require(robotik::RobotScene::open(
-            repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string(),
+            repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf")
+                .string(),
             { .tool = {},
               .home = {},
               .physics = std::nullopt,
-              .backend = {} }));
-    reception::PlanarBase& base =
-        platform->runtime().addActuator<reception::PlanarBase>("navigation");
+              .backend = [this](std::filesystem::path const&,
+                                robotik::ToolMount const&)
+              { return std::make_unique<reception::PlanarBackend>(*m_base); },
+              .devices =
+                  [this](robotik::RobotRuntime& p_robot)
+              {
+                  m_base =
+                      &p_robot.addActuator<reception::PlanarBase>("navigation");
+              } }));
+    reception::PlanarBase& base = *m_base;
     robotik::Beliefs beliefs;
     reception::Visit visit{ "track_7", "A" };
     reception::EscortSkill::Settings settings;
@@ -39,9 +50,6 @@ protected:
     // -----------------------------------------------------------------------------
     void SetUp() override
     {
-        platform->runtime().connect(
-            std::make_unique<reception::PlanarBackend>(base));
-        platform->runtime().activate();
         robotik::Pose target;
         target.position = { 3.0, 0.0, 0.0 };
         settings.routes["A"] = { target };
@@ -62,11 +70,15 @@ protected:
 TEST_F(ReceptionEscort, ASkillDrivesTheBaseThatItHoldsOnly)
 {
     robotik::ResourceManager& resources = platform->runtime().resources();
-    robotik::WriterScope const skill(resources, 1U);
-    EXPECT_THROW(base.drive(0.1_mps, 0.0_mps), std::logic_error);
-    EXPECT_EQ(base.velocity().x.value(), 0.0);
+    {
+        auto const nothing = resources.acquire({}, 1U);
+        robotik::WriterScope const skill(nothing);
+        EXPECT_THROW(base.drive(0.1_mps, 0.0_mps), std::logic_error);
+        EXPECT_EQ(base.velocity().x.value(), 0.0);
+    }
     auto const lease =
         resources.acquire({ resources.require("navigation") }, 1U);
+    robotik::WriterScope const skill(lease);
     EXPECT_NO_THROW(base.drive(0.1_mps, 0.0_mps));
 }
 

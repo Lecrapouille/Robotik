@@ -105,7 +105,7 @@ static void serve(int p_cups)
     robotik::MissionSpec spec;
     spec.id = "cafe";
     spec.knowledge.domain = domain;
-    team.activate();
+    robotik::require(team.activate());
     robotik::Mission mission(team, spec, world);
 
     using robotik::Args;

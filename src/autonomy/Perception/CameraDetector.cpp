@@ -18,6 +18,7 @@ Detections const& PerceptionPipeline::process(CameraFrame const& p_frame)
 {
     m_detections.items.clear();
     m_detections.camera = p_frame.pose;
+    m_detections.camera_name = p_frame.frame;
     m_detections.intrinsics = p_frame.intrinsics;
     m_detections.stamp = p_frame.stamp;
     m_detections.sequence = p_frame.sequence;

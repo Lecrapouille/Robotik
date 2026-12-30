@@ -20,9 +20,11 @@ namespace robotik
 // ----------------------------------------------------------------------------
 Simulation::~Simulation()
 {
-    if (m_plugin)
+    if (m_plugin != nullptr)
     {
-        m_plugin->stop();
+        // The run is over and nobody can be told any more: a plugin that fails
+        // here is closed all the same.
+        (void)m_plugin->stop();
         m_plugin->detach();
     }
 }
@@ -70,13 +72,7 @@ Simulation::openPlugin(std::filesystem::path const& p_file, PluginSetup p_setup)
     PluginSession& plugin = *session;
     plugin.setHeadless(true);
     plugin.scan(p_setup.plugins);
-    if (plugin.prepare(p_file) != PluginPrepare::Ready)
-    {
-        return failure(p_file.string() + ": " +
-                       (plugin.error().empty()
-                            ? std::string("scenario is not in a plugin package")
-                            : plugin.error()));
-    }
+    ROBOTIK_TRY(within(p_file.string(), plugin.prepare(p_file)));
     Scenario scenario;
     if (p_setup.scenario)
     {
@@ -87,14 +83,12 @@ Simulation::openPlugin(std::filesystem::path const& p_file, PluginSetup p_setup)
         ROBOTIK_TRY_ASSIGN(scenario, loadScenario(p_file, plugin.assets()));
     }
     ROBOTIK_TRY_LET(opened, open(std::move(scenario), plugin.logic()));
-    opened->m_plugin = std::move(session);
+    // The simulation owns the library from here: whatever fails below, it is
+    // closed after the code that it holds.
+    opened->m_owned_plugin = std::move(session);
     opened->feed().setFraming(
         framingOf(plugin.catalog().matchScenario(p_file).package));
-    plugin.attach(opened.get());
-    if (plugin.start() != ROBOTIK_PLUGIN_OK)
-    {
-        return failure(p_file.string() + ": " + plugin.error());
-    }
+    ROBOTIK_TRY(within(p_file.string(), opened->plug(plugin)));
     return std::move(opened);
 }
 
