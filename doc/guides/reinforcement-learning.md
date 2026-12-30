@@ -85,6 +85,8 @@ When the task is "move the joints, read the joints, score with conditions", ther
 
 `robotik::EnvironmentPool` runs N environments on threads, behind contiguous buffers ready for a learner. Episode `k` of environment `i` uses the seed `master.derive(i).derive(k)`: any episode can be replayed alone, and the result does not depend on the number of threads.
 
+An environment whose episode ends starts the next one in the same step, so its row of `observations()` holds the first observation of the new episode. `finalObservation(i)` keeps the last one of the old episode. An algorithm that estimates the value of a state needs it when the time limit cut the episode: the task was not over. `rk_pool_final_observations` gives it in the C interface.
+
 ```bash
 ./build/linux-gcc-debug/bin/robotik-demo-pick-and-place-rl --policy converged --envs 16 --threads 8 --episodes 32 \
     --log episodes.json

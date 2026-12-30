@@ -18,13 +18,13 @@ A `ResourceLease` is the right to use a set of resources, like a key that opens 
 
 The `SkillScheduler` decides who has the right to act. At each step it stops the runs that lost a resource, admits the waiting requests by priority, and runs the admitted skills. It only answers and records. It never chooses what to do next: that is the job of the tree or the plan.
 
-The actuators refuse a command without that right. While the scheduler runs a skill, it opens a `WriterScope` with the lease of the run. The right comes from the lease and from nothing else: nobody can command in the name of another skill, because only the scheduler has its lease. A `JointGroup`, a `Motor` or a `MobileBase` guards its joints with its resource. The other actuators call `Actuator::checkWriter` first in each command: a `VacuumGripper` for its pump, a `Speaker` for its words, an actuator of a plugin for what it does. Each check goes to `ResourceManager::checkWrite`, which compares the holder of the resource with the current writer:
+The actuators refuse a command without that right. While the scheduler runs a skill, it opens a `WriterScope` with the lease of the run. The right comes from the lease and from nothing else: nobody can command in the name of another skill, because only the scheduler has its lease. The manager numbers the leases itself and never gives a number twice, so two holders are never taken for one another (`SkillScheduler::holder` says which skill holds a resource). A `JointGroup`, a `Motor` or a `MobileBase` guards its joints with its resource. The other actuators call `Actuator::checkWriter` first in each command: a `VacuumGripper` for its pump, a `Speaker` for its words, an actuator of a plugin for what it does. Each check goes to `ResourceManager::checkWrite`, which compares the holder of the resource with the current writer:
 
 | Writer | May command |
 |--------|-------------|
-| A skill | What it holds alone. A free resource that it did not declare is refused, and a shared one too |
-| The code outside the skills (`ANONYMOUS`): a scenario logic, a test, a teach pendant | What nobody else holds |
-| The robot that puts a failed actuator in its safe state (`SAFETY`; only `RobotRuntime` can open this scope) | Everything |
+| The holder of a lease, in its `WriterScope` (a skill) | What it holds alone. A free resource that it did not declare is refused, and a shared one too |
+| The code in no scope: a scenario logic, a test, a teach pendant | What nobody holds |
+| The robot that puts a failed actuator in its safe state (`SafetyScope`; only `RobotRuntime` can open it) | Everything |
 
 A refusal is a `std::logic_error`. Why does a skill not use a resource that is free? Suppose a skill `Inspect` declares the camera only, and moves the arm to see better. In a test, nobody uses the arm. On the robot, `Grasp` holds the arm on the same day, and the command fails. The check finds the mistake at the first test, and the message names `SkillSpec::resources`.
 
@@ -36,8 +36,8 @@ Some writes are free on purpose:
 
 - A free resource stays writable for the code outside the skills. `WaveLogic` commands its joint from `act` and needs no lease, because no skill holds the arm. Such code asks `Actuator::isFree` when a skill may hold the device: the answers of a dialog wait for the end of the skill that speaks.
 - A joint that no actuator drives has no resource, so nothing guards it.
-- A scenario logic that wants to keep the joints for a while takes a lease itself (`resources.acquire`, owner `ANONYMOUS`). The skills that need them then wait with the reason `Busy`.
-- The safe state of a failed actuator is written by the robot under the writer `SAFETY`, whoever holds the actuator.
+- A scenario logic that wants to keep the joints for a while takes a lease itself (`resources.acquire`), and commands them in a `WriterScope(lease)`. The skills that need them then wait with the reason `Busy`, and the rest of the program is refused as well.
+- The safe state of a failed actuator is written by the robot itself, whoever holds the actuator.
 - The measures (`measureJoint`, `measureHolding`) and the reset are written by the `RobotRuntime`. They are not commands.
 
 The check costs a few compares of integers, and reads no name.

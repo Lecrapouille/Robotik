@@ -59,13 +59,21 @@ Radians / Length) in a public API; `joints.find("j")` (id, doubles) only inside;
 Writes are checked: commanding a joint/pump whose resource another skill
 holds throws `std::logic_error` (WriterScope set by the scheduler). A free
 resource is writable; a ScenarioLogic that must keep joints takes a lease
-(`resources.acquire`, owner ANONYMOUS).
+(`resources.acquire`) and commands them in a `WriterScope(lease)`.
+A `tick` that returns FAILURE is stopped as a cancelled run: `cancel`, then
+`stopping` until the hardware is still, then Failed. A model or a search that
+lasts longer than a step never blocks `tick`: another thread computes, the two
+exchange with `LatestValue`, each answer carries the number of its run and its
+time (late or old: dropped), and the skill alone commands
+(`tests/Runtime/TestSlowModelSkill.cpp`).
 Resumable: a preempted skill (wait = true) starts again from `reset()`:
 reset clears all run state, tick reads joints/beliefs now.
 Example: `doc/tutorials/HelloWorld/src/WaveSkill.cpp`; bigger: `demos/Painter/src/PainterSkills.cpp`.
 Vacuum cup: `isHolding()` is measured (the vacuum), not what is held. The
 grasp skill writes what it went to take with `cup->setLabel("red_cube")` once
-`isHolding()` is true; losing the vacuum clears it. Observers read
+`isHolding()` is true (`GraspSkill` writes the other object, and fails with
+`wrong_object`, when the beliefs show that the cup touches that one); losing
+the vacuum clears it. Observers read
 `isHolding()` for "hand empty" and `label()` for "holding X". The entity really
 held is truth: `SimulatedCell::held(cup)`, for metrics and the simulator only.
 

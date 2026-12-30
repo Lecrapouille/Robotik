@@ -39,7 +39,7 @@ Header: `RobotIK/Autonomy/Skills/ObjectSkills.hpp`. Positions come from the beli
 |-------------------|------|---------------|
 | `DetectSkill(object, timeout = 2 s)` | Waits for an observation newer than its start | `unknown_object`, `not_seen` |
 | `AboveSkill(object, clearance, gripper = {})` | Puts the cup above the top of the object, pointing down; a joint move, no obstacle is avoided | `unknown_object`, `no_gripper`, and those of `MoveTCPSkill` |
-| `GraspSkill(object, gripper = {}, timeout = 0.5 s)` | Vacuum on, until something is held; writes the label | `no_gripper`, `grasp_not_confirmed` |
+| `GraspSkill(object, gripper = {}, timeout = 0.5 s)` | Vacuum on, until something is held; writes the label. When the beliefs show that the cup is on another object, the label is that object and the skill fails | `no_gripper`, `grasp_not_confirmed`, `wrong_object` |
 | `ReleaseSkill(gripper = {}, timeout = 0.5 s)` | Vacuum off, until nothing is held | `no_gripper`, `release_not_confirmed` |
 | `addGripperSkills(skills, robot, spec = {})` | Registers `Hover(?object)`, `Reach(?object)`, `Grasp(?object)` and `Release` for one arm. `GripperSkillsSpec`: `prefix`, `hover`, `contact`, `priority` | — |
 | `findGripper(robot, name = {})` | The vacuum gripper with this name, or the first one; null when there is none | — |

@@ -652,7 +652,7 @@ This gives three assertions, `(said woman name)`, `(said woman host)` and `(said
 
 ### 🧠 Check what the robot believes
 
-The other assertions judge the world. These ones judge the robot: does it know what it does? A robot can be wrong and still look fine for a while. A cup that took the blue cube instead of the red one still holds a cube, and the robot labels it `red_cube`. The world shows the mistake only at the end, when the wrong cube is in the box. Compare the belief with the truth to see it when it happens:
+The other assertions judge the world. These ones judge the robot: does it know what it does? A robot can be wrong and still look fine for a while. A cup that took the blue cube instead of the red one still holds a cube, and the robot may label it `red_cube` (`GraspSkill` sees the mistake only when its beliefs know where the blue one is). The world shows the mistake only at the end, when the wrong cube is in the box. Compare the belief with the truth to see it when it happens:
 
 ```yaml
 - { condition: (= (believed (holding red_cube)) (holding gripper red_cube)),

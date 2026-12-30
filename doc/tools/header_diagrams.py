@@ -848,7 +848,7 @@ d = Uml("Simulation/Cell", "Simulation/Cell: the robots, the objects and the tru
         "UML class diagram. SimulatedCell derives from RoboticCell. It is built from a CellDesc, lives in a Compages world, owns one RobotScene per robot and a SceneFeed, and uses a PhysicsWorld such as MujocoBackend or ExternalWorld. It answers truth queries such as requirePose. SimulatedCell.open creates the world for a program without a mission. Grasp computes the inside of a box.")
 d.row(C("CellDesc", ["entities, sensors", "actuators, physics"], stereo="struct"))
 d.row(C("RoboticCell", ["Robot/RoboticCell.hpp"]),
-      C("SimulatedCell", ["+ connect()", "+ step(dt)", "+ requirePose(name)", "+ requireQuery(name, args)", "+ addQuery(...)", "+ feed()"]),
+      C("SimulatedCell", ["+ activate(): Result", "+ step(dt)", "+ requirePose(name)", "+ requireQuery(name, args)", "+ addQuery(...)", "+ feed()"]),
       C("ContainerBounds", ["Grasp/"], stereo="free functions"))
 d.row(C("RobotScene", ["Scene/"]), C("SceneFeed", ["Scene/"]),
       C("PhysicsWorld", ["Hal/"], stereo="interface", abstract=True),

@@ -236,6 +236,14 @@ Done when: a program linked with `librobotik-autonomy` only reads the same file,
 
 A vision-language-action model (VLA) or a policy learned in simulation is a skill with a name, a goal and a time limit. The supervisor already treats it as any other method: it may fail, and its goal is checked after it.
 
+The place is ready: a slow answer does not block a step and a late one moves nothing (`tests/Runtime/TestSlowModelSkill.cpp`), a failed skill stops the hardware before it gives it back, a cup that took another object says so (`wrong_object`), and a pool keeps the last observation of an episode.
+
+What remains, in this order. None of it needs a given model, such as π₁ or π₀.₅:
+
+- One learned action in PickAndPlace, `pick` or `place`, bound in the domain in place of its skills. The planner, the scheduler and the assertions do not change.
+- A recorder of demonstrations: the pictures, the joints and the commands of a run driven by the plan, with one clock. The robot of today becomes the teacher of the policy. The observation `delivered` of the RL scenario reads the truth: keep it out of the recording.
+- The same scenario played by the tree, by the plan and by the policy, and compared: goals reached, wrong objects taken, plans made again, delay of the answers.
+
 ### 14. Let the language model propose an answer (S)
 
 The robot asks a person when a fact is missing. Many of these answers are common sense: an apple goes with the fruit. The question is already a closed list: the predicate, the known arguments, and the objects of the right type.

@@ -153,7 +153,7 @@ src/<library>/...  implementation and private headers, `"runtime/Common/Text.hpp
     Story/    actors, events, actions (`move_object`: somebody moves an object) and queries
     Faults/   fault injection
     Learning/ RL environments: SimulationEnvironment (three parts), openScenarioEnvironment
-              (a scenario file + conditions, behind rk_pool_open), EnvironmentPool
+              (a scenario file + conditions, behind rk_pool_open), EnvironmentPool (finalObservation: before the restart)
     Scenario/ World, Scenario, Experiment, FactoryFile, Assertions,
               Trajectory, PackagePath, FileRole
     Package/  Simulation (cell, mission and verdict),
@@ -400,15 +400,26 @@ sources. At run time the hosts find the built packages with
   (devices of a lone robot: `RobotScene::Setup::devices`). A step never
   activates: it answers `NOT_ACTIVE`.
 - Who may command comes from a lease only: `WriterScope(lease)` (the scheduler),
-  `SafetyScope` (private to `RobotRuntime`), else `ANONYMOUS`. Never a number.
+  `SafetyScope` (private to `RobotRuntime`); outside a scope, only what nobody
+  holds. The manager numbers the leases; a program that reserves an arm opens a
+  scope to command it. Who holds: `skills().holder(resource)`.
+- One cycle: `RoboticCell::step`, not virtual. A simulated cell adds its world in
+  `syncWorld` (before the sensors) and `updateWorld` (after). A robot of a cell
+  never steps alone (`IN_CELL`); one physics per cell (`PhysicsWorld::shared`).
+- A blocking loop reads its time with `RunClock` (Mission/Run.hpp): a stopped
+  clock ends it.
+- A tick that fails is stopped as a cancelled run (`cancel`, `stopping`).
+- What needs longer than a step (a learned model, a server) never blocks `tick`:
+  the pattern is `tests/Runtime/TestSlowModelSkill.cpp`.
 - What a plugin returns is never dropped: `PluginSession` answers a `Result`,
   `Simulation::plug` starts it, `Simulation::step` updates it (no host writes
   that loop); a failure ends the run (`Outcome::PluginFailed`, `error()`).
 - `Skill` and `CellSkill` are two kinds of `SkillBase`, side by side: no
   `dynamic_cast` between them; the scheduler gives both contexts.
 - `MissionLogic` (Mission, hardware too): `setup(Mission&)`, `reset(Seed)`, `act`,
-  `status`, called by `Mission`. `ScenarioLogic` derives from it and adds the
-  world and the truth.
+  `status`, called by `Mission`, which knows no scenario. `ScenarioLogic` derives
+  from it and adds the world and the truth: its `setup(Simulation&)` and
+  `reset(Simulation&, Seed)` are called after them, never instead.
 - A picture has its own time and base (`CameraFrame::stamp`, `base`): place what
   it shows with them, never with the robot of now. One camera:
   `mission.perception("robot.camera")`, `mission.findDetections(camera)`.
@@ -541,6 +552,24 @@ is local and not in git), and update this file in the same work: what is done mo
 Judge whether each change goes the way the user asked, not only whether it
 builds. Say what was not checked (a test not run, the simulator not opened)
 instead of marking it ✅.
+
+## Fewer things to learn
+
+Before a new public class, look for the answer in this order:
+
+- A function, when there is no state between two calls (`validate(trajectory)`).
+- A plain struct, for a configuration. No builder nor factory class around it.
+- A type nested in its class, when only that class uses it.
+- Private code in `src/`, when a user never names it (`PerceptionMock`,
+  `StoryTalk` behind `Simulation`).
+- Inheritance only for a real replacement (a sensor, a backend, a skill). A class
+  that only passes calls on to another one is removed.
+
+One verb, one meaning: `load` reads data; `open` builds all and answers a
+`Result`; `activate` / `deactivate` start and stop the equipment; `start` / `stop`
+an activity; `step` makes one whole period pass; `update` is a local part of it;
+`reset` goes back to the start of the owner. A change that simplifies does not
+make `src/` and `include/` longer, comments and blank lines left out.
 
 ## Style
 

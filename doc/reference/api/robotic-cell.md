@@ -109,6 +109,14 @@ A person talks to the robot as in the simulator: the robot needs a `Microphone` 
 
 Use `robotik::run(host, ...)` for a blocking call. Pass the application’s `Mission&` on hardware or the entire `Simulation&` in a world. This lets the simulator advance the physics, story, faults and checks together. `simulation.run(limit)` returns a scenario verdict.
 
+One call makes the time pass. Which one depends on what the program holds:
+
+| The program holds | One period | Until the end |
+|-------------------|------------|---------------|
+| A `RoboticCell`: motors and sensors, no decision | `cell.step(dt)` | Its own loop |
+| A `Mission` on a cell: a robot at work | `robotik::stepMission(mission, dt)` | `robotik::run(mission, ...)` |
+| A `Simulation`: a world, a story, a verdict | `simulation.step(dt)` | `robotik::run(simulation, ...)`, or `simulation.run(limit)` for the verdict |
+
 | Method | Behaviour |
 |--------|-----------|
 | `robotik::run(host, skill, limit)` | Requests a registered `SkillId` and steps until it ends or the duration limit expires; returns its `SkillState` |
@@ -117,10 +125,9 @@ Use `robotik::run(host, ...)` for a blocking call. Pass the application’s `Mis
 | `seed()` | The seed for the current episode |
 | `reset(Seed)`, `reset()` | Restarts the task and clears its beliefs. The driver, clock and physical state stay in place. |
 | `update(dt)`, `afterStep()` | Update the decisions and scheduler before `cell.step(dt)`, then read the pictures, listen, and let the logic act. `robotik::stepMission(mission, dt)` performs this sequence and returns the cell status. |
-| `pause()`, `resume()` | The controller does nothing new; the goal and its skills stay as they are |
-| `stopController()` | Stops ticking the controller until reset; the scheduler, physics and scenario logic continue |
+| `pause()`, `resume()`, `stop()`, `suspend(on)` | [Four ways to hold the mission](../../architecture/16-how-a-mission-decides.md#-four-ways-to-hold-a-mission) |
 
-The `robotik::run` overloads accept a step duration as the last argument, with a default of `0.01_s`. The limit is a duration from the current mission time. At the limit, a skill can still be `Waiting` or `Running`; the controller can still be `IDLE` or `RUNNING`. Reaching this limit does not cancel the skill or create a scenario verdict.
+The `robotik::run` overloads accept a step duration as the last argument, with a default of `0.01_s`. The limit is a duration from the current mission time. At the limit, a skill can still be `Waiting` or `Running`; the controller can still be `IDLE` or `RUNNING`. Reaching this limit does not cancel the skill or create a scenario verdict. A clock that does not move for 1000 steps ends the loop with `std::runtime_error`, so a loop never waits forever.
 
 The cell supplies one clock for the mission, its contexts, its trees and its planner. By default, a `SimulatedClock` follows the physics. `cell.useClock(clock)` selects another clock; the caller owns it, and the cell resets it at the start of each episode. For hardware, the decision tick uses the time measured since the previous tick. A clock that does not advance skips the controller and scheduler tick; `diagnostics().stalled_steps` counts these steps.
 
