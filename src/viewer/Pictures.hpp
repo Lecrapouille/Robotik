@@ -44,7 +44,7 @@ pictureOf(std::vector<std::byte> const& p_rgba,
     picture.resize(p_width, p_height, PixelFormat::RGB8);
     for (std::uint32_t y = 0; y < p_height; ++y)
     {
-        auto* row = picture.getRow<std::uint8_t>(y);
+        auto* row = picture.row<std::uint8_t>(y);
         std::byte const* from = p_rgba.data() + std::size_t(y) * p_width * 4U;
         for (std::uint32_t x = 0; x < p_width; ++x)
         {

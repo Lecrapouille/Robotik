@@ -21,7 +21,7 @@ void WaveSkill::reset()
 robotik::Status WaveSkill::tick(robotik::RobotContext& p_context,
                                 robotik::Seconds /*p_dt*/)
 {
-    robotik::JointSet& joints = p_context.robot.getJoints();
+    robotik::JointSet& joints = p_context.robot.joints();
     robotik::Radians const target((m_waves % 2 == 0) ? 0.5 : -0.5);
     joints.moveTo(m_base, target);
     if (joints.hasReached(m_base, robotik::Radians(0.02)))
@@ -35,7 +35,7 @@ robotik::Status WaveSkill::tick(robotik::RobotContext& p_context,
 void WaveSkill::cancel(robotik::RobotContext& p_context)
 {
     // Cancelled or preempted: stop where we are.
-    p_context.robot.getJoints().hold();
+    p_context.robot.joints().hold();
 }
 
 // -----------------------------------------------------------------------------
@@ -45,8 +45,8 @@ void SkillsLogic::setup(robotik::SimulatedMission& p_mission)
     // can move the arm at the same time.
     robotik::SkillSpec wave;
     wave.name = "Wave";
-    wave.resources = { p_mission.cell().robot().getResources().require("arm") };
+    wave.resources = { p_mission.cell().robot().resources().require("arm") };
     wave.priority = robotik::priority::TASK;
     p_mission.skills().add<WaveSkill>(
-        std::move(wave), p_mission.cell().robot().getJoints().requireRevolute("joint1"));
+        std::move(wave), p_mission.cell().robot().joints().requireRevolute("joint1"));
 }

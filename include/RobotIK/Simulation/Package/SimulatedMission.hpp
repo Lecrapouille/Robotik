@@ -13,26 +13,29 @@
 //!
 //! A C++ program builds one from a @ref robotik::CellDesc and a
 //! @ref robotik::SimulatedMissionSpec (or calls
-//! @ref robotik::StandaloneMission::open); @c Simulation builds one from a
+//! @ref robotik::SimulatedMission::open); @c Simulation builds one from a
 //! scenario file. Headless: a 3D view attaches to the feed of its cell
-//! (@ref robotik::RoboticCell::getFeed) when a program wants to watch.
+//! (@ref robotik::SimulatedCell::feed) when a program wants to watch.
 //!
 //! @par Contract
 //! - Promises: same descriptions and same seed, same run. The beliefs
-//!   (@ref robotik::Mission::getBeliefs) are kept apart from the truth, which
+//!   (@ref robotik::Mission::beliefs) are kept apart from the truth, which
 //!   is read on the cell (@ref robotik::SimulatedMission::cell): the skills,
 //!   the planner and the @ref robotik::Mission are compiled without the
 //!   Cell layer (@c make @c check-layers).
 //! - Expects: one @ref robotik::Mission::step per control period.
 //! - Errors: descriptions that cannot be built throw @c std::runtime_error
-//!   in the constructor (@ref robotik::StandaloneMission::open turns it into
+//!   in the constructor (@ref robotik::SimulatedMission::open turns it into
 //!   a @c Result); a name written in C++ that the world does not have throws
 //!   @c std::invalid_argument (methods that start with @c require).
 // ****************************************************************************
 
 #pragma once
 
-#include "RobotIK/Simulation/Cell/RoboticCell.hpp"
+#include <functional>
+#include <filesystem>
+
+#include "RobotIK/Simulation/Cell/SimulatedCell.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Simulation/Faults/Faults.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
@@ -56,47 +59,24 @@ namespace robotik
 {
 
 // ****************************************************************************
-//! The cell and the description of a simulated mission. They must exist
-//! before the @ref Mission that runs on the cell: a @ref SimulatedMission
-//! derives from this class first (the C++ idiom "base from member").
-// ****************************************************************************
-class SimulatedMissionCell
-{
-protected:
-
-    // -------------------------------------------------------------------------
-    //! Checks the description, then builds the cell.
-    //! @throws std::runtime_error when a description breaks a rule of
-    //!   @ref validate or a model cannot be loaded.
-    // -------------------------------------------------------------------------
-    SimulatedMissionCell(compages::world::World& p_world,
-                         CellDesc p_desc,
-                         SimulatedMissionSpec p_spec);
-
-    //! The robots, the objects, the physics and the truth.
-    RoboticCell m_cell;
-    //! The description of the run, simulation fields included.
-    SimulatedMissionSpec m_simulated;
-};
-
 // ****************************************************************************
 //! Robots of a simulated cell doing a job together, replayable from a seed.
 //!
-//! Why: the @ref Mission decides on any team of robots and never reads the
+//! Why: the @ref Mission decides on any cell of robots and never reads the
 //! truth. A simulation adds what only it has: the physics and the truth of
 //! the cell, the people of the story, the faults it injects, the beliefs it
 //! may copy from the truth (perception fidelity) and the C++ of the
 //! scenario (@ref ScenarioLogic). This class adds them around the mission,
-//! as @ref RoboticCell adds the physics around a @ref RobotTeam.
+//! as @ref SimulatedCell adds the physics around a @ref RoboticCell.
 //!
 //! When: a program runs a job in the simulator, with or without files. A
 //! test or an application builds it from a @ref CellDesc and a
-//! @ref SimulatedMissionSpec (@ref StandaloneMission::open); the
+//! @ref SimulatedMissionSpec (@ref SimulatedMission::open); the
 //! @c Simulation of the Package layer builds it from a scenario file.
 //!
 //! How: a step of the @ref Mission, with these additions:
 //! - before the decision, apply the faults;
-//! - after the team moved, update object estimates that use @c truth or
+//! - after the cell moved, update object estimates that use @c truth or
 //!   @c noisy_truth sources;
 //! - before the dialog, advance the story: the microphones hear the
 //!   sentences said in their range;
@@ -109,18 +89,86 @@ protected:
 //!
 //! From tests/Examples/TestLayerExamples.cpp (TaskRunsOneSkill):
 //! @code
-//! robotik::StandaloneMission opened =
-//!     robotik::require(robotik::StandaloneMission::open(std::move(desc)));
-//! robotik::SimulatedMission& mission = opened.mission();
+//! auto opened =
+//!     robotik::require(robotik::SimulatedMission::open(std::move(desc)));
+//! robotik::SimulatedMission& mission = *opened;
 //! auto const raise = mission.skills().add<robotik::MoveJointSkill>(
 //!     { .name = "Raise" }, "joint2", robotik::Radians(0.5));
 //! mission.run(raise, robotik::Seconds(10.0));         // SkillState::Succeeded
 //! mission.cell().requirePose("cube").position.x;      // truth, for a measure
 //! @endcode
 // ****************************************************************************
-class SimulatedMission final: private SimulatedMissionCell, public Mission
+class SimulatedMission final: public Mission
 {
 public:
+
+    // -------------------------------------------------------------------------
+    //! Opens a mission with one robot, named @c "robot".
+    //! @code
+    //! auto world = require(SimulatedMission::openRobot(
+    //!     "robotik.robots.generic.arm6.arm_6axis"));
+    //! auto& mission = *world;
+    //! auto raise = mission.skills().add<MoveJointSkill>(
+    //!     { .name = "Raise" }, "joint2", 0.5_rad);
+    //! mission.run(raise, 10.0_s);
+    //! @endcode
+    //! @param p_robot A robot of an asset pack, with its posture and its
+    //!   devices (@c arm_6axis), or a model of a pack (@c robot_6axis): its
+    //!   joints are then one group named @c joints. Both have the skills
+    //!   @c Home, @c Stop and @c EmergencyStop.
+    //! @return The mission, or why the robot could not be opened. For objects
+    //!   beside the robot, give @ref parseWorld to @ref open.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static Result<std::unique_ptr<SimulatedMission>>
+    openRobot(std::string_view p_robot);
+
+    // -------------------------------------------------------------------------
+    //! Load a world with the standard asset resolver, then call open.
+    //! @param p_path Path to the world YAML file.
+    //! @param p_spec Mission settings, with paths as supplied by the caller.
+    //! @param p_setup Optional setup before the controller starts.
+    //! @return The mission, or the world or cell error.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static Result<std::unique_ptr<SimulatedMission>>
+    openWorld(std::filesystem::path const& p_path,
+              SimulatedMissionSpec p_spec = {},
+              std::function<void(SimulatedMission&)> p_setup = {});
+
+    // -------------------------------------------------------------------------
+    //! Builds a cell and its world, headless.
+    //! @param p_desc Robots, objects, physics fidelity.
+    //! @param p_spec What the robots must do (controller, faults); empty
+    //!   by default: the caller runs the skills itself.
+    //! @param p_logic Scenario logic (skills, detectors, metrics), or null;
+    //!   not owned: it must outlive the cell.
+    //! @return The cell, or why it could not be built.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static Result<std::unique_ptr<SimulatedMission>>
+    open(CellDesc p_desc,
+         SimulatedMissionSpec p_spec = {},
+         ScenarioLogic* p_logic = nullptr);
+
+    // -------------------------------------------------------------------------
+    //! The same, for a program that needs no class of its own: one function
+    //! gives the skills and what the robot sees, before the mission starts.
+    //!
+    //! @code
+    //! SimulatedMission::open(cell, spec, [](SimulatedMission& p_mission)
+    //! {
+    //!     p_mission.skills().add<MoveJointSkill>({ .name = "Raise" },
+    //!                                            "joint2", 0.5_rad);
+    //! });
+    //! @endcode
+    //! @param p_setup Called once, as @ref ScenarioLogic::setup.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static Result<std::unique_ptr<SimulatedMission>>
+    open(CellDesc p_desc,
+         SimulatedMissionSpec p_spec,
+         std::function<void(SimulatedMission&)> p_setup);
+
+    //! Attach a viewer to the mission.
+    [[nodiscard]] SceneFeed& feed() { return cell().feed(); }
+    [[nodiscard]] compages::world::World& world() { return cell().world(); }
 
     // -------------------------------------------------------------------------
     //! Builds the cell and the mission; calls @ref ScenarioLogic::setup,
@@ -170,13 +218,13 @@ public:
     //!   (for the world side of a scenario and for measures, never for a
     //!   skill).
     // -------------------------------------------------------------------------
-    [[nodiscard]] RoboticCell& cell()
+    [[nodiscard]] SimulatedCell& cell()
     {
         return m_cell;
     }
 
     //! @copydoc cell()
-    [[nodiscard]] RoboticCell const& cell() const
+    [[nodiscard]] SimulatedCell const& cell() const
     {
         return m_cell;
     }
@@ -205,7 +253,7 @@ public:
     // -------------------------------------------------------------------------
     //! Adds a keyword to the actions a story may use: a door that opens, a
     //! belt that jams. Call it in @ref ScenarioLogic::setup, as
-    //! @ref RoboticCell::addQuery; the story is built just after it, and
+    //! @ref SimulatedCell::addQuery; the story is built just after it, and
     //! refuses a keyword nobody added.
     //! @param p_action Keyword, options check and step.
     //! @throws std::invalid_argument when the keyword is built in
@@ -273,14 +321,14 @@ public:
 
     //! @return Values the scenario logic reads (section @c parameters: of
     //!   the scenario: gains, model choices...).
-    [[nodiscard]] ConfigNode const& getParameters() const
+    [[nodiscard]] ConfigNode const& parameters() const
     {
         return m_simulated.parameters;
     }
 
     //! @return What the simulation adds to the job: faults, story,
-    //!   parameters. The @ref MissionSpec part is @ref Mission::getSpec.
-    [[nodiscard]] SimulatedMissionSpec const& getSimulatedSpec() const
+    //!   parameters. The @ref MissionSpec part is @ref Mission::spec.
+    [[nodiscard]] SimulatedMissionSpec const& simulatedSpec() const
     {
         return m_simulated;
     }
@@ -302,6 +350,11 @@ protected:
     void resetRobots(Seed p_seed) override;
 
 private:
+
+    //! The factory keeps the setup callback alive with its mission.
+    std::unique_ptr<ScenarioLogic> m_owned_logic;
+    SimulatedCell& m_cell;
+    SimulatedMissionSpec m_simulated;
 
     //! The story action @c move_object: somebody moves an object. Only the
     //! truth changes; the robot learns it with its sensors.

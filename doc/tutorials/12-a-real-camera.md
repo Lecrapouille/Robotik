@@ -96,8 +96,8 @@ In `worlds/look.world.yaml` the camera is a sensor of the robot, with the same l
 A RobotIK camera does not make its images. It asks a *frame source* ([Camera.hpp](../../include/RobotIK/Robot/Sensors/Camera.hpp), `FrameSource`). In the simulator the source is the renderer. Here it is `UsbCamera`, in `src/UsbCamera.cpp`. The scenario logic of `watch`, `WatchLogic` (`src/WatchLogic.cpp`), finds the camera on the cell (`watch`) or on the robot (`look`), then connects the webcam in `setup`. The logic of `look`, `LookLogic`, derives from it and adds the arm:
 
 ```cpp
-robotik::RoboticCell& cell = p_mission.cell();
-auto* found = cell.getDevices().getSensors().find<robotik::Camera>("webcam");
+robotik::SimulatedCell& cell = p_mission.cell();
+auto* found = cell.devices().sensors().find<robotik::Camera>("webcam");
 // ... else on each robot of cell.runtimes()
 auto webcam = std::make_unique<UsbCamera>();
 if (robotik::Result<void> opened = webcam->open(device, k.width, k.height); opened)
@@ -142,7 +142,7 @@ In `watch` there is no arm: `WatchLogic` has no `act`, and the belief `face` is 
 
 - The intrinsics are those of the world file, not of your webcam. Calibrate the webcam for exact angles.
 - The distance comes from the width of a face: a child or a face seen from the side seems farther.
-- The clock of the run is the simulated clock, paced by `--real-time`. On a real robot it would be a `SteadyClock` (`RoboticCell::useClock`).
+- The clock of the run is the simulated clock, paced by `--real-time`. On a real robot it would be a `SteadyClock` (`SimulatedCell::useClock`).
 - Not in the web page: it has no access to a USB camera.
 
 ## 🔗 Next

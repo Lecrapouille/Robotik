@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Simulation/Cell/RoboticCell.hpp"
+#include "RobotIK/Simulation/Cell/SimulatedCell.hpp"
 
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Kinematics.hpp"
@@ -147,7 +147,7 @@ static UrdfLinks readLinks(std::filesystem::path const& p_urdf)
 
 // -----------------------------------------------------------------------------
 //! While the vacuum holds a prop, flag wall penetration (counts as a robot
-//! collision). Sticky until @ref RoboticCell::reset.
+//! collision). Sticky until @ref SimulatedCell::reset.
 static void trackPropPenetration(RobotRuntime& p_robot,
                                  compages::world::World& p_world,
                                  HeldObjects const& p_held,
@@ -158,7 +158,7 @@ static void trackPropPenetration(RobotRuntime& p_robot,
         return;
     }
     VacuumGripper const* gripper =
-        p_robot.robot().getActuators().findFirst<VacuumGripper>();
+        p_robot.robot().actuators().findFirst<VacuumGripper>();
     if (gripper == nullptr || !gripper->isHolding())
     {
         return;
@@ -229,13 +229,13 @@ static Vector3 halfSize(EntityDesc const& p_spec)
 
 // ----------------------------------------------------------------------------
 compages::world::EntityId
-RoboticCell::held(VacuumGripper const& p_gripper) const
+SimulatedCell::held(VacuumGripper const& p_gripper) const
 {
     return m_held->of(p_gripper);
 }
 
 // -----------------------------------------------------------------------------
-RoboticCell::RoboticCell(compages::world::World& p_world, CellDesc p_desc)
+SimulatedCell::SimulatedCell(compages::world::World& p_world, CellDesc p_desc)
     : m_world(p_world),
       m_desc(std::move(p_desc)),
       m_held(std::make_unique<HeldObjects>()),
@@ -250,7 +250,7 @@ RoboticCell::RoboticCell(compages::world::World& p_world, CellDesc p_desc)
         m_scenes.push_back(std::make_unique<RobotScene>(p_world, robot));
     }
     m_queries = builtinQueries();
-    m_devices_scene = std::make_unique<RobotScene>(p_world, getDevices());
+    m_devices_scene = std::make_unique<RobotScene>(p_world, devices());
     // Robot devices, props and bodies of the world file.
     build();
     mountRobots();
@@ -258,17 +258,17 @@ RoboticCell::RoboticCell(compages::world::World& p_world, CellDesc p_desc)
     syncScenes();
 }
 
-RoboticCell::~RoboticCell() = default;
+SimulatedCell::~SimulatedCell() = default;
 
 // -----------------------------------------------------------------------------
-void RoboticCell::connect()
+void SimulatedCell::connect()
 {
     // A scenario logic may have plugged its own backend in its setup.
     bool const plugged = std::ranges::any_of(
         runtimes(),
         [this](std::unique_ptr<RobotRuntime> const& p_robot) noexcept
         {
-            return p_robot->getBackend() != nullptr &&
+            return p_robot->backend() != nullptr &&
                    std::ranges::find(m_moved_bases, p_robot.get()) ==
                        m_moved_bases.end();
         });
@@ -278,10 +278,10 @@ void RoboticCell::connect()
         // them yet (dynamic locomotion, doc/reference/04-scenario-file.md).
         for (std::unique_ptr<RobotRuntime> const& robot : runtimes())
         {
-            if (robot->getBackend() == nullptr)
+            if (robot->backend() == nullptr)
             {
                 throw std::runtime_error(
-                    "robot '" + robot->robot().getId() +
+                    "robot '" + robot->robot().id() +
                     "' has no backend: the mobile bases of this world move "
                     "outside the physics engine (physics.locomotion " +
                     toString(locomotionOf(m_desc.physics)) +
@@ -316,7 +316,7 @@ void RoboticCell::connect()
 }
 
 // -----------------------------------------------------------------------------
-void RoboticCell::mountRobots()
+void SimulatedCell::mountRobots()
 {
     for (EntityDesc const* spec : robotsOf(m_desc))
     {
@@ -340,7 +340,7 @@ void RoboticCell::mountRobots()
 }
 
 // -----------------------------------------------------------------------------
-void RoboticCell::plugMobileBases()
+void SimulatedCell::plugMobileBases()
 {
     LocomotionFidelity const locomotion = locomotionOf(m_desc.physics);
     if (m_desc.physics.backend == PhysicsSpec::Backend::External ||
@@ -376,7 +376,7 @@ void RoboticCell::plugMobileBases()
 }
 
 // -----------------------------------------------------------------------------
-void RoboticCell::build()
+void SimulatedCell::build()
 {
     // Objects without physics; the rigid ones get their model with the backend.
     m_grasps.clear();
@@ -393,18 +393,18 @@ void RoboticCell::build()
     cell.type = EntityDesc::Type::Robot;
     cell.sensors = m_desc.sensors;
     cell.actuators = m_desc.actuators;
-    buildDevices(getDevices(), cell, nullptr);
+    buildDevices(devices(), cell, nullptr);
     for (ResourceGroup const& group : m_desc.groups)
     {
         robotik::require(within(
             "cell",
-            getResources().addGroup(
+            resources().addGroup(
                 { resourceName(CELL_DEVICES, group.name), group.members })));
     }
 
     // --- Entities: one record each, in file order. ---------------------------
     m_frame = m_world.entity(WORLD_FRAME_ENTITY);
-    m_frame.rotation(getScene(getHost()).getUrdfFrame());
+    m_frame.rotation(scene(host()).urdfFrame());
     m_feed.setFrame(m_frame);
     m_records.reserve(m_desc.entities.size());
     for (EntityDesc const& spec : m_desc.entities)
@@ -420,7 +420,7 @@ void RoboticCell::build()
 }
 
 // -----------------------------------------------------------------------------
-void RoboticCell::buildDevices(RobotRuntime& p_robot,
+void SimulatedCell::buildDevices(RobotRuntime& p_robot,
                                EntityDesc const& p_spec,
                                EntityDesc const* p_tool)
 {
@@ -448,11 +448,11 @@ void RoboticCell::buildDevices(RobotRuntime& p_robot,
         sensors.insert(
             sensors.end(), p_tool->sensors.begin(), p_tool->sensors.end());
     }
-    RobotScene const& scene = getScene(p_robot);
+    RobotScene const& scene = this->scene(p_robot);
     auto requireFrame =
         [&scene](SensorDesc const& p_sensor, std::string const& p_frame)
     {
-        if (!p_frame.empty() && !scene.getLink(p_frame))
+        if (!p_frame.empty() && !scene.link(p_frame))
         {
             throw std::runtime_error("Sensor '" + p_sensor.name +
                                      "': unknown link '" + p_frame + "'");
@@ -487,41 +487,41 @@ void RoboticCell::buildDevices(RobotRuntime& p_robot,
 }
 
 // -----------------------------------------------------------------------------
-void RoboticCell::feedCameras()
+void SimulatedCell::feedCameras()
 {
     std::vector<SceneFeed::FedCamera> fed;
     auto list = [this, &fed](RobotRuntime& p_robot)
     {
-        RobotScene const& scene = getScene(p_robot);
-        for (Camera& camera : p_robot.getSensors().each<Camera>())
+        RobotScene const& scene = this->scene(p_robot);
+        for (Camera& camera : p_robot.sensors().each<Camera>())
         {
-            if (camera.getSource() != nullptr)
+            if (camera.source() != nullptr)
             {
                 continue; // A real or a procedural one.
             }
-            std::string const& parent = camera.getConfig().parent;
+            std::string const& parent = camera.config().parent;
             fed.push_back(
                 { &camera,
-                  parent.empty() ? scene.getRoot() : scene.getLink(parent),
-                  p_robot.robot().getId() + "." + camera.getName() });
+                  parent.empty() ? scene.root() : scene.link(parent),
+                  p_robot.robot().id() + "." + camera.name() });
         }
     };
     for (std::unique_ptr<RobotRuntime> const& robot : runtimes())
     {
         list(*robot);
     }
-    list(getDevices());
+    list(devices());
     m_feed.setCameras(std::move(fed));
 }
 
 // -----------------------------------------------------------------------------
-void RoboticCell::paintGround(Image p_image, Length p_width, Length p_height)
+void SimulatedCell::paintGround(Image p_image, Length p_width, Length p_height)
 {
     m_frame.set(ecs::GroundPicture{ std::move(p_image), p_width, p_height });
 }
 
 // -----------------------------------------------------------------------------
-void RoboticCell::openCanvas(compages::world::Entity p_entity,
+void SimulatedCell::openCanvas(compages::world::Entity p_entity,
                              Length p_width,
                              Length p_height)
 {
@@ -529,7 +529,7 @@ void RoboticCell::openCanvas(compages::world::Entity p_entity,
 }
 
 // -----------------------------------------------------------------------------
-void RoboticCell::ink(compages::world::Entity p_entity,
+void SimulatedCell::ink(compages::world::Entity p_entity,
                       Length p_y,
                       Length p_z,
                       std::array<float, 3> const& p_color)
@@ -543,7 +543,7 @@ void RoboticCell::ink(compages::world::Entity p_entity,
 }
 
 // -----------------------------------------------------------------------------
-void RoboticCell::buildRecord(Record& p_record)
+void SimulatedCell::buildRecord(Record& p_record)
 {
     EntityDesc const& spec = *p_record.spec;
     switch (spec.type)
@@ -554,14 +554,14 @@ void RoboticCell::buildRecord(Record& p_record)
             // Names of the physics backend: the robot prefix in a shared world.
             RobotRuntime const& owner = ownerOf(*this, spec);
             std::string const prefix =
-                physicsPrefix(*this, owner.robot().getId());
+                physicsPrefix(*this, owner.robot().id());
             for (std::string const& link : readLinks(spec.model).names)
             {
                 p_record.links.insert(prefix + link);
             }
             if (spec.type == EntityDesc::Type::Robot)
             {
-                p_record.entity = getScene(owner).getRoot();
+                p_record.entity = scene(owner).root();
                 p_record.nominal = spec.pose;
             }
             return;
@@ -649,7 +649,7 @@ void RoboticCell::buildRecord(Record& p_record)
     p_record.entity = loaded.value();
 }
 // -----------------------------------------------------------------------------
-Pose RoboticCell::resolveNominal(EntityDesc const& p_spec) const
+Pose SimulatedCell::resolveNominal(EntityDesc const& p_spec) const
 {
     if (!p_spec.attach)
     {
@@ -686,9 +686,9 @@ Pose RoboticCell::resolveNominal(EntityDesc const& p_spec) const
     return base * attach.transform;
 }
 // -----------------------------------------------------------------------------
-RobotScene const& RoboticCell::getScene(RobotRuntime const& p_runtime) const
+RobotScene const& SimulatedCell::scene(RobotRuntime const& p_runtime) const
 {
-    if (&p_runtime == &getDevices())
+    if (&p_runtime == &devices())
     {
         return *m_devices_scene;
     }
@@ -701,18 +701,18 @@ RobotScene const& RoboticCell::getScene(RobotRuntime const& p_runtime) const
             return *m_scenes[i];
         }
     }
-    throw std::logic_error("RoboticCell::getScene: robot '" +
-                           p_runtime.robot().getId() + "' is not of this cell");
+    throw std::logic_error("SimulatedCell::scene: robot '" +
+                           p_runtime.robot().id() + "' is not of this cell");
 }
 
 // -----------------------------------------------------------------------------
-RobotScene& RoboticCell::getScene(RobotRuntime const& p_runtime)
+RobotScene& SimulatedCell::scene(RobotRuntime const& p_runtime)
 {
-    return const_cast<RobotScene&>(std::as_const(*this).getScene(p_runtime));
+    return const_cast<RobotScene&>(std::as_const(*this).scene(p_runtime));
 }
 
 // -----------------------------------------------------------------------------
-void RoboticCell::syncScenes()
+void SimulatedCell::syncScenes()
 {
     for (auto& scene : m_scenes)
     {
@@ -727,10 +727,10 @@ void RoboticCell::syncScenes()
 }
 
 // -----------------------------------------------------------------------------
-void RoboticCell::syncBodies()
+void SimulatedCell::syncBodies()
 {
-    PhysicsWorld const* physics = getPhysics();
-    compages::Quatf const& up = getScene(getHost()).getUrdfFrame();
+    PhysicsWorld const* physics = this->physics();
+    compages::Quatf const& up = scene(host()).urdfFrame();
     for (Record const& record : m_records)
     {
         if (record.body.empty() || !record.entity)
@@ -756,9 +756,9 @@ void RoboticCell::syncBodies()
     }
 }
 // -----------------------------------------------------------------------------
-void RoboticCell::track()
+void SimulatedCell::track()
 {
-    PhysicsWorld const* physics = getPhysics();
+    PhysicsWorld const* physics = this->physics();
     if (physics == nullptr)
     {
         return;
@@ -782,14 +782,14 @@ void RoboticCell::track()
     }
 }
 // -----------------------------------------------------------------------------
-RobotRuntime::StepStatus RoboticCell::step(Seconds p_dt)
+RobotRuntime::StepStatus SimulatedCell::step(Seconds p_dt)
 {
     // The simulation keeps its exceptions: a bad period is a mistake of the
     // program that runs the loop.
     if (!isValidPeriod(p_dt))
     {
         throw std::invalid_argument(
-            "RoboticCell::step: dt must be positive and finite");
+            "SimulatedCell::step: dt must be positive and finite");
     }
     // Every robot sends its commands, the physics of the cell advances
     // once, every robot reads its measures (the order of the team).
@@ -812,19 +812,19 @@ RobotRuntime::StepStatus RoboticCell::step(Seconds p_dt)
         {
             grasp->update(*robot, m_world, *m_held);
         }
-        bool through = m_prop_penetration.contains(robot->robot().getId());
+        bool through = m_prop_penetration.contains(robot->robot().id());
         trackPropPenetration(*robot, m_world, *m_held, through);
         if (through)
         {
-            m_prop_penetration.insert(robot->robot().getId());
+            m_prop_penetration.insert(robot->robot().id());
         }
     }
     track();
-    return getHealthStatus();
+    return healthStatus();
 }
 
 // -----------------------------------------------------------------------------
-void RoboticCell::reset(Seed p_seed)
+void SimulatedCell::reset(Seed p_seed)
 {
     m_max_contacts = 0;
     m_prop_penetration.clear();
@@ -836,7 +836,7 @@ void RoboticCell::reset(Seed p_seed)
     for (std::unique_ptr<RobotRuntime> const& robot : runtimes())
     {
         for (VacuumGripper& vacuum :
-             robot->robot().getActuators().each<VacuumGripper>())
+             robot->robot().actuators().each<VacuumGripper>())
         {
             vacuum.setSuction(false);
             m_held->drop(*robot, vacuum);
@@ -847,22 +847,22 @@ void RoboticCell::reset(Seed p_seed)
     {
         for (std::size_t i = 0; i < p_sensors.countDevices(); ++i)
         {
-            p_sensors[i].setSeed(p_seed.derive(p_sensors[i].getName()));
+            p_sensors[i].setSeed(p_seed.derive(p_sensors[i].name()));
         }
     };
     for (std::unique_ptr<RobotRuntime> const& robot : runtimes())
     {
-        seed(robot->getSensors());
+        seed(robot->sensors());
     }
-    seed(getDevices().getSensors());
+    seed(devices().sensors());
 
     // Robots, devices and clock: the start of a run of the team.
-    RobotTeam::reset();
+    RoboticCell::reset();
 
     // Props, then actors: where another simulator puts them, else where the
     // world file does, shifted per seed.
     Random random(p_seed.derive("world"));
-    PhysicsWorld* const physics = getPhysics();
+    PhysicsWorld* const physics = this->physics();
     for (auto const type : { EntityDesc::Type::Prop, EntityDesc::Type::Actor })
     {
         for (Record& record : m_records)
@@ -906,7 +906,7 @@ void RoboticCell::reset(Seed p_seed)
 }
 
 // -----------------------------------------------------------------------------
-RoboticCell::Record const* RoboticCell::record(std::string_view p_id) const
+SimulatedCell::Record const* SimulatedCell::record(std::string_view p_id) const
 {
     for (Record const& record : m_records)
     {
@@ -918,7 +918,7 @@ RoboticCell::Record const* RoboticCell::record(std::string_view p_id) const
     return nullptr;
 }
 // -----------------------------------------------------------------------------
-RoboticCell::Record const& RoboticCell::require(std::string_view p_id) const
+SimulatedCell::Record const& SimulatedCell::require(std::string_view p_id) const
 {
     if (Record const* found = record(p_id))
     {
@@ -942,7 +942,7 @@ RoboticCell::Record const& RoboticCell::require(std::string_view p_id) const
                                      : " (did you mean '" + closest + "'?)"));
 }
 // -----------------------------------------------------------------------------
-compages::world::Entity RoboticCell::decorate(ecs::Shape const& p_object)
+compages::world::Entity SimulatedCell::decorate(ecs::Shape const& p_object)
 {
     compages::world::Entity entity = m_world.entity(p_object.name);
     // The view draws it at its next record.
@@ -950,13 +950,13 @@ compages::world::Entity RoboticCell::decorate(ecs::Shape const& p_object)
     return entity;
 }
 // -----------------------------------------------------------------------------
-compages::world::Entity RoboticCell::entity(std::string_view p_id)
+compages::world::Entity SimulatedCell::entity(std::string_view p_id)
 {
     Record const* found = record(p_id);
     return found != nullptr ? found->entity : compages::world::Entity{};
 }
 // -----------------------------------------------------------------------------
-Pose RoboticCell::framePose(Record const& p_record,
+Pose SimulatedCell::framePose(Record const& p_record,
                             std::string_view p_frame) const
 {
     EntityDesc const& spec = *p_record.spec;
@@ -989,13 +989,13 @@ Pose RoboticCell::framePose(Record const& p_record,
         case EntityDesc::Type::Body:
             break;
     }
-    PhysicsWorld const* physics = getPhysics();
+    PhysicsWorld const* physics = this->physics();
     std::optional<Pose> const root =
         physics != nullptr ? physics->bodyPose(p_record.body) : std::nullopt;
     return framePose(p_record, frame, root ? *root : p_record.nominal);
 }
 // -----------------------------------------------------------------------------
-Pose RoboticCell::framePose(Record const& p_record,
+Pose SimulatedCell::framePose(Record const& p_record,
                             std::string const& p_frame,
                             Pose const& p_base)
 {
@@ -1016,13 +1016,13 @@ Pose RoboticCell::framePose(Record const& p_record,
     return p_base * p_record.frames->requireFramePose(p_frame);
 }
 // -----------------------------------------------------------------------------
-Pose RoboticCell::requirePose(std::string_view p_reference) const
+Pose SimulatedCell::requirePose(std::string_view p_reference) const
 {
     auto const [id, frame] = splitReference(p_reference);
     return framePose(require(id), frame);
 }
 // -----------------------------------------------------------------------------
-Pose RoboticCell::requireDescribedPose(std::string_view p_reference) const
+Pose SimulatedCell::requireDescribedPose(std::string_view p_reference) const
 {
     auto const [id, frame] = splitReference(p_reference);
     Record const& record = require(id);
@@ -1048,7 +1048,7 @@ static std::string_view assemblyOf(EntityDesc const& p_spec)
     return {};
 }
 // -----------------------------------------------------------------------------
-int RoboticCell::contactsOf(Record const& p_record,
+int SimulatedCell::contactsOf(Record const& p_record,
                             std::vector<Contact> const& p_contacts) const
 {
     // A robot and its mounted tool are one assembly: a tool hitting the world
@@ -1119,13 +1119,13 @@ int RoboticCell::contactsOf(Record const& p_record,
 }
 // -----------------------------------------------------------------------------
 std::optional<double>
-RoboticCell::requireQuery(std::string_view p_name,
+SimulatedCell::requireQuery(std::string_view p_name,
                           std::vector<std::string> const& p_args) const
 {
     return askQuery(m_queries, p_name, p_args);
 }
 // -----------------------------------------------------------------------------
-void RoboticCell::addQuery(ConditionQuery p_query)
+void SimulatedCell::addQuery(ConditionQuery p_query)
 {
     if (findQuery(m_queries, p_query.name) != nullptr)
     {
@@ -1135,7 +1135,7 @@ void RoboticCell::addQuery(ConditionQuery p_query)
     m_queries.push_back(std::move(p_query));
 }
 // -----------------------------------------------------------------------------
-bool RoboticCell::isInside(Record const& p_object,
+bool SimulatedCell::isInside(Record const& p_object,
                            Record const& p_container) const
 {
     if (!p_object.spec->shape || !p_container.spec->shape)
@@ -1157,11 +1157,11 @@ bool RoboticCell::isInside(Record const& p_object,
 }
 
 // -----------------------------------------------------------------------------
-bool RoboticCell::isTouching(Record const& p_upper,
+bool SimulatedCell::isTouching(Record const& p_upper,
                              Record const& p_lower,
                              bool p_on) const
 {
-    PhysicsWorld const* physics = getPhysics();
+    PhysicsWorld const* physics = this->physics();
     if (!p_upper.links.empty() && !p_lower.links.empty() && physics != nullptr)
     {
         // Bodies of the physics backend: a contact between them, below the
@@ -1206,15 +1206,15 @@ static bool isInJointLimits(JointSet const& p_joints)
 {
     for (JointId id = 0; id < p_joints.countJoints(); ++id)
     {
-        double const at = p_joints.getPosition(id);
+        double const at = p_joints.position(id);
         auto const inside = [at](auto const& p_limits)
         {
             return at >= p_limits.lower.value() - JOINT_LIMIT_TOLERANCE &&
                    at <= p_limits.upper.value() + JOINT_LIMIT_TOLERANCE;
         };
         if (!(p_joints.isPrismatic(id)
-                  ? inside(p_joints.getLimits(p_joints.requirePrismatic(id)))
-                  : inside(p_joints.getLimits(p_joints.requireRevolute(id)))))
+                  ? inside(p_joints.limits(p_joints.requirePrismatic(id)))
+                  : inside(p_joints.limits(p_joints.requireRevolute(id)))))
         {
             return false;
         }
@@ -1224,15 +1224,15 @@ static bool isInJointLimits(JointSet const& p_joints)
 
 // -----------------------------------------------------------------------------
 VacuumGripper const&
-RoboticCell::requireGripper(std::string const& p_name) const
+SimulatedCell::requireGripper(std::string const& p_name) const
 {
-    ResourceId const resource = getResources().find(p_name);
+    ResourceId const resource = resources().find(p_name);
     for (RobotRuntime const* robot : runtimes())
     {
-        ActuatorSet const& actuators = robot->robot().getActuators();
+        ActuatorSet const& actuators = robot->robot().actuators();
         for (VacuumGripper const& gripper : actuators.each<VacuumGripper>())
         {
-            if (actuators.getResource(gripper) == resource)
+            if (actuators.resource(gripper) == resource)
             {
                 return gripper;
             }
@@ -1244,7 +1244,7 @@ RoboticCell::requireGripper(std::string const& p_name) const
 }
 
 // -----------------------------------------------------------------------------
-std::vector<ConditionQuery> RoboticCell::builtinQueries() const
+std::vector<ConditionQuery> SimulatedCell::builtinQueries() const
 {
     std::vector<ConditionQuery> queries;
     auto add =
@@ -1328,7 +1328,7 @@ std::vector<ConditionQuery> RoboticCell::builtinQueries() const
                 throw std::invalid_argument("'" + p_args[0] +
                                             "' is not a robot");
             }
-            return isInJointLimits(ownerOf(*this, spec).robot().getJoints());
+            return isInJointLimits(ownerOf(*this, spec).robot().joints());
         });
     // (holding left.gripper), or gripper when one robot has it; with the name
     // of an object, that one.
@@ -1355,8 +1355,8 @@ std::vector<ConditionQuery> RoboticCell::builtinQueries() const
                 throw std::invalid_argument("'" + p_args[0] +
                                             "' is not a robot");
             }
-            return norm(found->robot().getBase().pose.position -
-                        found->getTrueBase().pose.position);
+            return norm(found->robot().base().pose.position -
+                        found->trueBase().pose.position);
         });
     return queries;
 }

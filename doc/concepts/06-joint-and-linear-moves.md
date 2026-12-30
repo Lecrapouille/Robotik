@@ -50,7 +50,7 @@ The joints then follow the table in **track mode** (`JointSet::follow`), explain
 
 ```cpp
 // A straight line 8 cm down, planned at the first tick, then played.
-robotik::Pose goal = robot.requireFramePose(robot.getTool());
+robotik::Pose goal = robot.requireFramePose(robot.tool());
 goal.position.z -= 0.08;
 robotik::MoveLinearSkill skill("", goal);
 while (skill.tick(context, 0.01_s) == robotik::Status::RUNNING)

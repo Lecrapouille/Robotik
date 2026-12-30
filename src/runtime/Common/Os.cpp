@@ -26,7 +26,7 @@ namespace robotik::os
 #if defined(_WIN32)
 
 // -----------------------------------------------------------------------------
-std::filesystem::path getExecutableDirectory()
+std::filesystem::path executableDirectory()
 {
     wchar_t path[4096];
     DWORD const size = GetModuleFileNameW(nullptr, path, 4096U);
@@ -34,7 +34,7 @@ std::filesystem::path getExecutableDirectory()
 }
 
 // -----------------------------------------------------------------------------
-std::tm getLocalTime(std::time_t p_time) noexcept
+std::tm localTime(std::time_t p_time) noexcept
 {
     std::tm local{};
     localtime_s(&local, &p_time);
@@ -42,7 +42,7 @@ std::tm getLocalTime(std::time_t p_time) noexcept
 }
 
 // -----------------------------------------------------------------------------
-std::string getLibraryName(std::string p_name)
+std::string libraryName(std::string p_name)
 {
     return std::filesystem::path(p_name).replace_extension(".dll").string();
 }
@@ -80,7 +80,7 @@ void closeLibrary(void* /*p_library*/)
 #else
 
 // -----------------------------------------------------------------------------
-std::filesystem::path getExecutableDirectory()
+std::filesystem::path executableDirectory()
 {
     std::error_code error;
 #    if defined(__EMSCRIPTEN__)
@@ -99,7 +99,7 @@ std::filesystem::path getExecutableDirectory()
 }
 
 // -----------------------------------------------------------------------------
-std::tm getLocalTime(std::time_t p_time) noexcept
+std::tm localTime(std::time_t p_time) noexcept
 {
     std::tm local{};
     localtime_r(&p_time, &local);
@@ -107,7 +107,7 @@ std::tm getLocalTime(std::time_t p_time) noexcept
 }
 
 // -----------------------------------------------------------------------------
-std::string getLibraryName(std::string p_name)
+std::string libraryName(std::string p_name)
 {
 #    if defined(__APPLE__)
     return std::filesystem::path(p_name).replace_extension(".dylib").string();

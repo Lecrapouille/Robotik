@@ -14,7 +14,7 @@
 //! It uses the Pinocchio library and knows nothing of physics: it gives the
 //! same answer in simulation and on a real robot. It is not a
 //! @ref robotik::RobotBackend: it moves nothing, it computes. Every robot
-//! owns one, on its measured joints (@ref robotik::Robot::getKinematics).
+//! owns one, on its measured joints (@ref robotik::Robot::kinematics).
 //!
 //! @par Contract
 //! - Promises: frame poses are in the robot base frame, after
@@ -72,7 +72,7 @@ enum class IkGoal : std::uint8_t
 //! Pinocchio stores the robot model and calculations privately. This class
 //! matches joint and part names from the model file to Pinocchio numbers. The
 //! API uses these terms:
-//! @li @b q: joint positions, read and written through @ref getConfiguration. A
+//! @li @b q: joint positions, read and written through @ref configuration. A
 //! turning or sliding joint uses one value. A freely moving base or ball joint
 //! uses several.
 //! @li @b v: joint speeds. Position and speed arrays can have different sizes.
@@ -87,14 +87,14 @@ enum class IkGoal : std::uint8_t
 //! control cycle.
 //!
 //! Limits: no contact, no mass, no collision; the robot owns one instance on
-//! its measured joints (@ref Robot::getKinematics).
+//! its measured joints (@ref Robot::kinematics).
 //!
 //! @code
 //! robotik::Kinematics kin("arm.urdf");
-//! std::ranges::copy(seed_q, kin.getConfiguration().begin());
+//! std::ranges::copy(seed_q, kin.configuration().begin());
 //! kin.updateKinematics();
 //! robotik::Pose tcp = kin.requireFramePose("link6");
-//! if (auto q = kin.solveIK("link6", target_pose, kin.getConfiguration()))
+//! if (auto q = kin.solveIK("link6", target_pose, kin.configuration()))
 //!     applyJointTargets(*q);
 //! @endcode
 // ****************************************************************************
@@ -122,7 +122,7 @@ public:
 
     // -------------------------------------------------------------------------
     //! Computes where every link is for the current @b q (forward
-    //! kinematics). Call it after a change of @ref getConfiguration and
+    //! kinematics). Call it after a change of @ref configuration and
     //! before @ref requireFramePose: the poses are not updated alone.
     // -------------------------------------------------------------------------
     void updateKinematics();
@@ -155,14 +155,14 @@ public:
     //! shared by the searches of this model.
     //!
     //! @code
-    //! std::size_t const tool = kinematics.getFrameId("tool0"); // once
+    //! std::size_t const tool = kinematics.frameId("tool0"); // once
     //! std::vector<double> q(kinematics.countQ());              // once
     //! // at each step:
-    //! if (kinematics.solveIK(tool, target, kinematics.getConfiguration(), q))
+    //! if (kinematics.solveIK(tool, target, kinematics.configuration(), q))
     //!     ...
     //! @endcode
     //!
-    //! @param p_frame Frame index from @ref getFrameId.
+    //! @param p_frame Frame index from @ref frameId.
     //! @param p_target Pose wanted, in the robot base frame.
     //! @param p_seed Start of the search; when its size is not
     //!   @ref countQ, the search starts from the current @b q.
@@ -186,7 +186,7 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] Pose requireFramePose(std::string const& p_frame) const
     {
-        return getFramePose(requireFrame(p_frame));
+        return framePose(requireFrame(p_frame));
     }
 
     // -------------------------------------------------------------------------
@@ -204,16 +204,16 @@ public:
     {
         std::size_t const frame = requireFrame(p_frame);
         requireSize(p_q);
-        return getFramePose(frame, p_q);
+        return framePose(frame, p_q);
     }
 
     // -------------------------------------------------------------------------
     //! Same as the other @ref requireFramePose, with a frame index.
-    //! @param p_frame Frame index from @ref getFrameId.
+    //! @param p_frame Frame index from @ref frameId.
     //! @param p_q Joint values: exactly @ref countQ numbers (not checked).
     //! @return The pose in the robot base frame.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Pose getFramePose(std::size_t p_frame,
+    [[nodiscard]] Pose framePose(std::size_t p_frame,
                                     std::span<double const> p_q) const;
 
     // -------------------------------------------------------------------------
@@ -221,7 +221,7 @@ public:
     //! each joint (its Jacobian), for a controller of the cycle: allocates
     //! nothing (the memory of the IK search, one call at a time per
     //! instance).
-    //! @param p_frame Frame index from @ref getFrameId.
+    //! @param p_frame Frame index from @ref frameId.
     //! @param p_q Joint values: exactly @ref countQ numbers (not checked).
     //! @param[out] p_jacobian 6 x @ref countV numbers, row after row: the
     //!   speed of the link (linear X, Y, Z, then angular X, Y, Z, in the
@@ -229,17 +229,17 @@ public:
     //!   Left unchanged when it has not 6 x @ref countV numbers.
     //! @return The pose of the link in the robot base frame.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Pose getFrameJacobian(std::size_t p_frame,
+    [[nodiscard]] Pose frameJacobian(std::size_t p_frame,
                                         std::span<double const> p_q,
                                         std::span<double> p_jacobian) const;
 
     // -------------------------------------------------------------------------
     //! Same as @ref requireFramePose, with no search by name: for code that
     //! reads the same link at every step.
-    //! @param p_frame Frame index from @ref getFrameId.
+    //! @param p_frame Frame index from @ref frameId.
     //! @return The pose in the robot base frame.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Pose getFramePose(std::size_t p_frame) const;
+    [[nodiscard]] Pose framePose(std::size_t p_frame) const;
 
     // -------------------------------------------------------------------------
     //! Return the directions in which this part can move from its current joint
@@ -257,12 +257,12 @@ public:
     [[nodiscard]] std::array<bool, 6>
     requireMovableAxes(std::string const& p_frame, IkGoal p_goal) const
     {
-        return getMovableAxes(requireFrame(p_frame), p_goal);
+        return movableAxes(requireFrame(p_frame), p_goal);
     }
 
-    //! @ref requireMovableAxes with a frame index from @ref getFrameId.
+    //! @ref requireMovableAxes with a frame index from @ref frameId.
     [[nodiscard]] std::array<bool, 6>
-    getMovableAxes(std::size_t p_frame, IkGoal p_goal) const;
+    movableAxes(std::size_t p_frame, IkGoal p_goal) const;
 
     // -------------------------------------------------------------------------
     //! Counts the joint axes between the base and a link (its degrees of
@@ -287,11 +287,11 @@ public:
     [[nodiscard]] std::vector<int>
     requireChainAxes(std::string const& p_frame) const
     {
-        return getChainAxes(requireFrame(p_frame));
+        return chainAxes(requireFrame(p_frame));
     }
 
-    //! @ref requireChainAxes with a frame index from @ref getFrameId.
-    [[nodiscard]] std::vector<int> getChainAxes(std::size_t p_frame) const;
+    //! @ref requireChainAxes with a frame index from @ref frameId.
+    [[nodiscard]] std::vector<int> chainAxes(std::size_t p_frame) const;
 
     // -------------------------------------------------------------------------
     //! Tells how far the joints are from a singular posture (manipulability):
@@ -312,12 +312,12 @@ public:
     {
         std::size_t const frame = requireFrame(p_frame);
         requireSize(p_q);
-        return getManipulability(frame, p_q);
+        return manipulability(frame, p_q);
     }
 
-    //! @ref requireManipulability with a frame index from @ref getFrameId
+    //! @ref requireManipulability with a frame index from @ref frameId
     //! and exactly @ref countQ values (not checked).
-    [[nodiscard]] double getManipulability(std::size_t p_frame,
+    [[nodiscard]] double manipulability(std::size_t p_frame,
                                            std::span<double const> p_q) const;
 
     // -------------------------------------------------------------------------
@@ -332,7 +332,7 @@ public:
         {
             raise<std::invalid_argument>("Unknown Pinocchio frame: " + p_name);
         }
-        return getFrameId(p_name);
+        return frameId(p_name);
     }
 
     // -------------------------------------------------------------------------
@@ -353,56 +353,56 @@ public:
     //! @return The joint values @b q, writable: write them, then call
     //!   @ref updateKinematics.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<double> getConfiguration();
+    [[nodiscard]] std::span<double> configuration();
 
     // -------------------------------------------------------------------------
-    //! @copydoc getConfiguration()
+    //! @copydoc configuration()
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<double const> getConfiguration() const;
+    [[nodiscard]] std::span<double const> configuration() const;
 
     // -------------------------------------------------------------------------
     //! @return The joint speeds @b v (@ref countV numbers), writable.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<double> getVelocity();
+    [[nodiscard]] std::span<double> velocity();
 
     // -------------------------------------------------------------------------
-    //! @copydoc getVelocity()
+    //! @copydoc velocity()
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<double const> getVelocity() const;
+    [[nodiscard]] std::span<double const> velocity() const;
 
     // -------------------------------------------------------------------------
     //! @return The names of the links, in the order of the model (the root
     //!   excluded): the choices of a list in the interface.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::vector<std::string> getLinkFrames() const;
+    [[nodiscard]] std::vector<std::string> linkFrames() const;
 
     // -------------------------------------------------------------------------
     //! @param p_name Joint name.
     //! @return The index of the joint in @b q, or -1 when it is not a joint
     //!   of one value (unknown, free base, ball joint).
     // -------------------------------------------------------------------------
-    [[nodiscard]] int getQIndex(std::string const& p_name) const;
+    [[nodiscard]] int qIndex(std::string const& p_name) const;
 
     // -------------------------------------------------------------------------
     //! @param p_name Joint name.
     //! @return The index of the joint in @b v, or -1 when it is not a joint
     //!   of one value.
     // -------------------------------------------------------------------------
-    [[nodiscard]] int getVIndex(std::string const& p_name) const;
+    [[nodiscard]] int vIndex(std::string const& p_name) const;
 
     // -------------------------------------------------------------------------
     //! @param p_name Joint name; check it with @ref hasJoint first.
     //! @return The Pinocchio joint id (the number of joints of the model when
     //!   the name is unknown).
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::size_t getJointId(std::string const& p_name) const;
+    [[nodiscard]] std::size_t jointId(std::string const& p_name) const;
 
     // -------------------------------------------------------------------------
     //! @param p_name Frame name; check it with @ref hasFrame first.
-    //! @return The Pinocchio frame index, for @ref getFramePose (the number
+    //! @return The Pinocchio frame index, for @ref framePose (the number
     //!   of frames of the model when the name is unknown).
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::size_t getFrameId(std::string const& p_name) const;
+    [[nodiscard]] std::size_t frameId(std::string const& p_name) const;
 
     // -------------------------------------------------------------------------
     //! @return The number of joint values in @b q (@c model.nq of Pinocchio).

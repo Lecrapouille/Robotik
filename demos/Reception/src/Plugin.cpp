@@ -43,12 +43,12 @@ public:
     //! the scenario: one skill Say(id) per sentence.
     void setup(robotik::SimulatedMission& p_mission) override
     {
-        robotik::ResourceManager const& resources = p_mission.cell().getResources();
+        robotik::ResourceManager const& resources = p_mission.cell().resources();
         robotik::SkillScheduler& skills = p_mission.skills();
         // Bind devices once. Text-only check-in can run without a microphone.
         auto& robot = p_mission.cell().robot();
-        auto* voice = robot.getActuators().findFirst<robotik::Speaker>();
-        auto const* ear = robot.getSensors().findFirst<robotik::Microphone>();
+        auto* voice = robot.actuators().findFirst<robotik::Speaker>();
+        auto const* ear = robot.sensors().findFirst<robotik::Microphone>();
         robotik::SkillSpec look;
         look.name = "LookAt";
         look.priority = robotik::priority::BACKGROUND;
@@ -56,7 +56,7 @@ public:
         skills.add<reception::LookAtSkill>(look, m_attention,
                                            reception::LookAtSkill::Settings{});
         robotik::ConfigNode const& sentences =
-            p_mission.getParameters().at("sentences");
+            p_mission.parameters().at("sentences");
         for (auto const& [id, text] : sentences.entries())
         {
             robotik::SkillSpec say;
@@ -67,12 +67,12 @@ public:
                 say, voice, m_attention, id, text.scalar());
         }
         robotik::require(
-            m_visitors.configure(p_mission.getParameters().at("reception")));
+            m_visitors.configure(p_mission.parameters().at("reception")));
         robotik::SkillSpec check_in;
         check_in.name = "CheckIn";
         check_in.resources = { resources.require("voice") };
         check_in.priority = robotik::priority::INTERACTION;
-        auto const& escort = p_mission.getParameters().at("escort");
+        auto const& escort = p_mission.parameters().at("escort");
         bool const mobile = !escort.isNull();
         bool const dialog = p_mission.findDialog() != nullptr;
         skills.add<reception::CheckInSkill>(check_in,
@@ -109,7 +109,7 @@ public:
         }
         // No camera picture with the perception truth: nothing reads the
         // detectors, so their networks are not loaded.
-        if (robotik::fidelityOf(p_mission.getSpec().perception, "") ==
+        if (robotik::fidelityOf(p_mission.spec().perception, "") ==
             robotik::PerceptionFidelity::Sensed)
         {
             addEyes(p_mission);
@@ -119,7 +119,7 @@ public:
             p_mission.factory(),
             { "greeted", "answered" },
             p_mission.cell().robot(),
-            p_mission.getBeliefs(),
+            p_mission.beliefs(),
             [&p_mission]() noexcept { return p_mission.cell().time(); },
             m_attention);
     }
@@ -128,7 +128,7 @@ public:
     //! The chain that finds people, follows them and knows their faces.
     void addEyes(robotik::SimulatedMission& p_mission)
     {
-        robotik::AssetResolver const& assets = p_mission.cell().getDesc().assets;
+        robotik::AssetResolver const& assets = p_mission.cell().desc().assets;
         auto model = [&assets](char const* p_key)
         { return robotik::require(assets.resolveModel(std::string("robotik.reception.") + p_key)); };
         robotik::PerceptionPipeline& eyes = p_mission.perception();
@@ -156,7 +156,7 @@ public:
                               std::optional<robotik::TimeOfDay> p_time)
             {
                 m_said.push_back(
-                    { p_dialog.getSpeaker(),
+                    { p_dialog.speaker(),
                       { std::move(p_name),
                         std::move(p_host),
                         p_time ? hourOf(*p_time) : std::string{} } });
@@ -216,7 +216,7 @@ public:
         p_metrics.set("reception.registered",
                       static_cast<double>(m_visitors.countArrivals()));
         auto const& velocity =
-            p_mission.cell().runtime().getTrueBase().twist.linear;
+            p_mission.cell().runtime().trueBase().twist.linear;
         p_metrics.set("reception.base_speed",
                       std::hypot(velocity.x.value(), velocity.y.value()));
         p_metrics.set("reception.navigation_mock",
@@ -224,20 +224,20 @@ public:
         p_metrics.set("reception.guide_waiting",
                       m_guide != nullptr && m_guide->isWaiting() ? 1.0 : 0.0);
         p_metrics.set("reception.guide_wait_time",
-                      m_guide != nullptr ? m_guide->getWaitTime().value()
+                      m_guide != nullptr ? m_guide->waitTime().value()
                                          : 0.0);
         // Measure the head pointing error on the floor plane. Compare the head
         // direction with the actual person nearest the attended estimate. The
         // estimated name, such as person_3, can differ from the actor name.
         double gaze = 0.0;
         robotik::WorldPerson const* belief =
-            p_mission.getBeliefs().findPerson(m_attention.person);
+            p_mission.beliefs().findPerson(m_attention.person);
         if (belief != nullptr)
         {
             robotik::Vector3 const believed = robotik::beliefFrame(p_mission) * belief->position;
             std::string actor;
             double nearest = 1.0;
-            for (robotik::EntityDesc const& entity : p_mission.cell().getDesc().entities)
+            for (robotik::EntityDesc const& entity : p_mission.cell().desc().entities)
             {
                 if (entity.type != robotik::EntityDesc::Type::Actor ||
                     p_mission.requireQuery("shown", { entity.id }).value_or(0.0) <= 0.0)
@@ -256,7 +256,7 @@ public:
             {
                 robotik::Robot const& robot = p_mission.cell().robot();
                 robotik::Pose const head =
-                    robot.getBase().pose * robot.requireFramePose("head_pitch_link");
+                    robot.base().pose * robot.requireFramePose("head_pitch_link");
                 robotik::Vector3 const forward =
                     head * robotik::Vector3(1.0, 0.0, 0.0) - head.position;
                 robotik::Vector3 const to =

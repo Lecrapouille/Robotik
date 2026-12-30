@@ -10,7 +10,7 @@
 #include "RobotIK/Hal/Clock.hpp"
 #include "RobotIK/Hal/Pacer.hpp"
 #include "RobotIK/Hal/RobotIo.hpp"
-#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 #include <array>
 #include <cmath>
@@ -50,7 +50,7 @@ TEST(RobotIo, IsAViewOnPlainArrays)
     robotik::Prismatic const lift = io.requirePrismatic("lift");
     EXPECT_THROW((void)io.requireRevolute("lift"), std::invalid_argument);
     EXPECT_EQ(io.findJoint("none"), robotik::NO_JOINT);
-    EXPECT_EQ(io.getMode(wheel.id), robotik::JointMode::Velocity);
+    EXPECT_EQ(io.mode(wheel.id), robotik::JointMode::Velocity);
 
     io.control(0.01_s);
     EXPECT_EQ(calls, 1);
@@ -58,7 +58,7 @@ TEST(RobotIo, IsAViewOnPlainArrays)
     io.measureJoint(lift, robotik::Length(0.1), robotik::LinearVelocity(0.0));
     EXPECT_DOUBLE_EQ(positions[0], 0.02); // written in the arrays of the robot
     EXPECT_DOUBLE_EQ(velocities[0], 2.0);
-    EXPECT_DOUBLE_EQ(io.getPosition(lift.id), 0.1);
+    EXPECT_DOUBLE_EQ(io.position(lift.id), 0.1);
 
     EXPECT_FALSE(io.takeBaseMeasured());
     io.measureBase({ robotik::Pose{ robotik::Vector3(1.0, 0.0, 0.0),
@@ -108,7 +108,7 @@ public:
         return m_now;
     }
     // -----------------------------------------------------------------------------
-    [[nodiscard]] robotik::Seconds getTimeOfDay() const noexcept override
+    [[nodiscard]] robotik::Seconds timeOfDay() const noexcept override
     {
         return robotik::Seconds(36000.0) + m_now;
     }
@@ -136,13 +136,13 @@ TEST(Clock, GivesTheHourOfTheDay)
     robotik::SimulatedClock clock;
     clock.setStartOfDay(robotik::Seconds(86340.0)); // 23:59
     clock.advance(robotik::Seconds(90.0));
-    EXPECT_EQ(robotik::formatTimeOfDay(clock.getTimeOfDay()), "00:00:30")
+    EXPECT_EQ(robotik::formatTimeOfDay(clock.timeOfDay()), "00:00:30")
         << "midnight starts the day again";
     clock.reset();
-    EXPECT_EQ(robotik::formatTimeOfDay(clock.getTimeOfDay()), "23:59");
+    EXPECT_EQ(robotik::formatTimeOfDay(clock.timeOfDay()), "23:59");
     robotik::SteadyClock wall;
-    EXPECT_GE(wall.getTimeOfDay().value(), 0.0);
-    EXPECT_LT(wall.getTimeOfDay().value(), robotik::Clock::DAY_S);
+    EXPECT_GE(wall.timeOfDay().value(), 0.0);
+    EXPECT_LT(wall.timeOfDay().value(), robotik::Clock::DAY_S);
 }
 
 // ----------------------------------------------------------------------------
@@ -154,15 +154,15 @@ TEST(Clock, TheCellReadsOneClockForTheMission)
     arm.model = repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf");
     robotik::CellDesc desc;
     desc.entities = { arm };
-    robotik::StandaloneMission opened =
-        robotik::require(robotik::StandaloneMission::open(std::move(desc)));
-    robotik::SimulatedMission& mission = opened.mission();
+    auto opened =
+        robotik::require(robotik::SimulatedMission::open(std::move(desc)));
+    robotik::SimulatedMission& mission = *opened;
 
     // By default: the time of the physics.
     mission.step(0.01_s);
     mission.step(0.01_s);
     EXPECT_NEAR(mission.cell().time().value(), 0.02, 1e-9);
-    EXPECT_NEAR(mission.cell().time().value(), mission.cell().runtime().getTime().value(), 1e-12);
+    EXPECT_NEAR(mission.cell().time().value(), mission.cell().runtime().time().value(), 1e-12);
 
     // Another clock: the mission and the skills read it, not the robot.
     HandClock wall;

@@ -21,7 +21,7 @@
 //!
 //! How: the world file creates one entity per object; the physics engine
 //! writes its pose at each step; the scene draws it. From C++, ask the cell
-//! (@c RoboticCell::requirePose, @c requireQuery) rather than reading the
+//! (@c SimulatedCell::requirePose, @c requireQuery) rather than reading the
 //! components: the cell finds the entity by its id each time.
 //!
 //! @par Contract
@@ -184,7 +184,7 @@ struct Speech
 // ****************************************************************************
 //! A picture painted on the ground, centered on the world origin (a track to
 //! follow, a map). On the world frame entity; written by
-//! @c RoboticCell::paintGround. A view draws it instead of its floor grid.
+//! @c SimulatedCell::paintGround. A view draws it instead of its floor grid.
 //!
 //! @code
 //! cell.paintGround(track, 4.0_m, 3.0_m);
@@ -202,7 +202,7 @@ struct GroundPicture
 
 // ****************************************************************************
 //! A sheet to paint on, on the +X face of an entity, and the dots of ink put
-//! on it (@c RoboticCell::openCanvas, @c RoboticCell::ink). A view that
+//! on it (@c SimulatedCell::openCanvas, @c SimulatedCell::ink). A view that
 //! attaches during a run draws all the dots, so the sheet keeps its paint.
 //!
 //! @code

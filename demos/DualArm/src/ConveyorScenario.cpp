@@ -56,10 +56,10 @@ void ConveyorScenario::setup(robotik::SimulatedMission& p_mission)
           } });
 
     // The belt is a resource of the cell, next to the arms and the cups.
-    robotik::RoboticCell& cell = p_mission.cell();
+    robotik::SimulatedCell& cell = p_mission.cell();
     p_mission.skills().add(
         { .name = "Convey(?part, ?feeder, ?zone)",
-          .resources = { { cell.getResources().add(Conveyor::RESOURCE) } },
+          .resources = { { cell.resources().add(Conveyor::RESOURCE) } },
           .priority = robotik::priority::TASK },
         [this](robotik::Args p_args)
         {
@@ -78,14 +78,14 @@ void ConveyorScenario::addArmSkills(robotik::SkillScheduler& p_skills,
                                  robotik::Robot const& p_robot)
 {
     // "left.Hover(p1)": one family per robot, named after its id.
-    std::string const scope = p_robot.getId() + ".";
+    std::string const scope = p_robot.id() + ".";
     robotik::addGripperSkills(p_skills,
                               p_robot,
                               { .prefix = scope,
                                 .hover = robotik::Length(HOVER),
                                 .contact = robotik::Length(CONTACT),
                                 .priority = robotik::priority::TASK });
-    robotik::ActuatorSet const& actuators = p_robot.getActuators();
+    robotik::ActuatorSet const& actuators = p_robot.actuators();
     robotik::ResourceId const arm =
         actuators.requireFirstResource<robotik::JointGroup>();
     // Over a bin to drop a part; back over a pick zone, where the next arrives.
@@ -96,7 +96,7 @@ void ConveyorScenario::addArmSkills(robotik::SkillScheduler& p_skills,
         p_skills.add({ .name = scope + name,
                        .resources = { { arm } },
                        .priority = robotik::priority::TASK,
-                       .robot = p_robot.getId() },
+                       .robot = p_robot.id() },
                      [height](robotik::Args p_args)
                      {
                          return std::make_unique<robotik::AboveSkill>(
@@ -146,7 +146,7 @@ void ConveyorScenario::reset(robotik::SimulatedMission& /*p_mission*/,
 }
 
 // -----------------------------------------------------------------------------
-void ConveyorScenario::simulate(robotik::RoboticCell& p_cell,
+void ConveyorScenario::simulate(robotik::SimulatedCell& p_cell,
                              robotik::Seconds p_dt)
 {
     m_conveyor.simulate(p_cell, p_dt);

@@ -155,7 +155,7 @@ bool hasLanguageModelProvider(std::string_view p_provider)
 }
 
 // -----------------------------------------------------------------------------
-std::vector<std::string> getLanguageModelProviders()
+std::vector<std::string> languageModelProviders()
 {
     Providers& all = providers();
     std::lock_guard<std::mutex> const lock(all.mutex);
@@ -191,7 +191,7 @@ Result<std::unique_ptr<LanguageModel>> openLanguageModel(LlmSpec const& p_spec)
     if (!maker)
     {
         std::string known;
-        for (std::string const& name : getLanguageModelProviders())
+        for (std::string const& name : languageModelProviders())
         {
             known += ", " + name;
         }

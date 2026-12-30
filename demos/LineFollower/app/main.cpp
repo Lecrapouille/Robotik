@@ -17,7 +17,7 @@
 #include "LineFollowerScenario.hpp"
 
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <opencv2/imgproc.hpp>
 
@@ -86,10 +86,10 @@ static cv::Mat drawMap(FloorMap const& p_floor,
 {
     robotik::Image const& image = p_floor.image();
     cv::Mat map;
-    cv::resize(cv::Mat(static_cast<int>(image.getHeight()),
-                       static_cast<int>(image.getWidth()),
+    cv::resize(cv::Mat(static_cast<int>(image.height()),
+                       static_cast<int>(image.width()),
                        CV_8UC3,
-                       const_cast<std::uint8_t*>(image.getBytes().data())),
+                       const_cast<std::uint8_t*>(image.bytes().data())),
                map,
                {},
                MAP_VIEW_SCALE,
@@ -151,12 +151,12 @@ int main(int argc, char** argv)
     {
         LineFollowerScenario logic(options.laps);
         auto opened =
-            robotik::StandaloneSimulation::open(options.scenario, &logic);
+            robotik::Simulation::open(options.scenario, &logic);
         if (!opened)
         {
             throw std::runtime_error(opened.error());
         }
-        robotik::Simulation& simulation = opened.value().simulation();
+        robotik::Simulation& simulation = *opened.value();
         simulation.reset(robotik::Seed{ options.seed });
 
         robotik::Seconds const dt(DEMO_DT_S);
@@ -208,7 +208,7 @@ int main(int argc, char** argv)
                   << 1000.0 * logic.fixErrorMax() << " mm\n"
                   << "laps           "
                   << logic.followProgress() /
-                         logic.track().getPerimeter().value()
+                         logic.track().perimeter().value()
                   << '\n'
                   << "final estimate error " << 1000.0 * final_error << " mm\n"
                   << (passed ? "[PASS]" : "[FAIL]") << " seed=" << options.seed

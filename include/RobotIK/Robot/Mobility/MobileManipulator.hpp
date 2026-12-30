@@ -68,10 +68,10 @@ class Kinematics;
 //! because it starts again from the measured pose at each period.
 //!
 //! @code
-//! robotik::MobileManipulator body(arm.getKinematics(), tool, mount, true);
+//! robotik::MobileManipulator body(arm.kinematics(), tool, mount, true);
 //! // Each period: the estimated base, the arm joints in model order.
 //! robotik::MobileManipulator::Command const command =
-//!     body.track(target, base.getBase().pose, q);
+//!     body.track(target, base.base().pose, q);
 //! drive->drive(command.base);
 //! for (std::size_t i = 0; i < command.joints.size(); ++i)
 //! {
@@ -126,7 +126,7 @@ public:
     // -------------------------------------------------------------------------
     //! Prepares the search. Allocates; call it in setup.
     //! @param p_arm Model of the arm; kept by reference (it must outlive this).
-    //! @param p_tool Frame of the tool, from Kinematics::getFrameId.
+    //! @param p_tool Frame of the tool, from Kinematics::frameId.
     //! @param p_mount Arm base frame in the mobile base frame.
     //! @param p_holonomic True when the base moves sideways
     //!   (WheelLayout::isHolonomic); else the base has no sideways column.
@@ -139,7 +139,7 @@ public:
     // -------------------------------------------------------------------------
     //! The speeds of this period. Allocates nothing.
     //! @param p_target Wanted tool pose in the world.
-    //! @param p_base Base pose in the world (estimated: Robot::getBase).
+    //! @param p_base Base pose in the world (estimated: Robot::base).
     //! @param p_q Arm joint values in model order: Kinematics::countQ numbers;
     //!   another count gives a zero command.
     //! @return The command; its @c joints view stays valid until the next call.
@@ -151,7 +151,7 @@ public:
     // -------------------------------------------------------------------------
     //! Sets the arm pose that the posture term keeps (model q order). The
     //! constructor takes the joint values the model holds then
-    //! (Kinematics::getConfiguration); a count that is not Kinematics::countQ
+    //! (Kinematics::configuration); a count that is not Kinematics::countQ
     //! is ignored. No pull when the model has more q than v numbers.
     // -------------------------------------------------------------------------
     void setPosture(std::span<double const> p_q);
@@ -170,7 +170,7 @@ public:
     }
 
     //! @return How fast the errors close and how the move is shared.
-    [[nodiscard]] Gains const& getGains() const
+    [[nodiscard]] Gains const& gains() const
     {
         return m_gains;
     }
@@ -182,7 +182,7 @@ public:
     }
 
     //! @return The largest speeds of the command.
-    [[nodiscard]] Limits const& getLimits() const
+    [[nodiscard]] Limits const& limits() const
     {
         return m_limits;
     }

@@ -252,7 +252,7 @@ static void dependencies(App& p_app, robotik::PluginPackage const& p_package)
     // The packs inside the package: they always exist, show their license.
     if (!p_package.resources.empty())
     {
-        for (robotik::AssetPack const& pack : assets.getPacks())
+        for (robotik::AssetPack const& pack : assets.packs())
         {
             if (inside(p_package.resources, pack.root))
             {
@@ -1148,7 +1148,7 @@ void assetsPanel(App& p_app)
     robotik::AssetResolver const& assets = p_app.plugins.assets();
     robotik::PluginPackage const* package =
         p_app.plugins.catalog().matchScenario(p_app.scenario_path).package;
-    if (assets.getPacks().empty())
+    if (assets.packs().empty())
     {
         emptyState(
             "No asset pack found.\nSet ROBOTIK_DATA or build the project.");
@@ -1159,12 +1159,12 @@ void assetsPanel(App& p_app)
     // The total, and the licenses that nobody checked yet.
     std::size_t models = 0;
     std::size_t unchecked = 0;
-    for (robotik::AssetPack const& pack : assets.getPacks())
+    for (robotik::AssetPack const& pack : assets.packs())
     {
         models += pack.models.size();
         unchecked += robotik::isLicenseVerified(pack) ? 0U : 1U;
     }
-    ImGui::Text("%zu packs, %zu models", assets.getPacks().size(), models);
+    ImGui::Text("%zu packs, %zu models", assets.packs().size(), models);
     if (unchecked > 0U)
     {
         ImGui::SameLine();
@@ -1198,7 +1198,7 @@ void assetsPanel(App& p_app)
         ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
         ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY;
     float const errors_height =
-        assets.getErrors().empty()
+        assets.errors().empty()
             ? 0.0F
             : ImGui::GetTextLineHeightWithSpacing() * 4.0F;
     if (beginTable("packs", 4, flags, ImVec2(0.0F, -errors_height)))
@@ -1211,7 +1211,7 @@ void assetsPanel(App& p_app)
             "License", ImGuiTableColumnFlags_WidthStretch, 1.2F);
         ImGui::TableSetupColumn("Models", ImGuiTableColumnFlags_WidthFixed);
         ImGui::TableHeadersRow();
-        for (robotik::AssetPack const& pack : assets.getPacks())
+        for (robotik::AssetPack const& pack : assets.packs())
         {
             bool const used = usedByRun(p_app, package, pack);
             if (only_used && !used)
@@ -1329,10 +1329,10 @@ void assetsPanel(App& p_app)
     }
 
     // The packs that could not be read.
-    if (!assets.getErrors().empty())
+    if (!assets.errors().empty())
     {
         ImGui::SeparatorText("Problems");
-        for (std::string const& error : assets.getErrors())
+        for (std::string const& error : assets.errors())
         {
             ImGui::TextColored(RED, "%s", error.c_str());
         }

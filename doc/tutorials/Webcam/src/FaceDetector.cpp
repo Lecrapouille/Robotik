@@ -43,7 +43,7 @@ void FaceDetector::detect(robotik::CameraFrame const& p_frame,
                           robotik::Detections& p_detections)
 {
     robotik::Image const& image = p_frame.rgb;
-    if (image.isEmpty() || image.getFormat() != robotik::PixelFormat::RGB8 ||
+    if (image.isEmpty() || image.format() != robotik::PixelFormat::RGB8 ||
         p_frame.stamp - m_last < m_settings.period)
     {
         return;
@@ -53,10 +53,10 @@ void FaceDetector::detect(robotik::CameraFrame const& p_frame,
     // Copy the pixels in BGR, the order YuNet was trained on. A cv::Mat
     // cannot view read-only pixels (its constructor takes a void*), so the
     // copy also swaps red and blue instead of a const_cast and cvtColor.
-    int const width = int(image.getWidth());
-    int const height = int(image.getHeight());
+    int const width = int(image.width());
+    int const height = int(image.height());
     cv::Mat bgr(height, width, CV_8UC3);
-    auto const rgb = image.getBytes();
+    auto const rgb = image.bytes();
     std::uint8_t* out = bgr.ptr<std::uint8_t>();
     for (std::size_t i = 0; i + 2 < rgb.size(); i += 3)
     {
@@ -97,7 +97,7 @@ void FaceDetector::detect(robotik::CameraFrame const& p_frame,
     // fx * width / w. The ray through the center is a unit vector; its z
     // is the cosine with the optical axis.
     robotik::CameraIntrinsics const& k = p_frame.intrinsics;
-    robotik::Vector3 const ray = k.getRay(face.center[0], face.center[1]);
+    robotik::Vector3 const ray = k.ray(face.center[0], face.center[1]);
     double const depth =
         k.fx * m_settings.face_width.value() / double(best_width);
     face.position = ray * (depth / std::max(ray.z, 1e-6));

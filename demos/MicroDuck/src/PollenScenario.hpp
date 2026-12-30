@@ -57,16 +57,16 @@ public:
                  robotik::Seconds p_dt) override;
     //! Requests zero velocity and releases the sockets.
     void stop() noexcept override;
-    [[nodiscard]] char const* getSource() const override
+    [[nodiscard]] char const* source() const override
     {
         return "Pollen robotd (external backend)";
     }
-    [[nodiscard]] robotik::Length getHeight() const override
+    [[nodiscard]] robotik::Length height() const override
     {
         return m_height;
     }
     //! Displacement in the plane, from the pose at the reset.
-    [[nodiscard]] robotik::Length getDistance() const override
+    [[nodiscard]] robotik::Length distance() const override
     {
         return m_displacement;
     }

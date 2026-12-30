@@ -24,7 +24,7 @@ static constexpr robotik::Seconds SMOOTHING{ 0.3 };
 void LookLogic::setup(robotik::SimulatedMission& p_mission)
 {
     WatchLogic::setup(p_mission);
-    robotik::ConfigNode const& parameters = p_mission.getParameters();
+    robotik::ConfigNode const& parameters = p_mission.parameters();
     m_lost_after =
         robotik::require(parameters.quantity("lost_after", LOST_AFTER));
     m_smoothing = robotik::require(parameters.quantity("smoothing", SMOOTHING));
@@ -35,14 +35,14 @@ void LookLogic::reset(robotik::SimulatedMission& p_mission,
                       robotik::Seed p_seed)
 {
     WatchLogic::reset(p_mission, p_seed);
-    robotik::JointSet const& joints = p_mission.cell().robot().getJoints();
+    robotik::JointSet const& joints = p_mission.cell().robot().joints();
     m_yaw = joints.requireRevolute("joint1");
     m_pitch = joints.requireRevolute("joint5");
     m_shoulder = joints.requireRevolute("joint2");
     m_elbow = joints.requireRevolute("joint3");
-    m_yaw_home = joints.getHome(m_yaw);
-    m_pitch_home = joints.getHome(m_pitch);
-    m_pitch_limits = joints.getLimits(m_pitch);
+    m_yaw_home = joints.home(m_yaw);
+    m_pitch_home = joints.home(m_pitch);
+    m_pitch_limits = joints.limits(m_pitch);
     m_yaw_target = m_yaw_home;
     m_pitch_target = m_pitch_home;
 }
@@ -51,9 +51,9 @@ void LookLogic::reset(robotik::SimulatedMission& p_mission,
 void LookLogic::act(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 {
     robotik::Robot& robot = p_context.robot;
-    robotik::JointSet& joints = robot.getJoints();
-    robotik::Radians yaw = joints.getHome(m_yaw);
-    robotik::Radians pitch = joints.getHome(m_pitch);
+    robotik::JointSet& joints = robot.joints();
+    robotik::Radians yaw = joints.home(m_yaw);
+    robotik::Radians pitch = joints.home(m_pitch);
 
     if (robotik::WorldObject const* face = p_context.beliefs.find("face");
         face != nullptr && robotik::observed(*face) &&
@@ -62,7 +62,7 @@ void LookLogic::act(robotik::RobotContext& p_context, robotik::Seconds p_dt)
         // The face in the base frame of the robot, seen from the tool.
         robotik::Vector3 const at = robotik::toBase(p_context, face->position);
         robotik::Vector3 const tool =
-            robot.requireFramePose(robot.getTool()).position;
+            robot.requireFramePose(robot.tool()).position;
         yaw = robotik::Radians(std::atan2(at.y, at.x));
         double const ahead = std::hypot(at.x - tool.x, at.y - tool.y);
         // joint2, joint3 and joint5 turn about the same axis (y): the tool
@@ -72,7 +72,7 @@ void LookLogic::act(robotik::RobotContext& p_context, robotik::Seconds p_dt)
         double const elevation =
             std::atan2(at.z - tool.z, std::max(ahead, 0.1));
         double const arm =
-            (joints.getPosition(m_shoulder) + joints.getPosition(m_elbow))
+            (joints.position(m_shoulder) + joints.position(m_elbow))
                 .value();
         pitch = robotik::Radians(
             std::clamp(std::numbers::pi / 2.0 - elevation - arm,

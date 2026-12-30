@@ -9,7 +9,7 @@
 
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 
 #include <chrono>
 #include <filesystem>
@@ -98,7 +98,7 @@ static void serve(int p_cups)
         on[cup] = "p" + std::to_string(2 + i % 18);
     }
 
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     team.addRobot("arm",
                   repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     robotik::MissionSpec spec;
@@ -173,7 +173,7 @@ static void serve(int p_cups)
         double const plan = milliseconds([&] { mission.step(0.01_s); });
         double const rest = milliseconds(
             [&] { EXPECT_EQ(mission.run(60.0_s), robotik::Status::SUCCESS); });
-        EXPECT_EQ(mission.getGoalState(goal), robotik::GoalState::Reached);
+        EXPECT_EQ(mission.goalState(goal), robotik::GoalState::Reached);
         std::cout << "[BENCH]   " << text << ": plan " << plan
                   << " ms, the rest of the run " << rest << " ms\n";
     }

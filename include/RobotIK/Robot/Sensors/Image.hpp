@@ -60,7 +60,7 @@ enum class PixelFormat : std::uint8_t
 
 // ****************************************************************************
 //! One pixel of a @ref PixelFormat::RGB8 image, to read a row as pixels
-//! rather than bytes: `image.getRow<Rgb8>(y)[x].red`.
+//! rather than bytes: `image.row<Rgb8>(y)[x].red`.
 // ****************************************************************************
 struct Rgb8
 {
@@ -91,8 +91,8 @@ static_assert(sizeof(Rgba8) == 4U, "an RGBA8 pixel is four bytes");
 //! after frame. Another library can wrap the buffer without a copy, as a
 //! demo does:
 //! @code
-//! cv::Mat view(int(image.getHeight()), int(image.getWidth()), CV_8UC3,
-//!              image.getData());
+//! cv::Mat view(int(image.height()), int(image.width()), CV_8UC3,
+//!              image.data());
 //! @endcode
 //!
 //! Reading the pixels, as @c cv::Mat::forEach does:
@@ -102,8 +102,8 @@ static_assert(sizeof(Rgba8) == 4U, "an RGBA8 pixel is four bytes");
 //!     [&](std::uint32_t p_x, std::uint32_t p_y, robotik::Rgb8 const& p_rgb)
 //!     { mask[p_y * width + p_x] = isRed(p_rgb); });
 //! @endcode
-//! One pixel: @c image.getRow<robotik::Rgb8>(y)[x]; a depth:
-//! @c image.getRow<float>(y)[x].
+//! One pixel: @c image.row<robotik::Rgb8>(y)[x]; a depth:
+//! @c image.row<float>(y)[x].
 // ****************************************************************************
 class Image
 {
@@ -154,7 +154,7 @@ public:
 
     // -------------------------------------------------------------------------
     //! Read one image row as values of type @p T. For a depth image, use @c
-    //! getRow<float>(y).
+    //! row<float>(y).
     //! @tparam T Type of one channel.
     //! @param p_y Row index, 0 at the top.
     //! @return The first channel of the first pixel of the row.
@@ -163,20 +163,20 @@ public:
     //! number of @c T. Checked by an assert in debug builds.
     // -------------------------------------------------------------------------
     template <typename T = std::uint8_t>
-    [[nodiscard]] T* getRow(std::uint32_t p_y)
+    [[nodiscard]] T* row(std::uint32_t p_y)
     {
-        void* const first = m_pixels.data() + p_y * getStride();
+        void* const first = m_pixels.data() + p_y * stride();
         assert(reinterpret_cast<std::uintptr_t>(first) % alignof(T) == 0);
         return static_cast<T*>(first);
     }
 
     // -------------------------------------------------------------------------
-    //! @copydoc getRow(std::uint32_t)
+    //! @copydoc row(std::uint32_t)
     // -------------------------------------------------------------------------
     template <typename T = std::uint8_t>
-    [[nodiscard]] T const* getRow(std::uint32_t p_y) const
+    [[nodiscard]] T const* row(std::uint32_t p_y) const
     {
-        void const* const first = m_pixels.data() + p_y * getStride();
+        void const* const first = m_pixels.data() + p_y * stride();
         assert(reinterpret_cast<std::uintptr_t>(first) % alignof(T) == 0);
         return static_cast<T const*>(first);
     }
@@ -196,7 +196,7 @@ public:
         assert(sizeof(Pixel) == bytesPerPixel(m_format));
         for (std::uint32_t y = 0; y < m_height; ++y)
         {
-            Pixel* const row = getRow<Pixel>(y);
+            Pixel* const row = this->row<Pixel>(y);
             for (std::uint32_t x = 0; x < m_width; ++x)
             {
                 p_visit(x, y, row[x]);
@@ -213,7 +213,7 @@ public:
         assert(sizeof(Pixel) == bytesPerPixel(m_format));
         for (std::uint32_t y = 0; y < m_height; ++y)
         {
-            Pixel const* const row = getRow<Pixel>(y);
+            Pixel const* const row = this->row<Pixel>(y);
             for (std::uint32_t x = 0; x < m_width; ++x)
             {
                 p_visit(x, y, row[x]);
@@ -225,15 +225,15 @@ public:
     //! @return The first byte of the top-left pixel, to give the buffer to
     //!   another library without a copy.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::uint8_t* getData()
+    [[nodiscard]] std::uint8_t* data()
     {
         return m_pixels.data();
     }
 
     // -------------------------------------------------------------------------
-    //! @copydoc getData()
+    //! @copydoc data()
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::uint8_t const* getData() const
+    [[nodiscard]] std::uint8_t const* data() const
     {
         return m_pixels.data();
     }
@@ -242,15 +242,15 @@ public:
     //! @return Every byte of the image, row after row, to fill or copy it
     //!   at once.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<std::uint8_t> getBytes()
+    [[nodiscard]] std::span<std::uint8_t> bytes()
     {
         return m_pixels;
     }
 
     // -------------------------------------------------------------------------
-    //! @copydoc getBytes()
+    //! @copydoc bytes()
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<std::uint8_t const> getBytes() const
+    [[nodiscard]] std::span<std::uint8_t const> bytes() const
     {
         return m_pixels;
     }
@@ -267,7 +267,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The number of pixels in a row.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::uint32_t getWidth() const
+    [[nodiscard]] std::uint32_t width() const
     {
         return m_width;
     }
@@ -275,7 +275,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The number of rows.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::uint32_t getHeight() const
+    [[nodiscard]] std::uint32_t height() const
     {
         return m_height;
     }
@@ -283,7 +283,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The pixel layout: how to read the bytes of a pixel.
     // -------------------------------------------------------------------------
-    [[nodiscard]] PixelFormat getFormat() const
+    [[nodiscard]] PixelFormat format() const
     {
         return m_format;
     }
@@ -291,7 +291,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The number of bytes of one row (no padding).
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::size_t getStride() const
+    [[nodiscard]] std::size_t stride() const
     {
         return std::size_t(m_width) * bytesPerPixel(m_format);
     }

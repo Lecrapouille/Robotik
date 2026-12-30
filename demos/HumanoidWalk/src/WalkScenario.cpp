@@ -39,7 +39,7 @@ robotik::Seconds WalkScenario::physicsStep()
 // ----------------------------------------------------------------------------
 void WalkScenario::setup(robotik::SimulatedMission& p_mission)
 {
-    robotik::CellDesc const& cell = p_mission.cell().getDesc();
+    robotik::CellDesc const& cell = p_mission.cell().desc();
     m_base = robotik::onlyRobot(cell).id + "." + BASE_LINK;
     std::filesystem::path const& urdf = robotik::onlyRobot(cell).model;
     // The policy is beside the model in the pack, not beside its copy.
@@ -66,11 +66,11 @@ void WalkScenario::setup(robotik::SimulatedMission& p_mission)
     // Use the motor gains of the learned controller. Apply its smooth targets
     // directly, without another target speed limit.
     WalkBody body{ {}, robot.robot().findSensor<robotik::Imu>(IMU_NAME) };
-    robotik::JointSet& joints = robot.robot().getJoints();
+    robotik::JointSet& joints = robot.robot().joints();
     for (std::size_t i = 0; i < contract.joints.size(); ++i)
     {
         robotik::JointId const id = joints.require(contract.joints[i]);
-        robotik::JointGains& gains = joints.getGains(id);
+        robotik::JointGains& gains = joints.gains(id);
         gains.kp = contract.kp[i];
         gains.kd = contract.kd[i];
         gains.speed_ratio = std::numeric_limits<double>::infinity();
@@ -79,7 +79,7 @@ void WalkScenario::setup(robotik::SimulatedMission& p_mission)
         body.joints.push_back(id);
     }
 
-    robotik::ConfigNode const& parameters = p_mission.getParameters();
+    robotik::ConfigNode const& parameters = p_mission.parameters();
     m_command = { robotik::require(
                       parameters.quantity("vx", robotik::LinearVelocity(0.3))),
                   robotik::require(
@@ -98,12 +98,12 @@ void WalkScenario::setup(robotik::SimulatedMission& p_mission)
 
     robotik::SkillSpec describe;
     describe.priority = robotik::priority::TASK;
-    describe.resources = { robot.getResources().require("body") };
+    describe.resources = { robot.resources().require("body") };
     m_drive = std::make_unique<WalkDrive>(body, *m_policy, period);
     describe.name = "Stand";
     p_mission.skills().add<StandSkill>(
         describe, body.joints, posture, stand, &m_cafe.ready);
-    m_planned = robotik::hasGoals(p_mission.getSpec());
+    m_planned = robotik::hasGoals(p_mission.spec());
     if (m_planned)
     {
         m_cafe.setup(p_mission, describe, *m_drive);
@@ -123,21 +123,21 @@ void WalkScenario::setup(robotik::SimulatedMission& p_mission)
 }
 
 // ----------------------------------------------------------------------------
-void WalkScenario::paintGround(robotik::RoboticCell& p_cell)
+void WalkScenario::paintGround(robotik::SimulatedCell& p_cell)
 {
     // Grey tiles of one metre: the circle of one metre is easy to read.
     constexpr std::uint32_t TILES = GROUND_SIZE_M / GROUND_TILE_M;
     constexpr std::uint32_t PIXELS = 8U;
     robotik::Image ground(
         TILES * PIXELS, TILES * PIXELS, robotik::PixelFormat::RGB8);
-    std::span<std::uint8_t> bytes = ground.getBytes();
-    for (std::uint32_t row = 0; row < ground.getHeight(); ++row)
+    std::span<std::uint8_t> bytes = ground.bytes();
+    for (std::uint32_t row = 0; row < ground.height(); ++row)
     {
-        for (std::uint32_t column = 0; column < ground.getWidth(); ++column)
+        for (std::uint32_t column = 0; column < ground.width(); ++column)
         {
             bool const dark = ((row / PIXELS) + (column / PIXELS)) % 2U == 0U;
             std::uint8_t const level = dark ? 96U : 140U;
-            std::size_t const at = 3U * (row * ground.getWidth() + column);
+            std::size_t const at = 3U * (row * ground.width() + column);
             bytes[at] = level;
             bytes[at + 1U] = level;
             bytes[at + 2U] = static_cast<std::uint8_t>(level + 8U);
@@ -177,7 +177,7 @@ void WalkScenario::act(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 }
 
 // ----------------------------------------------------------------------------
-void WalkScenario::simulate(robotik::RoboticCell& p_cell, robotik::Seconds /*p_dt*/)
+void WalkScenario::simulate(robotik::SimulatedCell& p_cell, robotik::Seconds /*p_dt*/)
 {
     if (m_planned)
     {

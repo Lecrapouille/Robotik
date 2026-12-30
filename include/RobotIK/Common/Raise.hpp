@@ -29,7 +29,7 @@
 //! - Expects: a mistake in the code, found before the control cycle or at
 //!   a check that a correct program never fails. Not for input from a file
 //!   or a user: that is a @c Result. Not for a problem of the robot: that is
-//!   a status (@c StepStatus, @c RobotBackend::getHealth).
+//!   a status (@c StepStatus, @c RobotBackend::health).
 //! - Call it only from a header (an @c inline function or a template), so
 //!   that the caller decides. In a source file of the runtime it would stop a
 //!   simulation that wanted to catch the error (@c make check-no-exceptions).

@@ -46,7 +46,7 @@ static JointInfo infoOf(robotik::JointSet const& p_joints,
     info.linear = p_joints.isPrismatic(p_id);
     if (info.linear)
     {
-        auto const limits = p_joints.getLimits(p_joints.requirePrismatic(p_id));
+        auto const limits = p_joints.limits(p_joints.requirePrismatic(p_id));
         info.lower = limits.lower.value();
         info.upper = limits.upper.value();
         info.velocity = limits.velocity.value();
@@ -54,7 +54,7 @@ static JointInfo infoOf(robotik::JointSet const& p_joints,
         info.bounded = robotik::isBounded(limits);
         return info;
     }
-    auto const limits = p_joints.getLimits(p_joints.requireRevolute(p_id));
+    auto const limits = p_joints.limits(p_joints.requireRevolute(p_id));
     info.lower = limits.lower.value();
     info.upper = limits.upper.value();
     info.velocity = limits.velocity.value();
@@ -77,8 +77,8 @@ static void jogJoint(robotik::TeachPendant& p_pendant,
                      robotik::JointId p_id,
                      double p_delta)
 {
-    robotik::JointSet const& joints = p_robot.getJoints();
-    if (joints.getType(p_id) == robotik::JointType::Prismatic)
+    robotik::JointSet const& joints = p_robot.joints();
+    if (joints.type(p_id) == robotik::JointType::Prismatic)
     {
         p_pendant.jogJoint(
             p_robot, joints.requirePrismatic(p_id), robotik::Length(p_delta));
@@ -100,7 +100,7 @@ static double finiteOr(double p_value, double p_fallback)
 //! Robot name, model and joint count.
 static void header(App& p_app)
 {
-    robotik::RoboticCell const& cell = p_app.simulation->cell();
+    robotik::SimulatedCell const& cell = p_app.simulation->cell();
     if (cell.robots().size() > 1U)
     {
         // Several robots: no implicit one, the operator chooses which one
@@ -110,14 +110,14 @@ static void header(App& p_app)
         {
             for (robotik::Robot const* other : cell.robots())
             {
-                bool const chosen = other->getId() == p_app.ui.robot;
-                if (ImGui::Selectable(other->getId().c_str(), chosen) &&
+                bool const chosen = other->id() == p_app.ui.robot;
+                if (ImGui::Selectable(other->id().c_str(), chosen) &&
                     !chosen)
                 {
-                    p_app.ui.robot = other->getId();
+                    p_app.ui.robot = other->id();
                     p_app.history.clear();
                     p_app.ui.plotted.assign(
-                        other->getJoints().countJoints(), false);
+                        other->joints().countJoints(), false);
                     if (!p_app.ui.plotted.empty())
                         p_app.ui.plotted.front() = true;
                 }
@@ -130,10 +130,10 @@ static void header(App& p_app)
     }
     robotik::Robot& robot = shownRobot(p_app);
     robotik::EntityDesc const* entity =
-        robotik::findEntity(p_app.simulation->scenario().cell, robot.getId());
-    ImGui::TextUnformatted(robot.getName().c_str());
+        robotik::findEntity(p_app.simulation->scenario().cell, robot.id());
+    ImGui::TextUnformatted(robot.name().c_str());
     ImGui::SameLine();
-    ImGui::TextDisabled("%zu joints", robot.getJoints().countJoints());
+    ImGui::TextDisabled("%zu joints", robot.joints().countJoints());
     ImGui::SetItemTooltip(
         "%s", entity != nullptr ? entity->model_ref.c_str() : "");
 
@@ -175,7 +175,7 @@ static void header(App& p_app)
     }
 
     // Tool and gripper on one line.
-    std::string const tool = robot.getTool();
+    std::string const tool = robot.tool();
     if (!tool.empty())
     {
         robotik::Pose const pose = robot.requireFramePose(tool);
@@ -186,7 +186,7 @@ static void header(App& p_app)
                             pose.position.z);
     }
     if (auto const* gripper =
-            robot.getActuators().findFirst<robotik::VacuumGripper>())
+            robot.actuators().findFirst<robotik::VacuumGripper>())
     {
         if (!tool.empty())
         {
@@ -197,10 +197,10 @@ static void header(App& p_app)
             // The truth, and what the program says it took when it differs.
             std::string const truth =
                 compages::world::Entity(
-                    p_app.simulation->cell().getWorld(),
+                    p_app.simulation->cell().world(),
                     p_app.simulation->cell().held(*gripper))
                     .name();
-            std::string const& label = gripper->getLabel();
+            std::string const& label = gripper->label();
             if (label.empty() || label == truth)
             {
                 ImGui::TextColored(ORANGE, "vacuum holds %s", truth.c_str());
@@ -227,10 +227,10 @@ static void
 positionCell(App& p_app, robotik::JointId p_id, JointInfo const& p_info)
 {
     robotik::Robot& robot = shownRobot(p_app);
-    robotik::JointSet& joints = robot.getJoints();
-    double const position = joints.getPosition(p_id);
-    bool const commanded = robotik::isPositionMode(joints.getMode(p_id));
-    double const target = commanded ? joints.getTarget(p_id) : position;
+    robotik::JointSet& joints = robot.joints();
+    double const position = joints.position(p_id);
+    bool const commanded = robotik::isPositionMode(joints.mode(p_id));
+    double const target = commanded ? joints.target(p_id) : position;
     double const lower =
         p_info.bounded ? p_info.lower : position - std::numbers::pi;
     double const upper =
@@ -257,9 +257,9 @@ positionCell(App& p_app, robotik::JointId p_id, JointInfo const& p_info)
         {
             takeArm(p_app);
             double const from =
-                robotik::isPositionMode(joints.getMode(p_id))
-                    ? joints.getTarget(p_id)
-                    : joints.getPosition(p_id);
+                robotik::isPositionMode(joints.mode(p_id))
+                    ? joints.target(p_id)
+                    : joints.position(p_id);
             jogJoint(p_app.teach.pendant,
                      robot,
                      p_id,
@@ -268,7 +268,7 @@ positionCell(App& p_app, robotik::JointId p_id, JointInfo const& p_info)
     }
     else
     {
-        bool const off = joints.getMode(p_id) == robotik::JointMode::Disabled;
+        bool const off = joints.mode(p_id) == robotik::JointMode::Disabled;
         rangeBar(
             position, lower, upper, target, commanded, label, off ? RED : BLUE);
     }
@@ -288,7 +288,7 @@ positionCell(App& p_app, robotik::JointId p_id, JointInfo const& p_info)
         }
         else
         {
-            ImGui::TextUnformatted(joints.getMode(p_id) ==
+            ImGui::TextUnformatted(joints.mode(p_id) ==
                                            robotik::JointMode::Disabled
                                        ? "not commanded"
                                        : "velocity or effort mode");
@@ -352,7 +352,7 @@ static void measureCell(double p_value,
 static void jointsTable(App& p_app)
 {
     robotik::Robot& robot = shownRobot(p_app);
-    robotik::JointSet& joints = robot.getJoints();
+    robotik::JointSet& joints = robot.joints();
 
     // Another robot: its first joint is plotted until the person chooses.
     if (p_app.ui.plotted.size() != joints.countJoints())
@@ -368,7 +368,7 @@ static void jointsTable(App& p_app)
         ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_Hideable;
     // A new robot has other joint names: give the table a new id so the
     // name column is sized again.
-    ImGui::PushID(robot.getName().c_str());
+    ImGui::PushID(robot.name().c_str());
     bool const details_changed =
         ImGui::Checkbox("Show details", &p_app.ui.joint_details);
     ImGui::SetItemTooltip(
@@ -384,7 +384,7 @@ static void jointsTable(App& p_app)
     for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
     {
         name_width = std::max(
-            name_width, ImGui::CalcTextSize(joints.getName(id).c_str()).x);
+            name_width, ImGui::CalcTextSize(joints.name(id).c_str()).x);
     }
 
     // The last six columns are hidden until "Show details".
@@ -437,12 +437,12 @@ static void jointsTable(App& p_app)
         ImGui::AlignTextToFramePadding();
         if (joints.hasFault(id))
         {
-            ImGui::TextColored(RED, "%s", joints.getName(id).c_str());
-            ImGui::SetItemTooltip("Motor in fault: %s", joints.getFault(id));
+            ImGui::TextColored(RED, "%s", joints.name(id).c_str());
+            ImGui::SetItemTooltip("Motor in fault: %s", joints.fault(id));
         }
         else
         {
-            ImGui::TextUnformatted(joints.getName(id).c_str());
+            ImGui::TextUnformatted(joints.name(id).c_str());
         }
 
         ImGui::TableNextColumn();
@@ -452,7 +452,7 @@ static void jointsTable(App& p_app)
         limitCell(info, info.upper);
 
         // Orange just below the largest speed: the joint cannot go faster.
-        double const velocity = joints.getVelocity(id);
+        double const velocity = joints.velocity(id);
         bool const fast = std::isfinite(info.velocity) &&
                           std::abs(velocity) >= 0.98 * info.velocity;
         measureCell(velocity,
@@ -475,7 +475,7 @@ static void jointsTable(App& p_app)
                               info.accel_unit);
 
         // Red at the largest effort: the motor may no longer hold its load.
-        double const effort = joints.getEffort(id);
+        double const effort = joints.effort(id);
         bool const saturated =
             std::isfinite(info.effort) && std::abs(effort) >= info.effort;
         measureCell(effort,
@@ -583,7 +583,7 @@ void plotsView(App& p_app)
         return;
     }
     robotik::JointSet const& joints =
-        shownRobot(p_app).getJoints();
+        shownRobot(p_app).joints();
     JointHistory const& history = p_app.history;
     if (p_app.ui.plotted.size() != joints.countJoints())
     {
@@ -612,7 +612,7 @@ void plotsView(App& p_app)
         }
     }
     std::string const preview = selected == 1U
-                                    ? joints.getName(only)
+                                    ? joints.name(only)
                                     : std::to_string(selected) + " joints";
     ImGui::SameLine();
     ImGui::SetNextItemWidth(120.0F);
@@ -623,7 +623,7 @@ void plotsView(App& p_app)
         for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
         {
             bool plotted = p_app.ui.plotted[id];
-            if (ImGui::Checkbox(joints.getName(id).c_str(), &plotted))
+            if (ImGui::Checkbox(joints.name(id).c_str(), &plotted))
                 p_app.ui.plotted[id] = plotted;
         }
         ImGui::EndCombo();
@@ -737,7 +737,7 @@ void plotsView(App& p_app)
                 JointInfo const info = infoOf(joints, id);
                 // Efforts stay in N or N·m; motions use degrees for angles.
                 double const scale = row == EFFORT ? 1.0 : info.unit;
-                std::string const& name = joints.getName(id);
+                std::string const& name = joints.name(id);
                 if (MEASURES[row] != nullptr)
                 {
                     Series series{ &history,

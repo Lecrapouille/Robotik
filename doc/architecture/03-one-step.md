@@ -30,7 +30,7 @@ Three classes share the work of a step. Each one adds a ring around the one belo
 
 | Class | Layer | Its part of the step |
 |-------|-------|----------------------|
-| `RobotTeam::step` | Robot | moves every robot one period: commands out, physics (if any), measures in, sensors |
+| `RoboticCell::step` | Robot | moves every robot one period: commands out, physics (if any), measures in, sensors |
 | `Mission::step` | Mission | decides (tree, planner or GRAFCET), updates the scheduler, calls the team, then the dialog |
 | `SimulatedMission` and `Simulation::step` | Package | add the faults, the perception mocks, the story and the scenario logic around the mission, then judge the assertions |
 
@@ -53,16 +53,16 @@ The calls to the scenario logic of a plugin (`setup`, `reset`, `act`, `simulate`
 
 ## 🦾 When several robots share one world
 
-If one arm holds a tray while another arm drills it, both must see the same instant of the world. `RobotTeam::step` ([RobotTeam.cpp](../../src/runtime/Robot/RobotTeam.cpp)) writes this order once, for any number of robots:
+If one arm holds a tray while another arm drills it, both must see the same instant of the world. `RoboticCell::step` ([RoboticCell.cpp](../../src/runtime/Robot/RoboticCell.cpp)) writes this order once, for any number of robots:
 
 1. Every robot puts its failed actuators in their safe state and sends its commands (`secure`, `write`).
 2. The shared physics advances once (`PhysicsWorld::advance`), if there is one.
 3. Every robot reads its measures, its health and the clock (`read`).
 4. Every robot samples its sensors (`sense`).
 
-`RoboticCell::step` keeps this order and adds the simulated world between steps 3 and 4: it copies the bodies of the physics into the 3D world, copies the robot poses into their scenes, updates the world once, and only then lets the sensors sample it. After the sensors, each scene shows the new readings, and the cell updates the grasps and counts the contacts.
+`SimulatedCell::step` keeps this order and adds the simulated world between steps 3 and 4: it copies the bodies of the physics into the 3D world, copies the robot poses into their scenes, updates the world once, and only then lets the sensors sample it. After the sensors, each scene shows the new readings, and the cell updates the grasps and counts the contacts.
 
-A program with one robot and a 3D scene calls `StandaloneRobot::step`, which does the same for one robot. A direct call to `RobotRuntime::step` moves the robot but does not refresh the drawing: the runtime does not know that a scene exists.
+A program with one robot and a 3D scene calls `RobotScene::step`, which does the same for one robot. A direct call to `RobotRuntime::step` moves the robot but does not refresh the drawing: the runtime does not know that a scene exists.
 
 ## ✅ When a run ends
 

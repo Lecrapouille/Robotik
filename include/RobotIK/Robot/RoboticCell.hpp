@@ -6,13 +6,13 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file RobotTeam.hpp
+//! @file RoboticCell.hpp
 //! The robots of one work area, run together: their shared resources, the
 //! devices fixed to the area, one clock, and one control cycle for all.
 //!
 //! This is the part of a cell that exists on a real robot too. It knows no
 //! physics engine, no 3D world and no truth: the simulated cell
-//! (@ref robotik::RoboticCell) adds them on top of it. @c make
+//! (@ref robotik::SimulatedCell) adds them on top of it. @c make
 //! @c check-layers compiles this file without @c Simulation/Backends/ and without the
 //! scene.
 //!
@@ -21,11 +21,11 @@
 //!   out, the shared physics once, all measures in, all sensors); one clock
 //!   for all.
 //! - Expects: robots and devices are added before @ref
-//!   robotik::RobotTeam::activate; then one @ref robotik::RobotTeam::step per
+//!   robotik::RoboticCell::activate; then one @ref robotik::RoboticCell::step per
 //!   control period.
-//! - Errors: a robot id added twice, or a robot added once the team is
+//! - Errors: a robot id added twice, or a robot added once the cell is
 //!   active, throws (a mistake in the code); a name written in C++ that the
-//!   team does not have throws @c std::invalid_argument (methods that start
+//!   cell does not have throws @c std::invalid_argument (methods that start
 //!   with @c require).
 // ****************************************************************************
 
@@ -64,11 +64,11 @@ inline constexpr std::string_view CELL_DEVICES = "cell";
 //!
 //! When: a program that drives several robots without a simulated world
 //! (hardware, a test with fake drivers) uses it alone. A simulation uses
-//! @ref RoboticCell, which is a team with a world.
+//! @ref SimulatedCell, which is a cell with a world.
 //!
 //! How: @ref addRobot loads a robot; its id is its name everywhere
 //! (resources @c <robot>.<device>). The devices fixed to the area (a
-//! camera above the table) are a robot without joints, @ref getDevices,
+//! camera above the table) are a robot without joints, @ref devices,
 //! not in @ref robots(). The first robot hosts the shared physics and the
 //! clock; with no robot, the devices do.
 //!
@@ -79,38 +79,38 @@ inline constexpr std::string_view CELL_DEVICES = "cell";
 //!
 //! Limits: no physics is built here: connect a backend to each robot
 //! (@c RobotRuntime::connect) before @ref activate. @ref step returns
-//! nothing: a robot whose driver lost the link is seen through its failed
-//! actuator resources, or through @c RobotRuntime::getHealth of each
-//! robot. The decisions are not here: a @ref Mission runs them on the team.
+//! a @c RobotRuntime::StepStatus. Inspect @c RobotRuntime::health for
+//! each robot to locate a driver fault. A @ref Mission makes decisions
+//! for the cell.
 //!
 //! @code
-//! robotik::RobotTeam team;
-//! robotik::RobotRuntime& arm = team.addRobot("arm", "arm.urdf");
+//! robotik::RoboticCell cell;
+//! robotik::RobotRuntime& arm = cell.addRobot("arm", "arm.urdf");
 //! arm.addActuator<robotik::JointGroup>("body");
 //! arm.connect(std::make_unique<MyDriver>());
-//! team.activate();
-//! team.step(robotik::Seconds(0.01));   // at each control period
+//! cell.activate();
+//! cell.step(robotik::Seconds(0.01));   // at each control period
 //! @endcode
 // ****************************************************************************
-class RobotTeam: private compages::NotCopiable
+class RoboticCell: private compages::NotCopiable
 {
 public:
 
     // -------------------------------------------------------------------------
-    //! A team without robot; the devices of the area are there, empty.
+    //! A cell without robot; the devices of the area are there, empty.
     // -------------------------------------------------------------------------
-    RobotTeam();
-    virtual ~RobotTeam();
+    RoboticCell();
+    virtual ~RoboticCell();
 
     // -------------------------------------------------------------------------
-    //! Loads a robot into the team. The first robot hosts the shared
+    //! Loads a robot into the cell. The first robot hosts the shared
     //! physics and the clock.
     //! @param p_id Name of the robot: resources are @c <id>.<device>.
     //! @param p_urdf URDF of the robot.
     //! @param p_tool Tool mounted on it, or none.
     //! @return What runs the robot: add its devices and its backend there.
     //! @throws std::invalid_argument if @p p_id is already a robot.
-    //! @throws std::logic_error once the team is active.
+    //! @throws std::logic_error once the cell is active.
     //! @throws std::runtime_error if the URDF cannot be loaded.
     // -------------------------------------------------------------------------
     RobotRuntime& addRobot(std::string const& p_id,
@@ -147,8 +147,8 @@ public:
     //! @param p_parent The robot that carries it; not carried itself.
     //! @param p_link Link of @p p_parent (empty: its base).
     //! @param p_offset Pose of the base of @p p_child in that link.
-    //! @throws std::logic_error once the team is active.
-    //! @throws std::invalid_argument if a robot is not in the team, carries
+    //! @throws std::logic_error once the cell is active.
+    //! @throws std::invalid_argument if a robot is not in the cell, carries
     //!   itself, is carried twice, or mounts deeper than one level; or if
     //!   the link is unknown.
     // -------------------------------------------------------------------------
@@ -159,12 +159,12 @@ public:
     {
         if (m_active)
         {
-            raise<std::logic_error>("RobotTeam::mount: the team is active");
+            raise<std::logic_error>("RoboticCell::mount: the cell is active");
         }
         if (!isMember(p_child) || !isMember(p_parent) || &p_child == &p_parent)
         {
             raise<std::invalid_argument>(
-                "RobotTeam::mount: two robots of the team are needed");
+                "RoboticCell::mount: two robots of the cell are needed");
         }
         for (Mount const& mount : m_mounts)
         {
@@ -172,8 +172,8 @@ public:
                 mount.parent == &p_child)
             {
                 raise<std::invalid_argument>(
-                    "RobotTeam::mount: robot '" + p_child.robot().getId() +
-                    "' on '" + p_parent.robot().getId() +
+                    "RoboticCell::mount: robot '" + p_child.robot().id() +
+                    "' on '" + p_parent.robot().id() +
                     "': a robot is carried once, one level deep");
             }
         }
@@ -221,11 +221,11 @@ public:
     //! once (@ref advance), measures in and the clock (@ref read), then the
     //! sensors (@ref sense). A simulated cell adds its world between the
     //! parts.
-    //! Virtual so that a @ref RobotTeam reference to a simulated cell still
+    //! Virtual so that a @ref RoboticCell reference to a simulated cell still
     //! updates its world.
     //! @param p_dt Duration of the step.
     //! @return @c OK; @c UNHEALTHY when a backend lost its robot (see
-    //!   @c RobotRuntime::getHealth of each robot); @c INVALID_PERIOD when
+    //!   @c RobotRuntime::health of each robot); @c INVALID_PERIOD when
     //!   @p p_dt is not positive and finite, @c NOT_ACTIVE when a robot or
     //!   the devices are not active (@ref activate), and then nothing
     //!   moved. It does not throw for a problem of a robot nor for a bad
@@ -240,12 +240,12 @@ public:
     void reset();
 
     // -------------------------------------------------------------------------
-    //! Gives the team another clock than the simulated one, e.g. a
+    //! Gives the cell another clock than the simulated one, e.g. a
     //! @ref SteadyClock for real robots: one time for all the robots and
-    //! all the decisions. By default the team owns a @ref SimulatedClock that
+    //! all the decisions. By default the cell owns a @ref SimulatedClock that
     //! follows the time of the host robot (the time of its physics).
     //! @param p_clock The clock to read; not owned. It is reset with the
-    //!   team.
+    //!   cell.
     // -------------------------------------------------------------------------
     void useClock(Clock& p_clock)
     {
@@ -266,10 +266,10 @@ public:
     // --- The robots ----------------------------------------------------------
 
     // -------------------------------------------------------------------------
-    //! The robot of a team that has one, as its skills see it. A team with
+    //! The robot of a cell that has one, as its skills see it. A cell with
     //! several robots has no implicit one: name it with @ref requireRobot.
     //! @return The only robot.
-    //! @throws std::logic_error when the team has several robots.
+    //! @throws std::logic_error when the cell has several robots.
     // -------------------------------------------------------------------------
     [[nodiscard]] Robot& robot()
     {
@@ -285,7 +285,7 @@ public:
     // -------------------------------------------------------------------------
     //! @param p_id Robot id, written in C++ (@c "left").
     //! @return The robot, as its skills see it.
-    //! @throws std::invalid_argument when the team has no such robot.
+    //! @throws std::invalid_argument when the cell has no such robot.
     // -------------------------------------------------------------------------
     [[nodiscard]] Robot& requireRobot(std::string_view p_id)
     {
@@ -312,9 +312,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! What runs the robot of a team that has one: its true base, its
+    //! What runs the robot of a cell that has one: its true base, its
     //! backend, its writable sensors (see @ref RobotRuntime).
-    //! @throws std::logic_error when the team has several robots: name one
+    //! @throws std::logic_error when the cell has several robots: name one
     //!   with @ref requireRuntime.
     // -------------------------------------------------------------------------
     [[nodiscard]] RobotRuntime& runtime()
@@ -331,7 +331,7 @@ public:
     // -------------------------------------------------------------------------
     //! @param p_id Robot id, written in C++ (@c "left").
     //! @return What runs the robot.
-    //! @throws std::invalid_argument when the team has no such robot.
+    //! @throws std::invalid_argument when the cell has no such robot.
     // -------------------------------------------------------------------------
     [[nodiscard]] RobotRuntime& requireRuntime(std::string_view p_id)
     {
@@ -370,14 +370,14 @@ public:
         return m_runtime_views;
     }
 
-    //! @return The resource manager every robot of the team shares.
-    [[nodiscard]] ResourceManager& getResources()
+    //! @return The resource manager every robot of the cell shares.
+    [[nodiscard]] ResourceManager& resources()
     {
         return *m_resources;
     }
 
-    //! @copydoc getResources()
-    [[nodiscard]] ResourceManager const& getResources() const
+    //! @copydoc resources()
+    [[nodiscard]] ResourceManager const& resources() const
     {
         return *m_resources;
     }
@@ -390,29 +390,29 @@ public:
     //!
     //! A plugin adds its own devices here in its setup, as on a robot:
     //! @code
-    //! robotik::Camera const& top = p_mission.cell().getDevices().robot()
+    //! robotik::Camera const& top = p_mission.cell().devices().robot()
     //!     .requireSensor<robotik::Camera>("top_camera");
     //! @endcode
     //! @return What runs the devices of the area; always there, without
     //!   devices when none was added.
     // -------------------------------------------------------------------------
-    [[nodiscard]] RobotRuntime& getDevices()
+    [[nodiscard]] RobotRuntime& devices()
     {
         return *m_devices;
     }
 
-    //! @copydoc getDevices()
-    [[nodiscard]] RobotRuntime const& getDevices() const
+    //! @copydoc devices()
+    [[nodiscard]] RobotRuntime const& devices() const
     {
         return *m_devices;
     }
 
     //! @return The physics that the robots share (the one of the host
     //!   robot), or null on hardware or before the backends are connected.
-    [[nodiscard]] PhysicsWorld* getPhysics();
+    [[nodiscard]] PhysicsWorld* physics();
 
-    //! @copydoc getPhysics()
-    [[nodiscard]] PhysicsWorld const* getPhysics() const;
+    //! @copydoc physics()
+    [[nodiscard]] PhysicsWorld const* physics() const;
 
     //! @return Time since the reset: the time of the physics in a simulation
     //!   (see @ref useClock).
@@ -424,9 +424,9 @@ public:
     //! @return The hour now, as the time since midnight (see
     //!   @ref setStartOfDay): what a reception robot compares with the
     //!   time of a meeting.
-    [[nodiscard]] Seconds getTimeOfDay() const
+    [[nodiscard]] Seconds timeOfDay() const
     {
-        return m_clock->getTimeOfDay();
+        return m_clock->timeOfDay();
     }
 
     // -------------------------------------------------------------------------
@@ -474,17 +474,17 @@ protected:
     //! @return @c OK when every backend drives its robot, else
     //!   @c UNHEALTHY.
     // -------------------------------------------------------------------------
-    [[nodiscard]] RobotRuntime::StepStatus getHealthStatus() const;
+    [[nodiscard]] RobotRuntime::StepStatus healthStatus() const;
 
     //! @return The robot that hosts the shared physics and the clock: the
-    //!   first robot, or the devices of a team without robot.
-    [[nodiscard]] RobotRuntime& getHost()
+    //!   first robot, or the devices of a cell without robot.
+    [[nodiscard]] RobotRuntime& host()
     {
         return m_robots.empty() ? *m_devices : *m_robots.front();
     }
 
-    //! @copydoc getHost()
-    [[nodiscard]] RobotRuntime const& getHost() const
+    //! @copydoc host()
+    [[nodiscard]] RobotRuntime const& host() const
     {
         return m_robots.empty() ? *m_devices : *m_robots.front();
     }
@@ -500,7 +500,7 @@ private:
         Pose offset;
     };
 
-    //! @return True when @p p_robot is one of the robots of the team.
+    //! @return True when @p p_robot is one of the robots of the cell.
     [[nodiscard]] bool isMember(RobotRuntime const& p_robot) const
     {
         for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
@@ -517,7 +517,7 @@ private:
     //! carrier. Allocates nothing.
     void placeMounted();
 
-    //! The runtime of the only robot; raises std::logic_error when the team
+    //! The runtime of the only robot; raises std::logic_error when the cell
     //! has several robots.
     [[nodiscard]] RobotRuntime const& onlyRuntime() const
     {
@@ -526,7 +526,7 @@ private:
             std::string ids;
             for (std::unique_ptr<RobotRuntime> const& runtime : m_robots)
             {
-                ids += (ids.empty() ? "" : ", ") + runtime->robot().getId();
+                ids += (ids.empty() ? "" : ", ") + runtime->robot().id();
             }
             raise<std::logic_error>("The cell has " +
                                     std::to_string(m_robots.size()) +
@@ -536,23 +536,23 @@ private:
         return *m_robots.front();
     }
 
-    //! Raises when a robot cannot be added: the team is active, or the id is
+    //! Raises when a robot cannot be added: the cell is active, or the id is
     //! taken.
     void checkNew(std::string const& p_id) const
     {
         if (m_active)
         {
-            raise<std::logic_error>("RobotTeam::addRobot: robot '" + p_id +
-                                    "' added once the team is active");
+            raise<std::logic_error>("RoboticCell::addRobot: robot '" + p_id +
+                                    "' added once the cell is active");
         }
         if (findRuntime(p_id) != nullptr)
         {
-            raise<std::invalid_argument>("RobotTeam::addRobot: robot '" + p_id +
-                                         "' is already in the team");
+            raise<std::invalid_argument>("RoboticCell::addRobot: robot '" + p_id +
+                                         "' is already in the cell");
         }
     }
 
-    //! Takes a robot whose id is new, while the team is not active.
+    //! Takes a robot whose id is new, while the cell is not active.
     RobotRuntime& createRobot(std::string const& p_id,
                               std::unique_ptr<RobotRuntime> p_runtime);
 
@@ -560,7 +560,7 @@ private:
     //! with a clock given by @ref useClock.
     void syncClock();
 
-    //! One for all the robots of the team.
+    //! One for all the robots of the cell.
     std::shared_ptr<ResourceManager> m_resources;
     //! Every robot, in the order of addRobot.
     std::vector<std::unique_ptr<RobotRuntime>> m_robots;
@@ -572,7 +572,7 @@ private:
     std::unique_ptr<RobotRuntime> m_devices;
     //! The default clock: the time of the physics.
     SimulatedClock m_simulated_clock;
-    //! The clock of the team: @ref m_simulated_clock or the one of
+    //! The clock of the cell: @ref m_simulated_clock or the one of
     //! @ref useClock.
     Clock* m_clock = &m_simulated_clock;
     //! Robots carried by others, in the order of @ref mount.

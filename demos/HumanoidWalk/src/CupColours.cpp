@@ -67,7 +67,7 @@ double CupColours::hueOf(double p_red, double p_green, double p_blue)
 double CupColours::glazeHue(robotik::Image const& p_image,
                             std::array<int, 4> const& p_box) const
 {
-    int const step = p_image.getFormat() == robotik::PixelFormat::RGBA8 ? 4 : 3;
+    int const step = p_image.format() == robotik::PixelFormat::RGBA8 ? 4 : 3;
     int const w = p_box[2] - p_box[0];
     int const h = p_box[3] - p_box[1];
     int const x0 = p_box[0] + int(MARGIN * w);
@@ -79,13 +79,13 @@ double CupColours::glazeHue(robotik::Image const& p_image,
     int kept = 0;
     int total = 0;
     for (int y = std::max(y0, 0);
-         y <= std::min(y1, int(p_image.getHeight()) - 1);
+         y <= std::min(y1, int(p_image.height()) - 1);
          ++y)
     {
         std::uint8_t const* row =
-            p_image.getRow<std::uint8_t>(std::uint32_t(y));
+            p_image.row<std::uint8_t>(std::uint32_t(y));
         for (int x = std::max(x0, 0);
-             x <= std::min(x1, int(p_image.getWidth()) - 1);
+             x <= std::min(x1, int(p_image.width()) - 1);
              ++x)
         {
             ++total;
@@ -118,7 +118,7 @@ void CupColours::detect(robotik::CameraFrame const& p_frame,
                         robotik::Detections& p_detections)
 {
     robotik::Image const& image = p_frame.rgb;
-    robotik::PixelFormat const format = image.getFormat();
+    robotik::PixelFormat const format = image.format();
     if (image.isEmpty() || (format != robotik::PixelFormat::RGB8 &&
                             format != robotik::PixelFormat::RGBA8))
     {

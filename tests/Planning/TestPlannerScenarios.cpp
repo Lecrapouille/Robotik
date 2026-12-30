@@ -10,13 +10,12 @@
 #include "main.hpp"
 
 #include "RobotIK/Mission/Agenda.hpp"
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "PainterScenario.hpp"
 #include "PickPlaceScenario.hpp"
 
 #include "RobotIK/Simulation/Package/RunReport.hpp"
-#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -56,7 +55,7 @@ run(robotik::Simulation& p_simulation, robotik::Seed p_seed, double p_limit)
             << check.time.value() << " s";
     }
     robotik::PlanExecutor const* executor =
-        p_simulation.mission().getDiagnostics().planner;
+        p_simulation.mission().diagnostics().planner;
     EXPECT_NE(executor, nullptr);
     if (executor != nullptr)
     {
@@ -85,14 +84,14 @@ static robotik::Scenario scenario(char const* p_file)
 TEST(PlannerScenario, PickAndPlacePlansFromTheGoalAndReplays)
 {
     PickPlaceScenario logic;
-    auto opened = robotik::require(robotik::StandaloneSimulation::open(scenario(
+    auto opened = robotik::require(robotik::Simulation::open(scenario(
             "demos/PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml"), &logic));
-    robotik::Simulation& simulation = opened.simulation();
-    ASSERT_NE(simulation.mission().getDiagnostics().planner, nullptr);
+    robotik::Simulation& simulation = *opened;
+    ASSERT_NE(simulation.mission().diagnostics().planner, nullptr);
     EXPECT_EQ(simulation.mission()
-                  .getDiagnostics()
-                  .planner->getKnowledge()
-                  .getObjects()
+                  .diagnostics()
+                  .planner->knowledge()
+                  .objects()
                   .size(),
               2U);
 
@@ -105,12 +104,12 @@ TEST(PlannerScenario, PickAndPlacePlansFromTheGoalAndReplays)
         << first.plans[0];
     EXPECT_NE(first.plans[0].find("(place red_cube box)"), std::string::npos)
         << first.plans[0];
-    EXPECT_EQ(simulation.mission().getDiagnostics().planner->done(),
-              simulation.mission().getDiagnostics().planner->plan().size());
+    EXPECT_EQ(simulation.mission().diagnostics().planner->done(),
+              simulation.mission().diagnostics().planner->plan().size());
 
     // The generated tree runs the bound skills, then checks each step.
     std::string const& tree =
-        simulation.mission().getDiagnostics().planner->history().front().tree;
+        simulation.mission().diagnostics().planner->history().front().tree;
     EXPECT_NE(tree.find("\"Grasp(red_cube)\""), std::string::npos) << tree;
     EXPECT_NE(tree.find("\"Check 2. (pick red_cube)\""), std::string::npos)
         << tree;
@@ -124,11 +123,11 @@ TEST(PlannerScenario, PickAndPlacePlansFromTheGoalAndReplays)
 TEST(PlannerScenario, PickAndPlaceReplansAroundACameraFailure)
 {
     PickPlaceScenario logic;
-    auto opened = robotik::require(robotik::StandaloneSimulation::open(
+    auto opened = robotik::require(robotik::Simulation::open(
         scenario("demos/PickAndPlace/scenarios/"
                  "pick_and_place_pddl_faults.scenario.yaml"),
         &logic));
-    robotik::Simulation& simulation = opened.simulation();
+    robotik::Simulation& simulation = *opened;
 
     PlannedRun const result = run(simulation, robotik::Seed{ 7 }, 60.0);
     EXPECT_EQ(result.outcome,
@@ -139,7 +138,7 @@ TEST(PlannerScenario, PickAndPlaceReplansAroundACameraFailure)
         << result.causes[1];
     EXPECT_NE(result.causes[1].find("unavailable"), std::string::npos)
         << result.causes[1];
-    EXPECT_GE(simulation.mission().getDiagnostics().planner->replans(), 1U);
+    EXPECT_GE(simulation.mission().diagnostics().planner->replans(), 1U);
 
     // --report: the plans and the replans are in the run record.
     robotik::RunRecord const record =
@@ -147,7 +146,7 @@ TEST(PlannerScenario, PickAndPlaceReplansAroundACameraFailure)
     EXPECT_TRUE(record.planner.used);
     EXPECT_EQ(record.planner.plans.size(), result.plans.size());
     EXPECT_EQ(record.planner.replans,
-              simulation.mission().getDiagnostics().planner->replans());
+              simulation.mission().diagnostics().planner->replans());
     EXPECT_EQ(record.planner.plans[1].cause, result.causes[1]);
     ASSERT_FALSE(record.planner.plans.front().steps.empty());
     EXPECT_EQ(record.planner.plans.front().steps.front(), "(detect red_cube)");
@@ -161,10 +160,10 @@ TEST(PlannerScenario, PickAndPlaceReplansAroundACameraFailure)
 TEST(PlannerScenario, PainterLaysTheLayersInOrder)
 {
     PainterScenario logic;
-    auto opened = robotik::require(robotik::StandaloneSimulation::open(
+    auto opened = robotik::require(robotik::Simulation::open(
         scenario("demos/Painter/scenarios/painter_pddl.scenario.yaml"),
         &logic));
-    robotik::Simulation& simulation = opened.simulation();
+    robotik::Simulation& simulation = *opened;
 
     PlannedRun const result = run(simulation, robotik::Seed{ 7 }, 200.0);
     EXPECT_EQ(result.outcome,
@@ -181,7 +180,7 @@ TEST(PlannerScenario, PainterLaysTheLayersInOrder)
     EXPECT_LT(black, blue) << plan;
     EXPECT_LT(blue, gold) << plan;
     // Four dips, each followed by a rinse: the goal wants a clean brush.
-    EXPECT_EQ(simulation.mission().getDiagnostics().planner->plan().size(), 12U)
+    EXPECT_EQ(simulation.mission().diagnostics().planner->plan().size(), 12U)
         << plan;
 }
 
@@ -189,9 +188,9 @@ TEST(PlannerScenario, PainterLaysTheLayersInOrder)
 TEST(PlannerScenario, PickAndPlaceGrowsATreeFromTheGoal)
 {
     PickPlaceScenario logic;
-    auto opened = robotik::require(robotik::StandaloneSimulation::open(scenario(
+    auto opened = robotik::require(robotik::Simulation::open(scenario(
             "demos/PickAndPlace/scenarios/pick_and_place_pabt.scenario.yaml"), &logic));
-    robotik::Simulation& simulation = opened.simulation();
+    robotik::Simulation& simulation = *opened;
 
     PlannedRun const first = run(simulation, robotik::Seed{ 42 }, 60.0);
     EXPECT_EQ(first.outcome, robotik::Simulation::Outcome::ControllerSucceeded);
@@ -206,7 +205,7 @@ TEST(PlannerScenario, PickAndPlaceGrowsATreeFromTheGoal)
     EXPECT_EQ(first.plans[2], "(place red_cube box)(pick red_cube)");
 
     robotik::PlanExecutor const& executor =
-        *simulation.mission().getDiagnostics().planner;
+        *simulation.mission().diagnostics().planner;
     EXPECT_EQ(executor.done(), 2U);
     ASSERT_EQ(executor.backchain().actions.size(), 2U);
     EXPECT_EQ(executor.backchain().conditions[0].achievers,
@@ -226,11 +225,11 @@ TEST(PlannerScenario, PickAndPlaceGrowsATreeFromTheGoal)
 TEST(PlannerScenario, ARoleChoosesAGrafcetATreeOrAPlan)
 {
     PickPlaceScenario logic;
-    auto opened = robotik::require(robotik::StandaloneSimulation::open(
+    auto opened = robotik::require(robotik::Simulation::open(
         scenario("demos/PickAndPlace/scenarios/"
                  "pick_and_place_role.scenario.yaml"),
         &logic));
-    robotik::Simulation& simulation = opened.simulation();
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 42 });
     while (!simulation.finished() && simulation.time() < robotik::Seconds(60.0))
     {
@@ -238,7 +237,7 @@ TEST(PlannerScenario, ARoleChoosesAGrafcetATreeOrAPlan)
     }
     simulation.conclude();
     EXPECT_TRUE(simulation.passed());
-    auto const attempts = simulation.mission().getDiagnostics().attempts;
+    auto const attempts = simulation.mission().diagnostics().attempts;
     ASSERT_EQ(attempts.size(), 3U);
     using Result = robotik::Attempt::Result;
     EXPECT_EQ(attempts[0].goal, "(in red_cube box)");
@@ -285,9 +284,9 @@ TEST(PlannerScenario, ScenarioRefusesATreeAndAPlanner)
 TEST(PlannerScenario, BeliefAssertionsSeeAWrongLabelWhenItHappens)
 {
     PickPlaceScenario logic;
-    auto opened = robotik::require(robotik::StandaloneSimulation::open(scenario(
+    auto opened = robotik::require(robotik::Simulation::open(scenario(
             "demos/PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml"), &logic));
-    robotik::Simulation& simulation = opened.simulation();
+    robotik::Simulation& simulation = *opened;
     robotik::SimulatedMission& mission = simulation.mission();
     robotik::Condition const agrees =
         robotik::compileCondition("(= (believed (holding red_cube)) "
@@ -308,15 +307,15 @@ TEST(PlannerScenario, BeliefAssertionsSeeAWrongLabelWhenItHappens)
     // Step until the cup holds the cube and says so.
     auto* cup = mission.cell()
                     .robot()
-                    .getActuators()
+                    .actuators()
                     .findFirst<robotik::VacuumGripper>();
     ASSERT_NE(cup, nullptr);
-    while (cup->getLabel().empty() &&
+    while (cup->label().empty() &&
            simulation.time() < robotik::Seconds(30.0))
     {
         simulation.step(robotik::Seconds(0.01));
     }
-    ASSERT_EQ(cup->getLabel(), "red_cube");
+    ASSERT_EQ(cup->label(), "red_cube");
     EXPECT_TRUE(robotik::evaluate(agrees, mission.metrics()).holds);
     // Carried: nobody tracks its belief.
     EXPECT_FALSE(robotik::evaluate(error, mission.metrics()).known);

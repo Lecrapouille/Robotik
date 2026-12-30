@@ -36,7 +36,7 @@ void WaveLogic::reset(robotik::SimulatedMission& p_mission, robotik::Seed /*p_se
 {
     // Find the joint once: act() runs at each step and uses the handle.
     // A typed handle: its angle is in radians, the compiler checks it.
-    m_base = p_mission.cell().robot().getJoints().requireRevolute("joint1");
+    m_base = p_mission.cell().robot().joints().requireRevolute("joint1");
     m_swing = 0.0;
     m_tool_y = 0.0;
 }
@@ -52,24 +52,24 @@ At each step, `act` gives a new target to the joint and measures the result:
 void WaveLogic::act(robotik::RobotContext& p_context, robotik::Seconds /*p_dt*/)
 {
     robotik::Robot& robot = p_context.robot;
-    robotik::JointSet& joints = robot.getJoints();
+    robotik::JointSet& joints = robot.joints();
 
     // Command: a target angle. The joint controller moves toward it.
-    robotik::Radians const home = joints.getHome(m_base);
+    robotik::Radians const home = joints.home(m_base);
     robotik::Radians const offset(0.6 * std::sin(p_context.time.value()));
     joints.moveTo(m_base, home + offset);
 
     // Measure: the angle reached, and where the tool is (forward kinematics,
     // in the robot base frame).
     m_swing =
-        std::max(m_swing, std::abs((joints.getPosition(m_base) - home).value()));
-    m_tool_y = robot.requireFramePose(robot.getTool()).position.y;
+        std::max(m_swing, std::abs((joints.position(m_base) - home).value()));
+    m_tool_y = robot.requireFramePose(robot.tool()).position.y;
 }
 ```
 
 `moveTo` gives a target to the motor of the joint. The joint does not jump to the target: the physics engine (MuJoCo) moves it at the speed of the motor. For this reason, the code reads the angle that the joint reached with `joints.position`, and not the angle that it commanded. `home` is the angle at the start of the run, written in the world file.
 
-`robot.getTool()` is the name of the work frame of the robot: `tcp` (the tip of the tool) when a tool is mounted, `tool0` (the end of the arm) when no tool is mounted. The HelloWorld arm has no tool, so it is `tool0`. `requireFramePose` gives the pose of this frame from the joint angles: this computation is forward kinematics.
+`robot.tool()` is the name of the work frame of the robot: `tcp` (the tip of the tool) when a tool is mounted, `tool0` (the end of the arm) when no tool is mounted. The HelloWorld arm has no tool, so it is `tool0`. `requireFramePose` gives the pose of this frame from the joint angles: this computation is forward kinematics.
 
 `measure` publishes `wave.swing` (the largest angle reached) and `wave.tool_y`. The scenario file judges them:
 
@@ -118,13 +118,13 @@ void ReachLogic::reset(robotik::SimulatedMission& p_mission, robotik::Seed /*p_s
 
     // The tool frame is "tcp" when a tool is mounted, "tool0" otherwise.
     // Find it once here: act() runs at every step and must not search names.
-    m_tool = robot.requireLink(robot.getTool());
-    robotik::Pose const start = robot.getFramePose(m_tool);
+    m_tool = robot.requireLink(robot.tool());
+    robotik::Pose const start = robot.framePose(m_tool);
     m_target = start;
     m_target.position.x += 0.03;
 
     // Inverse kinematics: no answer when the pose is out of reach.
-    m_solution = robot.inverseKinematics(robot.getTool(), m_target);
+    m_solution = robot.inverseKinematics(robot.tool(), m_target);
     m_error = robotik::distance(start, m_target);
 }
 ```
@@ -140,13 +140,13 @@ void ReachLogic::act(robotik::RobotContext& p_context,
     robotik::Robot& robot = p_context.robot;
     if (m_solution)
     {
-        robot.getJoints().moveTo(*m_solution);
+        robot.joints().moveTo(*m_solution);
     }
-    m_error = robotik::distance(robot.getFramePose(m_tool), m_target);
+    m_error = robotik::distance(robot.framePose(m_tool), m_target);
 }
 ```
 
-`requireLink` searches the frame by its name once, in `reset`, and gives a handle (`robotik::LinkRef`, kept in `m_tool`). `getFramePose(m_tool)` uses this handle at each step: no search by name in the control cycle.
+`requireLink` searches the frame by its name once, in `reset`, and gives a handle (`robotik::LinkRef`, kept in `m_tool`). `framePose(m_tool)` uses this handle at each step: no search by name in the control cycle.
 
 `moveTo` with a list gives one position to each joint, in the order of their `JointId` (the index of the joint, from 0 to `countJoints() - 1`). The inverse kinematics uses the same order. To command one joint, use a typed handle (`requireRevolute`, as in lesson 2).
 

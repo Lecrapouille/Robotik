@@ -98,7 +98,7 @@ public:
     robotik::Status tick(robotik::RobotContext& p_context,
                          robotik::Seconds p_dt) override
     {
-        robotik::JointSet& joints = p_context.robot.getJoints();
+        robotik::JointSet& joints = p_context.robot.joints();
         for (std::size_t i = 0; i < m_joints.size(); ++i)
         {
             joints.moveTo(m_joints[i], m_posture[i]);
@@ -115,7 +115,7 @@ public:
     // -----------------------------------------------------------------------------
     void cancel(robotik::RobotContext& p_context) override
     {
-        p_context.robot.getJoints().hold();
+        p_context.robot.joints().hold();
     }
 
 private:

@@ -65,7 +65,7 @@ void RobotRuntime::startBackend()
     if (m_backend && !m_backend->activate(*m_io))
     {
         // Not started: the steps move nothing, the health says why.
-        m_health = m_backend->getHealth();
+        m_health = m_backend->health();
         return;
     }
     m_stage = Stage::ACTIVE;
@@ -78,7 +78,7 @@ void RobotRuntime::release()
     ActuatorSet const& actuators = m_robot.m_actuators;
     for (std::size_t i = 0; i < actuators.countDevices(); ++i)
     {
-        ResourceId const id = actuators.getResource(i);
+        ResourceId const id = actuators.resource(i);
         m_robot.m_resources->restore(id, FaultCause::LINK);
         m_robot.m_resources->restore(id, FaultCause::MOTOR);
     }
@@ -160,7 +160,7 @@ void RobotRuntime::reset()
     m_true_base = m_robot.m_base;
     for (JointId id = 0; id < m_robot.m_joints.countJoints(); ++id)
     {
-        m_robot.m_joints.place(id, m_robot.m_joints.getHome(id));
+        m_robot.m_joints.place(id, m_robot.m_joints.home(id));
     }
     if (m_backend)
     {
@@ -251,7 +251,7 @@ void RobotRuntime::read(Seconds p_dt)
 // -----------------------------------------------------------------------------
 void RobotRuntime::checkHealth()
 {
-    m_health = m_backend ? m_backend->getHealth() : RobotBackend::Health{};
+    m_health = m_backend ? m_backend->health() : RobotBackend::Health{};
     ResourceManager& resources = *m_robot.m_resources;
     ActuatorSet const& actuators = m_robot.m_actuators;
     if (m_health.ok == !m_link_lost)
@@ -264,7 +264,7 @@ void RobotRuntime::checkHealth()
     m_link_lost = !m_health.ok;
     for (std::size_t i = 0; i < actuators.countDevices(); ++i)
     {
-        ResourceId const id = actuators.getResource(i);
+        ResourceId const id = actuators.resource(i);
         if (m_link_lost)
         {
             resources.fail(id, FaultCause::LINK);
@@ -293,7 +293,7 @@ void RobotRuntime::checkMotors()
     ActuatorSet const& actuators = m_robot.m_actuators;
     for (std::size_t i = 0; i < actuators.countDevices(); ++i)
     {
-        ResourceId const id = actuators.getResource(i);
+        ResourceId const id = actuators.resource(i);
         bool broken = false;
         for (JointId joint = 0; joint < joints.countJoints(); ++joint)
         {

@@ -20,12 +20,12 @@ Truth isHolding(CellContext const& p_context, Args p_args)
 {
     if (p_args.size() > 1U)
     {
-        Robot const* const robot = findTeammate(p_context, p_args[0]);
+        Robot const* const robot = findRobot(p_context, p_args[0]);
         return robot == nullptr ? Truth::Unknown
                                 : truth(heldObject(*robot) == p_args[1]);
     }
     return truth(
-        std::ranges::any_of(p_context.team,
+        std::ranges::any_of(p_context.robots,
                             [&p_args](Robot const* p_robot)
                             { return heldObject(*p_robot) == p_args[0]; }));
 }
@@ -35,7 +35,7 @@ Truth isHandEmpty(CellContext const& p_context, Args p_args)
 {
     if (!p_args.empty())
     {
-        Robot const* const robot = findTeammate(p_context, p_args[0]);
+        Robot const* const robot = findRobot(p_context, p_args[0]);
         VacuumGripper const* const gripper =
             robot == nullptr ? nullptr : findGripper(*robot);
         return robot == nullptr
@@ -43,7 +43,7 @@ Truth isHandEmpty(CellContext const& p_context, Args p_args)
                    : truth(gripper == nullptr || !gripper->isHolding());
     }
     Truth result = Truth::Unknown;
-    for (Robot const* const robot : p_context.team)
+    for (Robot const* const robot : p_context.robots)
     {
         if (VacuumGripper const* const gripper = findGripper(*robot))
         {

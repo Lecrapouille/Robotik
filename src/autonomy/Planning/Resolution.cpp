@@ -23,7 +23,7 @@ resolve(Goal p_goal, Knowledge const& p_knowledge, CellContext const& p_context)
     {
         result.outcome = Outcome::Unknown;
         result.missing =
-            p_knowledge.findUnknown(getDescription(goal), p_context);
+            p_knowledge.findUnknown(description(goal), p_context);
     };
     while ((result.variable = findSubject(goal)))
     {
@@ -61,7 +61,7 @@ resolve(Goal p_goal, Knowledge const& p_knowledge, CellContext const& p_context)
         return result;
     }
     // Nothing to choose: a condition to start.
-    switch (p_knowledge.evaluate(getDescription(goal), p_context))
+    switch (p_knowledge.evaluate(description(goal), p_context))
     {
         case Truth::True:
             goal = endDescription(std::move(goal));

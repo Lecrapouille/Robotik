@@ -17,13 +17,13 @@ void ReachLogic::reset(robotik::SimulatedMission& p_mission,
 
     // The tool frame is "tcp" when a tool is mounted, "tool0" otherwise.
     // Find it once here: act() runs at every step and must not search names.
-    m_tool = robot.requireLink(robot.getTool());
-    robotik::Pose const start = robot.getFramePose(m_tool);
+    m_tool = robot.requireLink(robot.tool());
+    robotik::Pose const start = robot.framePose(m_tool);
     m_target = start;
     m_target.position.x += 0.03;
 
     // Inverse kinematics: no answer when the pose is out of reach.
-    m_solution = robot.inverseKinematics(robot.getTool(), m_target);
+    m_solution = robot.inverseKinematics(robot.tool(), m_target);
     m_error = robotik::distance(start, m_target);
 }
 
@@ -34,9 +34,9 @@ void ReachLogic::act(robotik::RobotContext& p_context,
     robotik::Robot& robot = p_context.robot;
     if (m_solution)
     {
-        robot.getJoints().moveTo(*m_solution);
+        robot.joints().moveTo(*m_solution);
     }
-    m_error = robotik::distance(robot.getFramePose(m_tool), m_target);
+    m_error = robotik::distance(robot.framePose(m_tool), m_target);
 }
 
 // -----------------------------------------------------------------------------

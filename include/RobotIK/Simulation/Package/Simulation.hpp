@@ -15,11 +15,11 @@
 //! the job. The scenario adds a time limit, a stop condition and assertions.
 //! Simulation builds the @ref robotik::SimulatedMission, advances it and checks the
 //! assertions after each step. A 3D view attaches to the feed of its cell
-//! (@ref robotik::RoboticCell::getFeed) when a program wants to watch.
+//! (@ref robotik::SimulatedCell::feed) when a program wants to watch.
 //!
 //! When: to run a scenario file and get a verdict (the hosts, the tests, an
 //! experiment). To run a mission on real robots, use @ref robotik::Mission
-//! on a @ref robotik::RobotTeam instead: it has no assertions and no truth
+//! on a @ref robotik::RoboticCell instead: it has no assertions and no truth
 //! (doc/guides/run-a-mission-without-the-simulator.md).
 //!
 //! @par Contract
@@ -33,6 +33,11 @@
 // ****************************************************************************
 
 #pragma once
+
+#include "RobotIK/Simulation/Package/Plugin/PluginSession.hpp"
+#include <memory>
+#include <functional>
+#include <filesystem>
 
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Common/Signal.hpp"
@@ -80,7 +85,80 @@ namespace robotik
 // ****************************************************************************
 class Simulation: private compages::NotCopiable
 {
+    // Keep the module loaded through destruction of every callback and signal.
+    std::unique_ptr<compages::world::World> m_owned_world;
+    std::unique_ptr<PluginSession> m_plugin;
+    bool m_dispatching_plugin = false;
+
 public:
+
+    // ************************************************************************
+    //! How @ref openPlugin finds the plugin and reads the scenario. Every
+    //! field has a default: the standard plugin folders, the scenario file
+    //! as it is.
+    // ************************************************************************
+    struct PluginSetup
+    {
+        //! One more package, or folder of packages, to search before the
+        //! standard ones (@c ROBOTIK_PLUGINS, @c lib/robotik/plugins);
+        //! empty for none.
+        std::filesystem::path plugins{};
+        //! Reads the scenario with the asset packs of the plugin package (an
+        //! experiment case applies its overrides here); empty reads the
+        //! scenario file as it is.
+        std::function<Result<Scenario>(AssetResolver const&)> scenario{};
+    };
+
+    // -------------------------------------------------------------------------
+    //! Builds the simulation of a scenario and its world, headless.
+    //! @param p_scenario Scenario to run (read from a file, or built in C++).
+    //! @param p_logic Scenario logic (skills, detectors, metrics), or null;
+    //!   not owned: it must outlive the simulation.
+    //! @return The simulation, reset with the scenario seed, or why it could
+    //!   not be built.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static Result<std::unique_ptr<Simulation>>
+    open(Scenario p_scenario, ScenarioLogic* p_logic = nullptr);
+
+    // -------------------------------------------------------------------------
+    //! Same, from a scenario file; its models are found with
+    //! @ref AssetResolver::standard.
+    //! @param p_file Scenario file (@c x.scenario.yaml).
+    //! @param p_logic Scenario logic, or null; not owned.
+    //! @return The simulation, or why the file or the world is wrong.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static Result<std::unique_ptr<Simulation>>
+    open(std::filesystem::path const& p_file, ScenarioLogic* p_logic = nullptr);
+
+    // -------------------------------------------------------------------------
+    //! Builds the simulation of a scenario of a plugin package: finds the
+    //! package of @p_file, loads its library, creates its scenario logic,
+    //! builds the simulation and starts the plugin. The library is owned:
+    //! it is closed with the simulation.
+    //! @param p_file Scenario file of a plugin package.
+    //! @param p_setup Where else to search, how to read the scenario.
+    //! @return The running simulation, or why the plugin, the file or the
+    //!   world is wrong (a file outside a package, a missing dependency, a
+    //!   plugin that refuses).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static Result<std::unique_ptr<Simulation>>
+    openPlugin(std::filesystem::path const& p_file, PluginSetup p_setup);
+
+    //! @copydoc openPlugin(std::filesystem::path const&, PluginSetup)
+    //! With the default @ref PluginSetup.
+    [[nodiscard]] static Result<std::unique_ptr<Simulation>>
+    openPlugin(std::filesystem::path const& p_file);
+
+    ~Simulation();
+
+    //! Run to a verdict or an absolute time limit, including plugin updates.
+    //! Return false if the period is invalid or the run did not pass.
+    bool run(Seconds p_limit, Seconds p_dt = Seconds(0.01));
+
+    //! Only openPlugin() owns a plugin session.
+    [[nodiscard]] PluginSession* plugin() { return m_plugin.get(); }
+    [[nodiscard]] SceneFeed& feed() { return cell().feed(); }
+    [[nodiscard]] compages::world::World& world() { return cell().world(); }
 
     //! Why a run ended.
     enum class Outcome : std::uint8_t
@@ -144,13 +222,13 @@ public:
     }
 
     //! @return The cell of the mission: robots, objects, physics, truth.
-    [[nodiscard]] RoboticCell& cell()
+    [[nodiscard]] SimulatedCell& cell()
     {
         return m_mission.cell();
     }
 
     //! @copydoc cell()
-    [[nodiscard]] RoboticCell const& cell() const
+    [[nodiscard]] SimulatedCell const& cell() const
     {
         return m_mission.cell();
     }

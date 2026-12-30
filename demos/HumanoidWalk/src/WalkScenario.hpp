@@ -49,7 +49,7 @@ public:
     void reset(robotik::SimulatedMission& p_mission,
                robotik::Seed p_seed) override;
     void act(robotik::RobotContext& p_context, robotik::Seconds p_dt) override;
-    void simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt) override;
+    void simulate(robotik::SimulatedCell& p_cell, robotik::Seconds p_dt) override;
     void observe(robotik::SimulatedMission const& p_mission,
                  robotik::Seconds p_dt) override;
     void measure(robotik::SimulatedMission const& p_mission,
@@ -94,7 +94,7 @@ private:
     bool m_planned = false;
     //! Ground truth reference of the base link: "<robot id>.base_link".
     std::string m_base;
-    void paintGround(robotik::RoboticCell& p_cell);
+    void paintGround(robotik::SimulatedCell& p_cell);
 
     robotik::SkillId m_walk = robotik::NO_SKILL;
     robotik::PlanarVelocity m_command{};

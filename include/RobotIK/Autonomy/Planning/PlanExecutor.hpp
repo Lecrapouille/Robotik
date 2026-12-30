@@ -288,9 +288,9 @@ public:
     //! @return True when the state of @ref probe has a plan, false when it has
     //!   none or the search gave up; nothing while it searches.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::optional<bool> getProbe(CellContext const& p_context);
+    [[nodiscard]] std::optional<bool> probeResult(CellContext const& p_context);
 
-    //! @return True between @ref probe and the answer of @ref getProbe.
+    //! @return True between @ref probe and the answer of @ref probeResult.
     [[nodiscard]] bool isProbing() const
     {
         return m_probe.has_value();
@@ -305,7 +305,7 @@ public:
     // --- Introspection ------------------------------------------------------
 
     //! @return What the plan must reach.
-    [[nodiscard]] Goal const& getGoal() const
+    [[nodiscard]] Goal const& goal() const
     {
         return m_goal;
     }
@@ -317,7 +317,7 @@ public:
     }
 
     //! @return What the robot believes, as facts of the domain.
-    [[nodiscard]] Knowledge const& getKnowledge() const
+    [[nodiscard]] Knowledge const& knowledge() const
     {
         return m_knowledge;
     }
@@ -376,7 +376,7 @@ public:
 
     //! @return Why the goal was not reached; @c None unless the state is
     //!   @c Failed.
-    [[nodiscard]] PlanFailure getFailureCause() const
+    [[nodiscard]] PlanFailure failureCause() const
     {
         return m_state == PlanState::Failed ? m_cause : PlanFailure::None;
     }
@@ -423,7 +423,7 @@ private:
     [[nodiscard]] PlanningRecord request(CellContext const& p_context,
                                          std::string p_cause) const;
     //! Options of a search: preset, seed, safety net.
-    [[nodiscard]] PlanningOptions getOptions() const;
+    [[nodiscard]] PlanningOptions options() const;
     //! True when a search runs in its own thread.
     [[nodiscard]] bool isThreaded() const
     {

@@ -80,8 +80,8 @@ DuckPolicy::DuckPolicy(std::filesystem::path const& p_model,
     {
         m_onnx = std::make_unique<policy_support::Session>(p_model,
                                                            "robotik_microduck");
-        auto const in = m_onnx->getInputShape();
-        auto const out = m_onnx->getOutputShape();
+        auto const in = m_onnx->inputShape();
+        auto const out = m_onnx->outputShape();
         if (in.size() != 2U || in.back() != OBS_LEN || out.size() != 2U ||
             out.back() != ACTION_LEN)
         {

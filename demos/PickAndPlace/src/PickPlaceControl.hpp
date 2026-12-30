@@ -31,7 +31,7 @@ namespace robotik
 {
 class JointGroup;
 class VacuumGripper;
-class RoboticCell;
+class SimulatedCell;
 class SimulatedMission;
 } // namespace robotik
 
@@ -53,7 +53,7 @@ void readyPosture(robotik::RobotRuntime& p_robot,
                   robotik::Vector3 const& p_tip = PICK_PLACE_READY);
 
 //! The cube rests in the box and the cup let it go (ground truth).
-[[nodiscard]] bool cubeInBox(robotik::RoboticCell const& p_cell,
+[[nodiscard]] bool cubeInBox(robotik::SimulatedCell const& p_cell,
                              robotik::VacuumGripper const& p_gripper);
 
 // ****************************************************************************

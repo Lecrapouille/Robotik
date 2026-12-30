@@ -146,24 +146,24 @@ public:
 
     //! @return The planner, or null when the mission has no goals. Its state
     //!   is @c Idle when it does not drive the robots.
-    [[nodiscard]] PlanExecutor* getPlanner() const
+    [[nodiscard]] PlanExecutor* planner() const
     {
         return m_planner.get();
     }
 
     //! @return The GRAFCET in progress, or null.
-    [[nodiscard]] GrafcetController* getGrafcet() const
+    [[nodiscard]] GrafcetController* grafcet() const
     {
         return m_grafcet.get();
     }
 
     //! @return The tree in progress, the one of a plan included, or null.
-    [[nodiscard]] bt::Tree const* getTree() const;
+    [[nodiscard]] bt::Tree const* tree() const;
 
 private:
 
     //! @return What a tree file may name, now.
-    [[nodiscard]] TreeNames getTreeNames() const;
+    [[nodiscard]] TreeNames treeNames() const;
 
     Parts m_parts;
     Knowledge const* m_knowledge = nullptr; //!< See @ref prepare.

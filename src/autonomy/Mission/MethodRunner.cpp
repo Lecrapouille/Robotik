@@ -39,7 +39,7 @@ void MethodRunner::prepare(Knowledge const* p_knowledge)
 }
 
 // -----------------------------------------------------------------------------
-TreeNames MethodRunner::getTreeNames() const
+TreeNames MethodRunner::treeNames() const
 {
     // The conditions written as text read the beliefs of the team.
     CellContext const& context = m_parts.context;
@@ -56,7 +56,7 @@ void MethodRunner::checkTree(std::filesystem::path const& p_file,
                              std::span<Arguments const> p_arguments)
 {
     if (Result<void> const checked =
-            checkTreeFile(p_file, getTreeNames(), p_arguments);
+            checkTreeFile(p_file, treeNames(), p_arguments);
         !checked)
     {
         throw std::runtime_error(checked.error());
@@ -70,7 +70,7 @@ MethodRunner::makeTree(std::filesystem::path const& p_file,
                        bool p_strict)
 {
     std::unique_ptr<bt::Tree> tree = robotik::require(
-        loadTreeFile(p_file, getTreeNames(), p_arguments, p_strict));
+        loadTreeFile(p_file, treeNames(), p_arguments, p_strict));
     tree->clock(m_parts.clock);
     return tree;
 }
@@ -168,7 +168,7 @@ void MethodRunner::reset(Seed p_seed)
 }
 
 // -----------------------------------------------------------------------------
-bt::Tree const* MethodRunner::getTree() const
+bt::Tree const* MethodRunner::tree() const
 {
     return m_tree ? m_tree.get() : m_planner ? m_planner->tree() : nullptr;
 }

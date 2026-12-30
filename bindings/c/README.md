@@ -4,7 +4,7 @@
 
 Python, Rust or Julia cannot call C++ classes. They can all call C functions. This folder gives RobotIK as C functions, numbers and texts, so that one library serves every language. [PyRobotIK](https://github.com/Lecrapouille/PyRobotIK) loads it with `ctypes`.
 
-![UML class diagram of bindings/c: PyRobotIK calls robotik_c.h and robotik_viewer_c.h; robotik_c.h drives StandaloneRobot, StandaloneSimulation and EnvironmentPool; robotik_viewer_c.h makes the views.](architecture.svg)
+![UML class diagram of bindings/c: PyRobotIK calls robotik_c.h and robotik_viewer_c.h; robotik_c.h drives RobotScene, Simulation and EnvironmentPool; robotik_viewer_c.h makes the views.](architecture.svg)
 
 The figure is a UML diagram drawn by [header_diagrams.py](../../doc/tools/header_diagrams.py); the colours are explained in [Read the diagrams](../../doc/README.md#-read-the-diagrams).
 

@@ -231,7 +231,7 @@ public:
     }
 
     //! @return The wheel at @p p_index, as given to @ref create.
-    [[nodiscard]] Wheel const& getWheel(std::size_t p_index) const
+    [[nodiscard]] Wheel const& wheel(std::size_t p_index) const
     {
         if (p_index >= m_count)
         {

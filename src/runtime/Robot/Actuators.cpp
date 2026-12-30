@@ -30,11 +30,11 @@ Motor::Motor(std::string p_name, std::string p_joint)
 // -----------------------------------------------------------------------------
 Result<void> Motor::bind(Robot& p_robot)
 {
-    m_joints = &p_robot.getJoints();
+    m_joints = &p_robot.joints();
     JointId const id = m_joints->find(m_joint_name);
     if (id == NO_JOINT || m_joints->isPrismatic(id))
     {
-        return failure("Motor '" + getName() + "': no revolute joint '" +
+        return failure("Motor '" + name() + "': no revolute joint '" +
                        m_joint_name + "'");
     }
     m_joint = Revolute{ id };
@@ -73,21 +73,21 @@ void Motor::stop()
 }
 
 // -----------------------------------------------------------------------------
-Radians Motor::getPosition() const
+Radians Motor::position() const
 {
-    return m_joints->getPosition(m_joint);
+    return m_joints->position(m_joint);
 }
 
 // -----------------------------------------------------------------------------
-AngularVelocity Motor::getVelocity() const
+AngularVelocity Motor::velocity() const
 {
-    return m_joints->getVelocity(m_joint);
+    return m_joints->velocity(m_joint);
 }
 
 // -----------------------------------------------------------------------------
-Torque Motor::getEffort() const
+Torque Motor::effort() const
 {
-    return m_joints->getEffort(m_joint);
+    return m_joints->effort(m_joint);
 }
 
 // -----------------------------------------------------------------------------
@@ -99,7 +99,7 @@ JointGroup::JointGroup(std::string p_name, std::vector<std::string> p_joints)
 // -----------------------------------------------------------------------------
 Result<void> JointGroup::bind(Robot& p_robot)
 {
-    m_set = &p_robot.getJoints();
+    m_set = &p_robot.joints();
     m_joints.clear();
     if (m_names.empty())
     {
@@ -115,7 +115,7 @@ Result<void> JointGroup::bind(Robot& p_robot)
             JointId const id = m_set->find(joint);
             if (id == NO_JOINT)
             {
-                return failure("Joint group '" + getName() +
+                return failure("Joint group '" + name() +
                                "': unknown joint '" + joint + "'");
             }
             m_joints.push_back(id);
@@ -135,7 +135,7 @@ void JointGroup::disable(Robot& /*p_robot*/) noexcept
 {
     for (JointId const id : m_joints)
     {
-        if (!isPositionMode(m_set->getMode(id)))
+        if (!isPositionMode(m_set->mode(id)))
         {
             m_set->hold(id);
         }
@@ -179,11 +179,11 @@ Result<void> VacuumGripper::bind(Robot& p_robot)
 {
     if (m_link.empty())
     {
-        m_link = p_robot.getTool();
+        m_link = p_robot.tool();
     }
-    if (!p_robot.getKinematics().hasFrame(m_link))
+    if (!p_robot.kinematics().hasFrame(m_link))
     {
-        return failure("Vacuum gripper '" + getName() + "': unknown link '" +
+        return failure("Vacuum gripper '" + name() + "': unknown link '" +
                        m_link + "'");
     }
     return {};
@@ -196,15 +196,15 @@ void VacuumGripper::disable(Robot& /*p_robot*/) noexcept
 }
 
 // -----------------------------------------------------------------------------
-Pose VacuumGripper::getFlange(Robot const& p_robot) const
+Pose VacuumGripper::flange(Robot const& p_robot) const
 {
     return p_robot.requireFramePose(m_link);
 }
 
 // -----------------------------------------------------------------------------
-Vector3 VacuumGripper::getTip(Robot const& p_robot, Length p_extra) const
+Vector3 VacuumGripper::tip(Robot const& p_robot, Length p_extra) const
 {
-    return getFlange(p_robot) * Vector3(0.0, 0.0, (m_length + p_extra).value());
+    return flange(p_robot) * Vector3(0.0, 0.0, (m_length + p_extra).value());
 }
 
 // -----------------------------------------------------------------------------

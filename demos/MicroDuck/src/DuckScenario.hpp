@@ -49,16 +49,16 @@ public:
     //! rate; a slow frame does not pile up a lag never caught up.
     void advance(robotik::Simulation& p_simulation,
                  robotik::Seconds p_dt) override;
-    [[nodiscard]] char const* getSource() const override
+    [[nodiscard]] char const* source() const override
     {
         return "Policy in RobotIK (MuJoCo)";
     }
-    [[nodiscard]] robotik::Length getHeight() const override
+    [[nodiscard]] robotik::Length height() const override
     {
         return robotik::Length(m_height);
     }
     //! Path length in the plane, sway included.
-    [[nodiscard]] robotik::Length getDistance() const override
+    [[nodiscard]] robotik::Length distance() const override
     {
         return robotik::Length(m_distance);
     }

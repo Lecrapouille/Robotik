@@ -47,11 +47,11 @@ std::vector<double> targetsOf(robotik::RobotRuntime const& p_runtime,
                               MobileBase const& p_base)
 {
     std::vector<double> targets;
-    for (robotik::JointId const id : p_base.getJoints())
+    for (robotik::JointId const id : p_base.joints())
     {
-        EXPECT_EQ(p_runtime.robot().getJoints().getMode(id),
+        EXPECT_EQ(p_runtime.robot().joints().mode(id),
                   robotik::JointMode::Velocity);
-        targets.push_back(p_runtime.robot().getJoints().getTarget(id));
+        targets.push_back(p_runtime.robot().joints().target(id));
     }
     return targets;
 }
@@ -64,7 +64,7 @@ TEST(MobileBase, DrivesEveryWheelFromOneVelocity)
     auto runtime = mecanumRobot();
     auto& base = runtime.addActuator<MobileBase>(
         "drive", mecanumLayout(), MECANUM_JOINTS);
-    ASSERT_EQ(base.getJoints().size(), 4u);
+    ASSERT_EQ(base.joints().size(), 4u);
 
     robotik::PlanarVelocity const made =
         base.drive({ 0.0_mps, 0.3_mps, 0.0_rad_per_s });
@@ -74,11 +74,11 @@ TEST(MobileBase, DrivesEveryWheelFromOneVelocity)
                             DoubleNear(3.0, 1e-12),
                             DoubleNear(-3.0, 1e-12)));
     EXPECT_NEAR(made.lateral.value(), 0.3, 1e-12);
-    EXPECT_NEAR(base.getCommand().lateral.value(), 0.3, 1e-12);
+    EXPECT_NEAR(base.command().lateral.value(), 0.3, 1e-12);
 
     base.stop();
     EXPECT_THAT(targetsOf(runtime, base), Each(DoubleEq(0.0)));
-    EXPECT_DOUBLE_EQ(base.getCommand().lateral.value(), 0.0);
+    EXPECT_DOUBLE_EQ(base.command().lateral.value(), 0.0);
 }
 
 // -----------------------------------------------------------------------------
@@ -136,17 +136,17 @@ TEST(MobileBase, MeasuredWheelsGiveTheVelocityOfTheBase)
     auto runtime = mecanumRobot();
     auto& base = runtime.addActuator<MobileBase>(
         "drive", mecanumLayout(), MECANUM_JOINTS);
-    auto& joints = runtime.robot().getJoints();
+    auto& joints = runtime.robot().joints();
     // Forward at 1 m/s, the front left wheel blocked.
     double const measured[4] = { 0.0, 10.0, 10.0, 10.0 };
     for (std::size_t i = 0; i < 4; ++i)
     {
-        robotik::Revolute const wheel{ base.getJoints()[i] };
+        robotik::Revolute const wheel{ base.joints()[i] };
         runtime.measureJoint(wheel,
-                             joints.getPosition(wheel),
+                             joints.position(wheel),
                              robotik::AngularVelocity(measured[i]));
     }
-    robotik::PlanarVelocity const v = base.getVelocity();
+    robotik::PlanarVelocity const v = base.velocity();
     EXPECT_NEAR(v.forward.value(), 0.75, 1e-12);
     EXPECT_NEAR(v.lateral.value(), 0.25, 1e-12);
     EXPECT_GT(v.yaw.value(), 0.0);
@@ -161,12 +161,12 @@ TEST(MobileBase, AFailedBaseRollsFreely)
         "drive", mecanumLayout(), MECANUM_JOINTS);
     (void)base.drive({ 0.5_mps, 0.0_mps, 0.0_rad_per_s });
     base.disable(runtime.robot());
-    for (robotik::JointId const id : base.getJoints())
+    for (robotik::JointId const id : base.joints())
     {
-        EXPECT_EQ(runtime.robot().getJoints().getMode(id),
+        EXPECT_EQ(runtime.robot().joints().mode(id),
                   robotik::JointMode::Disabled);
     }
-    EXPECT_DOUBLE_EQ(base.getCommand().forward.value(), 0.0);
+    EXPECT_DOUBLE_EQ(base.command().forward.value(), 0.0);
 }
 
 // -----------------------------------------------------------------------------
@@ -177,7 +177,7 @@ TEST(MobileBase, AWheelOfAnotherActuatorHasOneDriverAtATime)
     auto runtime = mecanumRobot();
     runtime.addActuator<robotik::Motor>("front_left", "front_left_joint");
     runtime.addActuator<MobileBase>("drive", mecanumLayout(), MECANUM_JOINTS);
-    auto& resources = runtime.getResources();
+    auto& resources = runtime.resources();
     auto const turned =
         resources.acquire({ resources.require("front_left") }, 1U);
     ASSERT_TRUE(turned);
@@ -204,5 +204,5 @@ TEST(MobileBase, RefusesAnUnknownJoint)
     // The refused bases left the wheels free: a valid one is accepted.
     auto& base =
         other.addActuator<MobileBase>("drive", mecanumLayout(), MECANUM_JOINTS);
-    EXPECT_EQ(base.getJoints().size(), 4u);
+    EXPECT_EQ(base.joints().size(), 4u);
 }

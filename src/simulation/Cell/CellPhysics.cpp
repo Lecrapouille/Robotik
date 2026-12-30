@@ -33,21 +33,21 @@ static Vector3 boxInertia(Mass p_mass, Vector3 const& p_size)
 
 // -----------------------------------------------------------------------------
 //! The robot that hosts the physics: the first robot, else the devices.
-static RobotRuntime const& hostOf(RobotTeam const& p_team)
+static RobotRuntime const& hostOf(RoboticCell const& p_team)
 {
-    return p_team.runtimes().empty() ? p_team.getDevices()
+    return p_team.runtimes().empty() ? p_team.devices()
                                      : *p_team.runtimes().front();
 }
 
 // -----------------------------------------------------------------------------
-std::string physicsPrefix(RobotTeam const& p_team, std::string_view p_id)
+std::string physicsPrefix(RoboticCell const& p_team, std::string_view p_id)
 {
-    return p_id == hostOf(p_team).robot().getId() ? std::string()
+    return p_id == hostOf(p_team).robot().id() ? std::string()
                                                   : std::string(p_id) + "/";
 }
 
 // -----------------------------------------------------------------------------
-std::optional<ChainOptions::Rollers> mobileBaseOf(RobotTeam const& p_team,
+std::optional<ChainOptions::Rollers> mobileBaseOf(RoboticCell const& p_team,
                                                   EntityDesc const& p_spec)
 {
     for (ActuatorDesc const& actuator : p_spec.actuators)
@@ -60,11 +60,11 @@ std::optional<ChainOptions::Rollers> mobileBaseOf(RobotTeam const& p_team,
         MobileBase const& base =
             robot.requireActuator<MobileBase>(actuator.name);
         std::vector<std::string> joints;
-        for (JointId const id : base.getJoints())
+        for (JointId const id : base.joints())
         {
-            joints.push_back(robot.getJoints().getName(id));
+            joints.push_back(robot.joints().name(id));
         }
-        return ChainOptions::Rollers{ base.getLayout(),
+        return ChainOptions::Rollers{ base.layout(),
                                       std::move(joints),
                                       p_spec.casters };
     }
@@ -72,7 +72,7 @@ std::optional<ChainOptions::Rollers> mobileBaseOf(RobotTeam const& p_team,
 }
 
 // -----------------------------------------------------------------------------
-RobotRuntime const& ownerOf(RobotTeam const& p_team, EntityDesc const& p_spec)
+RobotRuntime const& ownerOf(RoboticCell const& p_team, EntityDesc const& p_spec)
 {
     std::string_view const id =
         p_spec.type == EntityDesc::Type::Robot ? std::string_view(p_spec.id)
@@ -89,7 +89,7 @@ RobotRuntime const& ownerOf(RobotTeam const& p_team, EntityDesc const& p_spec)
 //! @return The grasp model of the rigid props, or null when there is none.
 static std::unique_ptr<GraspModel>
 addRigidProps(CellDesc const& p_desc,
-              RobotTeam const& p_team,
+              RoboticCell const& p_team,
               std::vector<PhysicsEntity> const& p_entities,
               MujocoBackend& p_physics)
 {
@@ -174,8 +174,8 @@ addRigidProps(CellDesc const& p_desc,
             }
             RobotRuntime const& owner = ownerOf(p_team, holder);
             std::string const link =
-                physicsPrefix(p_team, owner.robot().getId()) +
-                (cup->link.empty() ? owner.robot().getTool() : cup->link);
+                physicsPrefix(p_team, owner.robot().id()) +
+                (cup->link.empty() ? owner.robot().tool() : cup->link);
             std::vector<std::string> tool_links;
             for (PhysicsEntity const& entity : p_entities)
             {
@@ -192,7 +192,7 @@ addRigidProps(CellDesc const& p_desc,
             {
                 p_physics.addWeld(
                     RigidGrasp::weldName(
-                        resourceName(owner.robot().getId(), actuator.name),
+                        resourceName(owner.robot().id(), actuator.name),
                         object.id),
                     link,
                     object.id);
@@ -212,7 +212,7 @@ addRigidProps(CellDesc const& p_desc,
 // -----------------------------------------------------------------------------
 CellPhysics connectPhysics(CellDesc const& p_desc,
                            MujocoOptions p_options,
-                           RobotTeam& p_team,
+                           RoboticCell& p_team,
                            std::vector<PhysicsEntity> const& p_entities)
 {
     CellPhysics result;
@@ -222,7 +222,7 @@ CellPhysics connectPhysics(CellDesc const& p_desc,
         for (std::unique_ptr<RobotRuntime> const& robot : p_team.runtimes())
         {
             robot->connect(
-                ExternalWorld::member(result.external, robot->robot().getId()));
+                ExternalWorld::member(result.external, robot->robot().id()));
         }
         return result;
     }
@@ -252,7 +252,7 @@ CellPhysics connectPhysics(CellDesc const& p_desc,
     {
         // No robot: the devices of the cell host the physics and the clock.
         (void)physics->loadRobot(
-            modelFile(p_team.getDevices().robot().getModel()),
+            modelFile(p_team.devices().robot().model()),
             ToolMount{},
             ChainOptions{});
     }
@@ -315,11 +315,11 @@ CellPhysics connectPhysics(CellDesc const& p_desc,
     for (std::unique_ptr<RobotRuntime> const& robot : p_team.runtimes())
     {
         robot->connect(MujocoBackend::member(
-            physics, physicsPrefix(p_team, robot->robot().getId())));
+            physics, physicsPrefix(p_team, robot->robot().id())));
     }
     if (p_team.runtimes().empty())
     {
-        p_team.getDevices().connect(
+        p_team.devices().connect(
             MujocoBackend::member(physics, std::string()));
     }
     return result;

@@ -228,7 +228,7 @@ choose(Goal p_goal, std::string_view p_variable, std::string const& p_object);
 [[nodiscard]] std::optional<Parameter> findSubject(Goal const& p_goal);
 
 //! @return What @ref Goal::now says, with its variables and nothing of the end.
-[[nodiscard]] Goal getDescription(Goal const& p_goal);
+[[nodiscard]] Goal description(Goal const& p_goal);
 
 //! @return The end to reach, without @ref Goal::now: it was read.
 [[nodiscard]] Goal endDescription(Goal p_goal);

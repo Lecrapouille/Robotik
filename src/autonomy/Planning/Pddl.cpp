@@ -668,7 +668,7 @@ std::optional<Parameter> findSubject(Goal const& p_goal)
 }
 
 // -----------------------------------------------------------------------------
-Goal getDescription(Goal const& p_goal)
+Goal description(Goal const& p_goal)
 {
     Goal description{ .now = p_goal.now };
     std::ranges::copy_if(p_goal.variables,

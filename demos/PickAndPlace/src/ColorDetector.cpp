@@ -141,12 +141,12 @@ void ColorDetector::detect(robotik::CameraFrame const& p_frame,
                            robotik::Detections& p_detections)
 {
     robotik::Image const& image = p_frame.rgb;
-    if (image.getFormat() != robotik::PixelFormat::RGB8 || image.isEmpty())
+    if (image.format() != robotik::PixelFormat::RGB8 || image.isEmpty())
     {
         return;
     }
-    std::uint32_t const width = image.getWidth();
-    std::uint32_t const height = image.getHeight();
+    std::uint32_t const width = image.width();
+    std::uint32_t const height = image.height();
     std::uint32_t const count = width * height;
     m_mask.resize(count);
 

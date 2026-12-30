@@ -138,7 +138,7 @@ static char const* engineOf(App const& p_app,
         case robotik::EntityDesc::Type::Actor:
             return "moved by the story";
         case robotik::EntityDesc::Type::Prop:
-            if (!robotik::isRigidProp(p_app.simulation->cell().getDesc(), p_entity))
+            if (!robotik::isRigidProp(p_app.simulation->cell().desc(), p_entity))
             {
                 return "moved by the grasp";
             }
@@ -496,7 +496,7 @@ static void plannerTab(App& p_app)
         p_app.ui.shown_files[static_cast<std::size_t>(FileTab::Planner)];
     bool const plans =
         p_app.simulation &&
-        p_app.simulation->mission().getDiagnostics().planner != nullptr;
+        p_app.simulation->mission().diagnostics().planner != nullptr;
     ImGuiTabItemFlags flags = 0;
     if (p_app.ui.select_tab == FileTab::Planner)
     {
@@ -749,7 +749,7 @@ void showFile(App& p_app, std::filesystem::path const& p_path)
     // The domain of the running planner: the Planner tab shows it with the
     // problems and plans made from it.
     if (p_app.simulation &&
-        same(p_app.simulation->mission().getSpec().knowledge.domain, p_path))
+        same(p_app.simulation->mission().spec().knowledge.domain, p_path))
     {
         p_app.ui.shown_files[static_cast<std::size_t>(FileTab::Planner)] = {};
         showView(p_app, FileTab::Planner, true);

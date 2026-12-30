@@ -52,7 +52,7 @@ namespace robotik
 //! @code
 //! auto const k = robotik::CameraIntrinsics::fromFov(640, 480, Radians(1.0));
 //! // The middle pixel looks straight ahead: +Z.
-//! robotik::Vector3 const ray = k.getRay(320.0, 240.0);
+//! robotik::Vector3 const ray = k.ray(320.0, 240.0);
 //! if (auto const px = k.project(robotik::Vector3(0.1, 0.0, 1.0)))
 //!     std::cout << (*px)[0] << ", " << (*px)[1] << '\n';
 //! @endcode
@@ -92,23 +92,23 @@ struct CameraIntrinsics
     //! @return The direction seen through the pixel, a unit vector in the
     //!   optical frame: cast it to find what the pixel shows.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Vector3 getRay(double p_u, double p_v) const;
+    [[nodiscard]] Vector3 ray(double p_u, double p_v) const;
 
     // -------------------------------------------------------------------------
     //! @return The vertical angle that the image covers (field of view).
     // -------------------------------------------------------------------------
-    [[nodiscard]] Radians getFov() const;
+    [[nodiscard]] Radians fov() const;
 };
 
 // ****************************************************************************
 //! One capture: images plus where and when they were taken.
 //!
 //! @code
-//! robotik::CameraFrame const& f = camera.getFrame();
+//! robotik::CameraFrame const& f = camera.frame();
 //! if (f.valid && !f.depth.isEmpty())
 //! {
 //!     std::uint32_t const middle = f.intrinsics.height / 2;
-//!     float const z = f.depth.getRow<float>(middle)[f.intrinsics.width / 2];
+//!     float const z = f.depth.row<float>(middle)[f.intrinsics.width / 2];
 //! }
 //! @endcode
 // ****************************************************************************
@@ -139,7 +139,7 @@ class Camera;
 //!     {
 //!         auto const& k = p_frame.intrinsics;
 //!         p_frame.rgb.resize(k.width, k.height, robotik::PixelFormat::RGB8);
-//!         std::ranges::fill(p_frame.rgb.getBytes(), std::uint8_t(128));
+//!         std::ranges::fill(p_frame.rgb.bytes(), std::uint8_t(128));
 //!         return true;
 //!     }
 //! };
@@ -248,7 +248,7 @@ public:
     //!   it instead of waiting for @ref frames. Empty images before the
     //!   first capture.
     // -------------------------------------------------------------------------
-    [[nodiscard]] CameraFrame const& getFrame() const
+    [[nodiscard]] CameraFrame const& frame() const
     {
         return m_frame;
     }
@@ -286,7 +286,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return What gives the images, or null (headless).
     // -------------------------------------------------------------------------
-    [[nodiscard]] FrameSource* getSource() const
+    [[nodiscard]] FrameSource* source() const
     {
         return m_source;
     }
@@ -294,7 +294,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The mount, intrinsics, rate, depth and noise of the camera.
     // -------------------------------------------------------------------------
-    [[nodiscard]] CameraDesc const& getConfig() const
+    [[nodiscard]] CameraDesc const& config() const
     {
         return m_config;
     }
@@ -302,7 +302,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The image geometry, to turn a pixel into a direction.
     // -------------------------------------------------------------------------
-    [[nodiscard]] CameraIntrinsics const& getIntrinsics() const
+    [[nodiscard]] CameraIntrinsics const& intrinsics() const
     {
         return m_config.intrinsics;
     }

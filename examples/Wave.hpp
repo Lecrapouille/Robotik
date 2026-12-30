@@ -10,7 +10,7 @@
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Robot/Robot.hpp"
-#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 #include <utility>
 
@@ -36,7 +36,7 @@ public:
 
     robotik::Status tick(robotik::RobotContext& p_context, robotik::Seconds) override
     {
-        auto& joints = p_context.robot.getJoints();
+        auto& joints = p_context.robot.joints();
         robotik::Radians const target(m_swings % 2 == 0 ? 0.5 : -0.5);
         joints.moveTo(m_joint, target);
 
@@ -51,7 +51,7 @@ public:
     void cancel(robotik::RobotContext& p_context) override
     {
         // Discard the outstanding target if another skill needs the arm.
-        p_context.robot.getJoints().hold();
+        p_context.robot.joints().hold();
     }
 
 private:
@@ -65,15 +65,15 @@ inline constexpr char ARM_WORLD[] = "doc/tutorials/HelloWorld/worlds/arm.world.y
 
 // -----------------------------------------------------------------------------
 //! Resolve names once at setup. The scheduler calls tick with the typed handle.
-inline robotik::SkillId addWave(robotik::SimulatedMission& p_mission)
+inline robotik::SkillId addWave(robotik::Mission& p_mission)
 {
     auto& arm = p_mission.cell().robot();
     robotik::SkillSpec spec;
     spec.name = "Wave";
-    spec.resources = { arm.getResources().require("arm") };
+    spec.resources = { arm.resources().require("arm") };
     spec.priority = robotik::priority::TASK;
     return p_mission.skills().add<Wave>(
-        std::move(spec), arm.getJoints().requireRevolute("joint1"));
+        std::move(spec), arm.joints().requireRevolute("joint1"));
 }
 
 } // namespace lesson

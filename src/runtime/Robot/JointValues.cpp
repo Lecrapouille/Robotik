@@ -14,7 +14,7 @@ namespace robotik
 Result<JointValues> toValues(Robot const& p_robot,
                              JointPosture const& p_posture)
 {
-    JointSet const& joints = p_robot.getJoints();
+    JointSet const& joints = p_robot.joints();
     JointValues values;
     auto const add = [&](auto const& p_named, bool p_slides) -> Result<void>
     {
@@ -23,7 +23,7 @@ Result<JointValues> toValues(Robot const& p_robot,
             JointId const id = joints.find(name);
             if (id == NO_JOINT || joints.isPrismatic(id) != p_slides)
             {
-                return failure("robot '" + p_robot.getId() + "' has no " +
+                return failure("robot '" + p_robot.id() + "' has no " +
                                (p_slides ? "sliding" : "turning") + " joint " +
                                name);
             }

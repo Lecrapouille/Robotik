@@ -81,7 +81,7 @@ The gripper is 8.8 cm long. The lengths of the other tools are in [The tools](..
 
 If the value is not the one that you expect, the tool is not the one that you think, or its `tcp` is at the wrong place in its file. Replace the bound `0` by the length that you expect, for example `(< (distance robot.tool0 robot.tcp) 0.1)`: the scenario then fails if the tool changes.
 
-With a tool, `robot.getTool()` in C++ gives `tcp`, and inverse kinematics puts the `tcp` on the target ([Move the arm](../tutorials/05-move-the-arm.md)). Without a tool, it gives `tool0`. To change the tool from C++ before a run (`mountTool`, `StandaloneRobot::open`), see [Change the tool in C++](../concepts/03-tools-and-frames.md#-in-c).
+With a tool, `robot.tool()` in C++ gives `tcp`, and inverse kinematics puts the `tcp` on the target ([Move the arm](../tutorials/05-move-the-arm.md)). Without a tool, it gives `tool0`. To change the tool from C++ before a run (`mountTool`, `RobotScene::open`), see [Change the tool in C++](../concepts/03-tools-and-frames.md#-in-c).
 
 ## 🔁 4. Keep other tools in storage
 

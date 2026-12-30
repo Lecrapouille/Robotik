@@ -7,10 +7,9 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
-#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Story/Story.hpp"
 #include "RobotIK/Simulation/Story/StoryWorld.hpp"
 
@@ -297,8 +296,8 @@ TEST(Story, APlaceWithoutAtIsWhereItsEntityStands)
     EXPECT_DOUBLE_EQ(place.point.x, 0.0);
     EXPECT_DOUBLE_EQ(place.point.y, 0.0);
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(scenario));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 20.0);
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
@@ -334,8 +333,8 @@ TEST(Story, AnActorWalksToAPlaceTurnsAndSpeaks)
 )")
                                            .take();
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(scenario));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 20.0);
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
@@ -369,11 +368,11 @@ TEST(Story, TheTruthMockPutsTheShownActorsInTheBeliefs)
     ASSERT_TRUE(read) << read.error();
     robotik::Scenario const scenario = read.take();
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(scenario));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 2.0);
-    robotik::Beliefs const& beliefs = simulation.mission().getBeliefs();
+    robotik::Beliefs const& beliefs = simulation.mission().beliefs();
     robotik::WorldPerson const* visitor = beliefs.findPerson("visitor");
     ASSERT_NE(visitor, nullptr);
     EXPECT_EQ(visitor->source, robotik::BeliefSource::Truth);
@@ -432,8 +431,8 @@ TEST(Story, EventsChainRepeatAndCancel)
 )")
                                            .take();
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(scenario));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 6.0);
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
@@ -456,12 +455,12 @@ sortedLog(std::vector<std::string> const& p_events)
     }
     robotik::Scenario const scenario = scenarioWith(body).take();
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(scenario));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 4.0);
     std::vector<std::string> log = simulation.mission().story()->log();
-    robotik::RoboticCell const& cell = simulation.cell();
+    robotik::SimulatedCell const& cell = simulation.cell();
     for (char const* const actor : { "visitor", "child" })
     {
         robotik::Vector3 const at = cell.requirePose(actor).position;
@@ -517,8 +516,8 @@ TEST(Story, TwoStartsOnOneActorInOneStep)
 )")
                                            .take();
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(scenario));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 3.0);
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
@@ -548,8 +547,8 @@ TEST(Story, AnInterruptTakesItsActorAfterItsDelay)
 )")
                                            .take();
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(scenario));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 3.0);
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
@@ -585,8 +584,8 @@ TEST(Story, AnActorPlaysOneEventAtATime)
 )")
                                            .take();
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(scenario));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 4.0);
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
@@ -617,8 +616,8 @@ TEST(Story, StopWhenAndTimeoutEndAnEvent)
 )")
                                            .take();
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(scenario));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 3.5);
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
@@ -642,11 +641,11 @@ TEST(Story, InstantActionsChangeTheWorldAtOnce)
 )")
                                            .take();
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(scenario));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     simulation.step(robotik::Seconds(0.01));
-    robotik::RoboticCell const& cell = simulation.cell();
+    robotik::SimulatedCell const& cell = simulation.cell();
     EXPECT_NEAR(cell.requirePose("visitor").position.x, 1.0, 1e-5);
     EXPECT_NEAR(cell.requirePose("visitor").position.y, 2.0, 1e-5);
     EXPECT_NEAR(cell.requirePose("visitor.head").position.z, 0.93 * 1.8, 1e-5);
@@ -683,8 +682,8 @@ TEST(Story, TheSameSeedGivesTheSameStory)
     auto runWith = [&](std::uint64_t p_seed)
     {
         auto opened =
-            robotik::require(robotik::StandaloneSimulation::open(scenario));
-        robotik::Simulation& simulation = opened.simulation();
+            robotik::require(robotik::Simulation::open(scenario));
+        robotik::Simulation& simulation = *opened;
         simulation.reset(robotik::Seed{ p_seed });
         runFor(simulation, 6.0);
         std::string trace = logOf(simulation);
@@ -720,12 +719,12 @@ TEST(Story, AnEventAddedDoesNotChangeTheDrawsOfTheOthers)
         robotik::Scenario const scenario =
             scenarioWith("  story:\n    events:" + p_events).take();
         auto opened =
-            robotik::require(robotik::StandaloneSimulation::open(scenario));
-        robotik::Simulation& simulation = opened.simulation();
+            robotik::require(robotik::Simulation::open(scenario));
+        robotik::Simulation& simulation = *opened;
         simulation.reset(robotik::Seed{ 7U });
         runFor(simulation, 4.0);
         for (std::string const& line :
-             opened.simulation().mission().story()->log())
+             opened->mission().story()->log())
         {
             if (line.find("drawn: done") != std::string::npos)
             {
@@ -806,8 +805,8 @@ TEST(Story, AScenarioLogicAddsAnAction)
                                            .take();
     RingLogic logic;
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario, &logic));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(scenario, &logic));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 2.5);
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
@@ -853,9 +852,9 @@ public:
              robotik::Seconds /*p_dt*/) override
     {
         auto const* ear =
-            p_context.robot.getSensors().findFirst<robotik::Microphone>();
+            p_context.robot.sensors().findFirst<robotik::Microphone>();
         auto* voice =
-            p_context.robot.getActuators().findFirst<robotik::Speaker>();
+            p_context.robot.actuators().findFirst<robotik::Speaker>();
         ASSERT_NE(ear, nullptr);
         ASSERT_NE(voice, nullptr);
         heard_far = heard_far || ear->hasHeard("child", "far");
@@ -924,8 +923,8 @@ world:
     robotik::Scenario const scenario = read.take();
     AnswerLogic logic;
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario, &logic));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(scenario, &logic));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 10.0);
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
@@ -936,7 +935,7 @@ world:
     auto const* ear = simulation.mission()
                           .cell()
                           .robot()
-                          .getSensors()
+                          .sensors()
                           .findFirst<robotik::Microphone>();
     ASSERT_NE(ear, nullptr);
     EXPECT_FALSE(ear->hasHeard("robot", "hello"));
@@ -953,9 +952,9 @@ public:
              robotik::Seconds /*p_dt*/) override
     {
         auto const* ear =
-            p_context.robot.getSensors().findFirst<robotik::Microphone>();
+            p_context.robot.sensors().findFirst<robotik::Microphone>();
         auto* voice =
-            p_context.robot.getActuators().findFirst<robotik::Speaker>();
+            p_context.robot.actuators().findFirst<robotik::Speaker>();
         if (!asked && ear->hasHeard("visitor", "hi"))
         {
             robotik::Speaker::Sentence question;
@@ -967,7 +966,7 @@ public:
             voice->say(std::move(question));
             asked = true;
         }
-        for (auto const& heard : ear->getHeard())
+        for (auto const& heard : ear->heard())
         {
             if (heard.id == "name" && heard.tells.contains("name"))
             {
@@ -1031,8 +1030,8 @@ world:
             robotik::require(robotik::readScenario(source, testAssets()));
         AskLogic logic;
         auto opened = robotik::require(
-            robotik::StandaloneSimulation::open(scenario, &logic));
-        robotik::Simulation& simulation = opened.simulation();
+            robotik::Simulation::open(scenario, &logic));
+        robotik::Simulation& simulation = *opened;
         simulation.reset(robotik::Seed{ 1U });
         runFor(simulation, 10.0);
         EXPECT_TRUE(simulation.passed()) << logOf(simulation);
@@ -1109,8 +1108,8 @@ TEST(Story, AFollowerWalksBesideItsTarget)
     ASSERT_TRUE(read) << read.error();
     robotik::Scenario const scenario = read.take();
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(scenario));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 7.0);
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
@@ -1160,8 +1159,8 @@ TEST(Story, AnActorWalksAndTalksAtTheSameTime)
 )")
                                            .take();
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(scenario));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 5.5);
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
@@ -1262,8 +1261,8 @@ TEST(Story, ABehaviorIsWrittenOnceAndCalledByEvents)
     EXPECT_EQ(events[1].actions[1].text, "Hi!");
 
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(scenario));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 20.0);
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
@@ -1317,8 +1316,8 @@ TEST(Story, AnActorAnswersWithWhatItKnowsForEachSlot)
     for (std::uint64_t seed = 1U; seed <= 12U; ++seed)
     {
         auto opened =
-            robotik::require(robotik::StandaloneSimulation::open(scenario));
-        robotik::Simulation& simulation = opened.simulation();
+            robotik::require(robotik::Simulation::open(scenario));
+        robotik::Simulation& simulation = *opened;
         simulation.reset(robotik::Seed{ seed });
         runFor(simulation, 12.0);
         EXPECT_TRUE(simulation.passed()) << logOf(simulation);
@@ -1464,8 +1463,8 @@ story:
                                            .take();
     EXPECT_TRUE(scenario.mission.story.places.contains("counter"));
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(scenario));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 10.0);
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
@@ -1530,8 +1529,8 @@ TEST(Story, ARaceEndsWithItsFirstBranch)
 )")
                                            .take();
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(scenario));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     runFor(simulation, 6.5);
     EXPECT_TRUE(simulation.passed()) << logOf(simulation);
@@ -1566,16 +1565,16 @@ class PointWorld final: public robotik::StoryWorld
 public:
 
     // -----------------------------------------------------------------------------
-    robotik::Seconds getTime() const override
+    robotik::Seconds time() const override
     {
-        return time;
+        return now;
     }
 
     // -----------------------------------------------------------------------------
-    robotik::Metrics getMetrics() const override
+    robotik::Metrics metrics() const override
     {
         robotik::Metrics metrics;
-        metrics.set("time", time.value());
+        metrics.set("time", now.value());
         return metrics;
     }
 
@@ -1613,7 +1612,7 @@ public:
         }
     }
 
-    robotik::Seconds time{ 0.0 };
+    robotik::Seconds now{ 0.0 };
     std::map<std::string, robotik::Pose, std::less<>> poses;
     std::vector<std::string> speeches;
 };
@@ -1651,18 +1650,18 @@ TEST(Story, PlaysOnAWorldWithoutMission)
     story.reset(world, robotik::Seed{ 1U });
 
     robotik::Seconds const dt(0.01);
-    while (world.time < robotik::Seconds(0.9))
+    while (world.now < robotik::Seconds(0.9))
     {
-        world.time += dt;
+        world.now += dt;
         story.step(world, dt);
     }
     // Before its start condition, the visitor waits at the door.
     EXPECT_EQ(story.requireEvent("arrive").starts, 0U);
     EXPECT_DOUBLE_EQ(world.requirePose("visitor").position.x, 6.0);
 
-    while (world.time < robotik::Seconds(10.0))
+    while (world.now < robotik::Seconds(10.0))
     {
-        world.time += dt;
+        world.now += dt;
         story.step(world, dt);
     }
     robotik::Vector3 const at = world.requirePose("visitor").position;
@@ -1715,9 +1714,9 @@ TEST(Story, APlaceFollowsItsEntity)
     EXPECT_NEAR(place.y, 3.0, 1e-6);
 
     robotik::Seconds const dt(0.01);
-    while (world.time < robotik::Seconds(10.0))
+    while (world.now < robotik::Seconds(10.0))
     {
-        world.time += dt;
+        world.now += dt;
         story.step(world, dt);
     }
     EXPECT_EQ(story.requireEvent("come").completions, 1U);

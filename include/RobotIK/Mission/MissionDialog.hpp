@@ -66,7 +66,7 @@ namespace robotik
 
 class Mission;
 class Microphone;
-class RobotTeam;
+class RoboticCell;
 
 //! Name of the skill that runs while the language model thinks: its delay
 //! shows in the timeline and the events, as the time of any skill.
@@ -141,7 +141,7 @@ public:
     //!   names them. A tool reads it to know for whom it works: the person
     //!   the robot looks at may be another one.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& getSpeaker() const
+    [[nodiscard]] std::string const& speaker() const
     {
         return m_speaker;
     }
@@ -168,7 +168,7 @@ public:
     //! @param p_mission The mission of this dialog.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::vector<ToolSpec>
-    getOfferedTools(Mission const& p_mission) const;
+    offeredTools(Mission const& p_mission) const;
 
     // -------------------------------------------------------------------------
     //! @return True while the model thinks: the skill @ref REPLY_SKILL runs,
@@ -212,7 +212,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The exchange with the model; null before the mission starts.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Conversation const* getConversation() const
+    [[nodiscard]] Conversation const* conversation() const
     {
         return m_conversation.get();
     }
@@ -220,7 +220,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The model; null before the mission starts.
     // -------------------------------------------------------------------------
-    [[nodiscard]] LanguageModel const* getModel() const
+    [[nodiscard]] LanguageModel const* model() const
     {
         return m_model.get();
     }
@@ -228,7 +228,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The @c dialog: section.
     // -------------------------------------------------------------------------
-    [[nodiscard]] DialogSpec const& getSpec() const
+    [[nodiscard]] DialogSpec const& spec() const
     {
         return m_spec;
     }
@@ -237,7 +237,7 @@ public:
     //! @return The id of the robot that listens and speaks, known once the
     //!   mission started.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& getRobot() const
+    [[nodiscard]] std::string const& robot() const
     {
         return m_robot;
     }
@@ -286,7 +286,7 @@ private:
     // --- Steps of start() ----------------------------------------------------
 
     //! Finds the robot that talks, its microphone and its speaker.
-    void bindRobot(RobotTeam& p_team);
+    void bindRobot(RoboticCell& p_team);
     //! Binds a tool for each goal served and each fact a person may tell.
     void bindDomain(Mission const& p_mission);
     //! Binds a tool for each skill with a description.

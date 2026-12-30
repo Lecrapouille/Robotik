@@ -36,9 +36,9 @@ public:
     // -------------------------------------------------------------------------
     void attach(robotik::SceneFeed& p_feed)
     {
-        for (robotik::SceneFeed::FedCamera const& fed : p_feed.getCameras())
+        for (robotik::SceneFeed::FedCamera const& fed : p_feed.cameras())
         {
-            if (fed.camera->getSource() == nullptr)
+            if (fed.camera->source() == nullptr)
             {
                 fed.camera->setSource(&m_dark);
             }
@@ -50,9 +50,9 @@ public:
     // -------------------------------------------------------------------------
     void detach(robotik::SceneFeed& p_feed)
     {
-        for (robotik::SceneFeed::FedCamera const& fed : p_feed.getCameras())
+        for (robotik::SceneFeed::FedCamera const& fed : p_feed.cameras())
         {
-            if (fed.camera->getSource() == &m_dark)
+            if (fed.camera->source() == &m_dark)
             {
                 fed.camera->setSource(nullptr);
             }

@@ -10,12 +10,12 @@ Think of a building. The ground floor holds the floors above it, but it does not
 |-------|-------------------|--------------|---------|
 | `Common` | tools for everyone: units, positions, errors, random numbers, conditions | `Pose`, `Seconds`, `Result`, `Seed`, `Condition`, `Signal` | runtime |
 | `Hal` | the plug that a simulator or a hardware driver must fit (hardware abstraction layer): joint commands out, joint measures in, and what only a simulator can do | `RobotBackend`, `RobotIo`, `PhysicsWorld`, `Clock`, `Pacer` | runtime |
-| `Robot` | the robots: joints, sensors, tools, planned moves, and the team of robots that run together | `Robot`, `RobotRuntime`, `RobotTeam`, `JointSet`, `Kinematics` | runtime |
+| `Robot` | the robots: joints, sensors, tools, planned moves, and the team of robots that run together | `Robot`, `RobotRuntime`, `RoboticCell`, `JointSet`, `Kinematics` | runtime |
 | `Autonomy` | what decides: skills, beliefs, behavior trees, plans, dialog | `Skill`, `SkillScheduler`, `Beliefs`, `PlanExecutor`, `Conversation` | autonomy |
 | `Mission` | a job: a team of robots and its autonomy, step by step, on real robots or simulated | `Mission`, `MissionSpec`, `MissionDialog` | autonomy |
 | `Backends` | what fits the plug in a simulation: MuJoCo, or another simulator over a socket | `MujocoBackend`, `ExternalWorld` | simulation |
-| `Sim` | one robot drawn in the 3D world, the asset packs, the YAML trees | `RobotScene`, `StandaloneRobot`, `AssetResolver`, `ConfigNode` | simulation |
-| `Cell` | the simulated world: several robots, objects, and what is really true | `RoboticCell`, `CellDesc`, `GraspModel` | simulation |
+| `Sim` | one robot drawn in the 3D world, the asset packs, the YAML trees | `RobotScene`, `RobotScene`, `AssetResolver`, `ConfigNode` | simulation |
+| `Cell` | the simulated world: several robots, objects, and what is really true | `SimulatedCell`, `CellDesc`, `GraspModel` | simulation |
 | `Package` | the simulation of a job and its files: story, faults, scenarios, verdicts, plugins, learning | `SimulatedMission`, `Simulation`, `ScenarioLogic`, `PluginSession` | simulation |
 
 `Sim`, `Cell` and `Package` are layers, not folders: their files are in `Simulation/` ([Source layout](15-source-layout.md) gives the folders).
@@ -32,7 +32,7 @@ Some layers are on the same floor and must not see each other. Each pair protect
 
 `Cell` and `Autonomy` do not see each other. `Cell` knows the truth: where the cube really is. `Autonomy` decides, and a real robot never knows the truth, only what its sensors told it. If a skill could read the truth, it would work in simulation and fail on the real robot ([What a skill sees](06-what-a-skill-sees.md)).
 
-`Cell` and `Mission` do not see each other. A `Mission` runs on a `RobotTeam`: the robots, their devices and their clock. On real robots, a program builds the team and the mission, and nothing else. In a simulation, `RoboticCell` derives from `RobotTeam` and adds the world, and `SimulatedMission` (in `Package`) derives from `Mission` and adds the faults, the story of the people, the perception mocks and the scenario logic. The decision code is the same object in both cases.
+`Cell` and `Mission` do not see each other. A `Mission` runs on a `RoboticCell`: the robots, their devices and their clock. On real robots, a program builds the team and the mission, and nothing else. In a simulation, `SimulatedCell` derives from `RoboticCell` and adds the world, and `SimulatedMission` (in `Package`) derives from `Mission` and adds the faults, the story of the people, the perception mocks and the scenario logic. The decision code is the same object in both cases.
 
 ## 📚 Which library does a program link?
 
@@ -46,7 +46,7 @@ A program links one library; the libraries below it come with it.
 | show a simulation in 3D | `librobotik-viewer` (over simulation): `RenderedScene`, drawn by the Compages renderer with OpenGL; the window `Viewer`; `OffscreenGpu`; `Mosaic` (several copies side by side) | `robotik-sim`, `robotik-example-view`, the offscreen test `tests/Viewer` |
 | call RobotIK from another language | `librobotik-c` (C interface [robotik_c.h](../../bindings/c/robotik_c.h), over simulation) | PyRobotIK (`ctypes`), and later Rust, Julia or C# |
 
-A program without a window can still need the simulation library. `robotik-run` has no window, but it needs the simulated world to check that the cube is in the box. A `StandaloneRobot` with a 3D scene needs it too, because the scene is in `Sim`.
+A program without a window can still need the simulation library. `robotik-run` has no window, but it needs the simulated world to check that the cube is in the box. A `RobotScene` with a 3D scene needs it too, because the scene is in `Sim`.
 
 Only `librobotik-viewer` draws. The simulation library builds the 3D world as entities, and publishes a feed of it (`SceneFeed`: the world, the time of each step, the cameras that wait for pictures). It never knows if a view watches. `RenderedScene` of `librobotik-viewer` draws what the world holds (the visuals of the robot links, kept as data by the Compages URDF loader, the shapes of the objects, the models of the people), adds the light and the floor, and gives the robot cameras their pictures. The world is the same without it ([RenderedScene.hpp](../../include/RobotIK/Viewer/RenderedScene.hpp)). The other libraries, and `librobotik-c`, never link it (`librobotik-viewer-c` gives the view to C and Python on top of it), so a training server or a robot carries no OpenGL. The program makes a view on the world of the simulation and attaches it to the feed, before the first step or later ([Show a simulation in a window](../guides/show-a-simulation-in-a-window.md)).
 
@@ -56,7 +56,7 @@ Only `librobotik-viewer` draws. The simulation library builds the 3D world as en
 
 A rule that only lives in a document is soon broken. Three checks keep the floors honest.
 
-`make check-layers` ([check_layers.py](../../tests/scripts/check_layers.py)) compiles every file alone. It gives the compiler only the files of the layers that the file may use. An include of a higher layer is then "file not found", however the line is written. `Viewer` is the highest layer: no other layer sees it. `Autonomy` is compiled without `Simulation/` and without `Robot/RobotRuntime.hpp`: a skill cannot call the truth (`RoboticCell::requirePose`) nor reach the backend (`RobotRuntime::getBackend`), because these classes do not exist for it.
+`make check-layers` ([check_layers.py](../../tests/scripts/check_layers.py)) compiles every file alone. It gives the compiler only the files of the layers that the file may use. An include of a higher layer is then "file not found", however the line is written. `Viewer` is the highest layer: no other layer sees it. `Autonomy` is compiled without `Simulation/` and without `Robot/RobotRuntime.hpp`: a skill cannot call the truth (`SimulatedCell::requirePose`) nor reach the backend (`RobotRuntime::backend`), because these classes do not exist for it.
 
 The libraries are linked with `--no-undefined` ([libraries.mk](../../src/libraries.mk)). If `librobotik-autonomy` calls a function that only the simulation defines, the link fails, even when the header was found.
 

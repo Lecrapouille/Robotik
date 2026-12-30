@@ -301,10 +301,10 @@ CycleAnalysis analyseEventGraph(EventGraph const& p_graph)
 std::vector<TimedRun> timedRuns(SimulatedMission const& p_mission)
 {
     SkillScheduler const& skills = p_mission.skills();
-    ResourceManager const& resources = skills.getResources();
+    ResourceManager const& resources = skills.resources();
     // The trace dates a run by its first and last update: its resources
     // are free only at the update after the last one.
-    Seconds const tick = p_mission.getCellContext().dt;
+    Seconds const tick = p_mission.cellContext().dt;
     std::vector<TimedRun> runs;
     for (SkillRun const& run : skills.trace())
     {
@@ -316,7 +316,7 @@ std::vector<TimedRun> timedRuns(SimulatedMission const& p_mission)
         for (ResourceRequirement const& need :
              skills.description(run.skill).resources)
         {
-            timed.resources.push_back(resources.getName(need.id));
+            timed.resources.push_back(resources.name(need.id));
         }
         runs.push_back(std::move(timed));
     }
@@ -334,7 +334,7 @@ CellTiming measureCell(SimulatedMission const& p_mission)
                              { return r.start.value(); });
     // The tokens are read in the middle of the run: the steady state.
     timing.graph = measureEventGraph(
-        timing.runs, Seconds(p_mission.getCellContext().time.value() / 2.0));
+        timing.runs, Seconds(p_mission.cellContext().time.value() / 2.0));
     timing.analysis = analyseEventGraph(timing.graph);
     return timing;
 }

@@ -8,9 +8,9 @@
 #include "main.hpp"
 
 #include "RobotIK/Hal/RobotBackend.hpp"
-#include "RobotIK/Simulation/Cell/StandaloneCell.hpp"
+#include "RobotIK/Simulation/Cell/SimulatedCell.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
-#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
+#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include <memory>
 #include <string>
@@ -36,23 +36,23 @@ static robotik::CellDesc armAndCube()
 }
 
 // ----------------------------------------------------------------------------
-TEST(StandaloneCell, RobotsAndObjectsMoveWithoutAJob)
+TEST(OpenSimulatedCell, RobotsAndObjectsMoveWithoutAJob)
 {
-    robotik::StandaloneCell opened =
-        robotik::require(robotik::StandaloneCell::open(armAndCube()));
-    robotik::RoboticCell& cell = opened.cell();
-    robotik::JointSet& joints = cell.robot().getJoints();
+    auto opened =
+        robotik::require(robotik::SimulatedCell::open(armAndCube()));
+    robotik::SimulatedCell& cell = *opened;
+    robotik::JointSet& joints = cell.robot().joints();
     robotik::Revolute const joint = joints.requireRevolute("joint2");
     joints.moveTo(joint, 0.3_rad);
-    opened.run(3.0_s);
+    opened->run(3.0_s);
     // The physics moved the arm and dropped the cube; no skill ran.
-    EXPECT_NEAR(joints.getPosition(joint).value(), 0.3, 0.02);
+    EXPECT_NEAR(joints.position(joint).value(), 0.3, 0.02);
     EXPECT_NEAR(cell.requirePose("cube").position.z, 0.02, 0.005); // on the floor
     EXPECT_NEAR(cell.time().value(), 3.0, 1e-6);
 }
 
 // ----------------------------------------------------------------------------
-TEST(StandaloneCell, AWorldTextNamesItsMistake)
+TEST(OpenSimulatedCell, AWorldTextNamesItsMistake)
 {
     auto const world = robotik::parseWorld(
         "entities: [{ id: cube, type: body, shap: { type: box } }]");
@@ -63,9 +63,9 @@ TEST(StandaloneCell, AWorldTextNamesItsMistake)
 }
 
 // ----------------------------------------------------------------------------
-TEST(StandaloneCell, ABrokenWorldIsAMessage)
+TEST(OpenSimulatedCell, ABrokenWorldIsAMessage)
 {
-    auto const opened = robotik::StandaloneCell::open(robotik::CellDesc{});
+    auto const opened = robotik::SimulatedCell::open(robotik::CellDesc{});
     ASSERT_FALSE(opened);
     EXPECT_NE(opened.error().find("robot"), std::string::npos);
 }
@@ -92,7 +92,7 @@ public:
             if (!p_robot.isPrismatic(id))
             {
                 p_robot.measureJoint(robotik::Revolute{ id },
-                                     robotik::Radians(p_robot.getTarget(id)),
+                                     robotik::Radians(p_robot.target(id)),
                                      robotik::AngularVelocity(0.0));
             }
         }
@@ -101,11 +101,11 @@ public:
 };
 
 // ----------------------------------------------------------------------------
-TEST(StandaloneRobot, BuildsTheBackendItIsGiven)
+TEST(OpenRobotScene, BuildsTheBackendItIsGiven)
 {
     InstantDriver* driver = nullptr;
-    robotik::StandaloneRobot arm =
-        robotik::require(robotik::StandaloneRobot::open(
+    auto arm =
+        robotik::require(robotik::RobotScene::open(
             "robotik.robots.generic.arm6.robot_6axis",
             { .backend =
                   [&driver](std::filesystem::path const&,
@@ -117,10 +117,10 @@ TEST(StandaloneRobot, BuildsTheBackendItIsGiven)
               } }));
     ASSERT_NE(driver, nullptr);
     EXPECT_EQ(driver->attached, 1);
-    EXPECT_EQ(arm.runtime().getPhysics(), nullptr); // not MuJoCo
-    robotik::JointSet& joints = arm.robot().getJoints();
+    EXPECT_EQ(arm->runtime().physics(), nullptr); // not MuJoCo
+    robotik::JointSet& joints = arm->robot().joints();
     robotik::Revolute const joint = joints.requireRevolute("joint2");
     joints.moveTo(joint, 0.4_rad);
-    arm.step(0.01_s);
-    EXPECT_NEAR(joints.getPosition(joint).value(), 0.4, 1e-9);
+    arm->step(0.01_s);
+    EXPECT_NEAR(joints.position(joint).value(), 0.4, 1e-9);
 }

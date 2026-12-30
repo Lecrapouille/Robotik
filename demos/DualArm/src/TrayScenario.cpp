@@ -59,10 +59,10 @@ static void addSkill(robotik::SkillScheduler& p_skills,
                      robotik::ResourceId p_resource,
                      robotik::SkillMaker p_maker)
 {
-    p_skills.add({ .name = p_robot.getId() + "." + p_name,
+    p_skills.add({ .name = p_robot.id() + "." + p_name,
                    .resources = { { p_resource } },
                    .priority = robotik::priority::TASK,
-                   .robot = p_robot.getId() },
+                   .robot = p_robot.id() },
                  std::move(p_maker));
 }
 
@@ -70,7 +70,7 @@ static void addSkill(robotik::SkillScheduler& p_skills,
 //! @return The resource of the joints of an arm.
 static robotik::ResourceId armOf(robotik::Robot const& p_robot)
 {
-    robotik::ActuatorSet const& actuators = p_robot.getActuators();
+    robotik::ActuatorSet const& actuators = p_robot.actuators();
     return actuators.requireFirstResource<robotik::JointGroup>();
 }
 
@@ -78,7 +78,7 @@ static robotik::ResourceId armOf(robotik::Robot const& p_robot)
 void TrayScenario::setup(robotik::SimulatedMission& p_mission)
 {
     for (robotik::EntityDesc const& entity :
-         p_mission.cell().getDesc().entities)
+         p_mission.cell().desc().entities)
     {
         if (entity.kind == "tray")
         {
@@ -94,11 +94,11 @@ void TrayScenario::setup(robotik::SimulatedMission& p_mission)
          p_mission.cell().runtimes())
     {
         robotik::Robot& robot = runtime->robot();
-        robotik::JointSet& joints = robot.getJoints();
+        robotik::JointSet& joints = robot.joints();
         for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
         {
-            joints.getGains(id).kp = STIFF_KP;
-            joints.getGains(id).kd = STIFF_KD;
+            joints.gains(id).kp = STIFF_KP;
+            joints.gains(id).kd = STIFF_KD;
         }
         if (robotik::findGripper(robot) != nullptr)
         {
@@ -121,10 +121,10 @@ void TrayScenario::addCarrierSkills(robotik::SkillScheduler& p_skills,
     using robotik::Seconds;
     using robotik::Vector3;
 
-    robotik::ActuatorSet const& actuators = p_robot.getActuators();
+    robotik::ActuatorSet const& actuators = p_robot.actuators();
     robotik::ResourceId const arm = armOf(p_robot);
     robotik::ResourceId const cup =
-        actuators.getResource(*robotik::findGripper(p_robot));
+        actuators.resource(*robotik::findGripper(p_robot));
 
     // The cup points up: it slides under the tray between the rails, at the
     // height it waits at, then rises to its bottom face.
@@ -167,17 +167,17 @@ void TrayScenario::addCarrierSkills(robotik::SkillScheduler& p_skills,
            std::tuple{ "Lower", -LIFT, LOWER_TIME },
            std::tuple{ "Retreat", -RETREAT, RETREAT_TIME } })
     {
-        p_skills.add<PathSkill>({ .name = p_robot.getId() + "." + name,
+        p_skills.add<PathSkill>({ .name = p_robot.id() + "." + name,
                                   .resources = { { arm } },
                                   .priority = robotik::priority::TASK,
-                                  .robot = p_robot.getId() },
+                                  .robot = p_robot.id() },
                                 Vector3(0.0, 0.0, height),
                                 Seconds(time));
     }
-    p_skills.add<robotik::ReleaseSkill>({ .name = p_robot.getId() + ".Release",
+    p_skills.add<robotik::ReleaseSkill>({ .name = p_robot.id() + ".Release",
                                           .resources = { { cup } },
                                           .priority = robotik::priority::TASK,
-                                          .robot = p_robot.getId() });
+                                          .robot = p_robot.id() });
 }
 
 // -----------------------------------------------------------------------------
@@ -185,7 +185,7 @@ void TrayScenario::addDrillSkills(robotik::SimulatedMission& p_mission,
                                robotik::Robot const& p_robot)
 {
     // The path is a trajectory of the scenario, drawn in the frame of the tray.
-    auto const& trajectories = p_mission.getSpec().trajectories;
+    auto const& trajectories = p_mission.spec().trajectories;
     auto const found = trajectories.find(DRILL_PATH);
     if (found == trajectories.end())
     {
@@ -285,7 +285,7 @@ void TrayScenario::observe(robotik::SimulatedMission const& p_mission,
         for (robotik::Robot const* robot : p_mission.cell().robots())
         {
             robotik::SkillId const trace =
-                skills.find(robot->getId() + ".Trace(" + tray + ")");
+                skills.find(robot->id() + ".Trace(" + tray + ")");
             if (trace != robotik::NO_SKILL &&
                 skills.state(trace) == robotik::SkillState::Succeeded)
             {

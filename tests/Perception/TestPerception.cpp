@@ -37,10 +37,10 @@ public:
     bool capture(robotik::Camera const& p_camera,
                  robotik::CameraFrame& p_frame) noexcept override
     {
-        auto const& intrinsics = p_camera.getIntrinsics();
+        auto const& intrinsics = p_camera.intrinsics();
         p_frame.rgb.resize(
             intrinsics.width, intrinsics.height, robotik::PixelFormat::RGB8);
-        for (std::uint8_t& byte : p_frame.rgb.getBytes())
+        for (std::uint8_t& byte : p_frame.rgb.bytes())
         {
             byte = 128U;
         }
@@ -129,8 +129,8 @@ TEST(CameraIntrinsics, RayAndProjectAreInverse)
     auto const intrinsics = robotik::CameraIntrinsics::fromFov(
         320U, 240U, robotik::Radians(70.0 * std::numbers::pi / 180.0));
     EXPECT_NEAR(
-        intrinsics.getFov().value(), 70.0 * std::numbers::pi / 180.0, 1e-12);
-    robotik::Vector3 const ray = intrinsics.getRay(40.0, 200.0);
+        intrinsics.fov().value(), 70.0 * std::numbers::pi / 180.0, 1e-12);
+    robotik::Vector3 const ray = intrinsics.ray(40.0, 200.0);
     auto const pixel = intrinsics.project(ray * 2.0);
     ASSERT_TRUE(pixel);
     EXPECT_NEAR((*pixel)[0], 40.0, 1e-9);
@@ -147,7 +147,7 @@ TEST(Camera, SamplesAtItsFrequencyFromItsSource)
     config.frequency = robotik::Frequency(10.0);
     config.mount = downward();
     auto& camera = robot.addSensor<robotik::Camera>("camera", config);
-    EXPECT_TRUE(robot.getResources().isAvailable("camera"));
+    EXPECT_TRUE(robot.resources().isAvailable("camera"));
 
     robot.activate();
     robot.step(robotik::Seconds(0.01));
@@ -164,9 +164,9 @@ TEST(Camera, SamplesAtItsFrequencyFromItsSource)
     }
     EXPECT_NEAR(source.captures, 10, 1);
     EXPECT_EQ(frames, source.captures);
-    EXPECT_EQ(camera.getFrame().rgb.getWidth(), config.intrinsics.width);
+    EXPECT_EQ(camera.frame().rgb.width(), config.intrinsics.width);
 
-    robot.getResources().fail("camera");
+    robot.resources().fail("camera");
     int const before = source.captures;
     for (int i = 0; i < 50; ++i)
     {
@@ -363,8 +363,8 @@ TEST(PersonTracker, KeepsTheIdOfAPersonHiddenForAFewFrames)
         }
         beliefs.update(frame);
     }
-    ASSERT_EQ(tracker.getTracks().size(), 1U);
-    EXPECT_NEAR(tracker.getTracks()[0].velocity.x.value(), 1.0, 0.1);
+    ASSERT_EQ(tracker.tracks().size(), 1U);
+    EXPECT_NEAR(tracker.tracks()[0].velocity.x.value(), 1.0, 0.1);
     ASSERT_EQ(beliefs.persons().size(), 1U);
     EXPECT_EQ(beliefs.persons()[0].name, "person_1");
 }
@@ -414,11 +414,11 @@ TEST(PersonTracker, AnUnsureDetectionKeepsATrackButStartsNone)
         EXPECT_EQ(frame.items[0].id, 1);
         EXPECT_EQ(frame.items[1].id, -1);
     }
-    EXPECT_EQ(tracker.getTracks().size(), 1U);
+    EXPECT_EQ(tracker.tracks().size(), 1U);
     // Nobody for longer than lost_after: dropped.
     robotik::Detections empty = peopleAt(4.0, {});
     tracker.track(empty);
-    EXPECT_TRUE(tracker.getTracks().empty());
+    EXPECT_TRUE(tracker.tracks().empty());
 }
 
 // ----------------------------------------------------------------------------
@@ -437,9 +437,9 @@ TEST(PersonTracker, TheBoxHeightGivesTheDistanceWithoutDepth)
                       static_cast<float>(frame.intrinsics.cy) };
     person.box = { 150, 35, 170, 205 };
     tracker.track(frame);
-    ASSERT_EQ(tracker.getTracks().size(), 1U);
-    EXPECT_NEAR(tracker.getTracks()[0].position.z, 1.7, 1e-6);
-    EXPECT_NEAR(tracker.getTracks()[0].position.x, 0.0, 1e-6);
+    ASSERT_EQ(tracker.tracks().size(), 1U);
+    EXPECT_NEAR(tracker.tracks()[0].position.z, 1.7, 1e-6);
+    EXPECT_NEAR(tracker.tracks()[0].position.x, 0.0, 1e-6);
     EXPECT_EQ(frame.items[0].id, 1);
 }
 

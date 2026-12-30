@@ -38,7 +38,7 @@ public:
     void setup(robotik::SimulatedMission& p_mission) override;
     void reset(robotik::SimulatedMission& p_mission,
                robotik::Seed p_seed) override;
-    void simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt) override;
+    void simulate(robotik::SimulatedCell& p_cell, robotik::Seconds p_dt) override;
     void observe(robotik::SimulatedMission const& p_mission,
                  robotik::Seconds p_dt) override;
     void measure(robotik::SimulatedMission const& p_mission,

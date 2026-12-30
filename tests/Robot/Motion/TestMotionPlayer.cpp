@@ -10,7 +10,7 @@
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Robot/Motion/MotionPlanning.hpp"
 #include "RobotIK/Robot/Motion/MotionPlayer.hpp"
-#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
+#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -57,16 +57,16 @@ TEST(MotionPlayer, UpdateReusesItsBuffers)
     ASSERT_TRUE(player.update(joints, 0.004_s));
     // After the first step, the state keeps its memory: no allocation in
     // the control loop.
-    double const* position = player.getState().position.data();
-    double const* velocity = player.getState().velocity.data();
-    double const* acceleration = player.getState().acceleration.data();
-    double const* table = player.getMotion().positions.data();
+    double const* position = player.state().position.data();
+    double const* velocity = player.state().velocity.data();
+    double const* acceleration = player.state().acceleration.data();
+    double const* table = player.motion().positions.data();
     while (player.update(joints, 0.004_s))
     {
-        ASSERT_EQ(player.getState().position.data(), position);
-        ASSERT_EQ(player.getState().velocity.data(), velocity);
-        ASSERT_EQ(player.getState().acceleration.data(), acceleration);
-        ASSERT_EQ(player.getMotion().positions.data(), table);
+        ASSERT_EQ(player.state().position.data(), position);
+        ASSERT_EQ(player.state().velocity.data(), velocity);
+        ASSERT_EQ(player.state().acceleration.data(), acceleration);
+        ASSERT_EQ(player.motion().positions.data(), table);
     }
 }
 
@@ -83,8 +83,8 @@ TEST(MotionPlayer, TwoRunsGiveTheSameReferences)
         {
             for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
             {
-                references.push_back(joints.getTarget(id));
-                references.push_back(joints.getReferenceVelocity(id));
+                references.push_back(joints.target(id));
+                references.push_back(joints.referenceVelocity(id));
             }
         }
         return references;
@@ -113,26 +113,26 @@ TEST(Joints, ATrackedJointWithoutNewReferenceBrakesUnderItsLimit)
             joints.control(0.002_s);
         }
     }
-    EXPECT_DOUBLE_EQ(joints.getReferenceVelocity(joint.id), 1.0);
+    EXPECT_DOUBLE_EQ(joints.referenceVelocity(joint.id), 1.0);
     // No more reference (a move that ended in its zone): the joint brakes
     // to zero speed under 4 rad/s², going on forward, and stays there.
-    double speed = joints.getReferenceVelocity(joint.id);
-    double reference = joints.getTarget(joint.id);
+    double speed = joints.referenceVelocity(joint.id);
+    double reference = joints.target(joint.id);
     for (int k = 0; k < 200; ++k)
     {
         joints.control(0.002_s);
-        double const now = joints.getReferenceVelocity(joint.id);
+        double const now = joints.referenceVelocity(joint.id);
         EXPECT_LE(speed - now, 4.0 * 0.002 + 1e-12);
         EXPECT_GE(now, 0.0);
-        EXPECT_GE(joints.getTarget(joint.id), reference);
-        EXPECT_GE(joints.getReferenceAcceleration(joint.id), -4.0 - 1e-9);
+        EXPECT_GE(joints.target(joint.id), reference);
+        EXPECT_GE(joints.referenceAcceleration(joint.id), -4.0 - 1e-9);
         speed = now;
-        reference = joints.getTarget(joint.id);
+        reference = joints.target(joint.id);
     }
-    EXPECT_EQ(joints.getReferenceVelocity(joint.id), 0.0);
-    EXPECT_EQ(joints.getReferenceAcceleration(joint.id), 0.0);
+    EXPECT_EQ(joints.referenceVelocity(joint.id), 0.0);
+    EXPECT_EQ(joints.referenceAcceleration(joint.id), 0.0);
     // 1 rad/s braked at 4 rad/s²: 0.125 rad more.
-    EXPECT_NEAR(joints.getTarget(joint.id), position + 0.125, 0.01);
+    EXPECT_NEAR(joints.target(joint.id), position + 0.125, 0.01);
 }
 
 // -----------------------------------------------------------------------------
@@ -148,8 +148,8 @@ TEST(Joints, ATrackedJointFedAtEachStepDoesNotBrake)
         for (int k = 0; k < 5; ++k)
         {
             joints.control(0.002_s);
-            ASSERT_DOUBLE_EQ(joints.getReferenceVelocity(joint.id), 1.0);
-            ASSERT_DOUBLE_EQ(joints.getTarget(joint.id), 0.01 * step);
+            ASSERT_DOUBLE_EQ(joints.referenceVelocity(joint.id), 1.0);
+            ASSERT_DOUBLE_EQ(joints.target(joint.id), 0.01 * step);
         }
     }
 }
@@ -159,12 +159,12 @@ TEST(Joints, ATrackedJointFedAtEachStepDoesNotBrake)
 //! from 0.5 s to 1.9 s: in track mode or in position mode.
 static double rampError(bool p_track)
 {
-    robotik::StandaloneRobot arm =
-        robotik::require(robotik::StandaloneRobot::open(
+    auto arm =
+        robotik::require(robotik::RobotScene::open(
             "robotik.robots.generic.arm6.robot_6axis"));
-    robotik::JointSet& joints = arm.robot().getJoints();
+    robotik::JointSet& joints = arm->robot().joints();
     double const speed = 0.3;
-    double const start = joints.getPosition(0);
+    double const start = joints.position(0);
     double worst = 0.0;
     for (int i = 1; i <= 200; ++i)
     {
@@ -177,11 +177,11 @@ static double rampError(bool p_track)
         {
             joints.moveTo(0, start + speed * t);
         }
-        arm.step(0.01_s);
+        arm->step(0.01_s);
         if (t > 0.5 && t < 1.9)
         {
             worst = std::max(
-                worst, std::abs(start + speed * t - joints.getPosition(0)));
+                worst, std::abs(start + speed * t - joints.position(0)));
         }
     }
     return worst;

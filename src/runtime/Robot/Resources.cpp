@@ -394,7 +394,7 @@ std::string ResourceManager::describeRefusal(std::span<ResourceId const> p_ids,
 // -----------------------------------------------------------------------------
 void ResourceManager::release(ResourceLease& p_lease)
 {
-    for (ResourceRequirement const& requirement : p_lease.getResources())
+    for (ResourceRequirement const& requirement : p_lease.resources())
     {
         if (requirement.access == Access::Exclusive)
         {

@@ -164,25 +164,25 @@ std::size_t Kinematics::countV() const
 }
 
 // -----------------------------------------------------------------------------
-std::span<double> Kinematics::getConfiguration()
+std::span<double> Kinematics::configuration()
 {
     return { m_impl->q.data(), static_cast<std::size_t>(m_impl->q.size()) };
 }
 
 // -----------------------------------------------------------------------------
-std::span<double const> Kinematics::getConfiguration() const
+std::span<double const> Kinematics::configuration() const
 {
     return { m_impl->q.data(), static_cast<std::size_t>(m_impl->q.size()) };
 }
 
 // -----------------------------------------------------------------------------
-std::span<double> Kinematics::getVelocity()
+std::span<double> Kinematics::velocity()
 {
     return { m_impl->v.data(), static_cast<std::size_t>(m_impl->v.size()) };
 }
 
 // -----------------------------------------------------------------------------
-std::span<double const> Kinematics::getVelocity() const
+std::span<double const> Kinematics::velocity() const
 {
     return { m_impl->v.data(), static_cast<std::size_t>(m_impl->v.size()) };
 }
@@ -202,13 +202,13 @@ bool Kinematics::hasJoint(std::string const& p_name) const
 }
 
 // -----------------------------------------------------------------------------
-std::size_t Kinematics::getJointId(std::string const& p_name) const
+std::size_t Kinematics::jointId(std::string const& p_name) const
 {
     return static_cast<std::size_t>(m_impl->model.getJointId(p_name));
 }
 
 // -----------------------------------------------------------------------------
-int Kinematics::getQIndex(std::string const& p_name) const
+int Kinematics::qIndex(std::string const& p_name) const
 {
     if (!hasJoint(p_name))
     {
@@ -223,7 +223,7 @@ int Kinematics::getQIndex(std::string const& p_name) const
 }
 
 // -----------------------------------------------------------------------------
-int Kinematics::getVIndex(std::string const& p_name) const
+int Kinematics::vIndex(std::string const& p_name) const
 {
     if (!hasJoint(p_name))
     {
@@ -244,7 +244,7 @@ bool Kinematics::hasFrame(std::string const& p_name) const
 }
 
 // -----------------------------------------------------------------------------
-std::vector<std::string> Kinematics::getLinkFrames() const
+std::vector<std::string> Kinematics::linkFrames() const
 {
     std::vector<std::string> names;
     for (pinocchio::Frame const& frame : m_impl->model.frames)
@@ -269,13 +269,13 @@ static Pose toPose(pinocchio::SE3 const& p_placement)
 }
 
 // -----------------------------------------------------------------------------
-std::size_t Kinematics::getFrameId(std::string const& p_name) const
+std::size_t Kinematics::frameId(std::string const& p_name) const
 {
     return static_cast<std::size_t>(m_impl->model.getFrameId(p_name));
 }
 
 // -----------------------------------------------------------------------------
-Pose Kinematics::getFramePose(std::size_t p_frame,
+Pose Kinematics::framePose(std::size_t p_frame,
                               std::span<double const> p_q) const
 {
     Eigen::VectorXd const q = Eigen::Map<Eigen::VectorXd const>(
@@ -287,7 +287,7 @@ Pose Kinematics::getFramePose(std::size_t p_frame,
 }
 
 // -----------------------------------------------------------------------------
-Pose Kinematics::getFrameJacobian(std::size_t p_frame,
+Pose Kinematics::frameJacobian(std::size_t p_frame,
                                   std::span<double const> p_q,
                                   std::span<double> p_jacobian) const
 {
@@ -321,7 +321,7 @@ Pose Kinematics::getFrameJacobian(std::size_t p_frame,
 }
 
 // -----------------------------------------------------------------------------
-Pose Kinematics::getFramePose(std::size_t p_frame) const
+Pose Kinematics::framePose(std::size_t p_frame) const
 {
     return toPose(m_impl->data->oMf[p_frame]);
 }
@@ -338,7 +338,7 @@ Kinematics::solveIK(std::string const& p_frame,
         return std::nullopt;
     }
     std::vector<double> solution(countQ());
-    if (!solveIK(getFrameId(p_frame), p_target, p_seed, solution, p_goal))
+    if (!solveIK(frameId(p_frame), p_target, p_seed, solution, p_goal))
     {
         return std::nullopt;
     }
@@ -506,7 +506,7 @@ static Eigen::MatrixXd alignedJacobian(pinocchio::Model const& p_model,
 }
 
 // -----------------------------------------------------------------------------
-std::vector<int> Kinematics::getChainAxes(std::size_t p_frame) const
+std::vector<int> Kinematics::chainAxes(std::size_t p_frame) const
 {
     // A joint above the frame always moves it: a revolute one turns it, a
     // prismatic one shifts it. A joint elsewhere gives a zero column.
@@ -524,7 +524,7 @@ std::vector<int> Kinematics::getChainAxes(std::size_t p_frame) const
 }
 
 // -----------------------------------------------------------------------------
-double Kinematics::getManipulability(std::size_t p_frame,
+double Kinematics::manipulability(std::size_t p_frame,
                                      std::span<double const> p_q) const
 {
     Eigen::VectorXd const q = Eigen::Map<Eigen::VectorXd const>(
@@ -593,7 +593,7 @@ static double producedShare(Eigen::MatrixXd const& p_rows, Eigen::Index p_axis)
 }
 
 // -----------------------------------------------------------------------------
-std::array<bool, 6> Kinematics::getMovableAxes(std::size_t p_frame,
+std::array<bool, 6> Kinematics::movableAxes(std::size_t p_frame,
                                                IkGoal p_goal) const
 {
     Eigen::MatrixXd const jacobian = alignedJacobian(

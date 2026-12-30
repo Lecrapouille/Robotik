@@ -8,7 +8,7 @@ This page explains how it works inside. How to declare the resources of a skill 
 
 ## 🔩 A resource and its lease
 
-A resource is a part that two skills must not use at once in conflicting ways. Each actuator and each sensor is a resource, named after its robot: `left.arm`, `left.gripper`, `right.wrist_camera`. A scenario logic can add more, for example a zone of the table. A file may write the short name (`arm`) when only one robot has this device. In C++, a skill reserves the resource of the device it found: `actuators.getResource(*group)`.
+A resource is a part that two skills must not use at once in conflicting ways. Each actuator and each sensor is a resource, named after its robot: `left.arm`, `left.gripper`, `right.wrist_camera`. A scenario logic can add more, for example a zone of the table. A file may write the short name (`arm`) when only one robot has this device. In C++, a skill reserves the resource of the device it found: `actuators.resource(*group)`.
 
 The `ResourceManager` keeps the resources in arrays indexed by a `ResourceId`. For each one it knows a name, a health (failed or not), one exclusive owner and a count of shared users. With several robots, one manager holds the resources of the whole world.
 

@@ -88,7 +88,7 @@ static std::string robotOf(robotik::SimulatedMission const& p_mission,
     {
         return robot;
     }
-    return p_mission.cell().robots().front()->getId();
+    return p_mission.cell().robots().front()->id();
 }
 
 // -----------------------------------------------------------------------------
@@ -189,7 +189,7 @@ static char const* resourceState(robotik::ResourceManager const& p_resources,
         p_color = RED;
         return "FAULT";
     }
-    if (p_resources.getOwner(p_id) != robotik::NO_OWNER)
+    if (p_resources.owner(p_id) != robotik::NO_OWNER)
     {
         p_color = ORANGE;
         return "held";
@@ -211,7 +211,7 @@ holders(robotik::SkillScheduler const& p_skills,
         robotik::ResourceId p_id)
 {
     std::vector<robotik::SkillId> found;
-    robotik::OwnerId const owner = p_resources.getOwner(p_id);
+    robotik::OwnerId const owner = p_resources.owner(p_id);
     for (robotik::SkillId id = 0; id < p_skills.size(); ++id)
     {
         if (p_skills.state(id) != robotik::SkillState::Running)
@@ -241,7 +241,7 @@ static void skillSentence(robotik::Simulation const& p_simulation,
 {
     robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     robotik::ResourceManager const& resources =
-        p_simulation.cell().getResources();
+        p_simulation.cell().resources();
     robotik::SkillState const state = skills.state(p_id);
     double const now = p_simulation.time().value();
     std::span<robotik::SkillRun const> const trace = skills.trace();
@@ -307,7 +307,7 @@ static void skillFacts(App& p_app, robotik::SkillId p_id)
     }
     robotik::SimulatedMission const& mission = p_app.simulation->mission();
     robotik::SkillScheduler const& skills = mission.skills();
-    robotik::ResourceManager const& resources = mission.cell().getResources();
+    robotik::ResourceManager const& resources = mission.cell().resources();
     robotik::SkillSpec const& description = skills.description(p_id);
 
     std::string const robot = robotOf(mission, p_id);
@@ -333,7 +333,7 @@ static void skillFacts(App& p_app, robotik::SkillId p_id)
     {
         ImGui::PushID(static_cast<int>(need.id));
         factName(&need == &description.resources.front() ? "Resources" : "");
-        itemLink(p_app, SelectionKind::Resource, resources.getName(need.id));
+        itemLink(p_app, SelectionKind::Resource, resources.name(need.id));
         ImGui::SameLine();
         ImGui::TextDisabled(
             need.access == robotik::Access::Shared ? "shared," : "exclusive,");
@@ -498,15 +498,15 @@ static void resourceView(App& p_app, robotik::ResourceId p_id)
 {
     robotik::SimulatedMission const& mission = p_app.simulation->mission();
     robotik::SkillScheduler const& skills = mission.skills();
-    robotik::ResourceManager const& resources = mission.cell().getResources();
+    robotik::ResourceManager const& resources = mission.cell().resources();
 
     ImVec4 color;
     char const* word = resourceState(resources, p_id, color);
-    header(p_app, "RESOURCE", resources.getName(p_id), word, color);
+    header(p_app, "RESOURCE", resources.name(p_id), word, color);
 
     // Who holds it, who waits for it, who may ask for it one day.
     std::vector<robotik::SkillId> const held = holders(skills, resources, p_id);
-    auto const overlaps = resources.getOverlaps(p_id);
+    auto const overlaps = resources.overlaps(p_id);
     std::vector<robotik::SkillId> waiting;
     std::vector<robotik::SkillId> needed;
     for (robotik::SkillId id = 0; id < skills.size(); ++id)
@@ -532,7 +532,7 @@ static void resourceView(App& p_app, robotik::ResourceId p_id)
 
     // In use, but by no skill: a plugin or the Teach Pendant took it.
     bool const outside =
-        held.empty() && (resources.getOwner(p_id) != robotik::NO_OWNER ||
+        held.empty() && (resources.owner(p_id) != robotik::NO_OWNER ||
                          resources.countUsers(p_id) > 0U);
     if (!resources.isAvailable(p_id))
     {
@@ -609,14 +609,14 @@ static void robotView(App& p_app, robotik::RobotRuntime const& p_robot)
     bool const manual = p_app.teach.manual;
     header(p_app,
            "ROBOT",
-           p_robot.robot().getId(),
+           p_robot.robot().id(),
            manual ? "MANUAL" : "MISSION",
            manual ? ORANGE : BLUE);
 
     std::vector<robotik::SkillId> active;
     for (robotik::SkillId id = 0; id < skills.size(); ++id)
     {
-        if (robotOf(mission, id) == p_robot.robot().getId() &&
+        if (robotOf(mission, id) == p_robot.robot().id() &&
             (skills.state(id) == robotik::SkillState::Running ||
              skills.state(id) == robotik::SkillState::Waiting))
         {
@@ -638,11 +638,11 @@ static void robotView(App& p_app, robotik::RobotRuntime const& p_robot)
     if (beginFacts("robot"))
     {
         factName("Model");
-        ImGui::TextUnformatted(p_robot.robot().getName().c_str());
-        if (!p_robot.robot().getTool().empty())
+        ImGui::TextUnformatted(p_robot.robot().name().c_str());
+        if (!p_robot.robot().tool().empty())
         {
             factName("Tool");
-            ImGui::TextUnformatted(p_robot.robot().getTool().c_str());
+            ImGui::TextUnformatted(p_robot.robot().tool().c_str());
         }
         factName("Skills now");
         skillLinks(p_app, active);
@@ -651,7 +651,7 @@ static void robotView(App& p_app, robotik::RobotRuntime const& p_robot)
 
     // One row per joint: name, value, where it is between its limits.
     ImGui::SeparatorText("Joints");
-    robotik::JointSet const& joints = p_robot.robot().getJoints();
+    robotik::JointSet const& joints = p_robot.robot().joints();
     if (beginTable("joints", 3, ImGuiTableFlags_SizingFixedFit))
     {
         ImGui::TableSetupColumn("##joint", ImGuiTableColumnFlags_WidthFixed);
@@ -665,30 +665,30 @@ static void robotView(App& p_app, robotik::RobotRuntime const& p_robot)
             if (linear)
             {
                 auto const limits =
-                    joints.getLimits(joints.requirePrismatic(id));
+                    joints.limits(joints.requirePrismatic(id));
                 lower = limits.lower.value();
                 upper = limits.upper.value();
             }
             else
             {
                 auto const limits =
-                    joints.getLimits(joints.requireRevolute(id));
+                    joints.limits(joints.requireRevolute(id));
                 lower = limits.lower.value();
                 upper = limits.upper.value();
             }
-            double const position = joints.getPosition(id);
+            double const position = joints.position(id);
             if (!std::isfinite(lower) || !std::isfinite(upper))
             {
                 lower = position - std::numbers::pi;
                 upper = position + std::numbers::pi;
             }
             bool const commanded =
-                robotik::isPositionMode(joints.getMode(id));
+                robotik::isPositionMode(joints.mode(id));
             ImGui::PushID(static_cast<int>(id));
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
             ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(joints.getName(id).c_str());
+            ImGui::TextUnformatted(joints.name(id).c_str());
             ImGui::TableNextColumn();
             ImGui::Text(linear ? "%.3f m" : "%.1f°",
                         linear ? position
@@ -697,10 +697,10 @@ static void robotView(App& p_app, robotik::RobotRuntime const& p_robot)
             rangeBar(position,
                      lower,
                      upper,
-                     commanded ? joints.getTarget(id) : position,
+                     commanded ? joints.target(id) : position,
                      commanded,
                      "",
-                     joints.getMode(id) == robotik::JointMode::Disabled ? RED
+                     joints.mode(id) == robotik::JointMode::Disabled ? RED
                                                                         : BLUE);
             ImGui::PopID();
         }
@@ -759,7 +759,7 @@ static bool inWorld(App& p_app, std::string const& p_name)
 static void objectView(App& p_app, std::string const& p_name)
 {
     robotik::SimulatedMission const& mission = p_app.simulation->mission();
-    robotik::WorldObject const* belief = mission.getBeliefs().find(p_name);
+    robotik::WorldObject const* belief = mission.beliefs().find(p_name);
     bool const real = inWorld(p_app, p_name);
 
     ImVec4 source_color = GREY;
@@ -837,7 +837,7 @@ static void objectView(App& p_app, std::string const& p_name)
         ImGui::Text("%.0f %%", static_cast<double>(belief->confidence) * 100.0);
 
         // With a tracker, a belief has a life: tentative, confirmed, lost.
-        if (mission.getBeliefs().getTracking())
+        if (mission.beliefs().tracking())
         {
             static constexpr char const* STATES[] = { "tentative",
                                                       "confirmed",
@@ -889,7 +889,7 @@ static void overview(App& p_app)
 {
     robotik::SimulatedMission const& mission = p_app.simulation->mission();
     robotik::SkillScheduler const& skills = mission.skills();
-    robotik::ResourceManager const& resources = mission.cell().getResources();
+    robotik::ResourceManager const& resources = mission.cell().resources();
     header(p_app,
            "RUN",
            p_app.scenario_title.empty() ? std::string("Run")
@@ -937,7 +937,7 @@ static void overview(App& p_app)
         {
             ImGui::SameLine();
         }
-        itemLink(p_app, SelectionKind::Robot, robot->getId());
+        itemLink(p_app, SelectionKind::Robot, robot->id());
     }
     factName("Running");
     skillLinks(p_app, running);
@@ -964,7 +964,7 @@ static void overview(App& p_app)
         }
         fault = true;
         ImGui::PushStyleColor(ImGuiCol_TextLink, RED);
-        itemLink(p_app, SelectionKind::Resource, resources.getName(id));
+        itemLink(p_app, SelectionKind::Resource, resources.name(id));
         ImGui::PopStyleColor();
     }
     if (!fault)
@@ -974,7 +974,7 @@ static void overview(App& p_app)
 
     // The objects the robot knows; grey when no sensor saw them yet.
     std::span<robotik::WorldObject const> const objects =
-        mission.getBeliefs().objects();
+        mission.beliefs().objects();
     if (!objects.empty())
     {
         factName("Objects");
@@ -1048,7 +1048,7 @@ void inspectorPanel(App& p_app, char const* p_key)
         case SelectionKind::Resource:
         {
             robotik::ResourceManager const& resources =
-                mission.cell().getResources();
+                mission.cell().resources();
             robotik::ResourceId const id = resources.find(shown.name);
             if (id == robotik::NO_RESOURCE)
             {

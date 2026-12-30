@@ -60,8 +60,8 @@ class Speaker;
 //!
 //! From tests/Scenario/TestExternalSession.cpp:
 //! @code
-//! auto opened = robotik::require(robotik::StandaloneSimulation::open(file));
-//! robotik::ExternalSession session(opened.simulation());
+//! auto opened = robotik::require(robotik::Simulation::open(file));
+//! robotik::ExternalSession session(*opened);
 //! // The other simulator says where it put the visitor; RobotIK answers
 //! // the actors and the state of the assertions.
 //! std::string const answer = session.handle(

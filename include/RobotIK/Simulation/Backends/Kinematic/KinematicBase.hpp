@@ -63,7 +63,7 @@ namespace robotik
 //! // a scenario logic finds it to give the real wheels other sizes than
 //! // the robot file, before each run (demos/LineFollower).
 //! auto* backend =
-//!     dynamic_cast<robotik::KinematicBase*>(runtime.getBackend());
+//!     dynamic_cast<robotik::KinematicBase*>(runtime.backend());
 //! backend->setLayout(robotik::require(robotik::WheelLayout::create(wheels)));
 //! @endcode
 // ****************************************************************************
@@ -97,13 +97,13 @@ public:
 
     //! @return The true pose and velocity of the base, as written to the
     //!   robot (the velocity in world axes).
-    [[nodiscard]] BaseState const& getState() const noexcept
+    [[nodiscard]] BaseState const& state() const noexcept
     {
         return m_state;
     }
 
     //! @return The real wheels of the base.
-    [[nodiscard]] WheelLayout const& getLayout() const noexcept
+    [[nodiscard]] WheelLayout const& layout() const noexcept
     {
         return m_layout;
     }

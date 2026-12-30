@@ -61,19 +61,19 @@ protected:
                                  { "voice", ActuatorDesc::Speaker{} });
         int const resets_before = resets;
         auto const joint = joints.requireRevolute(turning);
-        double const position = joints.getTarget(joint.id);
+        double const position = joints.target(joint.id);
         double const acceleration =
-            joints.getLimits(joint).acceleration.value();
-        std::size_t const devices = robot.robot().getActuators().countDevices();
+            joints.limits(joint).acceleration.value();
+        std::size_t const devices = robot.robot().actuators().countDevices();
 
         auto const done = robotik::configure(robot, p_setup);
         ASSERT_FALSE(done);
         EXPECT_THAT(done.error(), HasSubstr(p_why));
         EXPECT_EQ(resets, resets_before);
-        EXPECT_EQ(joints.getTarget(joint.id), position);
-        EXPECT_EQ(joints.getHome(joint).value(), 0.0);
-        EXPECT_EQ(joints.getLimits(joint).acceleration.value(), acceleration);
-        EXPECT_EQ(robot.robot().getActuators().countDevices(), devices);
+        EXPECT_EQ(joints.target(joint.id), position);
+        EXPECT_EQ(joints.home(joint).value(), 0.0);
+        EXPECT_EQ(joints.limits(joint).acceleration.value(), acceleration);
+        EXPECT_EQ(robot.robot().actuators().countDevices(), devices);
     }
 
     // -------------------------------------------------------------------------
@@ -86,7 +86,7 @@ protected:
 
     robotik::RobotRuntime robot{ repoFile(
         "tests/data/robots/simple_diff_drive_robot.urdf") };
-    robotik::JointSet& joints = robot.robot().getJoints();
+    robotik::JointSet& joints = robot.robot().joints();
     std::string const turning = "left_wheel_joint";
     std::vector<std::string> const wheels{ "left_wheel_joint",
                                            "right_wheel_joint" };
@@ -115,12 +115,12 @@ TEST_F(RobotSetup, GivesThePostureTheLimitsAndEachKindOfActuator)
                          { "motor", ActuatorDesc::Motor{ turning } } } }));
 
     robotik::Revolute const first = joints.requireRevolute(turning);
-    EXPECT_EQ(joints.getHome(first).value(), 0.3);
-    EXPECT_EQ(joints.getLimits(first).jerk.value(), 50.0);
+    EXPECT_EQ(joints.home(first).value(), 0.3);
+    EXPECT_EQ(joints.limits(first).jerk.value(), 50.0);
     robotik::Robot const& skills = robot.robot();
     // No joint named: the group takes them all.
     EXPECT_EQ(
-        skills.requireActuator<robotik::JointGroup>("arm").getJoints().size(),
+        skills.requireActuator<robotik::JointGroup>("arm").joints().size(),
         joints.countJoints());
     EXPECT_NO_THROW((void)skills.requireActuator<robotik::Motor>("motor"));
     EXPECT_NO_THROW((void)skills.requireActuator<robotik::Speaker>("voice"));
@@ -200,5 +200,5 @@ TEST_F(RobotSetup, AGroupNamesActuatorsOfTheRobot)
 
     setup.groups = { { "both", { "left", "right" } } };
     robotik::require(robotik::configure(robot, setup));
-    EXPECT_EQ(robot.robot().getResources().findAll("both").size(), 2U);
+    EXPECT_EQ(robot.robot().resources().findAll("both").size(), 2U);
 }

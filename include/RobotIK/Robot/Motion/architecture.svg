@@ -61,36 +61,36 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <path d="M635.5 318H818.3" class="box sep"/>
 <text x="649.5" y="344" class="member">position, velocity</text>
 <text x="649.5" y="364" class="member">acceleration</text>
-<rect x="200.89999999999998" y="474" width="160.8" height="128" rx="4" class="box"/>
-<text x="281.29999999999995" y="498" class="name" text-anchor="middle">MotionPlayer</text>
-<path d="M200.89999999999998 510H361.7" class="box sep"/>
-<text x="214.89999999999998" y="536" class="member">+ start(motion)</text>
-<text x="214.89999999999998" y="556" class="member">+ update(dt)</text>
-<text x="214.89999999999998" y="576" class="member">+ stop()</text>
-<text x="214.89999999999998" y="596" class="member">+ isPlaying()</text>
-<rect x="417.7" y="474" width="225.79999999999998" height="108" rx="4" class="box"/>
+<rect x="213.8" y="474" width="160.8" height="128" rx="4" class="box"/>
+<text x="294.20000000000005" y="498" class="name" text-anchor="middle">MotionPlayer</text>
+<path d="M213.8 510H374.6" class="box sep"/>
+<text x="227.8" y="536" class="member">+ start(motion)</text>
+<text x="227.8" y="556" class="member">+ update(dt)</text>
+<text x="227.8" y="576" class="member">+ stop()</text>
+<text x="227.8" y="596" class="member">+ isPlaying()</text>
+<rect x="430.6" y="474" width="200.0" height="108" rx="4" class="box"/>
 <text x="530.6" y="498" class="name" text-anchor="middle">MotionMeter</text>
-<path d="M417.7 510H643.5" class="box sep"/>
-<text x="431.7" y="536" class="member">+ update(joints, dt)</text>
-<text x="431.7" y="556" class="member">+ getMaxJerk()</text>
-<text x="431.7" y="576" class="member">+ getMaxTrackingError()</text>
-<rect x="715.5" y="474" width="165.6" height="68" rx="4" class="box"/>
-<text x="798.3" y="498" class="name" text-anchor="middle">JointSet</text>
-<path d="M715.5 510H881.1" class="box sep"/>
-<text x="729.5" y="536" class="member">Robot/Joints.hpp</text>
+<path d="M430.6 510H630.6" class="box sep"/>
+<text x="444.6" y="536" class="member">+ update(joints, dt)</text>
+<text x="444.6" y="556" class="member">+ maxJerk()</text>
+<text x="444.6" y="576" class="member">+ maxTrackingError()</text>
+<rect x="702.6" y="474" width="165.6" height="68" rx="4" class="box"/>
+<text x="785.4" y="498" class="name" text-anchor="middle">JointSet</text>
+<path d="M702.6 510H868.2" class="box sep"/>
+<text x="716.6" y="536" class="member">Robot/Joints.hpp</text>
 <path d="M461.7 96.0L533.7 96.0" class="umld" marker-end="url(#open)"/>
 <path d="M362.7 182.0L362.7 266.0" class="umld" marker-end="url(#open)"/>
 <path d="M445.7 182.0L445.7 204.0L874.5 204.0L874.5 130.0" class="umld" marker-end="url(#open)"/>
 <path d="M472.3 284.0L635.5 284.0" class="umld" marker-end="url(#open)"/>
-<path d="M312.7 474.0L312.7 390.0" class="uml" marker-start="url(#diam)"/>
-<path d="M345.7 602.0L345.7 624.0L731.5 624.0L731.5 542.0" class="umld" marker-end="url(#open)"/>
-<path d="M643.5 492.0L715.5 492.0" class="umld" marker-end="url(#open)"/>
+<path d="M319.2 474.0L319.2 390.0" class="uml" marker-start="url(#diam)"/>
+<path d="M358.6 602.0L358.6 624.0L718.6 624.0L718.6 542.0" class="umld" marker-end="url(#open)"/>
+<path d="M630.6 492.0L702.6 492.0" class="umld" marker-end="url(#open)"/>
 <text x="471.7" y="89.0" class="lbl">reads</text>
 <text x="370.7" y="224.0" class="lbl">fills</text>
 <text x="453.7" y="199.0" class="lbl">src/ only</text>
 <text x="482.3" y="277.0" class="lbl">sample(motion, t)</text>
-<text x="353.7" y="619.0" class="lbl">writes targets</text>
-<text x="653.5" y="485.0" class="lbl">reads</text>
+<text x="366.6" y="619.0" class="lbl">writes targets</text>
+<text x="640.6" y="485.0" class="lbl">reads</text>
 <path d="M32 646H76" class="umld" marker-end="url(#open)"/>
 <text x="86" y="651" class="small">uses (dependency)</text>
 <path d="M256.0 646H300.0" class="uml" marker-start="url(#diam)"/>

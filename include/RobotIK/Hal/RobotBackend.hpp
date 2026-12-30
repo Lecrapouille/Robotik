@@ -31,11 +31,11 @@
 //! still performs one update; it does not repeat updates to catch up. The
 //! robot clock follows that time.
 //! - Errors: report a connection failure or an emergency stop through
-//! @c getHealth(), and one motor in fault through @ref robotik::RobotIo::measureFault. @c write, @c read, @c time and @c getHealth are @c noexcept:
+//! @c health(), and one motor in fault through @ref robotik::RobotIo::measureFault. @c write, @c read, @c time and @c health are @c noexcept:
 //! an exception there would stop the program (@c std::terminate). The runtime makes devices safe
 //! and marks their resources unavailable. Skills and trees then receive the
 //! fault; see @ref robotik::Faults.
-//! - Real time: @c write, @c read, @c time and @c getHealth run at every
+//! - Real time: @c write, @c read, @c time and @c health run at every
 //! control period, after @c RobotRuntime::activate. They must not allocate
 //! memory, search a joint by its name, wait on a lock or throw: find the
 //! handles and reserve the buffers in @c attach, which runs while the
@@ -96,7 +96,7 @@ namespace robotik
 //!         for (robotik::JointId id = 0; id < p_robot.countJoints(); ++id)
 //!             if (!p_robot.isPrismatic(id))
 //!                 p_robot.measureJoint(robotik::Revolute{ id },
-//!                                      robotik::Radians(p_robot.getTarget(id)),
+//!                                      robotik::Radians(p_robot.target(id)),
 //!                                      robotik::AngularVelocity(0.0));
 //!     }
 //! };
@@ -122,7 +122,7 @@ public:
     //! literal, or text it keeps as long as it lives.
     //!
     //! @code
-    //! Health getHealth() const noexcept override
+    //! Health health() const noexcept override
     //! {
     //!     return m_bus.alive() ? Health{} : Health{ false, "EtherCAT link lost" };
     //! }
@@ -159,7 +159,7 @@ public:
     //! @c RobotRuntime::activate before the first step, not in the cycle: it
     //! may wait for the hardware. The default does nothing (a simulator).
     //! @param p_robot Robot to drive.
-    //! @return False when the robot cannot start: @ref getHealth says why,
+    //! @return False when the robot cannot start: @ref health says why,
     //!   and the runtime stays not active (its steps move nothing).
     // -------------------------------------------------------------------------
     [[nodiscard]] virtual bool activate(RobotIo& /*p_robot*/) noexcept
@@ -180,7 +180,7 @@ public:
     //! Sends the joint commands for one control period: the targets, or the
     //! efforts of @ref RobotIo::control. A kinematic model may move its
     //! joints here. Never throws for a problem of the robot: say it with
-    //! @ref getHealth.
+    //! @ref health.
     //! @param p_robot Robot to drive.
     //! @param p_dt Duration of the period (simulation), or the control
     //!   period asked (hardware).
@@ -192,7 +192,7 @@ public:
     //! (@ref RobotIo::measureJoint), the motors in fault
     //! (@ref RobotIo::measureFault) and the base (@ref RobotIo::measureBase).
     //! A simulator that measured during its physics step may do nothing.
-    //! Never throws for a problem of the robot: say it with @ref getHealth.
+    //! Never throws for a problem of the robot: say it with @ref health.
     //! @param p_robot Robot to drive.
     // -------------------------------------------------------------------------
     virtual void read(RobotIo& p_robot) noexcept = 0;
@@ -215,7 +215,7 @@ public:
     //! @return Whether the backend drives the robot now (see @ref Health).
     //!   Read by the runtime after each @ref read.
     // -------------------------------------------------------------------------
-    [[nodiscard]] virtual Health getHealth() const noexcept
+    [[nodiscard]] virtual Health health() const noexcept
     {
         return {};
     }

@@ -75,7 +75,7 @@ bool PlanExecutor::grow()
         std::vector<Literal> preconditions;
         std::size_t missing = 0U;
     };
-    DomainSchema const& schema = m_knowledge.getSchema();
+    DomainSchema const& schema = m_knowledge.schema();
     for (std::size_t const index : m_failed)
     {
         if (m_backchain.conditions[index].expanded)

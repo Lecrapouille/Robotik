@@ -37,7 +37,7 @@ rect { stroke-width: 1.8; }
 <text x="160.0" y="295.0" class="label green" text-anchor="middle">Public headers</text>
 <text x="160.0" y="323.0" class="detail" text-anchor="middle">Pose, Seconds, Result</text>
 <text x="160.0" y="351.0" class="detail" text-anchor="middle">RobotBackend, Clock</text>
-<text x="160.0" y="379.0" class="detail" text-anchor="middle">Robot, RobotTeam</text>
+<text x="160.0" y="379.0" class="detail" text-anchor="middle">Robot, RoboticCell</text>
 <rect x="24" y="430" width="272" height="84" rx="10" class="lib"/>
 <text x="160.0" y="465.0" class="label" text-anchor="middle">Compages Core</text>
 <text x="160.0" y="493.0" class="detail" text-anchor="middle">units and poses</text>
@@ -71,7 +71,7 @@ rect { stroke-width: 1.8; }
 <text x="736.0" y="203.0" class="detail" text-anchor="middle">Sim · Cell · Package · Backends</text>
 <rect x="600" y="268" width="272" height="124" rx="10" class="sim"/>
 <text x="736.0" y="295.0" class="label blue" text-anchor="middle">Public headers</text>
-<text x="736.0" y="323.0" class="detail" text-anchor="middle">RoboticCell</text>
+<text x="736.0" y="323.0" class="detail" text-anchor="middle">SimulatedCell</text>
 <text x="736.0" y="351.0" class="detail" text-anchor="middle">ScenarioLogic</text>
 <text x="736.0" y="379.0" class="detail" text-anchor="middle">PluginAPI.hpp</text>
 <rect x="600" y="430" width="272" height="84" rx="10" class="lib"/>

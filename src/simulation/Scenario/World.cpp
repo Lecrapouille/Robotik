@@ -320,7 +320,7 @@ mobileBase(std::string const& p_where,
     std::vector<WheelLayout::Wheel> wheels;
     for (std::size_t i = 0; i < count; ++i)
     {
-        wheels.push_back(layout.getWheel(i));
+        wheels.push_back(layout.wheel(i));
     }
     for (std::string const& joint : reversed)
     {

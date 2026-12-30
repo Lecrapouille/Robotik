@@ -42,7 +42,7 @@ static void skillEvents(robotik::Simulation const& p_simulation,
 {
     robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     robotik::ResourceManager const& resources =
-        p_simulation.cell().getResources();
+        p_simulation.cell().resources();
     std::span<robotik::SkillRun const> const trace = skills.trace();
     // Last line of each skill: the same line again only counts it.
     std::vector<std::size_t> previous(skills.size(),
@@ -148,13 +148,13 @@ static void otherEvents(App const& p_app, std::vector<RunEvent>& p_events)
 {
     robotik::Simulation const& simulation = *p_app.simulation;
     robotik::ResourceManager const& resources =
-        simulation.cell().getResources();
+        simulation.cell().resources();
     TimelineMemory const& memory = p_app.ui.timeline_memory;
 
     // A fault gives two events: its start and its end.
     for (FaultSpan const& span : memory.faults)
     {
-        std::string const& name = resources.getName(span.resource);
+        std::string const& name = resources.name(span.resource);
         p_events.push_back({ span.start, RunEventKind::Resource, true, RED,
                              name + " in fault", SelectionKind::Resource,
                              name });
@@ -176,7 +176,7 @@ static void otherEvents(App const& p_app, std::vector<RunEvent>& p_events)
 
     // The plans, then their steps.
     if (robotik::PlanExecutor const* executor =
-            simulation.mission().getDiagnostics().planner)
+            simulation.mission().diagnostics().planner)
     {
         std::vector<robotik::PlanningRecord> const& history =
             executor->history();

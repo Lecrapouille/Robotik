@@ -63,10 +63,10 @@ TEST(LatencyBuffer, DeliversAfterTheLatencyWithTheCaptureStamp)
     reading.valid = true;
     buffer.push(reading.stamp, reading);
     EXPECT_FALSE(buffer.advance(robotik::Seconds(0.05)));
-    EXPECT_FALSE(buffer.getCurrent().valid);
+    EXPECT_FALSE(buffer.current().valid);
     EXPECT_TRUE(buffer.advance(robotik::Seconds(0.06)));
-    EXPECT_TRUE(buffer.getCurrent().valid);
-    EXPECT_DOUBLE_EQ(buffer.getCurrent().stamp.value(), 0.01);
+    EXPECT_TRUE(buffer.current().valid);
+    EXPECT_DOUBLE_EQ(buffer.current().stamp.value(), 0.01);
 }
 
 // -----------------------------------------------------------------------------
@@ -83,20 +83,20 @@ TEST(Imu, ReadingHasAHeaderALatencyAndGoesInvalidOnFailure)
     robot.activate();
     robot.step(robotik::Seconds(0.01));
     robot.step(robotik::Seconds(0.01));
-    EXPECT_FALSE(imu.getReading().valid)
+    EXPECT_FALSE(imu.reading().valid)
         << "nothing delivered within the latency";
     robot.step(robotik::Seconds(0.01));
     robot.step(robotik::Seconds(0.01));
-    ASSERT_TRUE(imu.getReading().valid);
-    EXPECT_EQ(imu.getReading().frame, "imu");
-    EXPECT_EQ(imu.getReading().sequence, 1U);
-    EXPECT_DOUBLE_EQ(imu.getReading().stamp.value(), 0.01);
+    ASSERT_TRUE(imu.reading().valid);
+    EXPECT_EQ(imu.reading().frame, "imu");
+    EXPECT_EQ(imu.reading().sequence, 1U);
+    EXPECT_DOUBLE_EQ(imu.reading().stamp.value(), 0.01);
     // At rest the accelerometer reads the reaction to gravity, upward.
-    EXPECT_NEAR(imu.getReading().acceleration.z.value(), 9.80665, 1e-6);
+    EXPECT_NEAR(imu.reading().acceleration.z.value(), 9.80665, 1e-6);
 
-    robot.getResources().fail("imu");
+    robot.resources().fail("imu");
     robot.step(robotik::Seconds(0.01));
-    EXPECT_FALSE(imu.getReading().valid);
+    EXPECT_FALSE(imu.reading().valid);
 }
 
 // -----------------------------------------------------------------------------
@@ -174,7 +174,7 @@ TEST(Simulation, GroundTruthIsNotGivenUnlessTheScenarioAsks)
         compages::world::World world;
         DarkView dark;
         robotik::Simulation blind(world, build("sensed"), &logic);
-        dark.attach(blind.cell().getFeed());
+        dark.attach(blind.cell().feed());
         EXPECT_FALSE(robotik::hasPerceptionMock(blind.mission()));
         // A camera without pictures: the robot never sees the cube.
         for (int i = 0; i < 300 && !blind.finished(); ++i)
@@ -183,7 +183,7 @@ TEST(Simulation, GroundTruthIsNotGivenUnlessTheScenarioAsks)
         }
         blind.conclude();
         EXPECT_FALSE(blind.passed());
-        EXPECT_FALSE(observed(*blind.mission().getBeliefs().find("red_cube")));
+        EXPECT_FALSE(observed(*blind.mission().beliefs().find("red_cube")));
     }
     {
         PickPlaceScenario logic;

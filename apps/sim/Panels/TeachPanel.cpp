@@ -41,7 +41,7 @@ void takeArm(App& p_app)
     }
     p_app.teach.manual = true;
     p_app.simulation->mission().suspend(true);
-    shownRobot(p_app).getJoints().hold();
+    shownRobot(p_app).joints().hold();
 }
 
 // -----------------------------------------------------------------------------
@@ -53,7 +53,7 @@ void syncTeachAxes(App& p_app, bool p_visible)
     }
     TeachWatch& teach = p_app.teach;
     robotik::Robot& robot = shownRobot(p_app);
-    std::string const& frame = teach.pendant.getFrame(robot);
+    std::string const& frame = teach.pendant.frame(robot);
     bool const show =
         p_visible && teach.show_axes && !frame.empty() && !p_app.owns_clock;
     if (!teach.axes_made || !p_app.world->alive(teach.axes[0].id()))
@@ -75,7 +75,7 @@ void syncTeachAxes(App& p_app, bool p_visible)
                 p_app.scene->box(NAMES[i],
                                  compages::renderer::color(
                                      COLORS[i][0], COLORS[i][1], COLORS[i][2]));
-            teach.axes[i].parent(shownScene(p_app).getRoot());
+            teach.axes[i].parent(shownScene(p_app).root());
             p_app.scene_view->overlay(teach.axes[i]);
         }
         teach.axes_made = true;
@@ -126,11 +126,11 @@ static void syncMarkers(App& p_app)
     // Where the moved frame is at each waypoint (forward kinematics).
     robotik::Robot const& robot = shownRobot(p_app);
     robotik::Result<robotik::CartesianTrajectory> poses = robotik::toCartesian(
-        robot, p_app.teach.pendant.getTrajectory(), p_app.teach.pendant.getFrame(robot));
+        robot, p_app.teach.pendant.trajectory(), p_app.teach.pendant.frame(robot));
     std::vector<robotik::CartesianWaypoint> const points =
         poses ? poses.take().waypoints : std::vector<robotik::CartesianWaypoint>{};
     std::vector<compages::world::Entity>& markers = p_app.teach.markers;
-    compages::world::Entity const root = shownScene(p_app).getRoot();
+    compages::world::Entity const root = shownScene(p_app).root();
     for (std::size_t i = 0; i < points.size(); ++i)
     {
         if (i == markers.size() || !p_app.world->alive(markers[i].id()))
@@ -225,7 +225,7 @@ static bool changeTool(App& p_app)
 static void triggerVacuum(App& p_app, robotik::Robot& p_robot)
 {
     robotik::VacuumGripper* gripper =
-        p_robot.getActuators().findFirst<robotik::VacuumGripper>();
+        p_robot.actuators().findFirst<robotik::VacuumGripper>();
     if (gripper == nullptr)
     {
         ImGui::TextDisabled("Trigger: no suction cup");
@@ -243,7 +243,7 @@ static void triggerVacuum(App& p_app, robotik::Robot& p_robot)
 //! A gripper with fingers: its sliding joints go to one end of their range.
 static void triggerFingers(App& p_app, robotik::Robot& p_robot)
 {
-    robotik::JointSet& joints = p_robot.getJoints();
+    robotik::JointSet& joints = p_robot.joints();
 
     // Closed when every finger is asked to be in the lower half of its range.
     bool closed = true;
@@ -255,11 +255,11 @@ static void triggerFingers(App& p_app, robotik::Robot& p_robot)
             continue;
         }
         any = true;
-        auto const limits = joints.getLimits(joints.requirePrismatic(id));
+        auto const limits = joints.limits(joints.requirePrismatic(id));
         double const mid = 0.5 * (limits.lower.value() + limits.upper.value());
-        double const commanded = robotik::isPositionMode(joints.getMode(id))
-                                     ? joints.getTarget(id)
-                                     : joints.getPosition(id);
+        double const commanded = robotik::isPositionMode(joints.mode(id))
+                                     ? joints.target(id)
+                                     : joints.position(id);
         closed = closed && commanded <= mid;
     }
 
@@ -279,7 +279,7 @@ static void triggerFingers(App& p_app, robotik::Robot& p_robot)
             {
                 continue;
             }
-            auto const limits = joints.getLimits(joints.requirePrismatic(id));
+            auto const limits = joints.limits(joints.requirePrismatic(id));
             joints.moveTo(id,
                           closed ? limits.lower.value() : limits.upper.value());
         }
@@ -297,7 +297,7 @@ static void triggerFingers(App& p_app, robotik::Robot& p_robot)
 //! A drill: its spindle turns at a constant speed.
 static void triggerDrill(App& p_app, robotik::Robot& p_robot)
 {
-    robotik::JointSet& joints = p_robot.getJoints();
+    robotik::JointSet& joints = p_robot.joints();
     robotik::JointId const spindle = joints.find("drill_spindle_joint");
     if (spindle == robotik::NO_JOINT)
     {
@@ -306,8 +306,8 @@ static void triggerDrill(App& p_app, robotik::Robot& p_robot)
     }
 
     // It turns when it follows a speed that is not zero.
-    bool spinning = joints.getMode(spindle) == robotik::JointMode::Velocity &&
-                    std::abs(joints.getTarget(spindle)) > 1e-3;
+    bool spinning = joints.mode(spindle) == robotik::JointMode::Velocity &&
+                    std::abs(joints.target(spindle)) > 1e-3;
     if (ImGui::Checkbox("Trigger", &spinning))
     {
         takeArm(p_app);
@@ -318,7 +318,7 @@ static void triggerDrill(App& p_app, robotik::Robot& p_robot)
         else
         {
             // The speed of the URDF, 20 rad/s at most: enough to see it turn.
-            double speed = joints.getLimits(joints.requireRevolute(spindle))
+            double speed = joints.limits(joints.requireRevolute(spindle))
                                .velocity.value();
             if (!(speed > 0.0))
             {
@@ -337,7 +337,7 @@ static void triggerTool(App& p_app, robotik::Robot& p_robot)
 {
     // Kind of tool: the model key of its asset id (robotik.tools.vacuum).
     robotik::EntityDesc const* tool = robotik::mountedTool(
-        p_app.simulation->scenario().cell, p_robot.getId());
+        p_app.simulation->scenario().cell, p_robot.id());
     std::string mounted;
     if (tool != nullptr)
     {
@@ -413,26 +413,26 @@ static void frameChoice(App& p_app)
 {
     robotik::Robot& robot = shownRobot(p_app);
     robotik::TeachPendant& pendant = p_app.teach.pendant;
-    std::string const& current = pendant.getFrame(robot);
-    std::string const work = robot.getTool().empty()
+    std::string const& current = pendant.frame(robot);
+    std::string const work = robot.tool().empty()
                                  ? std::string("(none)")
-                                 : robot.getTool() + "  (tool)";
+                                 : robot.tool() + "  (tool)";
     if (!ImGui::BeginCombo("##frame",
-                           current == robot.getTool() ? work.c_str()
+                           current == robot.tool() ? work.c_str()
                                                       : current.c_str()))
     {
         return;
     }
-    if (ImGui::Selectable(work.c_str(), current == robot.getTool()))
+    if (ImGui::Selectable(work.c_str(), current == robot.tool()))
     {
         pendant.setFrame({});
     }
     ImGui::Separator();
-    for (std::string const& link : robot.getKinematics().getLinkFrames())
+    for (std::string const& link : robot.kinematics().linkFrames())
     {
         // The base and the links fixed to it: no joint moves them.
-        if (link == robot.getTool() ||
-            robot.getKinematics().requireChainDofs(link) == 0U)
+        if (link == robot.tool() ||
+            robot.kinematics().requireChainDofs(link) == 0U)
         {
             continue;
         }
@@ -467,7 +467,7 @@ static void cartesianJog(App& p_app)
     ImGui::Checkbox("Axes", &p_app.teach.show_axes);
     ImGui::SetItemTooltip(
         "Show the frame in the 3D view: X red, Y green, Z blue.");
-    std::string const& frame = p_app.teach.pendant.getFrame(robot);
+    std::string const& frame = p_app.teach.pendant.frame(robot);
     if (!frame.empty())
     {
         robotik::Pose const pose = robot.requireFramePose(frame);
@@ -476,7 +476,7 @@ static void cartesianJog(App& p_app)
                             pose.position.x,
                             pose.position.y,
                             pose.position.z);
-        std::size_t const dofs = robot.getKinematics().requireChainDofs(frame);
+        std::size_t const dofs = robot.kinematics().requireChainDofs(frame);
         if (dofs < 6U)
         {
             ImGui::TextDisabled("%zu joint%s above it: a move places its "
@@ -485,7 +485,7 @@ static void cartesianJog(App& p_app)
                                 dofs == 1U ? "" : "s");
         }
     }
-    std::array<bool, 6> const axes = p_app.teach.pendant.getJogAxes(robot);
+    std::array<bool, 6> const axes = p_app.teach.pendant.jogAxes(robot);
     robotik::Length const linear(p_app.teach.linear_step);
     robotik::Length const still(0.0);
     robotik::Radians const angular(p_app.teach.angular_step);
@@ -564,7 +564,7 @@ static void waypoints(App& p_app)
     // The recorded waypoints; the one that the arm goes to is coloured.
     robotik::TrajectoryPlayer& player = p_app.teach.player;
     std::vector<robotik::JointWaypoint> const& points =
-        pendant.getTrajectory().waypoints;
+        pendant.trajectory().waypoints;
     if (points.empty())
     {
         ImGui::TextDisabled("No waypoint yet.");
@@ -583,7 +583,7 @@ static void waypoints(App& p_app)
         {
             ImGui::PushID(static_cast<int>(i));
             ImGui::TableNextRow();
-            if (player.getTargetIndex() == static_cast<int>(i))
+            if (player.targetIndex() == static_cast<int>(i))
             {
                 ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1,
                                        IM_COL32(255, 184, 38, 50));
@@ -606,7 +606,7 @@ static void waypoints(App& p_app)
             if (ImGui::SmallButton("Go"))
             {
                 takeArm(p_app);
-                player.goTo(robot, pendant.getTrajectory(), i);
+                player.goTo(robot, pendant.trajectory(), i);
             }
             ImGui::SameLine();
             if (ImGui::SmallButton("Delete"))
@@ -630,7 +630,7 @@ static void waypoints(App& p_app)
     if (ImGui::Button(player.isPlaying() ? "Playing..." : "Play waypoints"))
     {
         takeArm(p_app);
-        player.play(robot, pendant.getTrajectory(), p_app.teach.loop);
+        player.play(robot, pendant.trajectory(), p_app.teach.loop);
     }
     ImGui::SameLine();
     ImGui::Checkbox("Loop", &p_app.teach.loop);
@@ -652,7 +652,7 @@ static void waypoints(App& p_app)
     if (ImGui::Button("Save", ImVec2(-1.0F, 0.0F)))
     {
         robotik::Result<void> const saved = robotik::saveTrajectory(
-            p_app.teach.save_path, robotik::Trajectory(pendant.getTrajectory()));
+            p_app.teach.save_path, robotik::Trajectory(pendant.trajectory()));
         p_app.teach.save_status =
             saved ? "Saved in " + std::filesystem::absolute(p_app.teach.save_path).string()
                   : saved.error();
@@ -666,7 +666,7 @@ static void waypoints(App& p_app)
     {
         ImGui::TextWrapped("%s", p_app.teach.save_status.c_str());
     }
-    for (std::string const* error : { &pendant.getError(), &player.getError() })
+    for (std::string const* error : { &pendant.error(), &player.error() })
     {
         if (!error->empty())
         {

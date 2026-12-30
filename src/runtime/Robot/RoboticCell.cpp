@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 
 #include "RobotIK/Hal/PhysicsWorld.hpp"
 
@@ -25,7 +25,7 @@ static constexpr char const* DEVICES_MODEL = R"(<?xml version="1.0"?>
 )";
 
 // -----------------------------------------------------------------------------
-RobotTeam::RobotTeam()
+RoboticCell::RoboticCell()
     : m_resources(std::make_shared<ResourceManager>()),
       m_devices(std::make_unique<RobotRuntime>(Urdf{ DEVICES_MODEL },
                                                ToolMount{},
@@ -35,10 +35,10 @@ RobotTeam::RobotTeam()
 }
 
 // -----------------------------------------------------------------------------
-RobotTeam::~RobotTeam() = default;
+RoboticCell::~RoboticCell() = default;
 
 // -----------------------------------------------------------------------------
-RobotRuntime& RobotTeam::createRobot(std::string const& p_id,
+RobotRuntime& RoboticCell::createRobot(std::string const& p_id,
                                      std::unique_ptr<RobotRuntime> p_runtime)
 {
     p_runtime->setId(p_id);
@@ -49,29 +49,29 @@ RobotRuntime& RobotTeam::createRobot(std::string const& p_id,
 }
 
 // -----------------------------------------------------------------------------
-bool RobotTeam::isValidPeriod(Seconds p_dt)
+bool RoboticCell::isValidPeriod(Seconds p_dt)
 {
     return p_dt.value() > 0.0 && std::isfinite(p_dt.value());
 }
 
 // -----------------------------------------------------------------------------
-std::vector<std::string> RobotTeam::describeFaults() const
+std::vector<std::string> RoboticCell::describeFaults() const
 {
     std::vector<std::string> faults;
     auto const list = [&faults](RobotRuntime const& p_runtime)
     {
-        std::string const id = p_runtime.robot().getId() + ": ";
-        if (!p_runtime.getHealth().ok)
+        std::string const id = p_runtime.robot().id() + ": ";
+        if (!p_runtime.health().ok)
         {
-            faults.push_back(id + p_runtime.getHealth().why);
+            faults.push_back(id + p_runtime.health().why);
         }
-        JointSet const& joints = p_runtime.robot().getJoints();
+        JointSet const& joints = p_runtime.robot().joints();
         for (JointId joint = 0; joint < joints.countJoints(); ++joint)
         {
             if (joints.hasFault(joint))
             {
-                faults.push_back(id + joints.getName(joint) + ": " +
-                                 joints.getFault(joint));
+                faults.push_back(id + joints.name(joint) + ": " +
+                                 joints.fault(joint));
             }
         }
     };
@@ -84,21 +84,21 @@ std::vector<std::string> RobotTeam::describeFaults() const
 }
 
 // -----------------------------------------------------------------------------
-RobotRuntime::StepStatus RobotTeam::getHealthStatus() const
+RobotRuntime::StepStatus RoboticCell::healthStatus() const
 {
     for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
     {
-        if (!robot->getHealth().ok)
+        if (!robot->health().ok)
         {
             return RobotRuntime::StepStatus::UNHEALTHY;
         }
     }
-    return m_devices->getHealth().ok ? RobotRuntime::StepStatus::OK
+    return m_devices->health().ok ? RobotRuntime::StepStatus::OK
                                      : RobotRuntime::StepStatus::UNHEALTHY;
 }
 
 // -----------------------------------------------------------------------------
-RobotRuntime::StepStatus RobotTeam::step(Seconds p_dt)
+RobotRuntime::StepStatus RoboticCell::step(Seconds p_dt)
 {
     if (!isValidPeriod(p_dt))
     {
@@ -108,12 +108,12 @@ RobotRuntime::StepStatus RobotTeam::step(Seconds p_dt)
     // the step (they may share one physics).
     for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
     {
-        if (robot->getStage() != RobotRuntime::Stage::ACTIVE)
+        if (robot->stage() != RobotRuntime::Stage::ACTIVE)
         {
             return RobotRuntime::StepStatus::NOT_ACTIVE;
         }
     }
-    if (m_devices->getStage() != RobotRuntime::Stage::ACTIVE)
+    if (m_devices->stage() != RobotRuntime::Stage::ACTIVE)
     {
         return RobotRuntime::StepStatus::NOT_ACTIVE;
     }
@@ -121,11 +121,11 @@ RobotRuntime::StepStatus RobotTeam::step(Seconds p_dt)
     advance(p_dt);
     read(p_dt);
     sense();
-    return getHealthStatus();
+    return healthStatus();
 }
 
 // -----------------------------------------------------------------------------
-void RobotTeam::write(Seconds p_dt)
+void RoboticCell::write(Seconds p_dt)
 {
     for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
     {
@@ -137,16 +137,16 @@ void RobotTeam::write(Seconds p_dt)
 }
 
 // -----------------------------------------------------------------------------
-void RobotTeam::advance(Seconds p_dt)
+void RoboticCell::advance(Seconds p_dt)
 {
-    if (PhysicsWorld* const physics = getPhysics())
+    if (PhysicsWorld* const physics = this->physics())
     {
         physics->advance(p_dt);
     }
 }
 
 // -----------------------------------------------------------------------------
-void RobotTeam::read(Seconds p_dt)
+void RoboticCell::read(Seconds p_dt)
 {
     for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
     {
@@ -158,15 +158,15 @@ void RobotTeam::read(Seconds p_dt)
 }
 
 // -----------------------------------------------------------------------------
-void RobotTeam::placeMounted()
+void RoboticCell::placeMounted()
 {
     for (Mount const& mount : m_mounts)
     {
         RobotRuntime const& parent = *mount.parent;
         BaseState truth;
-        truth.pose = parent.getTrueWorldPose(mount.link) * mount.offset;
+        truth.pose = parent.trueWorldPose(mount.link) * mount.offset;
         BaseState estimate;
-        estimate.pose = parent.robot().getWorldPose(mount.link) * mount.offset;
+        estimate.pose = parent.robot().worldPose(mount.link) * mount.offset;
         // The child moves as a point of the carrier: v + w x r. The joints
         // of the carrier between its base and the link are not counted.
         auto carried = [](BaseState const& p_carrier, Pose const& p_at)
@@ -183,14 +183,14 @@ void RobotTeam::placeMounted()
             twist.linear.z += LinearVelocity(w[0] * r[1] - w[1] * r[0]);
             return twist;
         };
-        truth.twist = carried(parent.getTrueBase(), truth.pose);
-        estimate.twist = carried(parent.robot().getBase(), estimate.pose);
+        truth.twist = carried(parent.trueBase(), truth.pose);
+        estimate.twist = carried(parent.robot().base(), estimate.pose);
         mount.child->placeOnCarrier(truth, estimate);
     }
 }
 
 // -----------------------------------------------------------------------------
-void RobotTeam::sense()
+void RoboticCell::sense()
 {
     for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
     {
@@ -200,7 +200,7 @@ void RobotTeam::sense()
 }
 
 // -----------------------------------------------------------------------------
-void RobotTeam::reset()
+void RoboticCell::reset()
 {
     for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
     {
@@ -214,32 +214,32 @@ void RobotTeam::reset()
 }
 
 // -----------------------------------------------------------------------------
-void RobotTeam::syncClock()
+void RoboticCell::syncClock()
 {
     if (m_clock == &m_simulated_clock)
     {
-        m_simulated_clock.set(getHost().getTime());
+        m_simulated_clock.set(host().time());
     }
 }
 
 // -----------------------------------------------------------------------------
-PhysicsWorld* RobotTeam::getPhysics()
+PhysicsWorld* RoboticCell::physics()
 {
-    return getHost().getPhysics();
+    return host().physics();
 }
 
 // -----------------------------------------------------------------------------
-PhysicsWorld const* RobotTeam::getPhysics() const
+PhysicsWorld const* RoboticCell::physics() const
 {
-    return getHost().getPhysics();
+    return host().physics();
 }
 
 // -----------------------------------------------------------------------------
-RobotRuntime const* RobotTeam::findRuntime(std::string_view p_id) const
+RobotRuntime const* RoboticCell::findRuntime(std::string_view p_id) const
 {
     for (std::unique_ptr<RobotRuntime> const& runtime : m_robots)
     {
-        if (runtime->robot().getId() == p_id)
+        if (runtime->robot().id() == p_id)
         {
             return runtime.get();
         }
@@ -248,20 +248,20 @@ RobotRuntime const* RobotTeam::findRuntime(std::string_view p_id) const
 }
 
 // -----------------------------------------------------------------------------
-RobotRuntime* RobotTeam::findRuntime(std::string_view p_id)
+RobotRuntime* RoboticCell::findRuntime(std::string_view p_id)
 {
     return const_cast<RobotRuntime*>(std::as_const(*this).findRuntime(p_id));
 }
 
 // -----------------------------------------------------------------------------
-Robot const* RobotTeam::findRobot(std::string_view p_id) const
+Robot const* RoboticCell::findRobot(std::string_view p_id) const
 {
     RobotRuntime const* found = findRuntime(p_id);
     return found != nullptr ? &found->robot() : nullptr;
 }
 
 // -----------------------------------------------------------------------------
-Robot* RobotTeam::findRobot(std::string_view p_id)
+Robot* RoboticCell::findRobot(std::string_view p_id)
 {
     RobotRuntime* found = findRuntime(p_id);
     return found != nullptr ? &found->robot() : nullptr;

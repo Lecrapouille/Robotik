@@ -18,10 +18,10 @@ A name is for people and for YAML files. A search by name walks a tree or a tabl
 
 | Handle | Stands for | Found with | Read with |
 |--------|-----------|------------|-----------|
-| `JointId`, `Revolute`, `Prismatic` | a joint (an index in the joint arrays; the typed handles also carry the unit) | `joints.requireRevolute("joint2")` | `joints.getPosition(elbow)` |
-| `LinkRef` | a link of one robot (a frame index and the robot that owns it) | `robot.requireLink("link6")` | `robot.getWorldPose(wrist)` |
+| `JointId`, `Revolute`, `Prismatic` | a joint (an index in the joint arrays; the typed handles also carry the unit) | `joints.requireRevolute("joint2")` | `joints.position(elbow)` |
+| `LinkRef` | a link of one robot (a frame index and the robot that owns it) | `robot.requireLink("link6")` | `robot.worldPose(wrist)` |
 | `ResourceId` | a resource of the scheduler | `resources.find("robot.arm")` (check `NO_RESOURCE`) | `resources.isAvailable(id)` |
-| a device pointer | a sensor or an actuator | `robot.requireSensor<Imu>("imu")` | `imu.getReading()` |
+| a device pointer | a sensor or an actuator | `robot.requireSensor<Imu>("imu")` | `imu.reading()` |
 
 A `LinkRef` is opaque: the caller cannot read its contents, and it holds no 3D world object. It stays valid across resets, because the model of the robot is built once. Used on another robot, it throws `std::logic_error` after one integer comparison, instead of returning the pose of a wrong link.
 
@@ -65,7 +65,7 @@ To find where the time goes, run the same command under a profiler (`perf record
 
 ## 🎯 What the profile measured
 
-This profile predates the separation of the scene from the runtime. It measured `compages::world::World::update` (31 %, the scene graph of Compages, outside the sensors), the IMU computation (16 %), and the copy of each reading into its component (15 %). Today `RoboticCell` copies the robots into the shared world at each step but leaves the transforms to their readers: a view, a camera picture, a tool path or a range scanner calls `World::update` before it reads, so a run without them never computes the transforms. A direct `RobotRuntime::step` no longer updates any scene. Measure the path your program uses before comparing timings.
+This profile predates the separation of the scene from the runtime. It measured `compages::world::World::update` (31 %, the scene graph of Compages, outside the sensors), the IMU computation (16 %), and the copy of each reading into its component (15 %). Today `SimulatedCell` copies the robots into the shared world at each step but leaves the transforms to their readers: a view, a camera picture, a tool path or a range scanner calls `World::update` before it reads, so a run without them never computes the transforms. A direct `RobotRuntime::step` no longer updates any scene. Measure the path your program uses before comparing timings.
 
 ## 🚧 Limits
 

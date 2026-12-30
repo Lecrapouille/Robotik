@@ -74,7 +74,7 @@ enum class PluginPrepare : std::uint8_t
 //! Both command-line and graphical hosts use this loading sequence: find the
 //! scenario package, open its library, check its ids and API version, then
 //! create its logic. Plugin calls surround each simulation update. @ref
-//! StandaloneSimulation::openPlugin owns this session for a program without a
+//! Simulation::openPlugin owns this session for a program without a
 //! window. The simulator owns a session beside its shared drawing world.
 //! Destroy the simulation before @ref release, because release deletes its
 //! scenario logic. Plugin errors are returned as messages through @ref error.

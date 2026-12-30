@@ -49,7 +49,7 @@ inline constexpr double SKILL_SPEED_SCALE = 1.0;
 //! Moves the joints of a group (all joints by default) to their home.
 //!
 //! The home of a joint is set by the world file (@c home:) or by
-//! @ref JointSet::getHome. The move is a joint move (MoveJ) planned at the
+//! @ref JointSet::home. The move is a joint move (MoveJ) planned at the
 //! first tick under the speed, acceleration and jerk limits of each joint
 //! (@ref planJointMove), then played by a @ref MotionPlayer: all the joints
 //! start and stop together, without a jolt.
@@ -72,7 +72,7 @@ public:
 
     //! The actuators of the joints that it moves.
     [[nodiscard]] std::vector<ResourceRequirement>
-    getNeeds(Robot const& p_robot) const override;
+    needs(Robot const& p_robot) const override;
     //! Forgets the joints, resolved again at the next tick.
     void reset() override;
     //! Commands the home positions; succeeds when every joint is there.
@@ -128,7 +128,7 @@ public:
 
     //! The actuators of the joints that it moves.
     [[nodiscard]] std::vector<ResourceRequirement>
-    getNeeds(Robot const& p_robot) const override;
+    needs(Robot const& p_robot) const override;
     //! Finds the joints by name.
     void reset() override;
     //! Commands the targets; succeeds when every joint is reached.
@@ -194,7 +194,7 @@ public:
 
     //! The actuators of the joints that it moves.
     [[nodiscard]] std::vector<ResourceRequirement>
-    getNeeds(Robot const& p_robot) const override;
+    needs(Robot const& p_robot) const override;
     //! Finds the joint by name.
     void reset() override;
     //! Commands the target; succeeds once it is reached.
@@ -276,7 +276,7 @@ public:
 
     //! The actuators of the joints that it moves.
     [[nodiscard]] std::vector<ResourceRequirement>
-    getNeeds(Robot const& p_robot) const override;
+    needs(Robot const& p_robot) const override;
     //! Asks for a new IK solution.
     void reset() override;
     //! Solves IK once, then drives the joints; fails if IK does not converge.
@@ -318,7 +318,7 @@ private:
 //! @c joint_limit. Nothing on the way is avoided.
 //!
 //! @code
-//! robotik::Pose goal = robot.requireFramePose(robot.getTool());
+//! robotik::Pose goal = robot.requireFramePose(robot.tool());
 //! goal.position.z -= 0.05; // 5 cm straight down onto the object
 //! scheduler.add<robotik::MoveLinearSkill>(
 //!     { .name = "Descend" }, "", goal);
@@ -359,7 +359,7 @@ public:
 
     //! The actuators of the joints that it moves.
     [[nodiscard]] std::vector<ResourceRequirement>
-    getNeeds(Robot const& p_robot) const override;
+    needs(Robot const& p_robot) const override;
     //! Plans again at the next tick.
     void reset() override;
     //! Plans the line once, from where the joints are commanded, then plays

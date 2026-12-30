@@ -24,32 +24,32 @@
 //! forget its frame.
 template <class R>
 concept CanChangeCamera = requires(R& p_robot) {
-    p_robot.getSensors().template findFirst<robotik::Camera>()->setSeed(
+    p_robot.sensors().template findFirst<robotik::Camera>()->setSeed(
         robotik::Seed{ 1U });
-    p_robot.getSensors().template findFirst<robotik::Camera>()->setSource(
+    p_robot.sensors().template findFirst<robotik::Camera>()->setSource(
         nullptr);
-    p_robot.getSensors().template findFirst<robotik::Camera>()->invalidate();
+    p_robot.sensors().template findFirst<robotik::Camera>()->invalidate();
 };
 
 //! The holder can add an actuator.
 template <class R>
 concept CanAddActuator = requires(R& p_robot) {
-    p_robot.getActuators().template add<robotik::JointGroup>("arm");
+    p_robot.actuators().template add<robotik::JointGroup>("arm");
 };
 
 //! The holder can reach the ECS world, the drawn entities or the backend.
 template <class R>
-concept CanReachWorld = requires(R& p_robot) { p_robot.getWorld(); } ||
-                        requires(R& p_robot) { p_robot.getRoot(); } ||
-                        requires(R& p_robot) { p_robot.getLink("tool0"); } ||
-                        requires(R& p_robot) { p_robot.getBackend(); } ||
-                        requires(R& p_robot) { p_robot.getTrueBase(); };
+concept CanReachWorld = requires(R& p_robot) { p_robot.world(); } ||
+                        requires(R& p_robot) { p_robot.root(); } ||
+                        requires(R& p_robot) { p_robot.link("tool0"); } ||
+                        requires(R& p_robot) { p_robot.backend(); } ||
+                        requires(R& p_robot) { p_robot.trueBase(); };
 
 //! The joint set gives the entity of a joint.
 template <class J>
 concept JointsGiveEntity = requires(J& p_joints) {
-    p_joints.getLink(robotik::JointId{ 0 });
-} || requires(J& p_joints) { p_joints.getJointLink(robotik::JointId{ 0 }); };
+    p_joints.link(robotik::JointId{ 0 });
+} || requires(J& p_joints) { p_joints.jointLink(robotik::JointId{ 0 }); };
 
 static_assert(!CanChangeCamera<robotik::Robot>);
 static_assert(CanChangeCamera<robotik::RobotRuntime>);
@@ -66,7 +66,7 @@ static_assert(!JointsGiveEntity<robotik::JointSet>);
 
 // A skill reads the other robots of the team, it does not command them.
 static_assert(std::is_const_v<std::remove_pointer_t<std::remove_cvref_t<
-                  decltype(std::declval<robotik::RobotContext&>().team[0])>>>);
+                  decltype(std::declval<robotik::RobotContext&>().robots[0])>>>);
 
 // The runtime owns the robot: there is no cast from one to the other.
 static_assert(!std::is_base_of_v<robotik::Robot, robotik::RobotRuntime>);

@@ -49,7 +49,7 @@ template <typename R>
 [[nodiscard]] auto* findGripper(R& p_robot, std::string_view p_name = {})
 {
     return p_name.empty()
-               ? p_robot.getActuators().template findFirst<VacuumGripper>()
+               ? p_robot.actuators().template findFirst<VacuumGripper>()
                : p_robot.template findActuator<VacuumGripper>(p_name);
 }
 
@@ -117,7 +117,7 @@ public:
 
     //! The actuators of the arm.
     [[nodiscard]] std::vector<ResourceRequirement>
-    getNeeds(Robot const& p_robot) const override;
+    needs(Robot const& p_robot) const override;
     void reset() override;
     Status tick(RobotContext& p_context, Seconds p_dt) override;
     void cancel(RobotContext& p_context) override;
@@ -149,7 +149,7 @@ public:
 
     //! The gripper.
     [[nodiscard]] std::vector<ResourceRequirement>
-    getNeeds(Robot const& p_robot) const override;
+    needs(Robot const& p_robot) const override;
     void reset() override
     {
         m_waited = Seconds{};
@@ -182,7 +182,7 @@ public:
 
     //! The gripper.
     [[nodiscard]] std::vector<ResourceRequirement>
-    getNeeds(Robot const& p_robot) const override;
+    needs(Robot const& p_robot) const override;
     void reset() override
     {
         m_waited = Seconds{};

@@ -121,11 +121,11 @@ public:
             m_sound = {};
         }
         duck->advance(*simulation, p_dt);
-        m_running = std::string(duck->getActivity(*simulation));
+        m_running = std::string(duck->activity(*simulation));
         // Log a new error once, not at each frame.
-        if (duck->getError() != m_logged)
+        if (duck->error() != m_logged)
         {
-            m_logged = duck->getError();
+            m_logged = duck->error();
             if (!m_logged.empty())
             {
                 p_host.log(ROBOTIK_LOG_ERROR, m_logged);
@@ -193,7 +193,7 @@ private:
         m_walking = walking;
 
         double const step = HEAD_RATE * p_dt.value();
-        DuckHead head = p_duck.getHead();
+        DuckHead head = p_duck.head();
         head.head_pitch =
             turnHead(head.head_pitch, k.head_down, k.head_up, step);
         head.head_yaw =
@@ -229,7 +229,7 @@ private:
         {
             return;
         }
-        bool const connected = p_duck.getError().empty();
+        bool const connected = p_duck.error().empty();
         if (p_canvas.button(connected
                                 ? "Restart Pollen with its window (then Replay)"
                                 : "Open the Pollen simulator window"))
@@ -260,7 +260,7 @@ private:
     void drawCommand(robotik::Canvas const& p_canvas, DuckDriver& p_duck)
     {
         // Sliders speak cm/s and deg/s; the command is SI.
-        robotik::PlanarVelocity command = p_duck.getCommand();
+        robotik::PlanarVelocity command = p_duck.command();
         int vx = static_cast<int>(std::lround(command.forward.value() * 100.0));
         int vy = static_cast<int>(std::lround(command.lateral.value() * 100.0));
         int yaw = static_cast<int>(std::lround(command.yaw.value() * DEG));
@@ -290,7 +290,7 @@ private:
     //! The head command (sliders in degrees).
     void drawHead(robotik::Canvas const& p_canvas, DuckDriver& p_duck)
     {
-        DuckHead head = p_duck.getHead();
+        DuckHead head = p_duck.head();
         int const limit = static_cast<int>(HEAD_LIMIT * DEG);
         auto slider = [&](char const* p_label, robotik::Radians& p_angle)
         {
@@ -386,8 +386,8 @@ private:
     static void drawSpeeds(robotik::Canvas const& p_canvas,
                            DuckDriver const& p_duck)
     {
-        auto const commanded = p_duck.getCommandedSpeeds();
-        auto const measured = p_duck.getMeasuredSpeeds();
+        auto const commanded = p_duck.commandedSpeeds();
+        auto const measured = p_duck.measuredSpeeds();
         p_canvas.plotLines(
             format("commanded %.2f m/s",
                    commanded.empty() ? 0.0 : double(commanded.back())),
@@ -412,11 +412,11 @@ private:
             return;
         }
         readKeys(p_canvas);
-        p_canvas.text(duck->getSource());
+        p_canvas.text(duck->source());
         drawViewer(p_canvas, *duck);
-        if (!duck->getError().empty())
+        if (!duck->error().empty())
         {
-            p_canvas.textColored(0.90F, 0.25F, 0.25F, duck->getError());
+            p_canvas.textColored(0.90F, 0.25F, 0.25F, duck->error());
         }
         p_canvas.separator();
         drawCommand(p_canvas, *duck);
@@ -428,8 +428,8 @@ private:
         drawHead(p_canvas, *duck);
         p_canvas.separator();
         drawSpeeds(p_canvas, *duck);
-        p_canvas.text(format("Distance %.2f m", duck->getDistance().value()));
-        double const height = duck->getHeight().value();
+        p_canvas.text(format("Distance %.2f m", duck->distance().value()));
+        double const height = duck->height().value();
         if (height < FALLEN_HEIGHT_M)
         {
             p_canvas.textColored(0.90F, 0.25F, 0.25F, "The duck fell: Replay");

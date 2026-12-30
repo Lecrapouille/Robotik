@@ -35,7 +35,7 @@ TEST(Describe, BeliefsFactsAndWordsWithoutCoordinates)
     robotik::CellContext context{ beliefs };
     context.time = robotik::Seconds(3.0);
     context.time_of_day = robotik::Seconds(10.0 * 3600.0);
-    context.team = team;
+    context.robots = team;
 
     std::string const text_domain =
         "(define (domain d) (:requirements :strips :typing)\n"

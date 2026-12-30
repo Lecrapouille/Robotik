@@ -62,7 +62,7 @@ public:
         return m_landmarks;
     }
 
-    [[nodiscard]] robotik::Length getTagSize() const
+    [[nodiscard]] robotik::Length tagSize() const
     {
         return m_tag_size;
     }

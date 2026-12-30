@@ -30,7 +30,7 @@ TEST(WheelOdometry, FollowsAnArcFromTheStartPose)
     {
         odometry.update(arc, robotik::Seconds(PI / 200.0));
     }
-    Pose const& pose = odometry.getPose();
+    Pose const& pose = odometry.pose();
     EXPECT_NEAR(pose.position.x, 2.0, 1e-9);
     EXPECT_NEAR(pose.position.y, 3.0, 1e-9);
     EXPECT_NEAR(pose.position.z, 0.1, 1e-12);
@@ -38,11 +38,11 @@ TEST(WheelOdometry, FollowsAnArcFromTheStartPose)
 
     // Facing +Y at the end: forward is +Y in the world (at the middle of
     // the last period, a little before pi/2).
-    robotik::BaseState const& state = odometry.getState();
+    robotik::BaseState const& state = odometry.state();
     EXPECT_NEAR(state.twist.linear.x.value(), std::sin(PI / 400.0), 1e-9);
     EXPECT_NEAR(state.twist.linear.y.value(), std::cos(PI / 400.0), 1e-9);
     EXPECT_NEAR(state.twist.angular.z.value(), 1.0, 1e-12);
-    EXPECT_NEAR(odometry.getVelocity().forward.value(), 1.0, 1e-12);
+    EXPECT_NEAR(odometry.velocity().forward.value(), 1.0, 1e-12);
 }
 
 // -----------------------------------------------------------------------------
@@ -52,14 +52,14 @@ TEST(WheelOdometry, FixReplacesThePoseAndResetStops)
     WheelOdometry odometry;
     odometry.reset(Pose{});
     odometry.update({ 0.0_mps, 0.5_mps, 0.0_rad_per_s }, 1.0_s);
-    EXPECT_NEAR(odometry.getPose().position.y, 0.5, 1e-12);
+    EXPECT_NEAR(odometry.pose().position.y, 0.5, 1e-12);
 
     odometry.correct(Pose{ robotik::Vector3(0.0, 0.45, 0.0), {} });
-    EXPECT_NEAR(odometry.getPose().position.y, 0.45, 1e-12);
-    EXPECT_NEAR(odometry.getState().twist.linear.y.value(), 0.5, 1e-12);
+    EXPECT_NEAR(odometry.pose().position.y, 0.45, 1e-12);
+    EXPECT_NEAR(odometry.state().twist.linear.y.value(), 0.5, 1e-12);
 
     odometry.reset(Pose{ robotik::Vector3(3.0, 0.0, 0.0), {} });
-    EXPECT_NEAR(odometry.getPose().position.x, 3.0, 1e-12);
-    EXPECT_DOUBLE_EQ(odometry.getState().twist.linear.y.value(), 0.0);
-    EXPECT_DOUBLE_EQ(odometry.getVelocity().lateral.value(), 0.0);
+    EXPECT_NEAR(odometry.pose().position.x, 3.0, 1e-12);
+    EXPECT_DOUBLE_EQ(odometry.state().twist.linear.y.value(), 0.0);
+    EXPECT_DOUBLE_EQ(odometry.velocity().lateral.value(), 0.0);
 }

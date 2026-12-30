@@ -51,7 +51,7 @@ $m_p$ is the payload, taken as a point at the horizontal distance $L$. Do not us
 
 The worst posture is the arm stretched horizontally: all the distances are at their largest. For the shoulder of arm6, the masses of the URDF give 30.2 N·m with the elbow straight and the arm horizontal. The tool frame is 0.854 m from the axis of joint2. A payload of 1 kg there adds 9.81 × 1 × 0.854 = 8.4 N·m. So the shoulder must hold 38.6 N·m with no move at all.
 
-Do not read these values from the simulator without care. The MuJoCo backend gives 1 kg to each link that has no `<inertial>` in the URDF (on arm6: `flange` and `tool0`). It also adds a rotor inertia (armature) of 0.1 kg·m² to each joint. `JointSet::getBias` then gives 46.9 N·m at the horizontal, and `JointSet::getInertia` 3.44 kg·m². These additions keep the simulation stable; they are not the arm. Compute from the URDF, or give each frame without mass an `<inertial>` with a small mass.
+Do not read these values from the simulator without care. The MuJoCo backend gives 1 kg to each link that has no `<inertial>` in the URDF (on arm6: `flange` and `tool0`). It also adds a rotor inertia (armature) of 0.1 kg·m² to each joint. `JointSet::bias` then gives 46.9 N·m at the horizontal, and `JointSet::inertia` 3.44 kg·m². These additions keep the simulation stable; they are not the arm. Compute from the URDF, or give each frame without mass an `<inertial>` with a small mass.
 
 ## 🌀 Step 2: the inertia that the joint moves
 
@@ -65,7 +65,7 @@ $J_i$ is the inertia of body $i$ about an axis through its centre of mass, paral
 
 ![A body at the perpendicular distance r from the axis of the joint: the joint sees J_i, the inertia of the body about a parallel axis through its centre of mass, plus m_i times r squared](images/parallel-axis-inertia.svg)
 
-$J$ is the diagonal term of the mass matrix $M(q)$ for this joint. For the shoulder of arm6, arm straight, the URDF gives 1.86 kg·m². The payload adds 1 × 0.854² = 0.73 kg·m², so $J$ = 2.59 kg·m². `JointSet::getInertia` gives more (see the warning of step 1), and it includes the simulated armature: do not add the rotor of the motor to it a second time.
+$J$ is the diagonal term of the mass matrix $M(q)$ for this joint. For the shoulder of arm6, arm straight, the URDF gives 1.86 kg·m². The payload adds 1 × 0.854² = 0.73 kg·m², so $J$ = 2.59 kg·m². `JointSet::inertia` gives more (see the warning of step 1), and it includes the simulated armature: do not add the rotor of the motor to it a second time.
 
 $J$ changes with the posture, like $\tau_g$. Take its largest value over the moves of the cycle.
 

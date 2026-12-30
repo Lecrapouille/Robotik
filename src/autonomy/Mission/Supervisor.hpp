@@ -145,19 +145,19 @@ public:
     void measure(Metrics& p_metrics) const;
 
     //! @return The goals.
-    [[nodiscard]] Agenda& getAgenda()
+    [[nodiscard]] Agenda& agenda()
     {
         return m_agenda;
     }
 
-    //! @copydoc getAgenda()
-    [[nodiscard]] Agenda const& getAgenda() const
+    //! @copydoc agenda()
+    [[nodiscard]] Agenda const& agenda() const
     {
         return m_agenda;
     }
 
     //! @return Every try since the reset, in order.
-    [[nodiscard]] std::vector<Attempt> const& getAttempts() const
+    [[nodiscard]] std::vector<Attempt> const& attempts() const
     {
         return m_attempts;
     }

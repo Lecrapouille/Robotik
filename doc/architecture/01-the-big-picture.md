@@ -36,7 +36,7 @@ The direction matters. The real-time library knows nothing about MuJoCo or the 3
 
 Inside the libraries, the code is cut in layers that work alone. Read the next diagram from the bottom. Each layer names the class that a program opens to use it, with all the layers below:
 
-![The layers of RobotIK from the bottom: the hardware abstraction (HAL) over MuJoCo or the drivers of the motors and sensors, the real-time robot (RobotTeam), autonomy (Mission), the optional dialog, and the scenarios (Simulation, StandaloneMission, StandaloneCell, StandaloneRobot), used by the 3D simulator, the tests and Python. A robot program uses Mission and RobotTeam directly.](images/stack.svg)
+![The layers of RobotIK from the bottom: the hardware abstraction (HAL) over MuJoCo or the drivers of the motors and sensors, the real-time robot (RoboticCell), autonomy (Mission), the optional dialog, and the scenarios (Simulation, SimulatedMission, SimulatedCell, RobotScene), used by the 3D simulator, the tests and Python. A robot program uses Mission and RoboticCell directly.](images/stack.svg)
 
 This diagram is the view of a user of RobotIK. [The layers](02-the-layers.md) gives the view of a contributor: the folders of the code, and which one may include which other.
 

@@ -116,7 +116,7 @@ public:
 //! imu.setSource(&bus_imu);                 // on the robot only
 //! runtime.activate();                      // reserves the readings
 //! // at each step, a skill:
-//! robotik::ImuReading const& r = imu.getReading();
+//! robotik::ImuReading const& r = imu.reading();
 //! if (robotik::isFresh(r, context.time(), 0.05_s))
 //!     balance(r.angular_velocity);
 //! @endcode
@@ -132,9 +132,9 @@ public:
     //! @return Last delivered reading. Check @c valid, and its age with
     //!   @ref isFresh, before use.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Reading const& getReading() const
+    [[nodiscard]] Reading const& reading() const
     {
-        return m_readings.getCurrent();
+        return m_readings.current();
     }
 
     // -------------------------------------------------------------------------
@@ -142,7 +142,7 @@ public:
     // -------------------------------------------------------------------------
     void invalidate() noexcept override
     {
-        m_readings.getCurrent().valid = false;
+        m_readings.current().valid = false;
     }
 
     // -------------------------------------------------------------------------
@@ -157,12 +157,12 @@ public:
     {
         (void)p_robot;
         Reading reading{};
-        reading.frame = getName();
+        reading.frame = name();
         shape(reading);
         double const rate =
-            getFrequency() > Frequency(0.0) ? getFrequency().value() : 1000.0;
+            frequency() > Frequency(0.0) ? frequency().value() : 1000.0;
         double const waiting =
-            std::ceil(m_readings.getLatency().value() * rate);
+            std::ceil(m_readings.latency().value() * rate);
         m_readings.reserve(static_cast<std::size_t>(waiting) + 2U, reading);
         m_prepared = true;
         return {};
@@ -181,7 +181,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return What gives the values, or null (simulated).
     // -------------------------------------------------------------------------
-    [[nodiscard]] SensorSource<Reading>* getSource() const
+    [[nodiscard]] SensorSource<Reading>* source() const
     {
         return m_source;
     }

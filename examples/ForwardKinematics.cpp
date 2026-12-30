@@ -10,7 +10,7 @@
 //! Predict the tool position at a new angle without commanding the motors.
 // ****************************************************************************
 
-#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
+#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include <exception>
 #include <iostream>
@@ -22,11 +22,11 @@ int main()
 {
     try
     {
-        auto arm = robotik::require(robotik::StandaloneRobot::open(
+        auto arm = robotik::require(robotik::RobotScene::open(
             "robotik.robots.generic.arm6.robot_6axis"));
 
-        auto const& robot = arm.robot();
-        auto const& tool = robot.getTool();
+        auto const& robot = arm->robot();
+        auto const& tool = robot.tool();
         auto const before = robot.requireFramePose(tool);
 
         // Unspecified joints keep their measured angles. Both poses use the base frame.

@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 #include "RobotIK/Simulation/Assets/AssetResolver.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
@@ -14,6 +14,8 @@
 
 #include <stdexcept>
 #include <utility>
+
+#include "Compages/World/World.hpp"
 
 namespace robotik
 {
@@ -43,20 +45,8 @@ private:
 };
 
 // ----------------------------------------------------------------------------
-StandaloneMission::StandaloneMission()
-    : m_world(std::make_unique<compages::world::World>())
-{
-}
-
-// ----------------------------------------------------------------------------
-StandaloneMission::~StandaloneMission()
-{
-    // The mission refers to its logic and to the world: it goes first.
-    m_mission.reset();
-}
-
-// ----------------------------------------------------------------------------
-Result<StandaloneMission> StandaloneMission::openRobot(std::string_view p_robot)
+Result<std::unique_ptr<SimulatedMission>>
+SimulatedMission::openRobot(std::string_view p_robot)
 {
     // A robot of a pack has its posture and its devices.
     std::string const id(p_robot);
@@ -75,10 +65,10 @@ Result<StandaloneMission> StandaloneMission::openRobot(std::string_view p_robot)
 }
 
 // -----------------------------------------------------------------------------
-Result<StandaloneMission>
-StandaloneMission::openWorld(std::filesystem::path const& p_path,
-                             SimulatedMissionSpec p_spec,
-                             std::function<void(SimulatedMission&)> p_setup)
+Result<std::unique_ptr<SimulatedMission>>
+SimulatedMission::openWorld(std::filesystem::path const& p_path,
+                            SimulatedMissionSpec p_spec,
+                            std::function<void(SimulatedMission&)> p_setup)
 {
     ROBOTIK_TRY_LET(cell, loadWorld(p_path, AssetResolver::standard()));
     if (!p_setup)
@@ -89,19 +79,21 @@ StandaloneMission::openWorld(std::filesystem::path const& p_path,
 }
 
 // -----------------------------------------------------------------------------
-Result<StandaloneMission> StandaloneMission::open(CellDesc p_desc,
-                                                  SimulatedMissionSpec p_spec,
-                                                  ScenarioLogic* p_logic)
+Result<std::unique_ptr<SimulatedMission>>
+SimulatedMission::open(CellDesc p_desc,
+                       SimulatedMissionSpec p_spec,
+                       ScenarioLogic* p_logic)
 {
     // A wrong description is a message, before anything is built.
     ROBOTIK_TRY(validate(p_desc, p_spec));
     // A model file that cannot be loaded still throws in the backends.
     try
     {
-        StandaloneMission opened;
-        opened.m_mission = std::make_unique<SimulatedMission>(
-            *opened.m_world, std::move(p_desc), std::move(p_spec), p_logic);
-        return opened;
+        auto world = std::make_unique<compages::world::World>();
+        auto mission = std::make_unique<SimulatedMission>(
+            *world, std::move(p_desc), std::move(p_spec), p_logic);
+        mission->cell().m_owned_world = std::move(world);
+        return mission;
     }
     catch (std::exception const& error)
     {
@@ -110,17 +102,17 @@ Result<StandaloneMission> StandaloneMission::open(CellDesc p_desc,
 }
 
 // ----------------------------------------------------------------------------
-Result<StandaloneMission>
-StandaloneMission::open(CellDesc p_desc,
-                        SimulatedMissionSpec p_spec,
-                        std::function<void(SimulatedMission&)> p_setup)
+Result<std::unique_ptr<SimulatedMission>>
+SimulatedMission::open(CellDesc p_desc,
+                       SimulatedMissionSpec p_spec,
+                       std::function<void(SimulatedMission&)> p_setup)
 {
     auto logic = std::make_unique<SetupLogic>(std::move(p_setup));
-    Result<StandaloneMission> opened =
+    Result<std::unique_ptr<SimulatedMission>> opened =
         open(std::move(p_desc), std::move(p_spec), logic.get());
     if (opened)
     {
-        opened.value().m_logic = std::move(logic);
+        opened.value()->m_owned_logic = std::move(logic);
     }
     return opened;
 }

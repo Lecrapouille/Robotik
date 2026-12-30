@@ -11,7 +11,7 @@
 // ****************************************************************************
 
 #include "RobotIK/Mission/Mission.hpp"
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 
 #include <exception>
 #include <iostream>
@@ -26,11 +26,11 @@ int main()
     {
         // A logical world needs a clock but no URDF or physics engine.
         std::string place = "a";
-        robotik::RobotTeam team;
+        robotik::RoboticCell cell;
         robotik::MissionSpec spec;
         spec.knowledge.domain = "examples/walk.domain.pddl";
         spec.planner.latency = 0.1_s;
-        robotik::Mission mission(team, spec, { { "a", "place" },
+        robotik::Mission mission(cell, spec, { { "a", "place" },
                                               { "b", "place" },
                                               { "c", "place" } });
 
@@ -53,7 +53,7 @@ int main()
         mission.run(3.0_s);
 
         // Reaching b alone would hide a stale departure point.
-        auto const* planner = mission.getDiagnostics().planner;
+        auto const* planner = mission.diagnostics().planner;
         if (!planner || planner->plan().size() != 1)
         {
             std::cerr << "Expected one action\n";
@@ -61,7 +61,7 @@ int main()
         }
         auto const action = robotik::toPddl(planner->plan().front());
         std::cout << "Accepted action: " << action << ", observed place: " << place << '\n';
-        bool const done = mission.getGoalState(goal) == robotik::GoalState::Reached;
+        bool const done = mission.goalState(goal) == robotik::GoalState::Reached;
         return done && action == "(go c b)" && place == "b" ? 0 : 2;
     }
     catch (std::exception const& p_error)

@@ -40,7 +40,7 @@ public:
     void drive(robotik::LinearVelocity p_x, robotik::LinearVelocity p_y);
     void disable(robotik::Robot& p_robot) noexcept override;
     void stop();
-    [[nodiscard]] robotik::Vector3mps const& getVelocity() const
+    [[nodiscard]] robotik::Vector3mps const& velocity() const
     {
         return m_velocity;
     }

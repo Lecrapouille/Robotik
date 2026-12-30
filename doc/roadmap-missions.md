@@ -6,6 +6,18 @@ This page says what is done, what comes next and in which order, for the part of
 
 Size: S is one session, M is two or three, L is more.
 
+## ✅ One cell API for missions
+
+| Change | Check |
+|---|---|
+| `Mission::cell()` gives access to the same robots on hardware and in simulation. | [Cell API](reference/api/robotic-cell.md) |
+| The four factories return the object directly through a unique pointer. | [C++ examples](../examples/README.md) |
+| Read accessors use nouns. | [Migration guide](guides/migrate-cell-api.md) |
+
+Keep the two simulation subclasses while they supply the physics step and
+the decision hooks. Before replacing either hook, compare reset, sensor and
+fault order on the same recorded episode.
+
 ## ✅ Done (pull request 14)
 
 | What | Where |
@@ -20,7 +32,7 @@ Size: S is one session, M is two or three, L is more.
 | What must stay true, one object at a time, the least work first | `keep:`, `PlanningDomain::estimate` |
 | A room to keep tidy: `tidy` is a rule, a toy in the wrong box is not tidy | `demos/TidyRoom` |
 | One place says whether a fact is true, for the planner, the role, the assertions, a GRAFCET and the language model; rules in PDDL, in C++ and in Prolog; unknown is not false | `Knowledge`, `PlanningDomain::derive`, `rules: x.pl`, `extensions/prolog/` |
-| A program gives goals, follows them and cancels them | `Mission::submit`, `cancel`, `getGoalState`, `evaluate` |
+| A program gives goals, follows them and cancels them | `Mission::submit`, `cancel`, `goalState`, `evaluate` |
 | Stop works with a behavior tree and a GRAFCET too; a pause keeps the goal of a role | `Mission::pause`, `MethodRunner` |
 | A fact about something else changes neither the plan nor the question; a cancelled goal takes back its question | `Supervisor::learnt`, `MissionDialog` |
 | `Mission` split: methods, cameras, queries and basic skills apart | `src/autonomy/Mission/` |
@@ -37,7 +49,7 @@ Size: S is one session, M is two or three, L is more.
 | One `Knowledge` and one planner per mission: the domain is read once, not at each goal | `Mission`, `MethodRunner` |
 | A robot with a behavior tree or a GRAFCET has facts and rules too | `controller.knowledge` |
 | The domain, the facts and the rules stand beside the goals | `mission.domain`, `facts`, `rules` |
-| What an interface shows, in one struct, read only | `Mission::getDiagnostics` |
+| What an interface shows, in one struct, read only | `Mission::diagnostics` |
 | One skill for every object, made when somebody asks | `skills.add({ .name = "Grasp(?object)" }, maker)` |
 | An action runs the skill of its name, without a binding | `PlanExecutor` |
 | Observers and skills that three demos wrote again | `robotik::observers`, `ObjectSkills.hpp`, `addGripperSkills` |
@@ -75,7 +87,7 @@ Size: S is one session, M is two or three, L is more.
 | The names of the variables change nothing; an object that only helps to describe is never asked for; without an object to choose, `now` is a condition to start | `findSubject`, `Knowledge::findDescribed`, `PlanFailure::NotNow` |
 | The robot looks before it asks, and asks before it gives up, when it does not know which object fits | `PlanningDomain::look`, `resolve` (Resolution.hpp), `Supervisor::look` |
 | A goal names a color or compares two sizes: the world file gives them, unknown when it says nothing | `WorldFacts`, [reference](reference/06-pddl-planner.md#-what-the-world-file-says) |
-| `run(goal, limit)` always returns: while an operator holds the robot, and whatever others cancel meanwhile | `SkillScheduler::getStopping` |
+| `run(goal, limit)` always returns: while an operator holds the robot, and whatever others cancel meanwhile | `SkillScheduler::stopping` |
 | Several objects fit: the robot asks a person which one; "I do not mind" takes the first; without anybody the goal fails and names them | `MissionDialog::askWhich`, `Mission::choose`, `PlanFailure::NoObject` |
 | The objects that fit a description, for a program | `Mission::query`, `Knowledge::query(Goal)` |
 | Goals and questions in C++ without a string: one line per type and per predicate, compared with the domain file when the mission starts | `Words.hpp`, `PlanningDomain::expect` |
@@ -122,7 +134,7 @@ Done when: a scenario `receptionist` plays the visits of `welcome`, `check_in_ll
 
 `--trace` tells which goal was tried, by which method and why it failed. The simulator does not show it, nor why a fact is true.
 
-Done when: a panel lists the goals that wait, the goal in progress and the last tries (`Mission::getDiagnostics`), and a click on a fact says where it comes from: seen, told by Alice, computed by a rule.
+Done when: a panel lists the goals that wait, the goal in progress and the last tries (`Mission::diagnostics`), and a click on a fact says where it comes from: seen, told by Alice, computed by a rule.
 
 ### 5. Look for what the robot does not know (M)
 
@@ -163,7 +175,7 @@ A new kind of model does only that. [Jev](https://developers.redhat.com/articles
 
 How it fits:
 
-1. The classifier reads the sentence first. The list is what the robot offers now: `DialogTools::getSpecs`, then the objects of the type of each argument. The list is closed, so an answer is always a valid tool with valid objects.
+1. The classifier reads the sentence first. The list is what the robot offers now: `DialogTools::specs`, then the objects of the type of each argument. The list is closed, so an answer is always a valid tool with valid objects.
 2. Sure: the tool is called at once. Between two options: the robot asks which one, with these two only. Not sure at all: the language model takes the sentence, as today.
 3. The language model keeps the words: the questions, the answers, the tone of the role.
 
@@ -214,7 +226,7 @@ Two robots with one role share the goals. The nearest free robot takes the next 
 The reader of `x.mission.yaml` is in `librobotik-simulation`. A real robot fills `RoleSpec` in C++.
 
 - The planner becomes optional: a mission made of recipes only needs the names and the types of the predicates, not the actions.
-- `submit`, `cancel` and `getGoalState` in the C interface, so that PyRobotIK follows several goals. Today `rk_simulation_achieve` replaces the goals in progress by one.
+- `submit`, `cancel` and `goalState` in the C interface, so that PyRobotIK follows several goals. Today `rk_simulation_achieve` replaces the goals in progress by one.
 
 Done when: a program linked with `librobotik-autonomy` only reads the same file, and a Python script sends a goal to it.
 

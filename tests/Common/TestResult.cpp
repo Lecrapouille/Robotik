@@ -11,8 +11,8 @@
 
 #include <string>
 
-//! Moves but is not assigned, as StandaloneMission, StandaloneRobot and
-//! StandaloneSimulation.
+//! Moves but is not assigned, as std::unique_ptr<SimulatedMission>, std::unique_ptr<RobotScene> and
+//! std::unique_ptr<Simulation>.
 struct Unassignable
 {
     // -----------------------------------------------------------------------------

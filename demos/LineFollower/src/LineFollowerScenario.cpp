@@ -42,7 +42,7 @@ void LineFollowerScenario::placeTags()
     for (int id = 0; id < count; ++id)
     {
         Track::Point const p = m_track.at(robotik::Length(
-            (id + 0.5) * m_track.getPerimeter().value() / count));
+            (id + 0.5) * m_track.perimeter().value() / count));
         double const side = (id % 2 == 0) ? TAG_OFFSET_M : -TAG_OFFSET_M;
         m_tags.push_back(
             { id,
@@ -58,7 +58,7 @@ void LineFollowerScenario::bindCamera(robotik::SimulatedMission& p_mission)
     // The camera of the world file (worlds/line_track.world.yaml): the
     // runtime gives it writable, to set its mount and its picture source.
     robotik::Camera* camera =
-        p_mission.cell().runtime().getSensors().find<robotik::Camera>(
+        p_mission.cell().runtime().sensors().find<robotik::Camera>(
             "front_camera");
     if (camera == nullptr)
     {
@@ -80,7 +80,7 @@ void LineFollowerScenario::bindCamera(robotik::SimulatedMission& p_mission)
                     p_mission.perception().detections(), m_floor->landmarks());
                 fix && m_navigation->fix(*fix, p_frame.stamp))
             {
-                Pose2 const truth = toPose2(m_runtime->getTrueBase().pose);
+                Pose2 const truth = toPose2(m_runtime->trueBase().pose);
                 double const error =
                     std::hypot(fix->pose.position.x - truth.x.value(),
                                fix->pose.position.y - truth.y.value());
@@ -105,7 +105,7 @@ void LineFollowerScenario::setup(robotik::SimulatedMission& p_mission)
     // The cell moves the base (physics.locomotion): with ideal or kinematic
     // wheels the logic only changes their true size at each run; MuJoCo
     // (dynamic) has its own errors, slip and contacts.
-    m_backend = dynamic_cast<robotik::KinematicBase*>(m_runtime->getBackend());
+    m_backend = dynamic_cast<robotik::KinematicBase*>(m_runtime->backend());
 
     p_mission.perception().add<AprilTagDetector>(robotik::Length(TAG_SIZE_M));
     p_mission.perception().add<LineDetector>();
@@ -113,7 +113,7 @@ void LineFollowerScenario::setup(robotik::SimulatedMission& p_mission)
 
     m_navigation = std::make_unique<Navigation>(m_track);
 
-    robotik::ResourceManager& resources = p_mission.cell().getResources();
+    robotik::ResourceManager& resources = p_mission.cell().resources();
     robotik::SkillSpec describe;
     describe.priority = robotik::priority::TASK;
     describe.resources = { resources.require("drive"),
@@ -137,8 +137,8 @@ void LineFollowerScenario::setup(robotik::SimulatedMission& p_mission)
 
     // The track on the ground, for the eye: data in the world.
     robotik::Image const& image = m_floor->image();
-    robotik::Length const width(image.getWidth() * 0.004);
-    robotik::Length const height(image.getHeight() * 0.004);
+    robotik::Length const width(image.width() * 0.004);
+    robotik::Length const height(image.height() * 0.004);
     p_mission.cell().paintGround(image, width, height);
 }
 
@@ -148,7 +148,7 @@ void LineFollowerScenario::reset(robotik::SimulatedMission& p_mission,
 {
     robotik::Random start(p_seed.derive("start"));
     Track::Point const near = m_track.at(
-        robotik::Length(start.uniform(0.0, m_track.getPerimeter().value())));
+        robotik::Length(start.uniform(0.0, m_track.perimeter().value())));
     double const offset = start.uniform(-0.3, 0.3);
     Pose2 const pose{ robotik::Length(near.x.value() -
                                       offset * std::sin(near.heading.value())),
@@ -166,11 +166,11 @@ void LineFollowerScenario::reset(robotik::SimulatedMission& p_mission,
         robotik::Random calibration(p_seed.derive("odometry"));
         double const radius = 1.0 + calibration.uniform(-0.03, 0.03);
         double const track = 1.0 + calibration.uniform(-0.05, 0.05);
-        robotik::WheelLayout const& nominal = m_base->getLayout();
+        robotik::WheelLayout const& nominal = m_base->layout();
         std::vector<robotik::WheelLayout::Wheel> wheels;
         for (std::size_t i = 0; i < nominal.countWheels(); ++i)
         {
-            robotik::WheelLayout::Wheel wheel = nominal.getWheel(i);
+            robotik::WheelLayout::Wheel wheel = nominal.wheel(i);
             wheel.radius /= radius;
             wheel.y /= track;
             wheels.push_back(wheel);
@@ -202,9 +202,9 @@ void LineFollowerScenario::act(robotik::RobotContext& /*p_context*/,
     // Odometry: what the robot measures of its own wheels.
     if (m_base != nullptr && m_navigation != nullptr)
     {
-        m_navigation->odometry(m_base->getVelocity(), p_dt);
-        // What the skills read with Robot::getBase (localization: plugin).
-        m_runtime->estimateBase(m_navigation->wheels.getState());
+        m_navigation->odometry(m_base->velocity(), p_dt);
+        // What the skills read with Robot::base (localization: plugin).
+        m_runtime->estimateBase(m_navigation->wheels.state());
     }
 }
 
@@ -238,7 +238,7 @@ void LineFollowerScenario::observe(robotik::SimulatedMission const& p_mission,
     }
     if (m_following > CROSS_TRACK_SETTLE_S)
     {
-        Pose2 const truth = toPose2(m_runtime->getTrueBase().pose);
+        Pose2 const truth = toPose2(m_runtime->trueBase().pose);
         double const ax =
             truth.x.value() + AXLE_M * std::cos(truth.yaw.value());
         double const ay =
@@ -252,7 +252,7 @@ void LineFollowerScenario::observe(robotik::SimulatedMission const& p_mission,
     }
     if (++m_steps % 5U == 0U)
     {
-        m_truth_path.push_back(toPose2(m_runtime->getTrueBase().pose));
+        m_truth_path.push_back(toPose2(m_runtime->trueBase().pose));
         m_estimate_path.push_back(m_navigation->estimate());
     }
 }
@@ -261,7 +261,7 @@ void LineFollowerScenario::observe(robotik::SimulatedMission const& p_mission,
 void LineFollowerScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
                                 robotik::Metrics& p_metrics) const
 {
-    p_metrics.set("laps", followProgress() / m_track.getPerimeter().value());
+    p_metrics.set("laps", followProgress() / m_track.perimeter().value());
     p_metrics.set("cross_track.max", m_cross_max);
     p_metrics.set("cross_track.mean",
                   m_cross_count > 0U
@@ -284,7 +284,7 @@ std::optional<Pose2> LineFollowerScenario::truth() const
     {
         return std::nullopt;
     }
-    return toPose2(m_runtime->getTrueBase().pose);
+    return toPose2(m_runtime->trueBase().pose);
 }
 
 // -----------------------------------------------------------------------------

@@ -121,7 +121,7 @@ using EffortOf = typename JointUnits<Position>::Effort;
 //! is no limit: a move then uses the cautious values of @ref limitsOf.
 //!
 //! @code
-//! robotik::RevoluteLimits const l = joints.getLimits(elbow);
+//! robotik::RevoluteLimits const l = joints.limits(elbow);
 //! Radians const middle = 0.5 * (l.lower + l.upper);
 //! @endcode
 //!
@@ -170,7 +170,7 @@ using PrismaticLimits = JointLimits<Length>;
 //! joint, so the fields stay plain numbers.
 //!
 //! @code
-//! robotik::JointGains& g = joints.getGains(joints.require("joint1"));
+//! robotik::JointGains& g = joints.gains(joints.require("joint1"));
 //! g.kp = 300.0;   // stiffer
 //! g.kd = 20.0;
 //! g.speed_ratio = std::numeric_limits<double>::infinity(); // no slew
@@ -316,7 +316,7 @@ readJointTypes(std::filesystem::path const& p_urdf);
 //! then use the handle at every step.
 //!
 //! @code
-//! robotik::JointSet& joints = robot.getJoints();
+//! robotik::JointSet& joints = robot.joints();
 //! // Once: find the joints by their names.
 //! robotik::Revolute const elbow = joints.requireRevolute("joint3");
 //! robotik::Revolute const wheel = joints.requireRevolute("left_wheel_joint");
@@ -406,7 +406,7 @@ public:
     //! the loop, so the error does not grow with the speed:
     //! effort = M qdd_ref + kp (position - measured) + kd (velocity -
     //! measured speed) + bias, where M is the mass matrix the backend
-    //! measured (@ref getInertia) and bias the gravity compensation.
+    //! measured (@ref inertia) and bias the gravity compensation.
     //! Call it at each step; the reference is for the end of the step.
     //! When no call comes for longer than the time between the last two
     //! calls (a move that ended in its zone, a skill that stopped), the
@@ -436,10 +436,10 @@ public:
 
     // -------------------------------------------------------------------------
     //! Servos every joint toward its own position at once: the answer of
-    //! @c Robot::inverseKinematics, or @ref getPositions kept earlier.
+    //! @c Robot::inverseKinematics, or @ref positions kept earlier.
     //! @code
-    //! if (auto const q = robot.inverseKinematics(robot.getTool(), goal))
-    //!     robot.getJoints().moveTo(*q);
+    //! if (auto const q = robot.inverseKinematics(robot.tool(), goal))
+    //!     robot.joints().moveTo(*q);
     //! @endcode
     //! @param p_positions One position per joint, indexed by @ref JointId,
     //!   in the unit of each joint (rad or m).
@@ -649,7 +649,7 @@ public:
 
     // -------------------------------------------------------------------------
     //! Runs the loop of every joint once: turns each command into an effort,
-    //! clamped to the limit (see @ref getEfforts). The backend calls it at
+    //! clamped to the limit (see @ref efforts). The backend calls it at
     //! each physics step, before it moves the joints.
     //! @param p_dt Duration of the physics step.
     // -------------------------------------------------------------------------
@@ -659,7 +659,7 @@ public:
     //! @return Where the joint is now, as the encoder measured it.
     // -------------------------------------------------------------------------
     template <class Position>
-    [[nodiscard]] Position getPosition(JointHandle<Position> p_joint) const
+    [[nodiscard]] Position position(JointHandle<Position> p_joint) const
     {
         return Position(m_positions[p_joint.id]);
     }
@@ -669,7 +669,7 @@ public:
     // -------------------------------------------------------------------------
     template <class Position>
     [[nodiscard]] VelocityOf<Position>
-    getVelocity(JointHandle<Position> p_joint) const
+    velocity(JointHandle<Position> p_joint) const
     {
         return VelocityOf<Position>(m_velocities[p_joint.id]);
     }
@@ -680,7 +680,7 @@ public:
     // -------------------------------------------------------------------------
     template <class Position>
     [[nodiscard]] EffortOf<Position>
-    getEffort(JointHandle<Position> p_joint) const
+    effort(JointHandle<Position> p_joint) const
     {
         return EffortOf<Position>(m_efforts[p_joint.id]);
     }
@@ -689,7 +689,7 @@ public:
     //! @return The position that the @c Home skill and a reset go back to.
     // -------------------------------------------------------------------------
     template <class Position>
-    [[nodiscard]] Position getHome(JointHandle<Position> p_joint) const
+    [[nodiscard]] Position home(JointHandle<Position> p_joint) const
     {
         return Position(m_homes[p_joint.id]);
     }
@@ -700,7 +700,7 @@ public:
     // -------------------------------------------------------------------------
     template <class Position>
     [[nodiscard]] JointLimits<Position>
-    getLimits(JointHandle<Position> p_joint) const
+    limits(JointHandle<Position> p_joint) const
     {
         Bounds const& bounds = m_bounds[p_joint.id];
         return { Position(bounds.lower),
@@ -714,9 +714,9 @@ public:
     // -------------------------------------------------------------------------
     //! @return Lowest and highest position of joint @p_id, in its unit (rad or
     //!   m); infinite for a wheel. For a loop over joints of both kinds: with
-    //!   a typed handle, use @ref getLimits.
+    //!   a typed handle, use @ref limits.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::pair<double, double> getRange(JointId p_id) const
+    [[nodiscard]] std::pair<double, double> range(JointId p_id) const
     {
         return { m_bounds[p_id].lower, m_bounds[p_id].upper };
     }
@@ -733,7 +733,7 @@ public:
                                                    double p_position) const
     {
         constexpr double ROUNDING = 1e-6;
-        auto const [lower, upper] = getRange(p_id);
+        auto const [lower, upper] = range(p_id);
         if (p_position < lower - ROUNDING || p_position > upper + ROUNDING)
         {
             return std::nullopt;
@@ -775,7 +775,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The measured position of joint @p_id, in its unit (rad or m).
     // -------------------------------------------------------------------------
-    [[nodiscard]] double getPosition(JointId p_id) const
+    [[nodiscard]] double position(JointId p_id) const
     {
         return m_positions[p_id];
     }
@@ -783,7 +783,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The measured speed of joint @p_id (rad/s or m/s).
     // -------------------------------------------------------------------------
-    [[nodiscard]] double getVelocity(JointId p_id) const
+    [[nodiscard]] double velocity(JointId p_id) const
     {
         return m_velocities[p_id];
     }
@@ -791,7 +791,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The effort of joint @p_id at the last @ref control (N.m or N).
     // -------------------------------------------------------------------------
-    [[nodiscard]] double getEffort(JointId p_id) const
+    [[nodiscard]] double effort(JointId p_id) const
     {
         return m_efforts[p_id];
     }
@@ -799,7 +799,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The home position of joint @p_id (rad or m).
     // -------------------------------------------------------------------------
-    [[nodiscard]] double getHome(JointId p_id) const
+    [[nodiscard]] double home(JointId p_id) const
     {
         return m_homes[p_id];
     }
@@ -808,7 +808,7 @@ public:
     //! @return The measured positions of all the joints, indexed by
     //!   @ref JointId: the start of an inverse kinematics search.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<double const> getPositions() const
+    [[nodiscard]] std::span<double const> positions() const
     {
         return m_positions;
     }
@@ -817,7 +817,7 @@ public:
     //! @return The measured speeds of all the joints, indexed by
     //!   @ref JointId.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<double const> getVelocities() const
+    [[nodiscard]] std::span<double const> velocities() const
     {
         return m_velocities;
     }
@@ -826,7 +826,7 @@ public:
     //! @return The efforts of the last @ref control, indexed by
     //!   @ref JointId: what the backend applies to the motors.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<double const> getEfforts() const
+    [[nodiscard]] std::span<double const> efforts() const
     {
         return m_efforts;
     }
@@ -835,7 +835,7 @@ public:
     //! @return The resources of the actuators that move joint @p_id: a skill
     //!   that holds one of them alone may command it. Empty: any writer may.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<ResourceId const> getGuards(JointId p_id) const
+    [[nodiscard]] std::span<ResourceId const> guards(JointId p_id) const
     {
         return m_guards[p_id];
     }
@@ -853,7 +853,7 @@ public:
     //! @return Why the motor of joint @p_id is in fault, in words for the
     //!   operator ("too hot"); empty when it works (@ref RobotIo::measureFault).
     // -------------------------------------------------------------------------
-    [[nodiscard]] char const* getFault(JointId p_id) const
+    [[nodiscard]] char const* fault(JointId p_id) const
     {
         return m_faults[p_id];
     }
@@ -867,9 +867,9 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! @return The manager of the resources of @ref getGuards, or null.
+    //! @return The manager of the resources of @ref guards, or null.
     // -------------------------------------------------------------------------
-    [[nodiscard]] ResourceManager const* getArbiter() const
+    [[nodiscard]] ResourceManager const* arbiter() const
     {
         return m_arbiter;
     }
@@ -877,7 +877,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return Joint name from the model file, for messages and saved files.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& getName(JointId p_id) const
+    [[nodiscard]] std::string const& name(JointId p_id) const
     {
         return m_names[p_id];
     }
@@ -885,7 +885,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The kind of joint @p_id: it gives the unit of its values.
     // -------------------------------------------------------------------------
-    [[nodiscard]] JointType getType(JointId p_id) const
+    [[nodiscard]] JointType type(JointId p_id) const
     {
         return m_types[p_id];
     }
@@ -902,17 +902,17 @@ public:
     //! @return How @ref control reads the command of joint @p_id: a
     //!   position, a speed or an effort.
     // -------------------------------------------------------------------------
-    [[nodiscard]] JointMode getMode(JointId p_id) const
+    [[nodiscard]] JointMode mode(JointId p_id) const
     {
         return m_modes[p_id];
     }
 
     // -------------------------------------------------------------------------
     //! @return The last command of joint @p_id, in the unit of its
-    //!   @ref getMode (a position, a speed or an effort; the reference
+    //!   @ref mode (a position, a speed or an effort; the reference
     //!   position in track mode).
     // -------------------------------------------------------------------------
-    [[nodiscard]] double getTarget(JointId p_id) const
+    [[nodiscard]] double target(JointId p_id) const
     {
         return m_targets[p_id];
     }
@@ -921,7 +921,7 @@ public:
     //! @return The reference speed of joint @p_id in track mode; zero in
     //!   the other modes.
     // -------------------------------------------------------------------------
-    [[nodiscard]] double getReferenceVelocity(JointId p_id) const
+    [[nodiscard]] double referenceVelocity(JointId p_id) const
     {
         return m_modes[p_id] == JointMode::Track ? m_reference_velocities[p_id]
                                                  : 0.0;
@@ -933,7 +933,7 @@ public:
     //!   mode adds mass matrix × reference accelerations to its effort.
     //!   Zero when the backend does not know it.
     // -------------------------------------------------------------------------
-    [[nodiscard]] double getInertia(JointId p_id) const
+    [[nodiscard]] double inertia(JointId p_id) const
     {
         return m_mass_matrix[p_id * m_names.size() + p_id];
     }
@@ -943,7 +943,7 @@ public:
     //!   gravity, Coriolis and centrifugal effects (N·m or N); every joint
     //!   loop adds it. Zero when the backend does not compensate.
     // -------------------------------------------------------------------------
-    [[nodiscard]] double getBias(JointId p_id) const
+    [[nodiscard]] double bias(JointId p_id) const
     {
         return m_biases[p_id];
     }
@@ -952,7 +952,7 @@ public:
     //! @return The reference acceleration of joint @p_id in track mode;
     //!   zero in the other modes.
     // -------------------------------------------------------------------------
-    [[nodiscard]] double getReferenceAcceleration(JointId p_id) const
+    [[nodiscard]] double referenceAcceleration(JointId p_id) const
     {
         return m_modes[p_id] == JointMode::Track
                    ? m_reference_accelerations[p_id]
@@ -963,7 +963,7 @@ public:
     //! @return The loop tuning of joint @p_id, writable: change it in place
     //!   before the first step (see @ref JointGains).
     // -------------------------------------------------------------------------
-    [[nodiscard]] JointGains& getGains(JointId p_id)
+    [[nodiscard]] JointGains& gains(JointId p_id)
     {
         return m_gains[p_id];
     }
@@ -1133,7 +1133,7 @@ private:
 //! joint that slides. To keep the answer of @c Robot::inverseKinematics as
 //! a waypoint, or to give it to @c MoveJointsSkill.
 //! @code
-//! robotik::JointPosture const now = robotik::postureOf(joints, joints.getPositions());
+//! robotik::JointPosture const now = robotik::postureOf(joints, joints.positions());
 //! @endcode
 //! @param p_joints Joints of the robot the positions belong to.
 //! @param p_positions One position per joint, indexed by @ref JointId (rad

@@ -69,7 +69,7 @@ inline constexpr double DEFAULT_JOINT_SPEED = 1.0;
 //! joint.
 //!
 //! @code
-//! robotik::MotionLimits limits = robotik::limitsOf(robot.getJoints());
+//! robotik::MotionLimits limits = robotik::limitsOf(robot.joints());
 //! limits.speed_scale = 0.5; // half speed: the move lasts about twice longer
 //! @endcode
 // ****************************************************************************

@@ -65,7 +65,7 @@ public:
     // -------------------------------------------------------------------------
     Inquiry(PlanningDomain const& p_domain, PlanExecutor& p_planner)
         : m_domain(p_domain),
-          m_knowledge(p_planner.getKnowledge()),
+          m_knowledge(p_planner.knowledge()),
           m_planner(p_planner)
     {
     }
@@ -79,13 +79,13 @@ public:
     // -------------------------------------------------------------------------
     //! Examines the questions in order. Call it at each decision until it
     //! answers.
-    //! @return True when @ref getQuestion is worth asking, false when no
+    //! @return True when @ref question is worth asking, false when no
     //!   question is left, nothing while the planner searches.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<bool> search(CellContext const& p_now);
 
     //! @return The question found by @ref search.
-    [[nodiscard]] Question const& getQuestion() const
+    [[nodiscard]] Question const& question() const
     {
         return m_questions.front();
     }

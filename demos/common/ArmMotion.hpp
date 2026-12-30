@@ -34,16 +34,16 @@ inline bool servo(robotik::Robot& p_robot,
                   robotik::Pose const& p_target,
                   robotik::JointGroup const* p_arm = nullptr)
 {
-    auto const solution = p_robot.inverseKinematics(p_robot.getTool(), p_target);
+    auto const solution = p_robot.inverseKinematics(p_robot.tool(), p_target);
     if (!solution)
     {
         return false;
     }
-    robotik::JointSet& joints = p_robot.getJoints();
+    robotik::JointSet& joints = p_robot.joints();
     // IK returns a full posture indexed by joint ID, even for a sparse group.
     if (p_arm != nullptr)
     {
-        for (auto const id : p_arm->getJoints())
+        for (auto const id : p_arm->joints())
         {
             joints.moveTo(id, (*solution)[id]);
         }

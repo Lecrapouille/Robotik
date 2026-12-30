@@ -12,9 +12,8 @@
 
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "RobotIK/Simulation/Package/SimulatedMission.hpp"
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
-#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
 #include "RobotIK/Viewer/Mosaic.hpp"
 #include "RobotIK/Viewer/OffscreenGpu.hpp"
@@ -74,9 +73,9 @@ static double emptyShare(robotik::Image const& p_rgb, std::uint32_t p_from, std:
     auto const& gap = robotik::Mosaic::GAP;
     auto channel = [](float p_value) { return static_cast<int>(p_value * 255.0F + 0.5F); };
     std::size_t empty = 0;
-    for (std::uint32_t y = 0; y < p_rgb.getHeight(); ++y)
+    for (std::uint32_t y = 0; y < p_rgb.height(); ++y)
     {
-        auto const* row = p_rgb.getRow<std::uint8_t>(y);
+        auto const* row = p_rgb.row<std::uint8_t>(y);
         for (std::uint32_t x = p_from; x < p_to; ++x)
         {
             if (std::abs(row[3U * x] - channel(gap[0])) <= 2 &&
@@ -87,7 +86,7 @@ static double emptyShare(robotik::Image const& p_rgb, std::uint32_t p_from, std:
             }
         }
     }
-    return double(empty) / double(std::size_t(p_to - p_from) * p_rgb.getHeight());
+    return double(empty) / double(std::size_t(p_to - p_from) * p_rgb.height());
 }
 
 // -----------------------------------------------------------------------------
@@ -102,18 +101,18 @@ TEST(Mosaic, EachSimulationTakesTheNextTile)
     ASSERT_EQ(mosaic.countTiles(), 2U);
     robotik::Seconds const now(0.0);
 
-    std::optional<robotik::StandaloneSimulation> first(
-        robotik::require(robotik::StandaloneSimulation::open(armScenario())));
-    mosaic.attach(first->getFeed());
-    ASSERT_NE(mosaic.getScene(0), nullptr);
-    EXPECT_EQ(mosaic.getScene(1), nullptr);
+    std::unique_ptr<robotik::Simulation> first(
+        robotik::require(robotik::Simulation::open(armScenario())));
+    mosaic.attach(first->feed());
+    ASSERT_NE(mosaic.scene(0), nullptr);
+    EXPECT_EQ(mosaic.scene(1), nullptr);
     robotik::Image picture = robotik::require(mosaic.takePicture(now, 320, 120));
     EXPECT_LT(emptyShare(picture, 0, 158), 0.05);   // the arm and its floor
     EXPECT_GT(emptyShare(picture, 162, 320), 0.99); // nothing yet
 
-    std::optional<robotik::StandaloneSimulation> second(
-        robotik::require(robotik::StandaloneSimulation::open(armScenario())));
-    mosaic.attach(second->getFeed());
+    std::unique_ptr<robotik::Simulation> second(
+        robotik::require(robotik::Simulation::open(armScenario())));
+    mosaic.attach(second->feed());
     picture = robotik::require(mosaic.takePicture(now, 320, 120));
     EXPECT_LT(emptyShare(picture, 0, 158), 0.05);
     EXPECT_LT(emptyShare(picture, 162, 320), 0.05);
@@ -123,11 +122,11 @@ TEST(Mosaic, EachSimulationTakesTheNextTile)
     // next simulation starts again at the first tile, without forget().
     second.reset();
     first.reset();
-    std::optional<robotik::StandaloneSimulation> third(
-        robotik::require(robotik::StandaloneSimulation::open(armScenario())));
-    mosaic.attach(third->getFeed());
-    EXPECT_NE(mosaic.getScene(0), nullptr);
-    EXPECT_EQ(mosaic.getScene(1), nullptr);
+    std::unique_ptr<robotik::Simulation> third(
+        robotik::require(robotik::Simulation::open(armScenario())));
+    mosaic.attach(third->feed());
+    EXPECT_NE(mosaic.scene(0), nullptr);
+    EXPECT_EQ(mosaic.scene(1), nullptr);
     picture = robotik::require(mosaic.takePicture(now, 320, 120));
     EXPECT_GT(emptyShare(picture, 162, 320), 0.99);
     mosaic.forget();
@@ -146,34 +145,34 @@ TEST(Mosaic, ATileThatGoesLeavesTheCamerasTheirPictures)
     sensed.cell = robotik::readWorld(robotik::ConfigNode::parse(ARM_CAMERA).take(), ".",
                                      testAssets()).take();
     sensed.mission.perception.fidelity = robotik::PerceptionFidelity::Sensed;
-    auto run = robotik::require(robotik::StandaloneSimulation::open(sensed));
-    mosaic.attach(run.getFeed());
+    auto run = robotik::require(robotik::Simulation::open(sensed));
+    mosaic.attach(run->feed());
     auto const& camera =
-        run.simulation().cell().robot().requireSensor<robotik::Camera>("wrist_camera");
+        run->cell().robot().requireSensor<robotik::Camera>("wrist_camera");
 
     // Steps until the camera has taken @p_more more pictures.
     auto picturesAfter = [&](std::uint64_t p_more)
     {
-        std::uint64_t const from = camera.getFrame().sequence;
-        for (int i = 0; i < 200 && camera.getFrame().sequence < from + p_more; ++i)
+        std::uint64_t const from = camera.frame().sequence;
+        for (int i = 0; i < 200 && camera.frame().sequence < from + p_more; ++i)
         {
-            run.step(robotik::Seconds(0.01));
+            run->step(robotik::Seconds(0.01));
         }
-        return camera.getFrame().sequence >= from + p_more && camera.getFrame().valid;
+        return camera.frame().sequence >= from + p_more && camera.frame().valid;
     };
     ASSERT_TRUE(picturesAfter(1U));
 
     // The grid is full: the next simulation takes the only tile. The run
     // shown before still has its pictures, from a scene out of the grid.
-    auto other = robotik::require(robotik::StandaloneSimulation::open(armScenario()));
-    mosaic.attach(other.getFeed());
-    EXPECT_NE(camera.getSource(), nullptr);
+    auto other = robotik::require(robotik::Simulation::open(armScenario()));
+    mosaic.attach(other->feed());
+    EXPECT_NE(camera.source(), nullptr);
     EXPECT_TRUE(picturesAfter(2U));
 
     // Emptying the tiles does not make it blind either.
     mosaic.forget();
-    EXPECT_EQ(mosaic.getScene(0), nullptr);
-    EXPECT_NE(camera.getSource(), nullptr);
+    EXPECT_EQ(mosaic.scene(0), nullptr);
+    EXPECT_NE(camera.source(), nullptr);
     EXPECT_TRUE(picturesAfter(2U));
 }
 
@@ -186,13 +185,13 @@ TEST(Mosaic, ARobotAloneStandsOnItsFloor)
         GTEST_SKIP() << "no OpenGL context without a window: " << gpu.error();
     }
     robotik::Mosaic mosaic({});
-    robotik::StandaloneRobot robot = robotik::require(robotik::StandaloneRobot::open(
+    auto robot = robotik::require(robotik::RobotScene::open(
         repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string(), {}));
-    mosaic.attach(robot.getFeed());
+    mosaic.attach(robot->feed());
     // The floor hangs from the world frame: it turns from z up (the URDF) to
     // the world of the view as the robot does, as in a cell.
-    compages::Quatf const frame = robot.getWorld().lookup("world_frame").rotation();
-    compages::Quatf const urdf = robot.getScene().getUrdfFrame();
+    compages::Quatf const frame = robot->world().lookup("world_frame").rotation();
+    compages::Quatf const urdf = robot->urdfFrame();
     float dot = 0.0F;
     for (size_t i = 0; i < 4u; ++i)
     {

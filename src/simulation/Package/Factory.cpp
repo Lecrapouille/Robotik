@@ -37,15 +37,15 @@ Result<Factory> Factory::open(std::filesystem::path const& p_file,
                               std::filesystem::path const& p_plugins)
 {
     ROBOTIK_TRY_LET(desc, loadFactory(p_file));
-    std::vector<StandaloneSimulation> cells;
+    std::vector<std::unique_ptr<Simulation>> cells;
     cells.reserve(desc.cells.size());
     for (FactoryDesc::Cell const& cell : desc.cells)
     {
-        StandaloneSimulation::PluginSetup setup;
+        Simulation::PluginSetup setup;
         setup.plugins = p_plugins;
         ROBOTIK_TRY_LET(opened,
                         within(desc.file.string() + ", cell '" + cell.id + "'",
-                               StandaloneSimulation::openPlugin(
+                               Simulation::openPlugin(
                                    cell.scenario, std::move(setup))));
         cells.push_back(std::move(opened));
     }
@@ -54,7 +54,7 @@ Result<Factory> Factory::open(std::filesystem::path const& p_file,
 
 // -----------------------------------------------------------------------------
 Result<Factory> Factory::open(FactoryDesc p_desc,
-                              std::vector<StandaloneSimulation> p_cells)
+                              std::vector<std::unique_ptr<Simulation>> p_cells)
 {
     ROBOTIK_TRY(validate(p_desc));
     if (p_cells.size() != p_desc.cells.size())
@@ -62,6 +62,10 @@ Result<Factory> Factory::open(FactoryDesc p_desc,
         return failure("factory '" + p_desc.id + "': " +
                        std::to_string(p_desc.cells.size()) + " cells, " +
                        std::to_string(p_cells.size()) + " simulations");
+    }
+    if (std::ranges::any_of(p_cells, [](auto const& p_cell) { return !p_cell; }))
+    {
+        return failure("factory '" + p_desc.id + "': missing simulation");
     }
     Factory factory;
     factory.m_desc = std::move(p_desc);
@@ -85,7 +89,7 @@ Result<Factory> Factory::open(FactoryDesc p_desc,
     }
     // Read the assertions now: a typo stops the load, not the run.
     ConditionVocabulary vocabulary;
-    Metrics const names = factory.getMetrics();
+    Metrics const names = factory.metrics();
     vocabulary.metrics =
         std::vector<std::string>(names.names().begin(), names.names().end());
     factory.m_assertions = AssertionEngine(desc.assertions);
@@ -103,13 +107,13 @@ Result<Factory> Factory::open(FactoryDesc p_desc,
 }
 
 // -----------------------------------------------------------------------------
-StandaloneSimulation& Factory::requireCell(std::string_view p_id)
+Simulation& Factory::requireCell(std::string_view p_id)
 {
     for (std::size_t i = 0; i < m_desc.cells.size(); ++i)
     {
         if (m_desc.cells[i].id == p_id)
         {
-            return m_cells[i];
+            return *m_cells[i];
         }
     }
     throw std::invalid_argument("The factory has no cell '" +
@@ -146,7 +150,7 @@ void Factory::tell()
                 static_cast<double>(m_desc.buffers[counters.output].capacity -
                                     m_flows[counters.output].parts.size());
         }
-        Beliefs& beliefs = m_cells[i].simulation().mission().getBeliefs();
+        Beliefs& beliefs = m_cells[i]->mission().beliefs();
         beliefs.remember(WAITING, waiting);
         beliefs.remember(ROOM, room);
     }
@@ -166,7 +170,7 @@ void Factory::move()
     for (std::size_t i = 0; i < m_cells.size(); ++i)
     {
         Counters& counters = m_counters[i];
-        Metrics const metrics = m_cells[i].simulation().mission().metrics();
+        Metrics const metrics = m_cells[i]->mission().metrics();
         double const parts_in = counterOf(metrics, PARTS_IN);
         double const parts_out = counterOf(metrics, PARTS_OUT);
         auto const taken = static_cast<std::size_t>(
@@ -223,9 +227,9 @@ void Factory::move()
 void Factory::step(Seconds p_dt)
 {
     tell();
-    for (StandaloneSimulation& cell : m_cells)
+    for (auto& cell : m_cells)
     {
-        cell.step(p_dt);
+        cell->step(p_dt);
     }
     m_time = m_time + p_dt;
     move();
@@ -233,7 +237,7 @@ void Factory::step(Seconds p_dt)
 }
 
 // -----------------------------------------------------------------------------
-Metrics Factory::getMetrics() const
+Metrics Factory::metrics() const
 {
     Metrics metrics;
     double const time = m_time.value();
@@ -273,7 +277,7 @@ void Factory::settle()
     {
         return;
     }
-    Metrics const metrics = getMetrics();
+    Metrics const metrics = this->metrics();
     m_assertions.update(
         m_time,
         [this, &metrics](std::size_t p_condition)
@@ -295,14 +299,14 @@ void Factory::settle()
 // -----------------------------------------------------------------------------
 void Factory::finish(std::string p_why)
 {
-    Metrics const metrics = getMetrics();
+    Metrics const metrics = this->metrics();
     m_assertions.conclude(
         m_time,
         [this, &metrics](std::size_t p_condition)
         { return evaluate(m_conditions[p_condition], metrics); });
-    for (StandaloneSimulation& cell : m_cells)
+    for (auto& cell : m_cells)
     {
-        cell.simulation().conclude();
+        cell->conclude();
     }
     m_finished = true;
     m_outcome = std::move(p_why);

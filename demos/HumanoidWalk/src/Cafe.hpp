@@ -79,7 +79,7 @@ public:
     //! Keeps the policy running with zero speed when no skill drove it.
     void balance(robotik::RobotContext& p_context, robotik::Seconds p_dt);
     //! Moves the tray with the pelvis, and the cup carried or released.
-    void simulate(robotik::RoboticCell& p_cell);
+    void simulate(robotik::SimulatedCell& p_cell);
     //! Counts the cups that the camera named in each new picture.
     void observe(robotik::SimulatedMission const& p_mission);
     //! Starts a new episode: no visit, empty tray, no fault.
@@ -112,7 +112,7 @@ private:
         return m_state != WalkDrive::State::Running;
     }
     [[nodiscard]] robotik::WorldObject const*
-    getCarriedCup(robotik::RobotContext const& p_context) const;
+    carriedCup(robotik::RobotContext const& p_context) const;
     //! The belief about a cup that the planner and the skills may use: an
     //! observed one, or the layout before the first step for a cup that
     //! the camera does not have to find.

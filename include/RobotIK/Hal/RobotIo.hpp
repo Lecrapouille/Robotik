@@ -56,9 +56,9 @@ namespace robotik
 //! view on the arrays the robot already has (one array per quantity,
 //! indexed by @ref JointId), with plain inline accessors.
 //!
-//! Before a step, read the joint commands with @ref getMode and @ref getTarget.
+//! Before a step, read the joint commands with @ref mode and @ref target.
 //! @ref control can convert them to motor forces or torques, read with @ref
-//! getEffort. After the step, write measurements with @ref measureJoint and
+//! effort. After the step, write measurements with @ref measureJoint and
 //! @ref measureBase. Values indexed by @ref JointId use radians or metres
 //! according to the joint kind. Typed handles include the unit in their type.
 //!
@@ -73,10 +73,10 @@ namespace robotik
 //! @code
 //! void WheelBackend::write(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
 //! {
-//!     robotik::Radians const angle(p_robot.getPosition(m_wheel.id) +
-//!                                  p_robot.getTarget(m_wheel.id) * p_dt.value());
+//!     robotik::Radians const angle(p_robot.position(m_wheel.id) +
+//!                                  p_robot.target(m_wheel.id) * p_dt.value());
 //!     p_robot.measureJoint(m_wheel, angle,
-//!                          robotik::AngularVelocity(p_robot.getTarget(m_wheel.id)));
+//!                          robotik::AngularVelocity(p_robot.target(m_wheel.id)));
 //! }
 //! @endcode
 // ****************************************************************************
@@ -180,9 +180,9 @@ public:
     {
         for (JointId id = 0; id < countJoints(); ++id)
         {
-            if (isPositionMode(getMode(id)))
+            if (isPositionMode(mode(id)))
             {
-                m_joints.positions[id] = getTarget(id);
+                m_joints.positions[id] = target(id);
             }
             m_joints.velocities[id] = 0.0;
         }
@@ -221,7 +221,7 @@ public:
     //! Says that the motor of a joint is in fault, or works again. The runtime
     //! then fails the actuator of this joint alone: the arm stops, the wheels
     //! still work. For a problem of the whole robot (the link, the emergency
-    //! stop), use @ref RobotBackend::getHealth.
+    //! stop), use @ref RobotBackend::health.
     //!
     //! The fault stays until the driver writes an empty text. Many drives keep
     //! their fault until a person acknowledges it: write it as long as the drive
@@ -322,7 +322,7 @@ public:
     }
 
     //! @return Name of joint @p p_id in the URDF.
-    [[nodiscard]] std::string const& getJointName(JointId p_id) const
+    [[nodiscard]] std::string const& jointName(JointId p_id) const
     {
         return m_joints.names[p_id];
     }
@@ -334,26 +334,26 @@ public:
     }
 
     //! @return How the command of joint @p p_id is to be read.
-    [[nodiscard]] JointMode getMode(JointId p_id) const
+    [[nodiscard]] JointMode mode(JointId p_id) const
     {
         return m_joints.modes[p_id];
     }
 
     //! @return Target of joint @p p_id: a position in position mode, a speed
     //!   in velocity mode (SI unit of the joint).
-    [[nodiscard]] double getTarget(JointId p_id) const
+    [[nodiscard]] double target(JointId p_id) const
     {
         return m_joints.targets[p_id];
     }
 
     //! @return Effort computed by the last @ref control (N.m or N).
-    [[nodiscard]] double getEffort(JointId p_id) const
+    [[nodiscard]] double effort(JointId p_id) const
     {
         return m_joints.efforts[p_id];
     }
 
     //! @return Last measured position of joint @p p_id (rad or m).
-    [[nodiscard]] double getPosition(JointId p_id) const
+    [[nodiscard]] double position(JointId p_id) const
     {
         return m_joints.positions[p_id];
     }
@@ -362,7 +362,7 @@ public:
     //! @return Where the base really is: the pose the runtime starts from
     //!   at a reset, then the last @ref measureBase.
     // -------------------------------------------------------------------------
-    [[nodiscard]] BaseState const& getTrueBase() const
+    [[nodiscard]] BaseState const& trueBase() const
     {
         return *m_base;
     }

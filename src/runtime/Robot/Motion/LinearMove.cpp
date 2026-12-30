@@ -90,9 +90,9 @@ static std::vector<double> toModel(Robot const& p_robot,
                                    std::span<double const> p_joints)
 {
     std::span<double const> const now =
-        p_robot.getKinematics().getConfiguration();
+        p_robot.kinematics().configuration();
     std::vector<double> q(now.begin(), now.end());
-    std::vector<int> const& indices = p_robot.getModel().q_indices;
+    std::vector<int> const& indices = p_robot.model().q_indices;
     for (std::size_t id = 0; id < p_joints.size() && id < indices.size(); ++id)
     {
         if (indices[id] >= 0)
@@ -110,7 +110,7 @@ static void fromModel(Robot const& p_robot,
                       std::span<double const> p_q,
                       std::vector<double>& p_joints)
 {
-    std::vector<int> const& indices = p_robot.getModel().q_indices;
+    std::vector<int> const& indices = p_robot.model().q_indices;
     for (std::size_t id = 0; id < p_joints.size() && id < indices.size(); ++id)
     {
         if (indices[id] >= 0)
@@ -209,8 +209,8 @@ static Result<SampledLine> sampleLine(Robot const& p_robot,
                                       std::size_t p_count,
                                       double p_min_manipulability)
 {
-    Kinematics const& kinematics = p_robot.getKinematics();
-    JointSet const& joints = p_robot.getJoints();
+    Kinematics const& kinematics = p_robot.kinematics();
+    JointSet const& joints = p_robot.joints();
     SampledLine line;
     line.points.reserve(p_count + 1U);
     line.points.push_back(p_start);
@@ -236,7 +236,7 @@ static Result<SampledLine> sampleLine(Robot const& p_robot,
                 joints.fitToRange(id, values[id]);
             if (!inside)
             {
-                return failure("joint_limit: joint " + joints.getName(id) +
+                return failure("joint_limit: joint " + joints.name(id) +
                                " leaves its limits at " +
                                std::to_string(int(s * 100.0)) +
                                " % of the line");
@@ -245,7 +245,7 @@ static Result<SampledLine> sampleLine(Robot const& p_robot,
             if (std::abs(values[id] - before[id]) > LINE_JOINT_JUMP)
             {
                 return failure(
-                    "configuration_change: joint " + joints.getName(id) +
+                    "configuration_change: joint " + joints.name(id) +
                     " jumps by " + std::to_string(values[id] - before[id]) +
                     " at " + std::to_string(int(s * 100.0)) + " % of the line");
             }
@@ -391,7 +391,7 @@ static ToolState toolState(Robot const& p_robot,
                            std::string const& p_frame,
                            MotionState const& p_from)
 {
-    Kinematics const& kinematics = p_robot.getKinematics();
+    Kinematics const& kinematics = p_robot.kinematics();
     auto const at = [&](double p_t)
     {
         std::vector<double> q = p_from.position;
@@ -527,7 +527,7 @@ static Result<void> checkInputs(Robot const& p_robot,
                                 std::string const& p_frame,
                                 MotionLimits const& p_limits)
 {
-    std::size_t const count = p_robot.getJoints().countJoints();
+    std::size_t const count = p_robot.joints().countJoints();
     if (p_from.position.size() != count || p_from.velocity.size() != count)
     {
         return failure("the start state has not one value per joint");
@@ -541,9 +541,9 @@ static Result<void> checkInputs(Robot const& p_robot,
     {
         return failure("the speed scale is not in ]0, 1]");
     }
-    if (!p_robot.getKinematics().hasFrame(p_frame))
+    if (!p_robot.kinematics().hasFrame(p_frame))
     {
-        return failure("robot '" + p_robot.getId() + "' has no link '" +
+        return failure("robot '" + p_robot.id() + "' has no link '" +
                        p_frame + "'");
     }
     return success();
@@ -575,7 +575,7 @@ static Result<ToolPath> toolPath(Robot const& p_robot,
                                  MotionLimits const& p_limits,
                                  bool p_moving)
 {
-    Pose const from = p_robot.getKinematics().requireFramePose(
+    Pose const from = p_robot.kinematics().requireFramePose(
         p_frame, toModel(p_robot, p_from.position));
     ToolPath path;
     path.from = from.rotation;

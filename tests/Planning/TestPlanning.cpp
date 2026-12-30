@@ -256,7 +256,7 @@ TEST(Planning, ExecutorAcceptsAConsistentSetup)
 {
     Blocks blocks(complete());
     std::vector<robotik::PlanningObject> const& objects =
-        blocks.knowledge.getObjects();
+        blocks.knowledge.objects();
     ASSERT_EQ(objects.size(), 2U);
     EXPECT_EQ(objects[0].id, "Red_Cube");
     EXPECT_EQ(objects[0].name, "red_cube");
@@ -420,11 +420,11 @@ TEST(Planning, AnActionMayBeWrittenInCxx)
 
     // The same schema as the file that has them.
     robotik::DomainSchema const expected = robotik::parseDomain(BLOCKS).take();
-    ASSERT_EQ(knowledge.getSchema().actions.size(), expected.actions.size());
+    ASSERT_EQ(knowledge.schema().actions.size(), expected.actions.size());
     for (auto const& [name, action] : expected.actions)
     {
         robotik::ActionSchema const& written =
-            knowledge.getSchema().actions.at(name);
+            knowledge.schema().actions.at(name);
         EXPECT_EQ(written.parameters, action.parameters) << name;
         EXPECT_EQ(written.preconditions, action.preconditions) << name;
         EXPECT_EQ(written.effects, action.effects) << name;
@@ -433,8 +433,8 @@ TEST(Planning, AnActionMayBeWrittenInCxx)
     // And the same plan.
     std::unique_ptr<robotik::PlanningEngine> const engine =
         robotik::makeKairosPlanner();
-    EXPECT_EQ(engine->load(knowledge.getText(), file), "")
-        << knowledge.getText();
+    EXPECT_EQ(engine->load(knowledge.text(), file), "")
+        << knowledge.text();
     robotik::PlanningResult const plan =
         engine->solve(problemOf("(at red_cube table) (hand_empty)"), {});
     ASSERT_EQ(plan.steps.size(), 2U) << plan.diagnostics;
@@ -524,7 +524,7 @@ TEST(Planning, AWrongActionInCxxIsRefused)
         {
             robotik::Knowledge const knowledge(
                 { .domain = file }, world(), domain);
-            return robotik::makeKairosPlanner()->load(knowledge.getText(),
+            return robotik::makeKairosPlanner()->load(knowledge.text(),
                                                       file);
         }
         catch (std::runtime_error const& error)
@@ -626,7 +626,7 @@ public:
                   std::shared_ptr<robotik::PlanningEngine> p_engine =
                       robotik::makeKairosPlanner())
         : robot(repoFile("tests/data/robots/simple_revolute_robot.urdf")),
-          skills(robot.getResources()),
+          skills(robot.resources()),
           context{ { beliefs }, robot.robot() }
     {
         auto go = std::make_unique<Held>();
@@ -725,7 +725,7 @@ TEST(Planning, APlanForAWorldThatIsGoneIsNeverStarted)
         EXPECT_NE(walk.executor->state(), robotik::PlanState::Executing);
     }
     EXPECT_EQ(walk.executor->state(), robotik::PlanState::Failed);
-    EXPECT_EQ(walk.executor->getFailureCause(), robotik::PlanFailure::Unstable);
+    EXPECT_EQ(walk.executor->failureCause(), robotik::PlanFailure::Unstable);
 
     // Moved once, then the world is calm: a plan from the place of now.
     Walk calm({ .latency = robotik::Seconds(0.1) });
@@ -835,10 +835,10 @@ TEST(Planning, TellsWhyAGoalIsNotReached)
              { Status::Invalid, PlanFailure::BadSetup } })
     {
         Walk walk({ .max_replans = 0U }, std::make_shared<Oracle>(status));
-        EXPECT_EQ(walk.executor->getFailureCause(), PlanFailure::None);
+        EXPECT_EQ(walk.executor->failureCause(), PlanFailure::None);
         walk.tick();
         EXPECT_EQ(walk.executor->state(), robotik::PlanState::Failed);
-        EXPECT_EQ(walk.executor->getFailureCause(), cause)
+        EXPECT_EQ(walk.executor->failureCause(), cause)
             << robotik::toString(status);
     }
     Walk lazy({ .max_replans = 0U });
@@ -848,7 +848,7 @@ TEST(Planning, TellsWhyAGoalIsNotReached)
         lazy.tick();
     }
     EXPECT_EQ(lazy.executor->state(), robotik::PlanState::Failed);
-    EXPECT_EQ(lazy.executor->getFailureCause(), PlanFailure::Step)
+    EXPECT_EQ(lazy.executor->failureCause(), PlanFailure::Step)
         << "the plan was there, the skill failed";
 }
 

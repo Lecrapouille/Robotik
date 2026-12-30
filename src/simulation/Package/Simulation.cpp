@@ -7,6 +7,8 @@
 
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
+#include "Compages/World/World.hpp"
+
 #include <stdexcept>
 
 namespace robotik
@@ -81,10 +83,26 @@ void Simulation::reset(Seed p_seed)
 // ----------------------------------------------------------------------------
 void Simulation::step(Seconds p_dt)
 {
-    m_mission.step(p_dt);
-    if (!m_mission.suspended())
+    // A plugin that owns the clock calls step for each physics substep.
+    // Only the outer call may dispatch the plugin update.
+    if (!m_plugin || m_dispatching_plugin || !m_plugin->ownsClock())
     {
-        settle();
+        m_mission.step(p_dt);
+        if (!m_mission.suspended())
+        {
+            settle();
+        }
+    }
+    if (m_plugin && !m_dispatching_plugin)
+    {
+        struct Reset
+        {
+            bool& flag;
+            ~Reset() { flag = false; }
+        };
+        m_dispatching_plugin = true;
+        Reset const reset{ m_dispatching_plugin };
+        m_plugin->afterStep(p_dt);
     }
 }
 

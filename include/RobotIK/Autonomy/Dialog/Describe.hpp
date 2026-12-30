@@ -46,7 +46,7 @@ class SkillScheduler;
 //!
 //! The smallest input gives the hour and the objects of the beliefs:
 //! @code
-//! robotik::DescribeInput const input{ .context = mission.getCellContext() };
+//! robotik::DescribeInput const input{ .context = mission.cellContext() };
 //! robotik::describe(input);
 //! // Hour: 10:00 (12.0 s since the start).
 //! // Objects:
@@ -57,11 +57,11 @@ class SkillScheduler;
 //! words, and the facts and the activity are added (as
 //! @c MissionDialog::describe does):
 //! @code
-//! robotik::describe({ .context = mission.getCellContext(),
-//!                     .entities = mission.getEntities(), // kinds and words
-//!                     .knowledge = mission.getKnowledge(), // which facts hold
+//! robotik::describe({ .context = mission.cellContext(),
+//!                     .entities = mission.entities(), // kinds and words
+//!                     .knowledge = mission.knowledge(), // which facts hold
 //!                     .skills = &mission.skills(),
-//!                     .planner = mission.getDiagnostics().planner });
+//!                     .planner = mission.diagnostics().planner });
 //! // Hour: 10:00 (12.0 s since the start).
 //! // Objects:
 //! // - red_cube (cube, called "the red cube"): seen 2.0 s ago, 0.45 m away, to the left
@@ -97,7 +97,7 @@ struct DescribeInput
 //! What the robot knows and does now, in plain English, one fact per line.
 //!
 //! @code
-//! robotik::DescribeInput input{ .context = mission.getCellContext(),
+//! robotik::DescribeInput input{ .context = mission.cellContext(),
 //!                               .skills = &mission.skills() };
 //! std::string const text = robotik::describe(input);
 //! @endcode

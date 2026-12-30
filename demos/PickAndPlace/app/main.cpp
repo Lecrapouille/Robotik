@@ -298,7 +298,7 @@ int main(int argc, char** argv)
             std::unique_ptr<robotik::SimulationEnvironment> const sample =
                 makeEnvironment(options);
             robotik::EpisodeLog log;
-            log.scenario = sample->simulation().getSpec().id;
+            log.scenario = sample->simulation().spec().id;
             log.policy = options.random ? (options.train ? "random-to-converged"
                                                          : "random")
                                         : "converged";

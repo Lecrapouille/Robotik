@@ -54,7 +54,7 @@ class JointSet;
 //! (@c motion.<robot>.max_jerk) for the scenario assertions.
 //!
 //! When: the @ref RobotRuntime updates one meter per robot after each step;
-//! read it with @ref RobotRuntime::getMotionMeter.
+//! read it with @ref RobotRuntime::motionMeter.
 //!
 //! Why a filter: two finite differences of a simulated speed amplify the
 //! noise of each contact; 20 ms keeps the shape of a 0.4 s ramp.
@@ -64,9 +64,9 @@ class JointSet;
 //! for (int i = 1; i <= 100; ++i)
 //! {
 //!     arm.step(0.01_s);
-//!     meter.update(arm.robot().getJoints(), robotik::Seconds(0.01 * i));
+//!     meter.update(arm.robot().joints(), robotik::Seconds(0.01 * i));
 //! }
-//! double const jerk = meter.getMaxJerk(); // largest of all joints
+//! double const jerk = meter.maxJerk(); // largest of all joints
 //! @endcode
 // ****************************************************************************
 class MotionMeter
@@ -95,37 +95,37 @@ public:
     void reserve(std::size_t p_joints);
 
     //! @return The largest filtered acceleration of any joint since reset.
-    [[nodiscard]] double getMaxAcceleration() const
+    [[nodiscard]] double maxAcceleration() const
     {
         return m_max_acceleration;
     }
 
     //! @return The largest filtered jerk of any joint since reset.
-    [[nodiscard]] double getMaxJerk() const
+    [[nodiscard]] double maxJerk() const
     {
         return m_max_jerk;
     }
 
     //! @return The largest |reference - position| of a tracked joint.
-    [[nodiscard]] double getMaxTrackingError() const
+    [[nodiscard]] double maxTrackingError() const
     {
         return m_max_tracking_error;
     }
 
     //! @return The filtered acceleration of joint @p_id (zero before update).
-    [[nodiscard]] double getAcceleration(JointId p_id) const
+    [[nodiscard]] double acceleration(JointId p_id) const
     {
         return p_id < m_acceleration.size() ? m_acceleration[p_id] : 0.0;
     }
 
     //! @return The filtered jerk of joint @p_id (zero before update).
-    [[nodiscard]] double getJerk(JointId p_id) const
+    [[nodiscard]] double jerk(JointId p_id) const
     {
         return p_id < m_jerk.size() ? m_jerk[p_id] : 0.0;
     }
 
     //! @return |reference - position| of joint @p_id, zero when not tracked.
-    [[nodiscard]] double getTrackingError(JointId p_id) const
+    [[nodiscard]] double trackingError(JointId p_id) const
     {
         return p_id < m_tracking_error.size() ? m_tracking_error[p_id] : 0.0;
     }

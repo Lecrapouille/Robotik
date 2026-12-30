@@ -9,7 +9,7 @@ robotik::TeachPendant pendant;
 pendant.jogTool(robot, { 0.0_m, 0.0_m, 0.01_m }, robotik::Vector3rad::ZERO);
 pendant.record(robot, "above", 2.0_s);
 robotik::TrajectoryPlayer player;
-player.play(robot, pendant.getTrajectory(), true);
+player.play(robot, pendant.trajectory(), true);
 while (player.isPlaying())
 {
     player.update(robot, dt);   // next targets of the move
@@ -24,7 +24,7 @@ classDiagram
         +jogJoint(robot, joint, delta)
         +jogTool(robot, translation, rotation)
         +record(robot, label, duration)
-        +getTrajectory() JointTrajectory
+        +trajectory() JointTrajectory
     }
     class TrajectoryPlayer {
         +play(robot, trajectory, loop)
@@ -56,10 +56,10 @@ classDiagram
 | `jogTool(robot, translation, rotation)` | The chosen link by a small step along the axes of the base (inverse kinematics) |
 | `record(robot, label, duration)` | Saves the measured value of every joint as a `JointWaypoint`; no duration: computed at the replay. Returns the index |
 | `erase(index)`, `clear()` | Removes waypoints |
-| `setFrame(name)`, `getFrame(robot)` | The link that `jogTool` moves; empty is the tool |
-| `getJogAxes(robot)`, `getJogGoal(robot, rotation)` | Which of the six directions can move now; what the IK must keep |
-| `getTrajectory()` | The saved positions, a `JointTrajectory` |
-| `getError()` | Why the last command failed |
+| `setFrame(name)`, `frame(robot)` | The link that `jogTool` moves; empty is the tool |
+| `jogAxes(robot)`, `jogGoal(robot, rotation)` | Which of the six directions can move now; what the IK must keep |
+| `trajectory()` | The saved positions, a `JointTrajectory` |
+| `error()` | Why the last command failed |
 
 ## ▶ `TrajectoryPlayer`
 
@@ -69,7 +69,7 @@ classDiagram
 | `goTo(robot, trajectory, index)` | Starts a move to one waypoint |
 | `update(robot, dt)` | Gives the motors the targets of this step; call it at each step while `isPlaying()` |
 | `stop(robot)` | Stops a replay where the arm is |
-| `isPlaying()`, `getTargetIndex()`, `getError()` | State of the replay, and why it failed or stopped |
+| `isPlaying()`, `targetIndex()`, `error()` | State of the replay, and why it failed or stopped |
 | `MIN_DURATION`, `DEFAULT_DURATION` | 0.05 s, the shortest move; 2 s, a move without duration when no joint has a speed limit |
 
 `play` and `goTo` find the joints and the link once and refuse a trajectory that does not fit the robot: a joint it does not have, or poses that are not in its base frame. A linear move that the IK cannot follow stops the replay.

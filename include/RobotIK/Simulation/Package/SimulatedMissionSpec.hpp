@@ -19,7 +19,7 @@
 //! - Promises: plain data and free functions; nothing here reads a file.
 //! - Expects: a robot named by a skill or a fault exists in the cell.
 //! - Errors: @ref robotik::validate returns a @c Result. The YAML readers
-//!   and @c StandaloneMission::open call it, so a wrong description is a
+//!   and @c SimulatedMission::open call it, so a wrong description is a
 //!   message, not an abort; building a @c SimulatedMission from it directly
 //!   throws that message.
 // ****************************************************************************

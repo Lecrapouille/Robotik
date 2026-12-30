@@ -203,12 +203,12 @@ Result<void> ExternalSession::reset(ConfigNode const& p_message)
 Result<void> ExternalSession::step(ConfigNode const& p_message)
 {
     ExternalWorld& world = *m_simulation.cell().external();
-    ROBOTIK_TRY_LET(time, p_message.number("time", world.getTime().value()));
-    Seconds const dt = Seconds(time) - world.getTime();
+    ROBOTIK_TRY_LET(time, p_message.number("time", world.time().value()));
+    Seconds const dt = Seconds(time) - world.time();
     if (!(dt.value() > 0.0))
     {
         return failure("the time must move forward: " + jsonNumber(time) +
-                       " s after " + jsonNumber(world.getTime().value()) +
+                       " s after " + jsonNumber(world.time().value()) +
                        " s");
     }
     ROBOTIK_TRY_LET(said, hear(p_message.at("said")));
@@ -222,7 +222,7 @@ Result<void> ExternalSession::step(ConfigNode const& p_message)
     {
         // The other simulator said them already: a fact, not a command, so it needs
         // no right to the speaker.
-        WriterScope const facts(m_simulation.cell().getResources(), SAFETY);
+        WriterScope const facts(m_simulation.cell().resources(), SAFETY);
         for (Sentence& sentence : said)
         {
             sentence.speaker->say(std::move(sentence.id),
@@ -238,8 +238,8 @@ Result<void> ExternalSession::step(ConfigNode const& p_message)
 // -----------------------------------------------------------------------------
 Result<void> ExternalSession::read(ConfigNode const& p_message, bool p_reset)
 {
-    RoboticCell const& cell = m_simulation.cell();
-    CellDesc const& desc = cell.getDesc();
+    SimulatedCell const& cell = m_simulation.cell();
+    CellDesc const& desc = cell.desc();
     ExternalWorld& world = *m_simulation.cell().external();
 
     // Where things are. RobotIK moves the actors and the props itself: the
@@ -282,7 +282,7 @@ Result<void> ExternalSession::read(ConfigNode const& p_message, bool p_reset)
         {
             return failure("joints of '" + robot + "': no such robot");
         }
-        auto const& set = cell.requireRuntime(robot).robot().getJoints();
+        auto const& set = cell.requireRuntime(robot).robot().joints();
         for (auto const& [joint, value] : joints.entries())
         {
             std::optional<double> const position = value.asNumber();
@@ -325,7 +325,7 @@ Result<std::vector<ExternalSession::Sentence>>
 ExternalSession::hear(ConfigNode const& p_said)
 {
     std::vector<Sentence> sentences;
-    RoboticCell& cell = m_simulation.cell();
+    SimulatedCell& cell = m_simulation.cell();
     for (ConfigNode const& sentence : p_said.items())
     {
         std::string const speaker = sentence.text("speaker");
@@ -334,14 +334,14 @@ ExternalSession::hear(ConfigNode const& p_said)
         {
             return failure("said: '" + speaker + "' is no robot");
         }
-        auto* voice = runtime->robot().getActuators().findFirst<Speaker>();
+        auto* voice = runtime->robot().actuators().findFirst<Speaker>();
         if (voice == nullptr)
         {
             return failure("said: '" + speaker +
                            "' has no speaker in the world file");
         }
         sentences.push_back(Sentence{ voice,
-                                      runtime->getTime(),
+                                      runtime->time(),
                                       sentence.text("id"),
                                       sentence.text("text"),
                                       sentence.text("to") });
@@ -357,7 +357,7 @@ std::string ExternalSession::answer()
         << ", \"actors\": [";
     Story const* story = m_simulation.mission().story();
     char const* comma = "";
-    for (EntityDesc const& entity : m_simulation.cell().getDesc().entities)
+    for (EntityDesc const& entity : m_simulation.cell().desc().entities)
     {
         if (entity.type != EntityDesc::Type::Actor || story == nullptr)
         {

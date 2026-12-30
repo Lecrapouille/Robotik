@@ -46,7 +46,7 @@ You can also write this description by hand, without a world file: see [RobotSet
 `examples/CompiledRobot.cpp` is a complete program. This is its main part:
 
 ```cpp
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     robotik::RobotRuntime& robot = team.addRobot(
         robots::base::ID, robotik::Urdf{ robots::base::URDF });
     if (auto const done = robots::base::configure(robot); !done)

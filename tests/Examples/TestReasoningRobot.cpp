@@ -14,7 +14,7 @@
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Planning/Observers.hpp"
 #include "RobotIK/Autonomy/Skills/ObjectSkills.hpp"
-#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
 
 #include <array>
@@ -43,7 +43,7 @@ static void sorter(robotik::SimulatedMission& p_mission)
 //! The table of the tutorial, its robot and what it knows.
 //! @param p_domain Its domain; empty: the one of the tutorial.
 //! @param p_setup What the arm can do and see.
-static robotik::StandaloneMission
+static std::unique_ptr<robotik::SimulatedMission>
 table(std::filesystem::path const& p_domain = {},
       void (*p_setup)(robotik::SimulatedMission&) = sorter)
 {
@@ -62,15 +62,15 @@ table(std::filesystem::path const& p_domain = {},
         robotik::parseLiteral("(belongs apple fruit_box)").take()
     };
     spec.perception.fidelity = robotik::PerceptionFidelity::Truth;
-    return robotik::require(robotik::StandaloneMission::open(
+    return robotik::require(robotik::SimulatedMission::open(
         std::move(cell), std::move(spec), p_setup));
 }
 
 // -----------------------------------------------------------------------------
 TEST(ReasoningRobot, AProgramGivesAGoalAndThePlannerFindsTheSteps)
 {
-    robotik::StandaloneMission opened = table();
-    robotik::SimulatedMission& mission = opened.mission();
+    auto opened = table();
+    robotik::SimulatedMission& mission = *opened;
     robotik::Result<void> const apple = mission.run("(sorted apple)", 60.0_s);
     EXPECT_TRUE(apple) << apple.error();
     EXPECT_EQ(mission.requireQuery("inside", { "apple", "fruit_box" }), 1.0)
@@ -122,8 +122,8 @@ TEST(ReasoningRobot, AnActionMayBeWrittenWithItsSkills)
         std::filesystem::path(testing::TempDir()) / "words.domain.pddl";
     std::ofstream(domain) << words << ")\n";
 
-    robotik::StandaloneMission opened = table(domain, sorterWithActions);
-    robotik::SimulatedMission& mission = opened.mission();
+    auto opened = table(domain, sorterWithActions);
+    robotik::SimulatedMission& mission = *opened;
     // Any fruit: only the apple has a known place.
     robotik::Result<void> const done =
         mission.run("(exists (?f - fruit) (sorted ?f))", 60.0_s);
@@ -153,8 +153,8 @@ static void sorterWithWords(robotik::SimulatedMission& p_mission)
 TEST(ReasoningRobot, AProgramMayWriteItsGoalsWithTypes)
 {
     using namespace sorting;
-    robotik::StandaloneMission opened = table({}, sorterWithWords);
-    robotik::SimulatedMission& mission = opened.mission();
+    auto opened = table({}, sorterWithWords);
+    robotik::SimulatedMission& mission = *opened;
 
     // Any fruit: only the apple has a known place.
     auto const fruit = robotik::any<Fruit>("fruit");
@@ -186,9 +186,9 @@ TEST(ReasoningRobot, AProgramMayWriteItsGoalsWithTypes)
 TEST(Observers, ReadWhatIsHeldAndWhereThingsAre)
 {
     namespace see = robotik::observers;
-    robotik::StandaloneMission opened = table();
-    robotik::SimulatedMission& mission = opened.mission();
-    robotik::CellContext const& now = mission.getCellContext();
+    auto opened = table();
+    robotik::SimulatedMission& mission = *opened;
+    robotik::CellContext const& now = mission.cellContext();
     std::array<std::string, 2> const apple_in{ "apple", "fruit_box" };
     std::array<std::string, 2> const robot_holds{ "robot", "apple" };
     std::array<std::string, 2> const nobody_holds{ "nobody", "apple" };
@@ -228,8 +228,8 @@ TEST(Observers, ReadWhatIsHeldAndWhereThingsAre)
 // -----------------------------------------------------------------------------
 TEST(SkillTemplates, OneSkillServesEveryObject)
 {
-    robotik::StandaloneMission opened = table();
-    robotik::SkillScheduler& skills = opened.mission().skills();
+    auto opened = table();
+    robotik::SkillScheduler& skills = opened->skills();
     std::size_t const before = skills.size();
     EXPECT_EQ(skills.find("Grasp(pear)"), robotik::NO_SKILL)
         << "nothing is made until somebody asks";

@@ -49,7 +49,7 @@
 #include "RobotIK/Simulation/Learning/Environment.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 #include "RobotIK/Simulation/Package/SimulatedMissionSpec.hpp"
-#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Scene/SceneFeed.hpp"
 
 #include <cstdint>
@@ -96,7 +96,7 @@ struct EpisodeClock
 //!     const&,
 //!                  std::span<float> p_obs) override
 //!     {
-//!         auto const q = p_mission.robot().getJoints().getPositions();
+//!         auto const q = p_mission.robot().joints().positions();
 //!         p_obs[0] = float(q[0]);
 //!         p_obs[1] = float(q[1]);
 //!     }
@@ -150,7 +150,7 @@ public:
 //!     void apply(std::span<float const> p_action,
 //!                robotik::SimulatedMission& p_mission) override
 //!     {
-//!         auto& joints = p_mission.robot().getJoints();
+//!         auto& joints = p_mission.robot().joints();
 //!         joints.moveTo(0, p_action[0]);
 //!         joints.moveTo(1, p_action[1]);
 //!     }
@@ -192,7 +192,7 @@ public:
 //! @ref evaluate returns the reward and, when the task is over,
 //! @ref EpisodeEnd::Success or @ref EpisodeEnd::Failure.
 //!
-//! The reward may read the ground truth (@c RoboticCell::requirePose): it is not
+//! The reward may read the ground truth (@c SimulatedCell::requirePose): it is not
 //! part of what the agent sees.
 //!
 //! @code
@@ -250,7 +250,7 @@ struct EnvironmentTiming
 };
 
 // ****************************************************************************
-//! @ref Environment running a @ref RoboticCell (example in the file
+//! @ref Environment running a @ref SimulatedCell (example in the file
 //! comment).
 //!
 //! The cell keeps its world, faults and perception policy. Its behavior tree
@@ -334,7 +334,7 @@ public:
     //! @return The simulation, e.g. to render one environment of a pool.
     [[nodiscard]] SimulatedMission& simulation()
     {
-        return m_cell->mission();
+        return *m_cell;
     }
 
     //! @return Why the last episode was aborted, empty otherwise.
@@ -361,7 +361,7 @@ private:
     std::string m_abort;
     //! The cell and its world. Declared last: destroyed before the scenario
     //! logic it uses. Empty only while the constructor runs.
-    std::optional<StandaloneMission> m_cell;
+    std::unique_ptr<SimulatedMission> m_cell;
 };
 
 } // namespace robotik

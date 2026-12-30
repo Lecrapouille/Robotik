@@ -232,7 +232,7 @@ bool Viewer::isOpen() const
 }
 
 // -----------------------------------------------------------------------------
-Mosaic& Viewer::getMosaic()
+Mosaic& Viewer::mosaic()
 {
     return *m_impl->mosaic;
 }

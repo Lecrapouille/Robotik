@@ -53,7 +53,7 @@ public:
     // ------------------------------------------------------------------------
     //! @return The clock of the mission.
     // ------------------------------------------------------------------------
-    [[nodiscard]] Seconds getTime() const override
+    [[nodiscard]] Seconds time() const override
     {
         return m_mission.cell().time();
     }
@@ -61,7 +61,7 @@ public:
     // ------------------------------------------------------------------------
     //! @return The metrics of the mission, plugin metrics included.
     // ------------------------------------------------------------------------
-    [[nodiscard]] Metrics getMetrics() const override
+    [[nodiscard]] Metrics metrics() const override
     {
         return m_mission.metrics();
     }
@@ -167,15 +167,6 @@ static CellDesc checked(CellDesc p_desc, SimulatedMissionSpec const& p_spec)
 }
 
 // -----------------------------------------------------------------------------
-SimulatedMissionCell::SimulatedMissionCell(compages::world::World& p_world,
-                                           CellDesc p_desc,
-                                           SimulatedMissionSpec p_spec)
-    : m_cell(p_world, checked(std::move(p_desc), p_spec)),
-      m_simulated(std::move(p_spec))
-{
-}
-
-// -----------------------------------------------------------------------------
 //! What the planner and the dialog may name: every entity of the world,
 //! with its kind and its words.
 static std::vector<PlanningEntity> namedEntities(CellDesc const& p_desc)
@@ -203,20 +194,21 @@ SimulatedMission::SimulatedMission(compages::world::World& p_world,
                                    CellDesc p_desc,
                                    SimulatedMissionSpec p_spec,
                                    ScenarioLogic* p_logic)
-    : SimulatedMissionCell(p_world, std::move(p_desc), std::move(p_spec)),
-      Mission(m_cell,
-              static_cast<MissionSpec const&>(m_simulated),
-              namedEntities(m_cell.getDesc()),
-              m_cell.getDesc().id),
+    : Mission(std::make_unique<SimulatedCell>(p_world, checked(p_desc, p_spec)),
+              static_cast<MissionSpec const&>(p_spec),
+              namedEntities(p_desc),
+              p_desc.id),
+      m_cell(static_cast<SimulatedCell&>(Mission::cell())),
+      m_simulated(std::move(p_spec)),
       m_logic(p_logic),
       m_faults(m_simulated.faults, m_simulated.random_faults)
 {
     // --- Where the beliefs about each prop come from. -----------------------
-    MissionSpec const& spec = getSpec();
+    MissionSpec const& spec = this->spec();
     // Beliefs a scenario logic adds itself follow the default level.
     m_any_sensed =
         fidelityOf(spec.perception, "") == PerceptionFidelity::Sensed;
-    for (EntityDesc const& entity : m_cell.getDesc().entities)
+    for (EntityDesc const& entity : m_cell.desc().entities)
     {
         if (entity.type != EntityDesc::Type::Prop &&
             entity.type != EntityDesc::Type::Actor)
@@ -257,20 +249,20 @@ SimulatedMission::~SimulatedMission() = default;
 void SimulatedMission::started()
 {
     // After the scenario logic, which may declare resources (a belt).
-    robotik::require(m_faults.check(m_cell.getResources()));
+    robotik::require(m_faults.check(m_cell.resources()));
     // After the scenario logic and the controller: the story may name their
     // metrics and queries.
     bool const actors = std::ranges::any_of(
-        m_cell.getDesc().entities,
+        m_cell.desc().entities,
         [](EntityDesc const& p_entity) noexcept
         { return p_entity.type == EntityDesc::Type::Actor; });
     MissionDialog const* dialog = findDialog();
-    bool const user = dialog != nullptr && !dialog->getSpec().user.empty();
+    bool const user = dialog != nullptr && !dialog->spec().user.empty();
     if (actors || user || !m_simulated.story.events.empty())
     {
         m_story = std::make_unique<Story>(
             m_simulated.story,
-            m_cell.getDesc(),
+            m_cell.desc(),
             [this](std::string_view p_text)
             { return compileCondition(p_text, vocabulary()); },
             m_story_actions);
@@ -333,7 +325,7 @@ CustomStoryAction SimulatedMission::moveObject()
 {
     auto isProp = [this](std::string const& p_id)
     {
-        auto const& entities = m_cell.getDesc().entities;
+        auto const& entities = m_cell.desc().entities;
         auto const found = std::ranges::find(entities, p_id, &EntityDesc::id);
         return found != entities.end() && found->type == EntityDesc::Type::Prop;
     };
@@ -427,11 +419,11 @@ void SimulatedMission::reset(Seed p_seed)
     // The robot only knows the nominal layout (in the frame of its
     // beliefs); the true positions are randomized by the cell.
     Pose const to_base = trueBeliefFrame().inverse();
-    for (EntityDesc const& entity : m_cell.getDesc().entities)
+    for (EntityDesc const& entity : m_cell.desc().entities)
     {
         if (entity.type == EntityDesc::Type::Prop)
         {
-            getBeliefs().add(
+            beliefs().add(
                 entity.id,
                 to_base * m_cell.requireDescribedPose(entity.id).position,
                 entity.shape->size,
@@ -454,7 +446,7 @@ void SimulatedMission::reset(Seed p_seed)
 // -----------------------------------------------------------------------------
 Result<void> SimulatedMission::checkPictures() const
 {
-    std::vector<std::string> const unseen = m_cell.getFeed().findUnseen();
+    std::vector<std::string> const unseen = m_cell.feed().findUnseen();
     if (unseen.empty())
     {
         return {};
@@ -478,7 +470,7 @@ void SimulatedMission::beforeDecide(Seconds p_now, Seconds p_elapsed)
     // when its view goes during the run. No allocation while every camera
     // has its source.
     robotik::require(checkPictures());
-    m_faults.update(m_cell.getResources(), p_now, p_elapsed);
+    m_faults.update(m_cell.resources(), p_now, p_elapsed);
 }
 
 // -----------------------------------------------------------------------------
@@ -516,7 +508,7 @@ void SimulatedMission::afterStep(Seconds p_dt, Seconds p_measured)
     // and the duration of that step as the clock measured it.
     setTime(m_cell.time(), p_measured);
     // Each robot acts with its own context: no robot is the default.
-    for (RobotContext& context : getContexts())
+    for (RobotContext& context : contexts())
     {
         m_logic->act(context, p_dt);
     }
@@ -528,7 +520,7 @@ void SimulatedMission::afterStep(Seconds p_dt, Seconds p_measured)
     }
     // A failure of one robot ends the run; a success needs all.
     std::size_t successes = 0U;
-    std::span<RobotContext> const contexts = getContexts();
+    std::span<RobotContext> const contexts = this->contexts();
     for (RobotContext const& context : contexts)
     {
         Status const status = m_logic->status(context);
@@ -548,13 +540,13 @@ void SimulatedMission::afterStep(Seconds p_dt, Seconds p_measured)
 // -----------------------------------------------------------------------------
 //! True when something can still see: no sensor at all, or one of some
 //! robot works.
-static bool canSee(RoboticCell& p_cell, bool p_without_sensor)
+static bool canSee(SimulatedCell& p_cell, bool p_without_sensor)
 {
     bool any = false;
     bool sees = false;
     for (std::unique_ptr<RobotRuntime> const& robot : p_cell.runtimes())
     {
-        SensorSet const& sensors = robot->getSensors();
+        SensorSet const& sensors = robot->sensors();
         for (std::size_t i = 0; i < sensors.countDevices(); ++i)
         {
             any = true;
@@ -572,11 +564,11 @@ void SimulatedMission::observe()
         return;
     }
     Pose const to_base = trueBeliefFrame().inverse();
-    for (EntityDesc const& entity : m_cell.getDesc().entities)
+    for (EntityDesc const& entity : m_cell.desc().entities)
     {
         if (entity.type == EntityDesc::Type::Prop)
         {
-            getBeliefs().place(entity.id,
+            beliefs().place(entity.id,
                                to_base * m_cell.requirePose(entity.id).position,
                                m_cell.time());
         }
@@ -588,12 +580,12 @@ void SimulatedMission::speak()
 {
     for (std::unique_ptr<RobotRuntime> const& runtime : m_cell.runtimes())
     {
-        for (Speaker& voice : runtime->robot().getActuators().each<Speaker>())
+        for (Speaker& voice : runtime->robot().actuators().each<Speaker>())
         {
             for (Speaker::Sentence& sentence : voice.takeSaid())
             {
                 if (compages::world::Entity robot =
-                        m_cell.entity(runtime->robot().getId()))
+                        m_cell.entity(runtime->robot().id()))
                 {
                     robot.set(ecs::Speech{ sentence.text,
                                            Length(ROBOT_SPEECH_HEIGHT_M) });
@@ -602,7 +594,7 @@ void SimulatedMission::speak()
                 {
                     m_story->addUtterance(
                         Utterance{ sentence.time,
-                                   runtime->robot().getId(),
+                                   runtime->robot().id(),
                                    std::move(sentence.id),
                                    std::move(sentence.text),
                                    std::move(sentence.to),
@@ -646,7 +638,7 @@ void SimulatedMission::hear()
         Vector3 const voice = trueBeliefFrame().inverse() * from;
         std::string speaker = "unknown";
         double nearest = SPEAKER_MATCH_M;
-        for (WorldPerson const& person : getBeliefs().persons())
+        for (WorldPerson const& person : beliefs().persons())
         {
             double const d = std::hypot(person.position.x - voice.x,
                                         person.position.y - voice.y);
@@ -658,23 +650,23 @@ void SimulatedMission::hear()
         }
         for (std::unique_ptr<RobotRuntime> const& runtime : m_cell.runtimes())
         {
-            if (runtime->robot().getId() == sentence.speaker)
+            if (runtime->robot().id() == sentence.speaker)
             {
                 continue;
             }
-            Vector3 const at = runtime->getTrueBase().pose.position;
+            Vector3 const at = runtime->trueBase().pose.position;
             double const distance = std::hypot(from.x - at.x, from.y - at.y);
-            SensorSet& sensors = runtime->getSensors();
+            SensorSet& sensors = runtime->sensors();
             for (Microphone& ear : sensors.each<Microphone>())
             {
                 if (sensors.isAvailable(ear) &&
-                    distance <= ear.getConfig().range.value())
+                    distance <= ear.config().range.value())
                 {
                     Microphone::Heard heard{
                         sentence.time, speaker, sentence.id, sentence.text,
                         sentence.to,   {},      {}
                     };
-                    if (getSpec().hearing == HearingFidelity::Meaning)
+                    if (spec().hearing == HearingFidelity::Meaning)
                     {
                         heard.tells = sentence.tells;
                         heard.asks = sentence.asks;
@@ -691,8 +683,8 @@ void SimulatedMission::hearUser(Utterance const& p_sentence)
 {
     // The person of dialog.user has no body: the microphones of the robot
     // that talks hear every word, at any distance.
-    RobotRuntime& runtime = m_cell.requireRuntime(findDialog()->getRobot());
-    SensorSet& sensors = runtime.getSensors();
+    RobotRuntime& runtime = m_cell.requireRuntime(findDialog()->robot());
+    SensorSet& sensors = runtime.sensors();
     for (Microphone& ear : sensors.each<Microphone>())
     {
         if (sensors.isAvailable(ear))
@@ -715,7 +707,7 @@ void SimulatedMission::playUser()
     {
         return;
     }
-    std::vector<std::string> const& lines = findDialog()->getSpec().user;
+    std::vector<std::string> const& lines = findDialog()->spec().user;
     if (m_user_said >= lines.size())
     {
         return;
@@ -731,7 +723,7 @@ void SimulatedMission::playUser()
                                      std::string(USER_SPEAKER),
                                      "user_" + std::to_string(m_user_said + 1U),
                                      lines[m_user_said],
-                                     findDialog()->getRobot(),
+                                     findDialog()->robot(),
                                      {},
                                      {} });
     ++m_user_said;
@@ -740,13 +732,13 @@ void SimulatedMission::playUser()
 // -----------------------------------------------------------------------------
 bool SimulatedMission::isDialogDone() const
 {
-    if (findDialog() == nullptr || findDialog()->getSpec().user.empty() ||
-        m_user_said < findDialog()->getSpec().user.size())
+    if (findDialog() == nullptr || findDialog()->spec().user.empty() ||
+        m_user_said < findDialog()->spec().user.size())
     {
         return false;
     }
     // The robot also goes back to its place.
-    if (Agenda const* agenda = getDiagnostics().agenda;
+    if (Agenda const* agenda = diagnostics().agenda;
         agenda != nullptr && !agenda->isDone() &&
         !findDialog()->isWaitingForAnswer())
     {
@@ -758,7 +750,7 @@ bool SimulatedMission::isDialogDone() const
             [](Robot const* p_robot)
             {
                 auto const* voice =
-                    p_robot->getActuators().findFirst<Speaker>();
+                    p_robot->actuators().findFirst<Speaker>();
                 return voice != nullptr && voice->hasSaid();
             }))
     {
@@ -777,8 +769,8 @@ void SimulatedMission::perceiveTruth()
         return;
     }
     Pose const to_base = trueBeliefFrame().inverse();
-    TruthNoise const& noise = getSpec().perception.noise;
-    for (EntityDesc const& entity : m_cell.getDesc().entities)
+    TruthNoise const& noise = spec().perception.noise;
+    for (EntityDesc const& entity : m_cell.desc().entities)
     {
         auto const found = m_perception_levels.find(entity.id);
         PerceptionFidelity const level = found != m_perception_levels.end()
@@ -800,7 +792,7 @@ void SimulatedMission::perceiveTruth()
         {
             if (actor)
             {
-                getBeliefs().observePerson(entity.id,
+                beliefs().observePerson(entity.id,
                                            to_base * truth,
                                            1.0F,
                                            m_cell.time(),
@@ -808,7 +800,7 @@ void SimulatedMission::perceiveTruth()
             }
             else
             {
-                getBeliefs().place(entity.id,
+                beliefs().place(entity.id,
                                    to_base * truth,
                                    m_cell.time(),
                                    BeliefSource::Truth);
@@ -819,7 +811,7 @@ void SimulatedMission::perceiveTruth()
         bool near = false;
         for (std::unique_ptr<RobotRuntime> const& robot : m_cell.runtimes())
         {
-            near = near || norm(truth - robot->getTrueBase().pose.position) <=
+            near = near || norm(truth - robot->trueBase().pose.position) <=
                                noise.range.value();
         }
         if (!near || m_perception_random.chance(noise.dropout))
@@ -831,7 +823,7 @@ void SimulatedMission::perceiveTruth()
         truth.z = m_perception_random.normal(truth.z, noise.sigma.value());
         if (actor)
         {
-            getBeliefs().observePerson(entity.id,
+            beliefs().observePerson(entity.id,
                                        to_base * truth,
                                        1.0F,
                                        m_cell.time(),
@@ -839,7 +831,7 @@ void SimulatedMission::perceiveTruth()
         }
         else
         {
-            getBeliefs().place(entity.id,
+            beliefs().place(entity.id,
                                to_base * truth,
                                m_cell.time(),
                                BeliefSource::NoisyTruth);
@@ -850,8 +842,8 @@ void SimulatedMission::perceiveTruth()
 // -----------------------------------------------------------------------------
 Pose SimulatedMission::trueBeliefFrame() const
 {
-    return m_cell.runtimes().size() == 1U && isInBaseFrame(getCellContext())
-               ? m_cell.runtime().getTrueBase().pose
+    return m_cell.runtimes().size() == 1U && isInBaseFrame(cellContext())
+               ? m_cell.runtime().trueBase().pose
                : Pose{ Vector3::ZERO, Quaternion{} };
 }
 // -----------------------------------------------------------------------------
@@ -860,7 +852,7 @@ SimulatedMission::requireQuery(std::string_view p_name,
                                std::vector<std::string> const& p_args) const
 {
     for (std::vector<ConditionQuery> const* queries :
-         { &getQueries(), &m_simulation_queries })
+         { &queries(), &m_simulation_queries })
     {
         if (findQuery(*queries, p_name) != nullptr)
         {
@@ -872,14 +864,14 @@ SimulatedMission::requireQuery(std::string_view p_name,
 
 // -----------------------------------------------------------------------------
 //! True while a gripper carries the entity @p p_id.
-static bool isHeld(RoboticCell const& p_cell, std::string_view p_id)
+static bool isHeld(SimulatedCell const& p_cell, std::string_view p_id)
 {
     compages::world::Entity const entity =
-        const_cast<RoboticCell&>(p_cell).entity(p_id);
+        const_cast<SimulatedCell&>(p_cell).entity(p_id);
     for (RobotRuntime const* robot : p_cell.runtimes())
     {
         for (VacuumGripper const& cup :
-             robot->robot().getActuators().each<VacuumGripper>())
+             robot->robot().actuators().each<VacuumGripper>())
         {
             if (entity && p_cell.held(cup) == entity.id())
             {
@@ -898,7 +890,7 @@ std::vector<ConditionQuery> SimulatedMission::simulationQueries() const
     // than perception.max_age, or a gripper carries it (nobody tracks it).
     std::vector<ConditionQuery> queries = storyQueries(
         m_simulated.story,
-        m_cell.getDesc(),
+        m_cell.desc(),
         [this]() noexcept { return static_cast<Story const*>(m_story.get()); },
         [this](std::string_view p_id) { return m_cell.requirePose(p_id); });
     queries.push_back(makeQuery(
@@ -908,8 +900,8 @@ std::vector<ConditionQuery> SimulatedMission::simulationQueries() const
         {
             // Throws for an unknown entity, as every query.
             Vector3 const truth = m_cell.requirePose(p_args[0]).position;
-            WorldPerson const* person = getBeliefs().findPerson(p_args[0]);
-            WorldObject const* object = getBeliefs().find(p_args[0]);
+            WorldPerson const* person = beliefs().findPerson(p_args[0]);
+            WorldObject const* object = beliefs().find(p_args[0]);
             if (person == nullptr && (object == nullptr || !observed(*object) ||
                                       isHeld(m_cell, p_args[0])))
             {
@@ -917,7 +909,7 @@ std::vector<ConditionQuery> SimulatedMission::simulationQueries() const
             }
             Seconds const seen =
                 person != nullptr ? person->seen : object->seen;
-            if (m_cell.time() - seen > getSpec().perception.max_age)
+            if (m_cell.time() - seen > spec().perception.max_age)
             {
                 return std::nullopt;
             }
@@ -932,8 +924,8 @@ std::vector<ConditionQuery> SimulatedMission::simulationQueries() const
 Trajectory SimulatedMission::requireTrajectory(std::string_view p_name,
                                                std::string_view p_robot) const
 {
-    auto const found = getSpec().trajectories.find(p_name);
-    if (found == getSpec().trajectories.end())
+    auto const found = spec().trajectories.find(p_name);
+    if (found == spec().trajectories.end())
     {
         throw std::invalid_argument("the scenario has no trajectory '" +
                                     std::string(p_name) + "'");
@@ -952,19 +944,19 @@ Trajectory SimulatedMission::requireTrajectory(std::string_view p_name,
     }
     Robot const& robot = runtime->robot();
     CartesianTrajectory result = *path;
-    if (path->frame == robot.getId())
+    if (path->frame == robot.id())
     {
         return result;
     }
     Pose const frame = path->frame.empty()
                            ? Pose{ Vector3::ZERO, Quaternion{} }
                            : m_cell.requireDescribedPose(path->frame);
-    Pose const to_base = robot.getBase().pose.inverse() * frame;
+    Pose const to_base = robot.base().pose.inverse() * frame;
     for (CartesianWaypoint& waypoint : result.waypoints)
     {
         waypoint.pose = to_base * waypoint.pose;
     }
-    result.frame = robot.getId();
+    result.frame = robot.id();
     return result;
 }
 
@@ -980,9 +972,9 @@ void SimulatedMission::measure(Metrics& p_metrics) const
     if (ExternalWorld const* external = m_cell.external())
     {
         for (std::string const& name :
-             m_cell.getDesc().physics.external_metrics)
+             m_cell.desc().physics.external_metrics)
         {
-            metrics.set(name, external->getValue(name));
+            metrics.set(name, external->value(name));
         }
     }
 }
@@ -998,7 +990,7 @@ ConditionVocabulary SimulatedMission::vocabulary() const
     if (ExternalWorld const* external = m_cell.external())
     {
         for (std::string const& name :
-             m_cell.getDesc().physics.external_queries)
+             m_cell.desc().physics.external_queries)
         {
             vocabulary.queries.push_back(ConditionQuery{
                 name,
@@ -1012,14 +1004,14 @@ ConditionVocabulary SimulatedMission::vocabulary() const
                         term += " " + arg;
                     }
                     return std::optional<double>(
-                        external->getValue(term + ")"));
+                        external->value(term + ")"));
                 } });
         }
     }
-    std::vector<ConditionQuery> const& cell = m_cell.getQueries();
+    std::vector<ConditionQuery> const& cell = m_cell.queries();
     vocabulary.queries.insert(
         vocabulary.queries.end(), cell.begin(), cell.end());
-    std::vector<ConditionQuery> const& mission = getQueries();
+    std::vector<ConditionQuery> const& mission = queries();
     vocabulary.queries.insert(
         vocabulary.queries.end(), mission.begin(), mission.end());
     vocabulary.queries.insert(vocabulary.queries.end(),
@@ -1032,20 +1024,20 @@ ConditionVocabulary SimulatedMission::vocabulary() const
 PerceptionFidelity perceptionOf(SimulatedMission const& p_mission,
                                 std::string_view p_id)
 {
-    RoboticCell const& cell = p_mission.cell();
-    EntityDesc const* entity = findEntity(cell.getDesc(), p_id);
+    SimulatedCell const& cell = p_mission.cell();
+    EntityDesc const* entity = findEntity(cell.desc(), p_id);
     if (entity == nullptr || (entity->type != EntityDesc::Type::Prop &&
                               entity->type != EntityDesc::Type::Actor))
     {
         return PerceptionFidelity::Sensed;
     }
-    return fidelityOf(p_mission.getSpec().perception, p_id);
+    return fidelityOf(p_mission.spec().perception, p_id);
 }
 
 // -----------------------------------------------------------------------------
 bool hasPerceptionMock(SimulatedMission const& p_mission)
 {
-    for (EntityDesc const& entity : p_mission.cell().getDesc().entities)
+    for (EntityDesc const& entity : p_mission.cell().desc().entities)
     {
         if (perceptionOf(p_mission, entity.id) != PerceptionFidelity::Sensed)
         {
@@ -1059,10 +1051,10 @@ bool hasPerceptionMock(SimulatedMission const& p_mission)
 std::string perceptionSummary(SimulatedMission const& p_mission)
 {
     // The level of most props, then the exceptions: "truth, red_cube: sensed".
-    MissionSpec const& spec = p_mission.getSpec();
-    RoboticCell const& cell = p_mission.cell();
+    MissionSpec const& spec = p_mission.spec();
+    SimulatedCell const& cell = p_mission.cell();
     std::map<PerceptionFidelity, int> count;
-    for (EntityDesc const& entity : cell.getDesc().entities)
+    for (EntityDesc const& entity : cell.desc().entities)
     {
         if (entity.type == EntityDesc::Type::Prop ||
             entity.type == EntityDesc::Type::Actor)
@@ -1082,7 +1074,7 @@ std::string perceptionSummary(SimulatedMission const& p_mission)
     }
     std::string text = toString(main);
     // In the order of the world file, as before.
-    for (EntityDesc const& entity : cell.getDesc().entities)
+    for (EntityDesc const& entity : cell.desc().entities)
     {
         if ((entity.type == EntityDesc::Type::Prop ||
              entity.type == EntityDesc::Type::Actor) &&
@@ -1096,7 +1088,7 @@ std::string perceptionSummary(SimulatedMission const& p_mission)
     // and of the understanding with the hearing "meaning".
     for (RobotRuntime const* runtime : cell.runtimes())
     {
-        if (runtime->getSensors().findFirst<Microphone>() != nullptr)
+        if (runtime->sensors().findFirst<Microphone>() != nullptr)
         {
             text += spec.hearing == HearingFidelity::Meaning
                         ? ", microphones: perfect transcript and meaning"

@@ -34,8 +34,8 @@ bool Navigation::fix(robotik::Localization const& p_fix,
                      robotik::Seconds p_stamp)
 {
     if (fixes > 0U &&
-        std::hypot(p_fix.pose.position.x - wheels.getPose().position.x,
-                   p_fix.pose.position.y - wheels.getPose().position.y) >
+        std::hypot(p_fix.pose.position.x - wheels.pose().position.x,
+                   p_fix.pose.position.y - wheels.pose().position.y) >
             NAVIGATION_GATE_M &&
         ++streak < NAVIGATION_RELOCALIZE)
     {
@@ -209,13 +209,13 @@ robotik::Status FollowLineSkill::tick(robotik::RobotContext& p_context,
     auto const along = track.closest(pose.x, pose.y).s;
     m_progress += track.advance(m_last_s, along).value();
     m_last_s = along;
-    if (m_progress >= m_laps * track.getPerimeter().value())
+    if (m_progress >= m_laps * track.perimeter().value())
     {
         m_wheels.stop();
         return robotik::Status::SUCCESS;
     }
     m_elapsed += p_dt.value();
-    if (m_elapsed > 3.0 * m_laps * track.getPerimeter().value() / m_speed)
+    if (m_elapsed > 3.0 * m_laps * track.perimeter().value() / m_speed)
     {
         m_wheels.stop();
         return fail("timeout", "the laps take three times too long");
@@ -229,7 +229,7 @@ robotik::Status FollowLineSkill::tick(robotik::RobotContext& p_context,
         m_seen = detections.stamp;
         robotik::Vector3 const ray =
             detections.camera.rotation *
-            detections.intrinsics.getRay(line->center[0], line->center[1]);
+            detections.intrinsics.ray(line->center[0], line->center[1]);
         double const floor = -BASE_HEIGHT_M;
         if (ray.z < -1e-6)
         {

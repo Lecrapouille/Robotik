@@ -1,4 +1,7 @@
 Next version:
+    * C++ API break: RobotTeam becomes RoboticCell, the simulated cell is
+      SimulatedCell. Use mission.cell(), noun accessors and direct factories.
+      Rebuild all plugins. See doc/guides/migrate-cell-api.md.
     * One motor in fault: a driver writes RobotIo::measureFault(joint, "too hot")
       in read(), and only the actuator of this joint fails (FaultCause::MOTOR).
       JointSet::getFault says why, RobotTeam::describeFaults lists all for an

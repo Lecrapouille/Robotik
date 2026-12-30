@@ -70,14 +70,14 @@ pendant.record(robot, "turned", 1.0_s);
 
 // Replay the two positions, again and again.
 robotik::TrajectoryPlayer player;
-player.play(robot, pendant.getTrajectory(), true);
+player.play(robot, pendant.trajectory(), true);
 while (player.isPlaying()) {
     player.update(robot, dt);    // next targets of the move
     runtime.step(dt);            // the physics moves the arm
 }
 
 // Keep them for a scenario (Package layer).
-robotik::saveTrajectory("taught.trajectory.yaml", pendant.getTrajectory());
+robotik::saveTrajectory("taught.trajectory.yaml", pendant.trajectory());
 ```
 
 The test `TeachPendant.HeaderExampleTeachesAndReplaysTwoPositions` in `tests/Robot/TestTeachPendant.cpp` runs this code (it lets the arm settle after each jog, because `record` saves where the arm really is, not the target).

@@ -86,7 +86,7 @@ public:
     //! @return Last reported health, or healthy until a transport reports it.
     // -------------------------------------------------------------------------
     [[nodiscard]] RobotBackend::Health
-    getHealth(std::string_view p_robot) const;
+    health(std::string_view p_robot) const;
 
     // -------------------------------------------------------------------------
     //! Sets the time of the other simulator.
@@ -100,7 +100,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The last time received.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Seconds getTime() const
+    [[nodiscard]] Seconds time() const
     {
         return m_time;
     }
@@ -155,7 +155,7 @@ public:
     //! @param p_name Name of a metric, or term of a query.
     //! @return Its last value received, 0 when none was.
     // -------------------------------------------------------------------------
-    [[nodiscard]] double getValue(std::string_view p_name) const;
+    [[nodiscard]] double value(std::string_view p_name) const;
 
     // -------------------------------------------------------------------------
     //! @param p_id Id of an entity that is no robot.
@@ -174,7 +174,7 @@ public:
     //! @return The joint positions received for it, by joint name.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::map<std::string, double, std::less<>> const&
-    getJoints(std::string_view p_robot) const;
+    joints(std::string_view p_robot) const;
 
     // --- PhysicsWorld: what the other simulator does not send ----------------
 

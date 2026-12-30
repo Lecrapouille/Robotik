@@ -7,17 +7,16 @@
 
 // The smallest program of each layer, kept here so that it always builds and
 // runs. The Robot layer one is OpenRobot.MovesAJointInAFewLines
-// (tests/Robot/TestStandaloneRobot.cpp). doc/tutorials/02-four-small-programs.md shows them.
+// (tests/Robot/TestOpenRobotScene.cpp). doc/tutorials/02-four-small-programs.md shows them.
 
 #include "main.hpp"
 
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "PickPlaceScenario.hpp"
 
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
-#include "RobotIK/Simulation/Package/Simulation.hpp"
-#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
 
 #include "Compages/World/World.hpp"
@@ -26,8 +25,8 @@
 //! Describe a robot and a cube in a few lines of text. Run one skill until it ends, without custom scenario logic.
 TEST(LayerExamples, TaskRunsOneSkill)
 {
-    robotik::StandaloneMission opened =
-        robotik::require(robotik::StandaloneMission::open(
+    auto opened =
+        robotik::require(robotik::SimulatedMission::open(
             robotik::require(robotik::parseWorld(R"(
             entities:
               - { id: arm, use: robotik.robots.generic.arm6.arm_6axis }
@@ -36,14 +35,14 @@ TEST(LayerExamples, TaskRunsOneSkill)
                 shape: { type: box, size: [0.04, 0.04, 0.04] }
                 pose: { position: [0.4, 0.2, 0.02] }
         )"))));
-    robotik::SimulatedMission& mission = opened.mission();
+    robotik::SimulatedMission& mission = *opened;
     auto const raise = mission.skills().add<robotik::MoveJointSkill>(
         { .name = "Raise" }, "joint2", robotik::Radians(0.5));
     EXPECT_EQ(mission.run(raise, robotik::Seconds(10.0)),
               robotik::SkillState::Succeeded);
 
-    robotik::JointSet const& joints = mission.cell().robot().getJoints();
-    EXPECT_NEAR(joints.getPosition(joints.requireRevolute("joint2")).value(),
+    robotik::JointSet const& joints = mission.cell().robot().joints();
+    EXPECT_NEAR(joints.position(joints.requireRevolute("joint2")).value(),
                 0.5,
                 0.02);
     EXPECT_NEAR(mission.cell().requirePose("cube").position.x,
@@ -62,8 +61,8 @@ TEST(LayerExamples, ARobotOpenedByNameIsComplete)
     {
         SCOPED_TRACE(name);
         auto opened =
-            robotik::require(robotik::StandaloneMission::openRobot(name));
-        auto& mission = opened.mission();
+            robotik::require(robotik::SimulatedMission::openRobot(name));
+        auto& mission = *opened;
         auto& skills = mission.skills();
         for (char const* const standard : { "Home", "Stop", "EmergencyStop" })
         {
@@ -83,13 +82,13 @@ TEST(LayerExamples, ARobotOpenedByNameIsComplete)
         EXPECT_EQ(skills.state(down), robotik::SkillState::Waiting);
     }
     EXPECT_FALSE(
-        robotik::StandaloneMission::openRobot("robotik.no.such_robot"));
+        robotik::SimulatedMission::openRobot("robotik.no.such_robot"));
 }
 
 // -----------------------------------------------------------------------------
 //! The pick-and-place world without its controller, and its scenario logic: the
 //! skills and the observers of the planner (PickPlacePlanning.cpp).
-static robotik::Result<robotik::StandaloneMission>
+static robotik::Result<std::unique_ptr<robotik::SimulatedMission>>
 pickAndPlace(PickPlaceScenario& p_logic)
 {
     auto scenario = robotik::loadScenario(
@@ -102,7 +101,7 @@ pickAndPlace(PickPlaceScenario& p_logic)
     }
     robotik::Scenario loaded = scenario.take();
     loaded.mission.role = {}; // The program gives the goals.
-    return robotik::StandaloneMission::open(
+    return robotik::SimulatedMission::open(
         std::move(loaded.cell), std::move(loaded.mission), &p_logic);
 }
 
@@ -114,11 +113,11 @@ TEST(LayerExamples, TaskReachesAGoal)
     PickPlaceScenario logic;
     auto opened = pickAndPlace(logic);
     ASSERT_TRUE(opened) << opened.error();
-    robotik::SimulatedMission& mission = opened.value().mission();
+    robotik::SimulatedMission& mission = *opened.value();
 
     robotik::GoalId const goal = mission.submit("(in red_cube box)").take();
     EXPECT_EQ(mission.run(robotik::Seconds(60.0)), robotik::Status::SUCCESS);
-    EXPECT_EQ(mission.getGoalState(goal), robotik::GoalState::Reached);
+    EXPECT_EQ(mission.goalState(goal), robotik::GoalState::Reached);
     EXPECT_EQ(mission.requireQuery("inside", { "red_cube", "box" }), 1.0);
 }
 
@@ -129,7 +128,7 @@ TEST(LayerExamples, SubmitRefusesAGoalTheDomainDoesNotKnow)
     PickPlaceScenario logic;
     auto opened = pickAndPlace(logic);
     ASSERT_TRUE(opened) << opened.error();
-    EXPECT_FALSE(opened.value().mission().submit("(flying red_cube)"));
+    EXPECT_FALSE(opened.value()->submit("(flying red_cube)"));
 }
 
 //! What the hello scenario needs from C++: count the steps, stop after 2 s.
@@ -181,9 +180,9 @@ TEST(LayerExamples, PackageScenarioFile)
         testAssets()));
 
     HelloLogic logic;
-    robotik::StandaloneSimulation opened = robotik::require(
-        robotik::StandaloneSimulation::open(std::move(scenario), &logic));
-    EXPECT_TRUE(opened.run(robotik::Seconds(10.0)));
-    EXPECT_EQ(opened.simulation().outcome(),
+    auto opened = robotik::require(
+        robotik::Simulation::open(std::move(scenario), &logic));
+    EXPECT_TRUE(opened->run(robotik::Seconds(10.0)));
+    EXPECT_EQ(opened->outcome(),
               robotik::Simulation::Outcome::ControllerSucceeded);
 }

@@ -377,12 +377,12 @@ def layer(name, contents, library):
 
 d = Layers("", "RobotIK public headers",
            "Each folder is a layer. Dashed arrows show which layers use others. "
-           "Each arrow says why: Viewer draws the world of Simulation; Simulation derives Mission, adds skills, builds the robots and reads their truth, and implements RobotBackend with MuJoCo; Mission runs skills and steps a RobotTeam; Autonomy has a restricted view of the robot, without truth. Every layer uses Common.")
+           "Each arrow says why: Viewer draws the world of Simulation; SimulatedMission derives from Mission, adds skills, builds the robots and reads their truth, and implements RobotBackend with MuJoCo; Mission runs skills and steps a RoboticCell; Autonomy has a restricted view of the robot, without truth. Every layer uses Common.")
 d.row(layer("Viewer", "RenderedScene, Viewer, Mosaic, OffscreenGpu", "viewer (OpenGL)"))
 d.row(layer("Simulation", "Backends, Scene, Assets, Config, Cell, Story, Faults, Learning, Scenario, Package", "simulation"))
 d.row(layer("Mission", "Mission, MissionSpec", "autonomy"),
       layer("Autonomy", "Skills, Beliefs, Planning", "autonomy"), gap=120)
-d.row(layer("Robot", "RobotTeam, RobotRuntime, Robot", "runtime"),
+d.row(layer("Robot", "RoboticCell, RobotRuntime, Robot", "runtime"),
       layer("Hal", "RobotBackend, RobotIo, Clock", "runtime"), gap=120)
 d.row(layer("Common", "Math, Result, Signal, Condition", "runtime"))
 d.link("Viewer", "Simulation", "use", "draws its world (SceneFeed)")
@@ -391,7 +391,7 @@ d.link("Simulation", "Autonomy", "use", "scenario logic adds skills")
 d.link("Simulation", "Robot", "use", "builds robots, reads the truth")
 d.link("Simulation", "Hal", "use", "MuJoCo implements RobotBackend")
 d.link("Mission", "Autonomy", "use", "runs skills")
-d.link("Mission", "Robot", "use", "steps a RobotTeam")
+d.link("Mission", "Robot", "use", "steps a RoboticCell")
 d.link("Autonomy", "Robot", "use", "restricted view: Robot, no truth")
 d.link("Robot", "Hal", "use", "RobotBackend")
 d.link("Robot", "Common", "use", "units, Result, Signal")
@@ -424,11 +424,11 @@ d.save()
 # Hal
 # ************************************************************************
 d = Uml("Hal", "Hal: what a simulator or a motor driver implements",
-        "UML class diagram. RobotBackend is the interface of one robot: attach, reset, write, read, time, getHealth. It sees a RobotIo, a view on the joint commands and measures. PhysicsWorld is the interface of what only a simulator does: advance, raycast, contacts, bodyPose, weld. Clock is an interface with SimulatedClock and SteadyClock. Pacer says when the host does the next step. Measurement is the header of every reading.")
-d.row(C("RobotBackend", ["+ attach(io)", "+ reset()", "+ write(io)", "+ read(io)", "+ time()", "+ getHealth(): Health"], stereo="interface", abstract=True),
+        "UML class diagram. RobotBackend is the interface of one robot: attach, reset, write, read, time, health. It sees a RobotIo, a view on the joint commands and measures. PhysicsWorld is the interface of what only a simulator does: advance, raycast, contacts, bodyPose, weld. Clock is an interface with SimulatedClock and SteadyClock. Pacer says when the host does the next step. Measurement is the header of every reading.")
+d.row(C("RobotBackend", ["+ attach(io)", "+ reset()", "+ write(io)", "+ read(io)", "+ time()", "+ health(): Health"], stereo="interface", abstract=True),
       C("PhysicsWorld", ["+ advance(dt)", "+ raycast(...)", "+ contacts()", "+ bodyPose(name)", "+ weld(a, b)"], stereo="interface", abstract=True),
       C("Clock", ["+ now(): Seconds"], stereo="interface", abstract=True))
-d.row(C("RobotIo", ["+ getTarget(j)", "+ getMode(j)", "+ measureJoint(j, ...)", "+ measureBase(base)", "+ control(dt)"]),
+d.row(C("RobotIo", ["+ target(j)", "+ mode(j)", "+ measureJoint(j, ...)", "+ measureBase(base)", "+ control(dt)"]),
       C("Contact", ["first, second, position"], stereo="struct"),
       C("SimulatedClock", ["+ advance(dt)"]),
       C("SteadyClock"))
@@ -449,24 +449,24 @@ d.save()
 # Robot
 # ************************************************************************
 d = Uml("Robot", "Robot: the robots, on hardware or in a simulator",
-        "UML class diagram. RobotTeam owns its RobotRuntime objects, a ResourceManager and a Clock. A RobotRuntime owns the Robot that skills see, the RobotBackend and a MotionMeter, and knows the PhysicsWorld. A Robot owns a JointSet, a Kinematics, a SensorSet and an ActuatorSet, and shares the ResourceManager. TeachPendant, TrajectoryPlayer and MotionPlayer write joint targets to a Robot.")
-d.row(C("RobotTeam", ["+ step(dt)", "+ requireRobot(id)", "+ requireRuntime(id)", "+ getDevices()", "+ now()"]),
+        "UML class diagram. RoboticCell owns its RobotRuntime objects, a ResourceManager and a Clock. A RobotRuntime owns the Robot that skills see, the RobotBackend and a MotionMeter, and knows the PhysicsWorld. A Robot owns a JointSet, a Kinematics, a SensorSet and an ActuatorSet, and shares the ResourceManager. TeachPendant, TrajectoryPlayer and MotionPlayer write joint targets to a Robot.")
+d.row(C("RoboticCell", ["+ step(dt)", "+ requireRobot(id)", "+ requireRuntime(id)", "+ devices()", "+ now()"]),
       C("ResourceManager", ["+ acquire(...)", "+ isAvailable(id)", "+ fail(id)"]),
       C("Clock", [], kind="box", stereo="interface", abstract=True, id="Clock"))
-d.row(C("RobotRuntime", ["+ activate()", "+ addSensor<T>(...)", "+ addActuator<T>(...)", "+ measureJoint(...)", "+ getTrueBase()"]),
+d.row(C("RobotRuntime", ["+ activate()", "+ addSensor<T>(...)", "+ addActuator<T>(...)", "+ measureJoint(...)", "+ trueBase()"]),
       C("RobotBackend", [], stereo="interface", abstract=True),
       C("PhysicsWorld", [], stereo="interface", abstract=True))
 d.row(C("TeachPendant", ["+ jogJoint(...)", "+ record(name)"]),
-      C("Robot", ["+ getJoints()", "+ getBase()", "+ requireSensor<T>(name)", "+ requireActuator<T>(name)", "+ requireFramePose(frame)"]),
+      C("Robot", ["+ joints()", "+ base()", "+ requireSensor<T>(name)", "+ requireActuator<T>(name)", "+ requireFramePose(frame)"]),
       C("TrajectoryPlayer", ["+ play(trajectory)", "+ update()"]))
-d.row(C("JointSet", ["+ getPosition(j)", "+ getTarget(j)"]),
-      C("Kinematics", ["+ getFramePose(...)", "+ solveIK(...)"]),
+d.row(C("JointSet", ["+ position(j)", "+ target(j)"]),
+      C("Kinematics", ["+ framePose(...)", "+ solveIK(...)"]),
       C("SensorSet", ["Sensors/"], stereo="DeviceSet"),
       C("ActuatorSet", ["Actuators.hpp"], stereo="DeviceSet"),
       C("Pinocchio", [], kind="lib", stereo="library"))
-d.link("RobotTeam", "RobotRuntime", "compose", "1..*")
-d.link("RobotTeam", "ResourceManager", "aggregate")
-d.link("RobotTeam", "Clock", "assoc")
+d.link("RoboticCell", "RobotRuntime", "compose", "1..*")
+d.link("RoboticCell", "ResourceManager", "aggregate")
+d.link("RoboticCell", "Clock", "assoc")
 d.link("RobotRuntime", "Robot", "compose", "1")
 d.link("RobotRuntime", "RobotBackend", "compose")
 d.link("RobotRuntime", "PhysicsWorld", "assoc", "0..1")
@@ -488,7 +488,7 @@ d.row(C("MotionPlanning", ["+ planJointMove(...): Result<Motion>", "+ planLinear
 d.row(C("Motion", ["step, duration", "positions, velocities", "accelerations"], stereo="struct"),
       C("MotionState", ["position, velocity", "acceleration"], stereo="struct"))
 d.row(C("MotionPlayer", ["+ start(motion)", "+ update(dt)", "+ stop()", "+ isPlaying()"]),
-      C("MotionMeter", ["+ update(joints, dt)", "+ getMaxJerk()", "+ getMaxTrackingError()"]),
+      C("MotionMeter", ["+ update(joints, dt)", "+ maxJerk()", "+ maxTrackingError()"]),
       C("JointSet", ["Robot/Joints.hpp"]))
 d.link("MotionPlanning", "MotionLimits", "use", "reads")
 d.link("MotionPlanning", "Motion", "use", "fills")
@@ -502,17 +502,17 @@ d.save()
 # Robot/Sensors
 d = Uml("Robot/Sensors", "Robot/Sensors: what the robot measures",
         "UML class diagram. Sensor is the base class: a name, a frequency and a count of samples. TypedSensor of a reading adds the latency and a SensorSource, the plug of a real driver. Imu, RangeScanner and ForceTorqueSensor derive from TypedSensor. Camera and Microphone derive from Sensor; a Camera gets its pictures from a FrameSource and gives a CameraFrame that holds an Image. NoiseModel and LatencyBuffer spoil and delay the values.")
-d.row(C("Sensor", ["+ sample(time)", "+ deliver(time)", "+ getFrequency()", "+ countSamples()"], stereo="abstract", abstract=True))
-d.row(C("TypedSensor<Reading>", ["+ getReading()", "+ setSource(source)", "+ setLatency(n)"], stereo="template"),
-      C("Camera", ["+ getFrame()", "+ setSource(source)", "+ project(point)"]),
-      C("Microphone", ["+ getHeard()", "+ hear(...)"]))
+d.row(C("Sensor", ["+ sample(time)", "+ deliver(time)", "+ frequency()", "+ countSamples()"], stereo="abstract", abstract=True))
+d.row(C("TypedSensor<Reading>", ["+ reading()", "+ setSource(source)", "+ setLatency(n)"], stereo="template"),
+      C("Camera", ["+ frame()", "+ setSource(source)", "+ project(point)"]),
+      C("Microphone", ["+ heard()", "+ hear(...)"]))
 d.row(C("SensorSource", ["+ acquire(reading)"], stereo="interface", abstract=True),
       C("Imu"), C("RangeScanner"), C("ForceTorqueSensor"),
       C("FrameSource", ["+ capture(frame)"], stereo="interface", abstract=True),
       C("CameraFrame", ["rgb, depth", "intrinsics, pose"], stereo="struct"))
-d.row(C("LatencyBuffer<T>", ["+ push(value)", "+ getCurrent()"], stereo="template"),
+d.row(C("LatencyBuffer<T>", ["+ push(value)", "+ current()"], stereo="template"),
       C("NoiseModel", ["bias, sigma, resolution"], stereo="struct"),
-      C("Image", ["+ getWidth()", "+ getData()"]))
+      C("Image", ["+ width()", "+ data()"]))
 d.link("TypedSensor<Reading>", "Sensor", "inherit")
 d.link("Camera", "Sensor", "inherit")
 d.link("Microphone", "Sensor", "inherit")
@@ -610,7 +610,7 @@ d.save()
 d = Uml("Autonomy/Grafcet", "Autonomy/Grafcet: a chart of steps drives the skills",
         "UML class diagram. A GrafcetSpec names the x.grafcet.json file, the end of the run and the operator buttons. The GrafcetController loads it, owns the engine of TimedPetriNetEditor, fires the transitions whose conditions are true at each tick and requests the skills of the active steps from the SkillScheduler.")
 d.row(C("GrafcetSpec", ["file", "success, failure", "inputs, events"], stereo="struct"),
-      C("GrafcetController", ["+ load(spec)", "+ tick(context): Status", "+ setInput(name, value)", "+ getActiveSteps()", "+ countFirings()"]),
+      C("GrafcetController", ["+ load(spec)", "+ tick(context): Status", "+ setInput(name, value)", "+ activeSteps()", "+ countFirings()"]),
       C("x.grafcet.json", [], kind="file", stereo="file"))
 d.row(C("TimedPetriNetEditor", [], kind="lib", stereo="library"),
       C("SkillScheduler", ["Skills/"]),
@@ -628,7 +628,7 @@ d.row(C("PerceptionPipeline", ["+ add(detector)", "+ process(frame): Detections"
       C("CameraDetector", ["+ detect(frame, detections)"], stereo="interface", abstract=True),
       C("Detections", ["items, camera", "intrinsics, stamp"], stereo="struct"),
       C("Beliefs", ["Autonomy/Beliefs.hpp"]))
-d.row(C("DepthEstimator"), C("PersonTracker", ["+ getTracks()"]),
+d.row(C("DepthEstimator"), C("PersonTracker", ["+ tracks()"]),
       C("YourDetector", [], kind="yours"),
       C("Detection", ["label, box, id", "pose (camera frame)"], stereo="struct"))
 d.row(C("Localization", ["+ localize(detections, landmarks)"], stereo="free functions", id="Loc"),
@@ -649,7 +649,7 @@ d.row(C("Conversation", ["+ hear(sentence)", "+ update(): Step", "+ isThinking()
       C("LanguageModel", ["+ submit(request)", "+ poll(): Reply", "+ cancel()"], stereo="interface", abstract=True),
       C("LlmSpec", ["provider, url, model"], stereo="struct"))
 d.row(C("Ask | Say | Call | GiveUp", ["one step of the dialog"], stereo="variant", id="Step"),
-      C("DialogTools", ["+ bind(name, function, params)", "+ getSpecs()", "+ call(launch)"]),
+      C("DialogTools", ["+ bind(name, function, params)", "+ specs()", "+ call(launch)"]),
       C("ScriptedLanguageModel"),
       C("robotik-llm-http", ["openai, anthropic..."], stereo="library", id="http"))
 d.row(C("ToolSpec", ["name, description", "params: ParamSpec*"], stereo="struct"),
@@ -680,11 +680,11 @@ d.save()
 # Mission
 # ************************************************************************
 d = Uml("Mission", "Mission: the job of a team of robots",
-        "UML class diagram. A Mission works on a RobotTeam, holds a copy of its MissionSpec, and owns the Beliefs, the SkillScheduler, one Knowledge when it has a PDDL domain, a MethodRunner, a Supervisor when it has goals to reach, and an optional MissionDialog. The Supervisor reads the Agenda, chooses the method and the MethodRunner runs it: one of a behavior tree, a PlanExecutor and a GrafcetController. The MissionDialog owns a Conversation. SimulatedMission, in the Simulation layer, derives from Mission.")
+        "UML class diagram. A Mission works on a RoboticCell, holds a copy of its MissionSpec, and owns the Beliefs, the SkillScheduler, one Knowledge when it has a PDDL domain, a MethodRunner, a Supervisor when it has goals to reach, and an optional MissionDialog. The Supervisor reads the Agenda, chooses the method and the MethodRunner runs it: one of a behavior tree, a PlanExecutor and a GrafcetController. The MissionDialog owns a Conversation. SimulatedMission, in the Simulation layer, derives from Mission.")
 d.row(C("MissionSpec", ["knowledge, role, planner", "controller, perception", "dialog"], stereo="struct"),
-      C("Mission", ["+ start()", "+ step(dt)", "+ submit(goal), cancel(id)", "+ evaluate(literal)", "+ getDiagnostics()", "# beforeDecide(), afterStep()"]),
+      C("Mission", ["+ start()", "+ step(dt)", "+ submit(goal), cancel(id)", "+ evaluate(literal)", "+ diagnostics()", "# beforeDecide(), afterStep()"]),
       C("SimulatedMission", ["Simulation/Package/"]))
-d.row(C("RobotTeam"), C("Beliefs"), C("SkillScheduler"), C("Knowledge"),
+d.row(C("RoboticCell"), C("Beliefs"), C("SkillScheduler"), C("Knowledge"),
       C("MethodRunner", ["+ runTree, runPlan, runGrafcet", "+ tick(), pause(), drop()"], stereo="private"),
       C("Supervisor", ["+ decide()"], stereo="private"),
       C("MissionDialog", ["+ step(...)", "+ say(text)"]))
@@ -692,7 +692,7 @@ d.row(C("bt::Tree", [], kind="lib", stereo="BlackThorn"),
       C("PlanExecutor"), C("GrafcetController"), C("Agenda"),
       C("Conversation", ["Autonomy/Dialog/"]))
 d.link("Mission", "MissionSpec", "compose")
-d.link("Mission", "RobotTeam", "assoc", "works on")
+d.link("Mission", "RoboticCell", "assoc", "works on")
 d.link("Mission", "Beliefs", "compose")
 d.link("Mission", "SkillScheduler", "compose")
 d.link("Mission", "MethodRunner", "compose")
@@ -718,8 +718,8 @@ d.row(P("Mission", ["librobotik-autonomy"]),
       P("Package", ["SimulatedMission, Simulation", "ScenarioLogic, Play, Plugin/"]),
       P("Scenario", ["World, Scenario, Experiment", "Assertions, FactoryFile"]))
 d.row(P("Story", ["Story, StorySpec"]), P("Faults", ["FaultInjector"]),
-      P("Cell", ["RoboticCell, CellDesc", "StandaloneCell, Grasp/"]))
-d.row(P("Scene", ["RobotScene, SceneFeed", "StandaloneRobot, Components/"]),
+      P("Cell", ["SimulatedCell, CellDesc", "Grasp/"]))
+d.row(P("Scene", ["RobotScene, SceneFeed", "Components/"]),
       P("Backends", ["MujocoBackend", "ExternalWorld"]),
       P("Assets", ["AssetPack, AssetResolver"]))
 d.row(P("Robot", ["librobotik-runtime"]), P("Hal", ["librobotik-runtime"]),
@@ -729,7 +729,7 @@ d.link("Learning", "Package", "use", "an episode is a Simulation")
 d.link("Package", "Scenario", "use", "reads the files")
 d.link("Package", "Story", "use", "plays the people")
 d.link("Package", "Faults", "use", "injects faults")
-d.link("Package", "Cell", "use", "owns the RoboticCell")
+d.link("Package", "Cell", "use", "owns the SimulatedCell")
 d.link("Scenario", "Cell", "use", "fills a CellDesc")
 d.link("Cell", "Scene", "use", "one RobotScene per robot")
 d.link("Cell", "Backends", "use", "shared physics")
@@ -791,18 +791,15 @@ d.link("ext", "ExternalSession", "assoc", "JSON-RPC")
 d.save()
 
 d = Uml("Simulation/Scene", "Simulation/Scene: the robot in the 3D world, and what a view follows",
-        "UML class diagram. A RobotScene reads a RobotRuntime after each step and moves the entities of its links in the Compages world. A SceneFeed holds the world, the framing, the time, the signals stepped, rendering and closing, and the cameras that wait for pictures; a RenderedScene of the Viewer layer attaches to it. StandaloneRobot opens one robot with its runtime, its scene and its feed.")
-d.row(C("StandaloneRobot", ["+ open(name): Result", "+ step(dt)", "+ robot()", "+ getFeed()"]))
+        "UML class diagram. A RobotScene reads a RobotRuntime after each step and moves the entities of its links in the Compages world. A SceneFeed holds the world, the framing, the time, the signals stepped, rendering and closing, and the cameras that wait for pictures; a RenderedScene of the Viewer layer attaches to it. RobotScene opens one robot with its runtime, its scene and its feed.")
+d.row(C("RobotScene", ["+ open(name): Result", "+ step(dt)", "+ robot()", "+ feed()"]))
 d.row(C("RobotRuntime", ["Robot/RobotRuntime.hpp"]),
-      C("RobotScene", ["+ step()", "+ getLink(link)", "+ publishReadings()"]),
-      C("SceneFeed", ["+ getWorld()", "+ getCameras()", "stepped, rendering, closing: Signal"]))
+      C("SceneFeed", ["+ world()", "+ cameras()", "stepped, rendering, closing: Signal"]))
 d.row(C("Compages World", ["ECS entities, Components/"], kind="lib", stereo="library", id="World"),
       C("RenderedScene", ["Viewer/"], kind="box"))
-d.entry("StandaloneRobot", "StandaloneRobot::open(model)", "StandaloneRobot.hpp")
-d.link("StandaloneRobot", "RobotRuntime", "compose")
-d.link("StandaloneRobot", "RobotScene", "compose")
-d.link("StandaloneRobot", "SceneFeed", "compose")
-d.link("RobotScene", "RobotRuntime", "use", "reads")
+d.entry("RobotScene", "RobotScene::open(model)", "RobotScene.hpp")
+d.link("RobotScene", "RobotRuntime", "compose")
+d.link("RobotScene", "SceneFeed", "compose")
 d.link("RobotScene", "World", "use", "writes")
 d.link("SceneFeed", "World", "assoc")
 d.link("RenderedScene", "SceneFeed", "assoc", "attach")
@@ -816,7 +813,7 @@ d.row(P("Robots.hpp", ["RobotTag { alive }", "RobotIdentity { name, model_path }
                         "ActorLook { model, yaw, scale }", "ActorState { clip, shown... }",
                         "Speech { text, height }", "GroundPicture { image, width, height }",
                         "Canvas { width, height, dots }"]), gap=120)
-d.row(C("RoboticCell, RobotScene", ["write"], id="writers"),
+d.row(C("SimulatedCell, RobotScene", ["write"], id="writers"),
       C("RenderedScene, metrics", ["read"], id="readers"), gap=120)
 d.entry("Robots.hpp", "ecs::RobotTag", "Robots.hpp")
 d.entry("Objects.hpp", "ecs::Shape", "Objects.hpp")
@@ -829,7 +826,7 @@ d.save()
 
 d = Uml("Simulation/Assets", "Simulation/Assets: find the models",
         "UML class diagram. An AssetResolver holds the search roots and the AssetPack of each pack.yaml it finds, and resolves a model name such as robotik.robots.generic.arm6 to a file.")
-d.row(C("AssetResolver", ["+ standard()", "+ addRoot(path)", "+ resolveModel(name): Result", "+ resolveRobot(name): Result", "+ getPacks()"]),
+d.row(C("AssetResolver", ["+ standard()", "+ addRoot(path)", "+ resolveModel(name): Result", "+ resolveRobot(name): Result", "+ packs()"]),
       C("AssetPack", ["id, version, license", "models, robots"], stereo="struct"),
       C("pack.yaml", [], kind="file", stereo="file"))
 d.entry("AssetResolver", "AssetResolver::standard()", "AssetResolver.hpp")
@@ -846,34 +843,32 @@ d.link("ConfigNode", "yaml", "use", "reads")
 d.save()
 
 d = Uml("Simulation/Cell", "Simulation/Cell: the robots, the objects and the truth of one work area",
-        "UML class diagram. RoboticCell derives from RobotTeam. It is built from a CellDesc, lives in a Compages world, owns one RobotScene per robot and a SceneFeed, and uses a PhysicsWorld such as MujocoBackend or ExternalWorld. It answers truth queries such as requirePose. StandaloneCell owns a world and a RoboticCell for a program without a mission. Grasp computes the inside of a box.")
-d.row(C("StandaloneCell", ["+ open(desc): Result", "+ step(dt)", "+ cell()"]),
-      C("CellDesc", ["entities, sensors", "actuators, physics"], stereo="struct"))
-d.row(C("RobotTeam", ["Robot/RobotTeam.hpp"]),
-      C("RoboticCell", ["+ connect()", "+ step(dt)", "+ requirePose(name)", "+ requireQuery(name, args)", "+ addQuery(...)", "+ getFeed()"]),
+        "UML class diagram. SimulatedCell derives from RoboticCell. It is built from a CellDesc, lives in a Compages world, owns one RobotScene per robot and a SceneFeed, and uses a PhysicsWorld such as MujocoBackend or ExternalWorld. It answers truth queries such as requirePose. SimulatedCell.open creates the world for a program without a mission. Grasp computes the inside of a box.")
+d.row(C("CellDesc", ["entities, sensors", "actuators, physics"], stereo="struct"))
+d.row(C("RoboticCell", ["Robot/RoboticCell.hpp"]),
+      C("SimulatedCell", ["+ connect()", "+ step(dt)", "+ requirePose(name)", "+ requireQuery(name, args)", "+ addQuery(...)", "+ feed()"]),
       C("ContainerBounds", ["Grasp/"], stereo="free functions"))
 d.row(C("RobotScene", ["Scene/"]), C("SceneFeed", ["Scene/"]),
       C("PhysicsWorld", ["Hal/"], stereo="interface", abstract=True),
       C("Compages World", [], kind="lib", stereo="library", id="World"))
-d.entry("StandaloneCell", "StandaloneCell::open(desc)", "StandaloneCell.hpp")
-d.link("StandaloneCell", "RoboticCell", "compose")
-d.link("RoboticCell", "CellDesc", "compose")
-d.link("RoboticCell", "RobotTeam", "inherit")
-d.link("RoboticCell", "RobotScene", "compose", "1..*")
-d.link("RoboticCell", "SceneFeed", "compose")
-d.link("RoboticCell", "PhysicsWorld", "assoc")
-d.link("RoboticCell", "World", "assoc")
-d.link("RoboticCell", "ContainerBounds", "use")
+d.entry("SimulatedCell", "SimulatedCell::open(desc)", "SimulatedCell.hpp")
+d.link("SimulatedCell", "CellDesc", "compose")
+d.link("SimulatedCell", "RoboticCell", "inherit")
+d.link("SimulatedCell", "RobotScene", "compose", "1..*")
+d.link("SimulatedCell", "SceneFeed", "compose")
+d.link("SimulatedCell", "PhysicsWorld", "assoc")
+d.link("SimulatedCell", "World", "assoc")
+d.link("SimulatedCell", "ContainerBounds", "use")
 d.save()
 
 d = Uml("Simulation/Cell/Grasp", "Simulation/Cell/Grasp: the free space inside an open box",
-        "UML class diagram. ContainerInner is the inside of an open box whose sides follow the world axes. Free functions compute it from the box, then test a part: fitsInside, restsInside, penetratesContainer, dropInto. The RoboticCell uses them for the query inside and for held objects.")
+        "UML class diagram. ContainerInner is the inside of an open box whose sides follow the world axes. Free functions compute it from the box, then test a part: fitsInside, restsInside, penetratesContainer, dropInto. The SimulatedCell uses them for the query inside and for held objects.")
 d.row(C("ContainerBounds", ["+ innerBounds(box, center)", "+ fitsInside(part, inner)", "+ restsInside(part, inner)", "+ penetratesContainer(...)", "+ dropInto(...)"], stereo="free functions"),
       C("ContainerInner", ["half_x, half_y", "floor_z, rim_z"], stereo="struct"))
-d.row(C("RoboticCell", ["query (inside a b)"]))
+d.row(C("SimulatedCell", ["query (inside a b)"]))
 d.entry("ContainerBounds", "scene::innerBounds(box, center)", "ContainerBounds.hpp")
 d.link("ContainerBounds", "ContainerInner", "use", "gives")
-d.link("RoboticCell", "ContainerBounds", "use")
+d.link("SimulatedCell", "ContainerBounds", "use")
 d.save()
 
 d = Uml("Simulation/Faults", "Simulation/Faults: devices that fail on purpose",
@@ -914,32 +909,30 @@ d.link("ScenarioEnvironment", "Simulation", "compose")
 d.save()
 
 d = Uml("Simulation/Package", "Simulation/Package: a scenario played from start to verdict",
-        "UML class diagram. A Simulation owns a Scenario, a SimulatedMission and an AssertionEngine; it steps the mission and judges the conditions. SimulatedMission derives from Mission and owns a RoboticCell, a FaultInjector and an optional Story, and calls the ScenarioLogic of the plugin through setup, act, simulate and observe. StandaloneSimulation opens a Simulation with its world and its PluginSession. Play gives the loops of robotik-run, which fill a RunReport. Factory runs several Simulations on one clock.")
+        "UML class diagram. A Simulation owns a Scenario, a SimulatedMission and an AssertionEngine; it steps the mission and judges the conditions. SimulatedMission derives from Mission and owns a SimulatedCell, a FaultInjector and an optional Story, and calls the ScenarioLogic of the plugin through setup, act, simulate and observe. Simulation.openPlugin creates the world and loads the plugin. Play gives the loops of robotik-run, which fill a RunReport. Factory runs several Simulations on one clock.")
 d.row(C("Play", ["+ openScenario(file)", "+ playRun(...)", "+ playExperiment(...)", "+ playFactory(...)"], stereo="free functions"),
-      C("StandaloneSimulation", ["+ open(path): Result", "+ step()", "+ simulation()"]),
       C("Factory", ["+ open(desc): Result", "+ step()"]),
       C("RunReport", ["experiment, runs", "writeJson(...)"], stereo="struct"))
 d.row(C("PluginSession", ["Plugin/"]),
-      C("Simulation", ["+ step()", "+ finished()", "+ passed()", "ended: Signal"]),
+      C("Simulation", ["+ open(path): Result", "+ step()", "+ finished()", "+ passed()", "ended: Signal"]),
       C("AssertionEngine", ["Scenario/"]), C("Scenario", ["Scenario/"]))
-d.row(C("ScenarioLogic", ["+ setup(mission)", "+ act(RobotContext&)", "+ simulate(RoboticCell&)", "+ observe(mission) const", "+ measure(metrics)"], stereo="abstract", abstract=True),
-      C("SimulatedMission", ["+ cell(): RoboticCell", "+ getParameters()", "+ checkPictures()"]),
+d.row(C("ScenarioLogic", ["+ setup(mission)", "+ act(RobotContext&)", "+ simulate(SimulatedCell&)", "+ observe(mission) const", "+ measure(metrics)"], stereo="abstract", abstract=True),
+      C("SimulatedMission", ["+ cell(): SimulatedCell", "+ parameters()", "+ checkPictures()"]),
       C("Mission", ["Mission/"]))
 d.row(C("YourLogic", [], kind="yours"),
-      C("RoboticCell", ["Cell/"]), C("FaultInjector", ["Faults/"]), C("Story", ["Story/"]),
+      C("SimulatedCell", ["Cell/"]), C("FaultInjector", ["Faults/"]), C("Story", ["Story/"]),
       C("SimulatedMissionSpec", ["faults, story, parameters"], stereo="struct"))
 d.entry("Play", "openScenario(file)", "Play.hpp")
-d.link("Play", "StandaloneSimulation", "use")
+d.link("Play", "Simulation", "use")
 d.link("Play", "RunReport", "use", "fills")
-d.link("StandaloneSimulation", "Simulation", "compose")
-d.link("StandaloneSimulation", "PluginSession", "compose", "0..1")
+d.link("Simulation", "PluginSession", "compose", "0..1")
 d.link("Factory", "Simulation", "compose", "*")
 d.link("Simulation", "SimulatedMission", "compose")
 d.link("Simulation", "AssertionEngine", "compose")
 d.link("Simulation", "Scenario", "compose")
 d.link("SimulatedMission", "Mission", "inherit")
 d.link("SimulatedMission", "ScenarioLogic", "assoc")
-d.link("SimulatedMission", "RoboticCell", "compose")
+d.link("SimulatedMission", "SimulatedCell", "compose")
 d.link("SimulatedMission", "FaultInjector", "compose")
 d.link("SimulatedMission", "Story", "compose", "0..1")
 d.link("SimulatedMission", "SimulatedMissionSpec", "compose")
@@ -1002,7 +995,7 @@ d = Uml("Simulation/Story", "Simulation/Story: people played by a script",
         "UML class diagram. A StorySpec holds StoryEvent items, each with a condition and a list of StoryAction items, and StoryPlace items. A Story plays a StorySpec in simulation time on a StoryWorld, an interface for which the SimulatedMission gives its own world, or a bridge to another simulator. storyQueries gives the conditions such as said, at and story_var.")
 d.row(C("StorySpec", ["events, places", "variables"], stereo="struct"),
       C("Story", ["+ reset(world, seed)", "+ step(world, dt)"]),
-      C("StoryWorld", ["+ getTime()", "+ placeActor(...)", "+ animateActor(...)", "+ showSpeech(...)"], stereo="interface", abstract=True))
+      C("StoryWorld", ["+ time()", "+ placeActor(...)", "+ animateActor(...)", "+ showSpeech(...)"], stereo="interface", abstract=True))
 d.row(C("StoryEvent", ["actor, start", "stop_when, actions"], stereo="struct"),
       C("StoryQueries", ["+ storyQueries(story)"], stereo="free functions"),
       C("SimulatedMission", ["Package/"]),
@@ -1069,7 +1062,7 @@ d.save()
 
 d = Packages("src/runtime", "src/runtime: what runs on the robot",
              "UML package diagram. Robot uses Motion, Sensors and Mobility, and Common. Kinematics.cpp alone includes Pinocchio, RobotModelFile.cpp alone includes pugixml, Motion/Ruckig alone includes Ruckig. Hal has no source: its headers are interfaces.")
-d.row(lib("Pinocchio", "Kinematics.cpp only"), P("Robot", ["RobotRuntime, RobotTeam", "Joints, Kinematics"]), lib("pugixml", "RobotModelFile.cpp only"), gap=70)
+d.row(lib("Pinocchio", "Kinematics.cpp only"), P("Robot", ["RobotRuntime, RoboticCell", "Joints, Kinematics"]), lib("pugixml", "RobotModelFile.cpp only"), gap=70)
 d.row(P("Robot/Mobility", ["MobileBase", "WheelOdometry"]), P("Robot/Motion", ["JointMove, LinearMove", "TimeLaw.hpp (private)"]), P("Robot/Sensors", ["Camera, Imu", "RangeScanner"]), gap=70)
 d.row(P("Common", ["Condition, Text.hpp (private)", "Mobility/, Estimation/, Os.cpp"]), P("Robot/Motion/Ruckig", ["RuckigLaw.cpp"]), lib("Ruckig", "RuckigLaw.cpp only"), gap=70)
 d.link("Robot", "Pinocchio", "use")
@@ -1103,7 +1096,7 @@ d = Packages("src/simulation", "src/simulation: the folders and what they hide",
              "UML package diagram. Learning uses Package. Package uses Scenario, Story, Faults and Cell. Cell uses Scene and Backends. Scenario uses Config. Backends/Mujoco alone includes MuJoCo, Config alone includes the YAML reader. Package/Plugin loads the libraries of the plugins.")
 d.row(P("Learning", ["EnvironmentPool"]), P("Package/Plugin", ["PluginManager.hpp (private)", "loads their libraries"]), gap=150)
 d.row(P("Story", ["Story", "StoryQueries"]), P("Package", ["Simulation, SimulatedMission", "Play, RunReport"]), P("Scenario", ["World, Scenario", "MissionFile.hpp (private)"]), gap=110)
-d.row(P("Faults", ["Faults"]), P("Cell", ["RoboticCell, CellPhysics.hpp", "Grasp/GraspModel.hpp (private)"]), P("Config", ["ConfigNode"]), gap=110)
+d.row(P("Faults", ["Faults"]), P("Cell", ["SimulatedCell, CellPhysics.hpp", "Grasp/GraspModel.hpp (private)"]), P("Config", ["ConfigNode"]), gap=110)
 d.row(P("Scene", ["RobotScene, SceneFeed", "ModelFile.hpp (private)"]), P("Backends", ["Mujoco/, Kinematic/", "External/"]), lib("YAML", "ConfigNode.cpp only"), gap=90)
 d.row(P("Assets", ["AssetPack", "AssetResolver"]), lib("MuJoCo", "Backends/Mujoco/ only"), gap=140)
 d.link("Learning", "Package", "use", "an episode")
@@ -1177,14 +1170,14 @@ d.link("prolog", "SWI-Prolog", "use")
 d.save()
 
 d = Uml("bindings/c", "bindings/c: RobotIK from another language",
-        "UML class diagram. PyRobotIK calls robotik_c.h and robotik_viewer_c.h. robotik_c.h gives handles on a StandaloneRobot, a StandaloneSimulation and an EnvironmentPool. robotik_viewer_c.h makes the views that these objects open.")
+        "UML class diagram. PyRobotIK calls robotik_c.h and robotik_viewer_c.h. robotik_c.h gives handles on a RobotScene, a Simulation and an EnvironmentPool. robotik_viewer_c.h makes the views that these objects open.")
 d.row(C("PyRobotIK", ["ctypes"], kind="yours", minw=200), C("Rust, Julia, C#", ["any language that calls C"], kind="future"), gap=150)
 d.row(C("robotik_c.h", ["rk_robot_*", "rk_simulation_*, rk_run", "rk_pool_*"], stereo="C interface", minw=300), C("robotik_viewer_c.h", ["rkv_window_open", "rkv_offscreen_open", "rkv_maker"], stereo="C interface", minw=220), gap=110)
-d.row(C("StandaloneRobot", []), C("StandaloneSimulation", []), C("EnvironmentPool", []), C("Viewer", [], minw=130), gap=40)
+d.row(C("RobotScene", []), C("Simulation", []), C("EnvironmentPool", []), C("Viewer", [], minw=130), gap=40)
 d.link("PyRobotIK", "robotik_c.h", "use")
 d.link("PyRobotIK", "robotik_viewer_c.h", "use")
-d.link("robotik_c.h", "StandaloneRobot", "use")
-d.link("robotik_c.h", "StandaloneSimulation", "use")
+d.link("robotik_c.h", "RobotScene", "use")
+d.link("robotik_c.h", "Simulation", "use")
 d.link("robotik_c.h", "EnvironmentPool", "use")
 d.link("robotik_viewer_c.h", "Viewer", "use")
 d.save()

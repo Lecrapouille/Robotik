@@ -57,7 +57,7 @@ public:
         m_command = p_command;
     }
     // -----------------------------------------------------------------------------
-    [[nodiscard]] robotik::PlanarVelocity const& getCommand() const
+    [[nodiscard]] robotik::PlanarVelocity const& command() const
     {
         return m_command;
     }
@@ -68,7 +68,7 @@ public:
         m_head = p_head;
     }
     // -----------------------------------------------------------------------------
-    [[nodiscard]] DuckHead const& getHead() const
+    [[nodiscard]] DuckHead const& head() const
     {
         return m_head;
     }
@@ -133,15 +133,15 @@ private:
 // -----------------------------------------------------------------------------
 void PollenScenario::setup(robotik::SimulatedMission& p_mission)
 {
-    if (p_mission.cell().getDesc().physics.backend !=
+    if (p_mission.cell().desc().physics.backend !=
         robotik::PhysicsSpec::Backend::External)
     {
         throw std::invalid_argument(
             "Pollen scenarios require physics.backend: external");
     }
-    m_robot = robotik::onlyRobot(p_mission.cell().getDesc()).id;
+    m_robot = robotik::onlyRobot(p_mission.cell().desc()).id;
     auto& runtime = p_mission.cell().requireRuntime(m_robot);
-    auto const& joints = runtime.robot().getJoints();
+    auto const& joints = runtime.robot().joints();
     for (std::size_t i = 0; i < PollenLink::JOINTS.size(); ++i)
     {
         // The current RobotIK model has fourteen joints; the wire adds mouth.
@@ -152,7 +152,7 @@ void PollenScenario::setup(robotik::SimulatedMission& p_mission)
         }
     }
     auto& drive = runtime.addActuator<PollenDrive>("pollen_drive");
-    auto const& parameters = p_mission.getParameters();
+    auto const& parameters = p_mission.parameters();
     m_socket = parameters.text("robot_socket",
                                ".cache/microduck-env/state/duck-a.sock");
     m_launcher = parameters.text("launcher", ".cache/microduck-env/duck-sim");
@@ -181,7 +181,7 @@ void PollenScenario::setup(robotik::SimulatedMission& p_mission)
     robotik::SkillSpec skill;
     skill.name = "Walk";
     skill.priority = robotik::priority::TASK;
-    skill.resources = { runtime.getResources().require("pollen_drive") };
+    skill.resources = { runtime.resources().require("pollen_drive") };
     p_mission.skills().add<PollenWalk>(skill, drive, m_command, m_head, duration);
     addActivities(p_mission.skills(),
                   skill,
@@ -308,10 +308,10 @@ void PollenScenario::advance(robotik::Simulation& p_simulation,
             "pollen_drive");
     bool const finished = p_simulation.finished();
     auto sent =
-        m_link.move(finished ? robotik::PlanarVelocity{} : drive.getCommand());
+        m_link.move(finished ? robotik::PlanarVelocity{} : drive.command());
     if (sent)
     {
-        DuckHead const head = finished ? DuckHead{} : drive.getHead();
+        DuckHead const head = finished ? DuckHead{} : drive.head();
         sent = m_link.head({ head.neck_pitch,
                              head.head_pitch,
                              head.head_yaw,

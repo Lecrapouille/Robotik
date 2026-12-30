@@ -29,7 +29,7 @@
 //!   robotik::ThreadedBackend::Settings::patience moves nothing any more.
 //! - Expects: the driver is used by this object only; its cycle respects
 //!   the contract of @ref robotik::RobotBackend.
-//! - Errors: a lost link comes back through @c getHealth, as with the driver
+//! - Errors: a lost link comes back through @c health, as with the driver
 //!   alone.
 //! - Real time: the operating system decides when the thread runs. Give it a
 //!   real-time priority in @ref robotik::ThreadedBackend::Settings::on_start; a
@@ -70,7 +70,7 @@ namespace robotik
 //!
 //! @code
 //! arm.connect(std::make_unique<robotik::ThreadedBackend>(
-//!     arm.robot().getJoints(),
+//!     arm.robot().joints(),
 //!     std::make_unique<MyDriver>("can0"),
 //!     robotik::ThreadedBackend::Settings{ .period = robotik::Seconds(0.001) }));
 //! team.activate();               // the motor thread starts
@@ -125,10 +125,10 @@ public:
     void write(RobotIo& p_robot, Seconds p_dt) noexcept override;
     void read(RobotIo& p_robot) noexcept override;
     [[nodiscard]] std::optional<Seconds> time() const noexcept override;
-    [[nodiscard]] Health getHealth() const noexcept override;
+    [[nodiscard]] Health health() const noexcept override;
 
     //! @return The thread: its periods, its delays.
-    [[nodiscard]] PeriodicThread const& getThread() const noexcept
+    [[nodiscard]] PeriodicThread const& thread() const noexcept
     {
         return m_thread;
     }

@@ -609,7 +609,7 @@ void Beliefs::update(Detections const& p_detections)
         {
             // Monocular: the center lies on the top plane of the object.
             Vector3 const ray =
-                camera.rotation * p_detections.intrinsics.getRay(
+                camera.rotation * p_detections.intrinsics.ray(
                                       detection.center[0], detection.center[1]);
             double const height = top(*object).value() - camera.position.z;
             if (std::abs(ray.z) < 1e-9 || height / ray.z <= 0.0)

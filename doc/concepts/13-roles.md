@@ -106,7 +106,7 @@ The robot asks one more question, before any plan: **which one?** When a goal de
 
 ### 👂 What a person says is a belief
 
-An answer goes in the [beliefs](../architecture/10-truth-and-belief.md) of the robot with its author and its time (`Beliefs::getTold`), beside what the sensors give. The planner reads both in the same place. A told fact replaces the older one about the same object, and it replaces the fact that the scenario supposed. The robot does not take from words what it observes itself: if somebody says that the cup is on the table, the robot goes there and looks.
+An answer goes in the [beliefs](../architecture/10-truth-and-belief.md) of the robot with its author and its time (`Beliefs::told`), beside what the sensors give. The planner reads both in the same place. A told fact replaces the older one about the same object, and it replaces the fact that the scenario supposed. The robot does not take from words what it observes itself: if somebody says that the cup is on the table, the robot goes there and looks.
 
 ### 🛑 Stop
 
@@ -147,7 +147,7 @@ A program can also give a goal, without words. It uses the same door as the dial
 
 ```cpp
 robotik::GoalId const goal = mission.submit("(on espresso table1)").take();
-mission.getGoalState(goal); // Waiting, Running, Asking, Reached, Failed or Cancelled
+mission.goalState(goal); // Waiting, Running, Asking, Reached, Failed or Cancelled
 mission.cancel(goal);       // its skills end; the other goals stay
 mission.cancel();           // every goal
 mission.evaluate("(on espresso table1)"); // what the robot believes now

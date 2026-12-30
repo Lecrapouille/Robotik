@@ -35,18 +35,18 @@ void ReachScenario::setup(SimulatedMission& p_mission)
     m_arm = &cell.requireRuntime("arm");
     m_drive = &m_base->robot().requireActuator<MobileBase>("drive");
     Robot const& arm = m_arm->robot();
-    Kinematics const& model = arm.getKinematics();
-    m_tool = model.getFrameId(arm.getTool());
-    m_tool_link = arm.requireLink(arm.getTool());
-    JointSet const& joints = arm.getJoints();
+    Kinematics const& model = arm.kinematics();
+    m_tool = model.frameId(arm.tool());
+    m_tool_link = arm.requireLink(arm.tool());
+    JointSet const& joints = arm.joints();
     m_q_index.clear();
     m_v_index.clear();
     for (JointId id = 0; id < joints.countJoints(); ++id)
     {
-        m_q_index.push_back(model.getQIndex(joints.getName(id)));
-        m_v_index.push_back(model.getVIndex(joints.getName(id)));
+        m_q_index.push_back(model.qIndex(joints.name(id)));
+        m_v_index.push_back(model.vIndex(joints.name(id)));
     }
-    std::span<double const> const now = model.getConfiguration();
+    std::span<double const> const now = model.configuration();
     m_q.assign(now.begin(), now.end());
     ecs::Shape shape;
     shape.name = "reach_target";
@@ -58,7 +58,7 @@ void ReachScenario::setup(SimulatedMission& p_mission)
 // -----------------------------------------------------------------------------
 void ReachScenario::reset(SimulatedMission& p_mission, Seed)
 {
-    ConfigNode const& parameters = p_mission.getParameters();
+    ConfigNode const& parameters = p_mission.parameters();
     double const x = require(parameters.number("reach_x", 1.5));
     double const y = require(parameters.number("reach_y", 0.5));
     double const z = require(parameters.number("reach_z", 0.0));
@@ -66,16 +66,16 @@ void ReachScenario::reset(SimulatedMission& p_mission, Seed)
 
     // Where the arm stands on the deck: fixed by the world (attach), read
     // once here from the placed robots.
-    Pose const base = m_base->getTrueBase().pose;
-    Pose const mount = base.inverse() * m_arm->getTrueBase().pose;
-    bool const holonomic = m_drive->getLayout().isHolonomic();
-    m_body.emplace(m_arm->robot().getKinematics(), m_tool, mount, holonomic);
+    Pose const base = m_base->trueBase().pose;
+    Pose const mount = base.inverse() * m_arm->trueBase().pose;
+    bool const holonomic = m_drive->layout().isHolonomic();
+    m_body.emplace(m_arm->robot().kinematics(), m_tool, mount, holonomic);
     m_body->setLimits({ .linear = LinearVelocity(0.4),
                         .turn = AngularVelocity(0.8),
                         .joint = AngularVelocity(0.8) });
 
     // The target: the start pose of the tool, moved and turned.
-    Pose const tool = m_arm->getTrueWorldPose(m_tool_link);
+    Pose const tool = m_arm->trueWorldPose(m_tool_link);
     double const angle = yaw_deg * std::numbers::pi / 180.0;
     m_target = Pose{ tool.position + Vector3(x, y, z),
                      Quaternion::rotation(Radians(angle), 0.0, 0.0, 1.0) *
@@ -84,7 +84,7 @@ void ReachScenario::reset(SimulatedMission& p_mission, Seed)
                     static_cast<float>(m_target.position[1]),
                     static_cast<float>(m_target.position[2]));
     std::span<double const> const positions =
-        m_arm->robot().getJoints().getPositions();
+        m_arm->robot().joints().positions();
     m_reference.assign(positions.begin(), positions.end());
     m_base_start = base.position;
     m_base_travel = 0;
@@ -100,8 +100,8 @@ void ReachScenario::act(RobotContext& p_context, Seconds p_dt)
     {
         return;
     }
-    JointSet& joints = m_arm->robot().getJoints();
-    std::span<double const> const positions = joints.getPositions();
+    JointSet& joints = m_arm->robot().joints();
+    std::span<double const> const positions = joints.positions();
     for (std::size_t id = 0; id < positions.size(); ++id)
     {
         if (m_q_index[id] >= 0)
@@ -110,7 +110,7 @@ void ReachScenario::act(RobotContext& p_context, Seconds p_dt)
         }
     }
     MobileManipulator::Command const command =
-        m_body->track(m_target, p_context.robot.getBase().pose, m_q);
+        m_body->track(m_target, p_context.robot.base().pose, m_q);
     m_drive->drive(command.base);
     // The joint speeds move a position reference: the stiff position loop
     // of the drives beats the dry friction of the joints, which a small
@@ -133,13 +133,13 @@ void ReachScenario::act(RobotContext& p_context, Seconds p_dt)
 // -----------------------------------------------------------------------------
 void ReachScenario::observe(SimulatedMission const&, Seconds)
 {
-    Pose const tool = m_arm->getTrueWorldPose(m_tool_link);
+    Pose const tool = m_arm->trueWorldPose(m_tool_link);
     m_distance = distance(tool, m_target).value();
     Quaternion error = m_target.rotation * tool.rotation.conjugate();
     m_angle = 2.0 * std::acos(std::min(1.0, std::abs(error[0])));
     m_base_travel = std::max(
         m_base_travel,
-        distance(m_base->getTrueBase().pose.position, m_base_start).value());
+        distance(m_base->trueBase().pose.position, m_base_start).value());
 }
 
 // -----------------------------------------------------------------------------

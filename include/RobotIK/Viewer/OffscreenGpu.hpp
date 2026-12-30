@@ -47,10 +47,10 @@ namespace robotik
 //!
 //! @code
 //! ROBOTIK_TRY_LET(gpu, robotik::OffscreenGpu::open());
-//! ROBOTIK_TRY_LET(run, robotik::StandaloneSimulation::open(file));
-//! robotik::RenderedScene view(run.getWorld());
-//! view.attach(run.getFeed());
-//! ROBOTIK_TRY_LET(picture, view.takePicture(run.simulation().time(), 640, 480));
+//! ROBOTIK_TRY_LET(run, robotik::Simulation::open(file));
+//! robotik::RenderedScene view(run.world());
+//! view.attach(run.feed());
+//! ROBOTIK_TRY_LET(picture, view.takePicture(run->time(), 640, 480));
 //! @endcode
 // ****************************************************************************
 class OffscreenGpu final: private compages::NotCopiable

@@ -35,12 +35,12 @@ static std::vector<JointId> jointsOf(Robot const& p_robot,
 {
     if (p_group.empty())
     {
-        return allJoints(p_robot.getJoints());
+        return allJoints(p_robot.joints());
     }
     auto const* group = p_robot.findActuator<JointGroup>(p_group);
     return group == nullptr ? std::vector<JointId>{}
-                            : std::vector<JointId>{ group->getJoints().begin(),
-                                                    group->getJoints().end() };
+                            : std::vector<JointId>{ group->joints().begin(),
+                                                    group->joints().end() };
 }
 
 // -----------------------------------------------------------------------------
@@ -94,9 +94,9 @@ static Result<void> startMove(MotionPlayer& p_player,
                               std::span<double const> p_goals)
 {
     bool const same = p_player.isPlaying() &&
-                      std::ranges::equal(p_player.getMotion().ids, p_ids);
+                      std::ranges::equal(p_player.motion().ids, p_ids);
     MotionState const from =
-        same ? p_player.getState() : commandedState(p_joints, p_ids);
+        same ? p_player.state() : commandedState(p_joints, p_ids);
     MotionLimits const limits = limitsOf(p_joints, SKILL_SPEED_SCALE);
     ROBOTIK_TRY_LET(motion,
                     planJointMove(p_joints, p_ids, from, p_goals, limits));
@@ -124,22 +124,22 @@ static Status playMove(MotionPlayer& p_player,
         return Status::RUNNING;
     }
     // The last sample of the motion is the goal: compare the measures to it.
-    Motion const& motion = p_player.getMotion();
+    Motion const& motion = p_player.motion();
     std::size_t const last = (countSamples(motion) - 1U) * motion.joints;
     for (std::size_t i = 0; i < p_ids.size(); ++i)
     {
         JointId const id = p_ids[i];
         double const goal = countSamples(motion) > 0U
                                 ? motion.positions[last + i]
-                                : p_joints.getPosition(id);
+                                : p_joints.position(id);
         double const tolerance = p_joints.isPrismatic(id)
                                      ? p_tolerance.length.value()
                                      : p_tolerance.angle.value();
         double const speed = p_joints.isPrismatic(id)
                                  ? p_tolerance.linear_speed.value()
                                  : p_tolerance.angular_speed.value();
-        if (std::abs(p_joints.getPosition(id) - goal) > tolerance ||
-            std::abs(p_joints.getVelocity(id)) > speed)
+        if (std::abs(p_joints.position(id) - goal) > tolerance ||
+            std::abs(p_joints.velocity(id)) > speed)
         {
             return Status::RUNNING;
         }
@@ -167,9 +167,9 @@ HomeSkill::HomeSkill(std::string p_group, JointTolerance p_tolerance)
 }
 
 // -----------------------------------------------------------------------------
-std::vector<ResourceRequirement> HomeSkill::getNeeds(Robot const& p_robot) const
+std::vector<ResourceRequirement> HomeSkill::needs(Robot const& p_robot) const
 {
-    return needsOf(p_robot.getJoints(), jointsOf(p_robot, m_group));
+    return needsOf(p_robot.joints(), jointsOf(p_robot, m_group));
 }
 
 // -----------------------------------------------------------------------------
@@ -181,7 +181,7 @@ void HomeSkill::reset()
 // -----------------------------------------------------------------------------
 Status HomeSkill::tick(RobotContext& p_context, Seconds p_dt)
 {
-    JointSet& joints = p_context.robot.getJoints();
+    JointSet& joints = p_context.robot.joints();
     if (!m_bound)
     {
         m_joints = jointsOf(p_context.robot, m_group);
@@ -195,7 +195,7 @@ Status HomeSkill::tick(RobotContext& p_context, Seconds p_dt)
         std::vector<double> homes;
         for (JointId const id : m_joints)
         {
-            homes.push_back(joints.getHome(id));
+            homes.push_back(joints.home(id));
         }
         if (auto const started = startMove(m_player, joints, m_joints, homes);
             !started)
@@ -210,8 +210,8 @@ Status HomeSkill::tick(RobotContext& p_context, Seconds p_dt)
 // -----------------------------------------------------------------------------
 void HomeSkill::cancel(RobotContext& p_context)
 {
-    m_player.stop(p_context.robot.getJoints());
-    holdJoints(p_context.robot.getJoints(), m_joints);
+    m_player.stop(p_context.robot.joints());
+    holdJoints(p_context.robot.joints(), m_joints);
     m_bound = false;
 }
 
@@ -251,9 +251,9 @@ void MoveJointSkill::setGoal(Length p_target)
 
 // -----------------------------------------------------------------------------
 std::vector<ResourceRequirement>
-MoveJointSkill::getNeeds(Robot const& p_robot) const
+MoveJointSkill::needs(Robot const& p_robot) const
 {
-    return m_move.getNeeds(p_robot);
+    return m_move.needs(p_robot);
 }
 
 // -----------------------------------------------------------------------------
@@ -291,9 +291,9 @@ void MoveJointsSkill::setTargets(JointPosture p_targets)
 
 // -----------------------------------------------------------------------------
 std::vector<ResourceRequirement>
-MoveJointsSkill::getNeeds(Robot const& p_robot) const
+MoveJointsSkill::needs(Robot const& p_robot) const
 {
-    JointSet const& joints = p_robot.getJoints();
+    JointSet const& joints = p_robot.joints();
     std::vector<JointId> moved;
     auto const addKnown = [&](auto const& p_targets)
     {
@@ -321,7 +321,7 @@ void MoveJointsSkill::reset()
 // -----------------------------------------------------------------------------
 Status MoveJointsSkill::tick(RobotContext& p_context, Seconds p_dt)
 {
-    JointSet& joints = p_context.robot.getJoints();
+    JointSet& joints = p_context.robot.joints();
     if (!m_bound)
     {
         // Find the joints by name, and check the unit of each target.
@@ -374,8 +374,8 @@ Status MoveJointsSkill::tick(RobotContext& p_context, Seconds p_dt)
 // -----------------------------------------------------------------------------
 void MoveJointsSkill::cancel(RobotContext& p_context)
 {
-    m_player.stop(p_context.robot.getJoints());
-    holdJoints(p_context.robot.getJoints(), m_joints);
+    m_player.stop(p_context.robot.joints());
+    holdJoints(p_context.robot.joints(), m_joints);
     m_bound = false;
 }
 
@@ -396,11 +396,11 @@ void MoveTCPSkill::setGoal(Pose const& p_target)
 
 // -----------------------------------------------------------------------------
 std::vector<ResourceRequirement>
-MoveTCPSkill::getNeeds(Robot const& p_robot) const
+MoveTCPSkill::needs(Robot const& p_robot) const
 {
-    std::string const& frame = m_frame.empty() ? p_robot.getTool() : m_frame;
-    return p_robot.getKinematics().hasFrame(frame)
-               ? needsOf(p_robot.getJoints(), p_robot.requireChainJoints(frame))
+    std::string const& frame = m_frame.empty() ? p_robot.tool() : m_frame;
+    return p_robot.kinematics().hasFrame(frame)
+               ? needsOf(p_robot.joints(), p_robot.requireChainJoints(frame))
                : std::vector<ResourceRequirement>{};
 }
 
@@ -414,8 +414,8 @@ void MoveTCPSkill::reset()
 Status MoveTCPSkill::tick(RobotContext& p_context, Seconds p_dt)
 {
     Robot& robot = p_context.robot;
-    JointSet& joints = robot.getJoints();
-    std::string const& frame = m_frame.empty() ? robot.getTool() : m_frame;
+    JointSet& joints = robot.joints();
+    std::string const& frame = m_frame.empty() ? robot.tool() : m_frame;
     if (!m_planned)
     {
         // Only the joints that move the frame: a gripper keeps its command.
@@ -457,8 +457,8 @@ Status MoveTCPSkill::tick(RobotContext& p_context, Seconds p_dt)
 // -----------------------------------------------------------------------------
 void MoveTCPSkill::cancel(RobotContext& p_context)
 {
-    m_player.stop(p_context.robot.getJoints());
-    holdJoints(p_context.robot.getJoints(), m_ids);
+    m_player.stop(p_context.robot.joints());
+    holdJoints(p_context.robot.joints(), m_ids);
     m_planned = false;
 }
 
@@ -483,9 +483,9 @@ void MoveLinearSkill::setGoal(Pose const& p_target)
 
 // -----------------------------------------------------------------------------
 std::vector<ResourceRequirement>
-MoveLinearSkill::getNeeds(Robot const& p_robot) const
+MoveLinearSkill::needs(Robot const& p_robot) const
 {
-    return needsOf(p_robot.getJoints(), allJoints(p_robot.getJoints()));
+    return needsOf(p_robot.joints(), allJoints(p_robot.joints()));
 }
 
 // -----------------------------------------------------------------------------
@@ -498,8 +498,8 @@ void MoveLinearSkill::reset()
 Status MoveLinearSkill::tick(RobotContext& p_context, Seconds p_dt)
 {
     Robot& robot = p_context.robot;
-    JointSet& joints = robot.getJoints();
-    std::string const& frame = m_frame.empty() ? robot.getTool() : m_frame;
+    JointSet& joints = robot.joints();
+    std::string const& frame = m_frame.empty() ? robot.tool() : m_frame;
     if (!m_planned)
     {
         MotionLimits const limits =
@@ -516,7 +516,7 @@ Status MoveLinearSkill::tick(RobotContext& p_context, Seconds p_dt)
         m_planned = true;
     }
     Status const status =
-        playMove(m_player, joints, m_player.getMotion().ids, p_dt, m_tolerance);
+        playMove(m_player, joints, m_player.motion().ids, p_dt, m_tolerance);
     if (status == Status::RUNNING && isInZone(robot, frame, m_target, m_zone))
     {
         return Status::SUCCESS;
@@ -527,19 +527,19 @@ Status MoveLinearSkill::tick(RobotContext& p_context, Seconds p_dt)
 // -----------------------------------------------------------------------------
 void MoveLinearSkill::cancel(RobotContext& p_context)
 {
-    m_player.stop(p_context.robot.getJoints());
+    m_player.stop(p_context.robot.joints());
     m_planned = false;
 }
 
 // -----------------------------------------------------------------------------
 Status StopSkill::tick(RobotContext& p_context, Seconds /*p_dt*/)
 {
-    JointSet& joints = p_context.robot.getJoints();
+    JointSet& joints = p_context.robot.joints();
     for (JointId id = 0; id < joints.countJoints(); ++id)
     {
         // Once per joint: a hold at each step would follow a joint that
         // falls. Again for a motor that was cut by a fault and works now.
-        if (!m_held || !isPositionMode(joints.getMode(id)))
+        if (!m_held || !isPositionMode(joints.mode(id)))
         {
             joints.hold(id);
         }

@@ -9,7 +9,7 @@
 
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Mission/Mission.hpp"
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <algorithm>
@@ -27,19 +27,19 @@ namespace robotik
 static Result<void> refuseHeldJoints(Mission const& p_mission,
                                      Robot const& p_robot)
 {
-    Diagnostics const now = p_mission.getDiagnostics();
+    Diagnostics const now = p_mission.diagnostics();
     if (now.planner == nullptr && now.grafcet == nullptr && now.tree == nullptr)
     {
         return {};
     }
-    JointSet const& joints = p_robot.getJoints();
+    JointSet const& joints = p_robot.joints();
     SkillScheduler const& skills = p_mission.skills();
-    if (joints.getArbiter() != &skills.getResources())
+    if (joints.arbiter() != &skills.resources())
     {
         return {};
     }
-    std::vector<SkillSpec> specs(skills.getTemplates().begin(),
-                                 skills.getTemplates().end());
+    std::vector<SkillSpec> specs(skills.templates().begin(),
+                                 skills.templates().end());
     for (SkillId id = 0; id < skills.size(); ++id)
     {
         specs.push_back(skills.description(id));
@@ -54,15 +54,15 @@ static Result<void> refuseHeldJoints(Mission const& p_mission,
             }
             for (JointId joint = 0; joint < joints.countJoints(); ++joint)
             {
-                auto const guards = joints.getGuards(joint);
+                auto const guards = joints.guards(joint);
                 if (std::ranges::find(guards, need.id) != guards.end())
                 {
                     return failure("the controller of the scenario runs "
                                    "skills, and the skill '" +
                                    spec.name + "' reserves '" +
-                                   skills.getResources().getName(need.id) +
+                                   skills.resources().name(need.id) +
                                    "', which drives the joint '" +
-                                   std::string(joints.getName(joint)) +
+                                   std::string(joints.name(joint)) +
                                    "' that the actions of the pool command: "
                                    "give a scenario whose "
                                    "controller does not move this robot (as a "
@@ -76,8 +76,12 @@ static Result<void> refuseHeldJoints(Mission const& p_mission,
 
 // -----------------------------------------------------------------------------
 Result<std::unique_ptr<ScenarioEnvironment>>
-ScenarioEnvironment::open(StandaloneSimulation p_opened, Spec p_spec)
+ScenarioEnvironment::open(std::unique_ptr<Simulation> p_opened, Spec p_spec)
 {
+    if (!p_opened)
+    {
+        return failure("the environment needs a simulation");
+    }
     if (!(p_spec.control.value() > 0.0) || !(p_spec.physics.value() > 0.0))
     {
         return failure("the control and physics periods must be positive");
@@ -88,7 +92,7 @@ ScenarioEnvironment::open(StandaloneSimulation p_opened, Spec p_spec)
                        std::to_string(p_spec.rewards.size()) + " conditions, " +
                        std::to_string(p_spec.weights.size()) + " weights");
     }
-    RobotTeam& team = p_opened.simulation().mission().team();
+    RoboticCell& team = p_opened->mission().cell();
     Robot* robot = nullptr;
     if (p_spec.robot.empty())
     {
@@ -108,19 +112,19 @@ ScenarioEnvironment::open(StandaloneSimulation p_opened, Spec p_spec)
             return failure("no robot '" + p_spec.robot + "' in the scenario");
         }
     }
-    ROBOTIK_TRY(refuseHeldJoints(p_opened.simulation().mission(), *robot));
+    ROBOTIK_TRY(refuseHeldJoints(p_opened->mission(), *robot));
     return std::unique_ptr<ScenarioEnvironment>(new ScenarioEnvironment(
         std::move(p_opened), std::move(p_spec), *robot));
 }
 
 // -----------------------------------------------------------------------------
-ScenarioEnvironment::ScenarioEnvironment(StandaloneSimulation p_opened,
+ScenarioEnvironment::ScenarioEnvironment(std::unique_ptr<Simulation> p_opened,
                                          Spec p_spec,
                                          Robot& p_robot)
     : m_spec(std::move(p_spec)),
       m_opened(std::move(p_opened)),
       m_robot(&p_robot),
-      m_joints(p_robot.getJoints().countJoints()),
+      m_joints(p_robot.joints().countJoints()),
       m_substeps(
           std::max(1,
                    static_cast<int>(std::lround(m_spec.control.value() /
@@ -143,7 +147,7 @@ std::size_t ScenarioEnvironment::actionSize() const
 // -----------------------------------------------------------------------------
 void ScenarioEnvironment::reset(Seed p_seed, std::span<float> p_observation)
 {
-    m_opened.simulation().reset(p_seed);
+    m_opened->reset(p_seed);
     m_steps = 0;
     observe(p_observation);
 }
@@ -152,8 +156,8 @@ void ScenarioEnvironment::reset(Seed p_seed, std::span<float> p_observation)
 StepResult ScenarioEnvironment::step(std::span<float const> p_action,
                                      std::span<float> p_observation)
 {
-    Simulation& simulation = m_opened.simulation();
-    JointSet& joints = m_robot->getJoints();
+    Simulation& simulation = *m_opened;
+    JointSet& joints = m_robot->joints();
     for (JointId i = 0; i < m_joints; ++i)
     {
         joints.moveTo(i, static_cast<double>(p_action[i]));
@@ -189,9 +193,9 @@ StepResult ScenarioEnvironment::step(std::span<float const> p_action,
 // -----------------------------------------------------------------------------
 void ScenarioEnvironment::observe(std::span<float> p_observation)
 {
-    JointSet const& joints = m_robot->getJoints();
-    auto const positions = joints.getPositions();
-    auto const velocities = joints.getVelocities();
+    JointSet const& joints = m_robot->joints();
+    auto const positions = joints.positions();
+    auto const velocities = joints.velocities();
     for (std::size_t i = 0; i < m_joints; ++i)
     {
         p_observation[i] = static_cast<float>(positions[i]);
@@ -200,7 +204,7 @@ void ScenarioEnvironment::observe(std::span<float> p_observation)
     for (std::size_t o = 0; o < m_spec.observations.size(); ++o)
     {
         Evaluation const e =
-            m_opened.simulation().evaluate(m_spec.observations[o]);
+            m_opened->evaluate(m_spec.observations[o]);
         p_observation[2U * m_joints + o] =
             static_cast<float>(e.known ? e.value : 0.0);
     }

@@ -20,7 +20,7 @@ namespace robotik
 static constexpr std::string_view LLM_SUFFIX = ".llm.yaml";
 
 // -----------------------------------------------------------------------------
-std::vector<std::filesystem::path> getLlmRoots()
+std::vector<std::filesystem::path> llmRoots()
 {
     std::vector<std::filesystem::path> roots;
     if (char const* config = std::getenv("XDG_CONFIG_HOME");
@@ -34,7 +34,7 @@ std::vector<std::filesystem::path> getLlmRoots()
         roots.push_back(std::filesystem::path(home) / ".config" / "robotik" /
                         "llms");
     }
-    if (std::filesystem::path const exe = os::getExecutableDirectory();
+    if (std::filesystem::path const exe = os::executableDirectory();
         !exe.empty())
     {
         roots.push_back(exe.parent_path() / "share" / "robotik" / "llms");
@@ -50,7 +50,7 @@ std::vector<std::filesystem::path> getLlmRoots()
 std::map<std::string, std::filesystem::path, std::less<>> findLlmFiles()
 {
     std::map<std::string, std::filesystem::path, std::less<>> files;
-    for (std::filesystem::path const& root : getLlmRoots())
+    for (std::filesystem::path const& root : llmRoots())
     {
         std::error_code error;
         for (auto const& entry :
@@ -84,7 +84,7 @@ Result<LlmSpec> findLlm(std::string_view p_name)
     }
     std::string why = "dialog.model: no model '" + std::string(p_name) + "' (" +
                       std::string(p_name) + std::string(LLM_SUFFIX) + ") in";
-    for (std::filesystem::path const& root : getLlmRoots())
+    for (std::filesystem::path const& root : llmRoots())
     {
         why += " " + root.string();
     }

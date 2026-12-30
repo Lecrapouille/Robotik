@@ -53,13 +53,12 @@ SimulationEnvironment::SimulationEnvironment(CellDesc p_desc,
 
     // A description that cannot be built is a mistake of the program that
     // makes the environment: it throws, with the message of the Result.
-    m_cell.emplace(
-        robotik::require(StandaloneMission::open(std::move(p_desc),
+    m_cell = robotik::require(SimulatedMission::open(std::move(p_desc),
                                                  forLearning(std::move(p_spec)),
-                                                 m_parts.logic.get())));
-    m_parts.observation->setup(m_cell->mission());
-    m_parts.action->setup(m_cell->mission());
-    m_parts.reward->setup(m_cell->mission());
+                                                 m_parts.logic.get()));
+    m_parts.observation->setup(*m_cell);
+    m_parts.action->setup(*m_cell);
+    m_parts.reward->setup(*m_cell);
 }
 
 SimulationEnvironment::~SimulationEnvironment() = default;
@@ -69,11 +68,11 @@ void SimulationEnvironment::reset(Seed p_seed, std::span<float> p_observation)
 {
     m_abort.clear();
     m_clock.steps = 0;
-    m_cell->mission().reset(p_seed);
-    m_parts.action->reset(m_cell->mission());
-    m_parts.reward->reset(m_cell->mission());
-    m_parts.observation->reset(m_cell->mission());
-    m_parts.observation->observe(m_cell->mission(), m_clock, p_observation);
+    m_cell->reset(p_seed);
+    m_parts.action->reset(*m_cell);
+    m_parts.reward->reset(*m_cell);
+    m_parts.observation->reset(*m_cell);
+    m_parts.observation->observe(*m_cell, m_clock, p_observation);
 }
 
 // -----------------------------------------------------------------------------
@@ -83,18 +82,18 @@ StepResult SimulationEnvironment::step(std::span<float const> p_action,
     StepResult result;
     try
     {
-        m_parts.action->apply(p_action, m_cell->mission());
+        m_parts.action->apply(p_action, *m_cell);
         for (std::uint32_t i = 0; i < m_substeps; ++i)
         {
-            m_cell->mission().step(m_timing.physics_step);
+            m_cell->step(m_timing.physics_step);
         }
         ++m_clock.steps;
-        result = m_parts.reward->evaluate(m_cell->mission());
+        result = m_parts.reward->evaluate(*m_cell);
         if (!done(result) && m_clock.steps >= m_timing.max_steps)
         {
             result.end = EpisodeEnd::TimeLimit;
         }
-        m_parts.observation->observe(m_cell->mission(), m_clock, p_observation);
+        m_parts.observation->observe(*m_cell, m_clock, p_observation);
     }
     catch (std::exception const& error)
     {

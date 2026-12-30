@@ -76,9 +76,9 @@ enum class ContinuousTurn : std::uint8_t
 //! turn.
 //!
 //! @code
-//! robotik::JointSet const& joints = robot.getJoints();
-//! std::vector<double> goal(joints.getPositions().begin(),
-//!                          joints.getPositions().end());
+//! robotik::JointSet const& joints = robot.joints();
+//! std::vector<double> goal(joints.positions().begin(),
+//!                          joints.positions().end());
 //! goal[1] += 0.5; // the shoulder turns by 0.5 rad
 //! auto motion = robotik::planJointMove(joints, robotik::restingState(joints),
 //!                                      goal, robotik::limitsOf(joints));
@@ -148,11 +148,11 @@ planJointMove(JointSet const& p_joints,
 //! for the arc, or when the joints cannot follow the arc at this speed.
 //!
 //! @code
-//! robotik::JointSet const& joints = robot.getJoints();
-//! robotik::Pose goal = robot.requireFramePose(robot.getTool());
+//! robotik::JointSet const& joints = robot.joints();
+//! robotik::Pose goal = robot.requireFramePose(robot.tool());
 //! goal.position.z -= 0.05; // 5 cm straight down
 //! auto motion = robotik::planLinearMove(robot, robotik::restingState(joints),
-//!                                       robot.getTool(), goal,
+//!                                       robot.tool(), goal,
 //!                                       robotik::limitsOf(joints));
 //! @endcode
 //! @param p_robot The robot: its kinematics and joints.

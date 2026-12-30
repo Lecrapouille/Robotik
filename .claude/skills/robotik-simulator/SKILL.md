@@ -6,6 +6,11 @@ description: >-
 
 # RobotIK simulator (ImGui host)
 
+Use nouns for RobotIK C++ reads (`robot.joints()`, `robot.sensors()`,
+`mission.cell()`). Do not introduce `getXxx()` aliases. Keep `setXxx`,
+`isXxx`, `hasXxx`, `countXxx`, `findXxx` and `requireXxx`. Keep external
+library names unchanged. See the naming rules in AGENTS.md.
+
 ## Check the required information
 
 Before making changes, check that the request and the available project sources
@@ -83,7 +88,7 @@ starts at `apps/sim/` (`"UI/Ui.hpp"`); same folder: the name alone.
 - Status colors only from `Colors.hpp`: GREY idle, ORANGE running/held,
   GREEN success, RED failure/fault, BLUE info/paused/shared.
 - Never write the truth into what skills see; panels may read the truth
-  (`RoboticCell::requirePose`) to compare with beliefs.
+  (`SimulatedCell::requirePose`) to compare with beliefs.
 - Manual mode (`App::teach.manual`): the scenario logic is suspended and the robot
   steps even when paused. Any manual command calls `takeArm(App&)` first.
 - The simulator knows no demo: no object id, tool kind or joint name of a

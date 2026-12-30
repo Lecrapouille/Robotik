@@ -37,7 +37,7 @@ public:
     //! Starts a path of one point at least.
     void start(std::vector<robotik::Pose> p_points,
                robotik::Radians p_tolerance = robotik::Radians(2e-2));
-    //! Goes on; SUCCESS at the last point. After FAILURE, getMove() says why.
+    //! Goes on; SUCCESS at the last point. After FAILURE, move() says why.
     robotik::Status follow(robotik::RobotContext& p_context,
                            robotik::Seconds p_dt);
     //! Holds the arm where it is.
@@ -48,11 +48,11 @@ public:
         return !m_points.empty();
     }
     //! @return The point that the brush goes to.
-    [[nodiscard]] std::size_t getIndex() const
+    [[nodiscard]] std::size_t index() const
     {
         return m_index;
     }
-    [[nodiscard]] robotik::MoveTCPSkill const& getMove() const
+    [[nodiscard]] robotik::MoveTCPSkill const& move() const
     {
         return m_move;
     }

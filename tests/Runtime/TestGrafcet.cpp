@@ -9,7 +9,6 @@
 
 #include "RobotIK/Autonomy/Grafcet/GrafcetController.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -105,8 +104,8 @@ static std::filesystem::path writeTemp(std::string const& p_name,
 TEST(Grafcet, StepsRequestSkillsAndRetry)
 {
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(emptyCell()));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(emptyCell()));
+    robotik::Simulation& simulation = *opened;
     robotik::SimulatedMission& mission = simulation.mission();
 
     using robotik::Status;
@@ -130,30 +129,30 @@ TEST(Grafcet, StepsRequestSkillsAndRetry)
     bool waited = false;
     for (int i = 0; i < 400 && status == robotik::Status::RUNNING; ++i)
     {
-        status = grafcet->tick(mission.getCellContext());
-        waited = waited || grafcet->getActiveSteps() ==
+        status = grafcet->tick(mission.cellContext());
+        waited = waited || grafcet->activeSteps() ==
                                std::vector<std::string>{ "Cell:X2" };
         simulation.step(robotik::Seconds(0.01));
     }
     EXPECT_EQ(status, robotik::Status::SUCCESS);
     EXPECT_TRUE(waited);
     EXPECT_EQ(checker.ticks, 2U); // failed once, then succeeded
-    EXPECT_EQ(grafcet->getActiveSteps(), std::vector<std::string>{ "Cell:X3" });
-    EXPECT_EQ(grafcet->getOperatorInputs(),
+    EXPECT_EQ(grafcet->activeSteps(), std::vector<std::string>{ "Cell:X3" });
+    EXPECT_EQ(grafcet->operatorInputs(),
               (std::map<std::string, int>{ { "Dcy", 1 } }));
     EXPECT_FALSE(grafcet->setInput("done(Work)", 1)); // not an operator input
 
     // Back to the start.
     grafcet->reset();
-    EXPECT_EQ(grafcet->getActiveSteps(), std::vector<std::string>{ "Cell:X0" });
+    EXPECT_EQ(grafcet->activeSteps(), std::vector<std::string>{ "Cell:X0" });
 }
 
 // -----------------------------------------------------------------------------
 TEST(Grafcet, LoadRefusesUnknownNames)
 {
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(emptyCell()));
-    robotik::SimulatedMission& mission = opened.simulation().mission();
+        robotik::require(robotik::Simulation::open(emptyCell()));
+    robotik::SimulatedMission& mission = opened->mission();
 
     robotik::GrafcetSpec spec;
     spec.file = writeTemp("robotik_test_unknown.grafcet.json", LOOP);

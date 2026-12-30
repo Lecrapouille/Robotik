@@ -73,9 +73,9 @@ static std::string save(robotik::PlanExecutor const& p_executor,
     {
         return "Cannot create " + p_folder.string() + ": " + error.message();
     }
-    robotik::Knowledge const& knowledge = p_executor.getKnowledge();
-    std::ofstream(p_folder / knowledge.getFile().filename())
-        << knowledge.getText();
+    robotik::Knowledge const& knowledge = p_executor.knowledge();
+    std::ofstream(p_folder / knowledge.file().filename())
+        << knowledge.text();
     std::vector<robotik::PlanningRecord> const& history = p_executor.history();
     for (std::size_t i = 0U; i < history.size(); ++i)
     {
@@ -100,7 +100,7 @@ static std::string save(robotik::PlanExecutor const& p_executor,
 static robotik::PlanExecutor const* plannerOf(App const& p_app)
 {
     return p_app.simulation
-               ? p_app.simulation->mission().getDiagnostics().planner
+               ? p_app.simulation->mission().diagnostics().planner
                : nullptr;
 }
 
@@ -140,7 +140,7 @@ static void noPlanner()
 //! the robot (one day written by a language model from a sentence).
 static void goalHeader(App& p_app, robotik::PlanExecutor const& p_executor)
 {
-    std::string const goal = robotik::toString(p_executor.getGoal());
+    std::string const goal = robotik::toString(p_executor.goal());
     ImGui::TextDisabled("GOAL");
     ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.2F);
     ImGui::TextWrapped("%s", goal.c_str());
@@ -253,8 +253,8 @@ void beliefsView(App& p_app)
     }
     bool& only_true = p_app.ui.beliefs_only_true;
     std::vector<robotik::ObservedAtom> const atoms =
-        executor->getKnowledge().observe(
-            p_app.simulation->mission().getCellContext());
+        executor->knowledge().observe(
+            p_app.simulation->mission().cellContext());
     if (!beginTable("beliefs",
                     2,
                     ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV))
@@ -295,7 +295,7 @@ void beliefsView(App& p_app)
         ImGui::TextColored(colorOf(value), "%s", robotik::toString(value));
     }
     for (robotik::Literal const& fact :
-         p_app.simulation->mission().getSpec().knowledge.facts)
+         p_app.simulation->mission().spec().knowledge.facts)
     {
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
@@ -431,8 +431,8 @@ void plannerTexts(App& p_app)
     }
     if (ImGui::BeginTabItem("Domain"))
     {
-        textView(executor->getKnowledge().getFile(),
-                 executor->getKnowledge().getText());
+        textView(executor->knowledge().file(),
+                 executor->knowledge().text());
         ImGui::EndTabItem();
     }
     if (ImGui::BeginTabItem("Problem"))
@@ -445,7 +445,7 @@ void plannerTexts(App& p_app)
         else
         {
             textView(folder / "problem.pddl",
-                     executor->problem(simulation.mission().getCellContext()));
+                     executor->problem(simulation.mission().cellContext()));
         }
         ImGui::EndTabItem();
     }

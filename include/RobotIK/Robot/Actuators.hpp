@@ -102,9 +102,9 @@ public:
 
     // -------------------------------------------------------------------------
     //! @return The name of the actuator on its robot. Its resource is
-    //!   @c <robot>.<name> (@ref DeviceSet::getResource).
+    //!   @c <robot>.<name> (@ref DeviceSet::resource).
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& getName() const
+    [[nodiscard]] std::string const& name() const
     {
         return m_name;
     }
@@ -224,23 +224,23 @@ public:
     // -------------------------------------------------------------------------
     //! @return The angle of the joint, as measured.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Radians getPosition() const;
+    [[nodiscard]] Radians position() const;
 
     // -------------------------------------------------------------------------
     //! @return The speed of the joint, as measured.
     // -------------------------------------------------------------------------
-    [[nodiscard]] AngularVelocity getVelocity() const;
+    [[nodiscard]] AngularVelocity velocity() const;
 
     // -------------------------------------------------------------------------
     //! @return The torque that the last control step asked of the motor.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Torque getEffort() const;
+    [[nodiscard]] Torque effort() const;
 
     // -------------------------------------------------------------------------
     //! @return The joint that the motor turns, to read it in the
     //!   @ref JointSet.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Revolute getJoint() const
+    [[nodiscard]] Revolute joint() const
     {
         return m_joint;
     }
@@ -260,7 +260,7 @@ private:
 //!
 //! Why: a skill that moves an arm reserves "arm", not six joints one by one.
 //! The targets are given in the SI base unit of each joint (rad or m), in
-//! the order of @ref getJoints, like a solution of the inverse kinematics.
+//! the order of @ref joints, like a solution of the inverse kinematics.
 //!
 //! @code
 //! auto& arm = runtime.addActuator<robotik::JointGroup>(
@@ -282,13 +282,13 @@ public:
     // -------------------------------------------------------------------------
     //! Servos every joint of the group toward its target.
     //! @param p_positions One target per joint, in the order of
-    //!   @ref getJoints (rad or m).
+    //!   @ref joints (rad or m).
     // -------------------------------------------------------------------------
     void moveTo(std::span<double const> p_positions)
     {
         if (p_positions.size() != m_joints.size())
         {
-            raise<std::invalid_argument>("Joint group '" + getName() +
+            raise<std::invalid_argument>("Joint group '" + name() +
                                          "': wrong number of targets");
         }
         for (std::size_t i = 0; i < m_joints.size(); ++i)
@@ -327,7 +327,7 @@ public:
     //! @return The joints of the group, in the order of the targets of
     //!   @ref moveTo.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<JointId const> getJoints() const
+    [[nodiscard]] std::span<JointId const> joints() const
     {
         return m_joints;
     }
@@ -361,7 +361,7 @@ private:
 //! by the assertions of the scenario, which read the truth.
 //!
 //! @code
-//! auto* cup = robot.getActuators().findFirst<robotik::VacuumGripper>();
+//! auto* cup = robot.actuators().findFirst<robotik::VacuumGripper>();
 //! cup->setSuction(true);          // the grasp model attaches what touches it
 //! if (cup->isHolding())
 //!     cup->setLabel("red_cube");  // what the program went to take
@@ -400,7 +400,7 @@ public:
     //! @param p_robot Robot carrying the gripper.
     //! @return Where the flange is, in the robot base frame.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Pose getFlange(Robot const& p_robot) const;
+    [[nodiscard]] Pose flange(Robot const& p_robot) const;
 
     // -------------------------------------------------------------------------
     //! @param p_robot Robot carrying the gripper.
@@ -409,7 +409,7 @@ public:
     //! @return Where the tip of the cup is, plus @p_extra, in the robot base
     //!   frame (m).
     // -------------------------------------------------------------------------
-    [[nodiscard]] Vector3 getTip(Robot const& p_robot,
+    [[nodiscard]] Vector3 tip(Robot const& p_robot,
                                  Length p_extra = Length(0.0)) const;
 
     // -------------------------------------------------------------------------
@@ -454,7 +454,7 @@ public:
     //! @return The name given by @ref setLabel; empty when nothing is held or
     //!   the program did not say what it took.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& getLabel() const
+    [[nodiscard]] std::string const& label() const
     {
         return m_label;
     }
@@ -462,7 +462,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The flange link; empty for the work frame of the robot.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& getLink() const
+    [[nodiscard]] std::string const& link() const
     {
         return m_link;
     }
@@ -470,7 +470,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The distance from the flange to the tip of the cup.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Length getLength() const
+    [[nodiscard]] Length length() const
     {
         return m_length;
     }
@@ -514,7 +514,7 @@ private:
 //! estimated speech duration, based on @ref WORDS_PER_SECOND.
 //!
 //! @code
-//! auto* voice = p_context.robot.getActuators().findFirst<robotik::Speaker>();
+//! auto* voice = p_context.robot.actuators().findFirst<robotik::Speaker>();
 //! if (!voice->isSpeaking(p_context.time))
 //!     voice->say("hello", "Hello, can I help you?", "woman", p_context.time);
 //! @endcode

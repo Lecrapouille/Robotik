@@ -28,7 +28,7 @@ static std::vector<ResourceRequirement> gripperNeeds(Robot const& p_robot,
     VacuumGripper const* const cup = findGripper(p_robot, p_name);
     return cup == nullptr ? std::vector<ResourceRequirement>{}
                           : std::vector<ResourceRequirement>{
-                                { p_robot.getActuators().getResource(*cup) }
+                                { p_robot.actuators().resource(*cup) }
                             };
 }
 
@@ -36,7 +36,7 @@ static std::vector<ResourceRequirement> gripperNeeds(Robot const& p_robot,
 std::string heldObject(Robot const& p_robot, std::string_view p_gripper)
 {
     VacuumGripper const* gripper = findGripper(p_robot, p_gripper);
-    return gripper != nullptr && gripper->isHolding() ? gripper->getLabel()
+    return gripper != nullptr && gripper->isHolding() ? gripper->label()
                                                       : std::string{};
 }
 
@@ -91,11 +91,11 @@ AboveSkill::AboveSkill(std::string p_object,
 
 // -----------------------------------------------------------------------------
 std::vector<ResourceRequirement>
-AboveSkill::getNeeds(Robot const& p_robot) const
+AboveSkill::needs(Robot const& p_robot) const
 {
     VacuumGripper const* const cup = findGripper(p_robot, m_gripper);
     return cup == nullptr ? std::vector<ResourceRequirement>{}
-                          : MoveTCPSkill(cup->getLink(), {}).getNeeds(p_robot);
+                          : MoveTCPSkill(cup->link(), {}).needs(p_robot);
 }
 
 // -----------------------------------------------------------------------------
@@ -125,8 +125,8 @@ Status AboveSkill::tick(RobotContext& p_context, Seconds p_dt)
             toBase(p_context,
                    { object->position.x,
                      object->position.y,
-                     (top(*object) + m_clearance + cup->getLength()).value() });
-        m_move = MoveTCPSkill(cup->getLink(), { at, pointingDown(at) });
+                     (top(*object) + m_clearance + cup->length()).value() });
+        m_move = MoveTCPSkill(cup->link(), { at, pointingDown(at) });
         m_planned = true;
     }
     Status const status = m_move.tick(p_context, p_dt);
@@ -151,7 +151,7 @@ GraspSkill::GraspSkill(std::string p_object,
 
 // -----------------------------------------------------------------------------
 std::vector<ResourceRequirement>
-GraspSkill::getNeeds(Robot const& p_robot) const
+GraspSkill::needs(Robot const& p_robot) const
 {
     return gripperNeeds(p_robot, m_gripper);
 }
@@ -200,7 +200,7 @@ ReleaseSkill::ReleaseSkill(std::string p_gripper, Seconds p_timeout)
 
 // -----------------------------------------------------------------------------
 std::vector<ResourceRequirement>
-ReleaseSkill::getNeeds(Robot const& p_robot) const
+ReleaseSkill::needs(Robot const& p_robot) const
 {
     return gripperNeeds(p_robot, m_gripper);
 }
@@ -230,13 +230,13 @@ void addGripperSkills(SkillScheduler& p_skills,
                       Robot const& p_robot,
                       GripperSkillsSpec const& p_spec)
 {
-    ActuatorSet const& actuators = p_robot.getActuators();
+    ActuatorSet const& actuators = p_robot.actuators();
     auto const* arm = actuators.findFirst<JointGroup>();
     auto const* cup = actuators.findFirst<VacuumGripper>();
     if (arm == nullptr || cup == nullptr)
     {
         throw std::invalid_argument(
-            "robot '" + p_robot.getId() + "' has no " +
+            "robot '" + p_robot.id() + "' has no " +
             (arm == nullptr ? "joint group" : "vacuum gripper") +
             ": it cannot take an object");
     }
@@ -244,9 +244,9 @@ void addGripperSkills(SkillScheduler& p_skills,
     {
         SkillSpec spec;
         spec.name = p_spec.prefix + p_name;
-        spec.resources = { { actuators.getResource(p_actuator) } };
+        spec.resources = { { actuators.resource(p_actuator) } };
         spec.priority = p_spec.priority;
-        spec.robot = p_robot.getId();
+        spec.robot = p_robot.id();
         return spec;
     };
     p_skills.add(describe("Hover(?object)", *arm),

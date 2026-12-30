@@ -51,7 +51,7 @@ Result<void> RangeScanner::prepare(RobotRuntime const& p_robot)
         p_robot.robot().findLink(m_config.parent);
     if (!link)
     {
-        return failure("Range scanner '" + getName() + "': unknown link '" +
+        return failure("Range scanner '" + name() + "': unknown link '" +
                        m_config.parent + "'");
     }
     m_link = *link;
@@ -72,12 +72,12 @@ void RangeScanner::shape(RangeScanReading& p_scan) const
 bool RangeScanner::simulate(RobotRuntime const& p_robot,
                             RangeScanReading& p_scan) noexcept
 {
-    Pose const pose = p_robot.getTrueWorldPose(m_link) * m_config.mount;
+    Pose const pose = p_robot.trueWorldPose(m_link) * m_config.mount;
     double const max_range = m_config.max_range.value();
     auto const [angle_min, increment] = fanAngles(m_config);
 
     // The physics, then the objects the scene draws without physics.
-    PhysicsWorld const* physics = p_robot.getPhysics();
+    PhysicsWorld const* physics = p_robot.physics();
     p_scan.ranges.resize(m_config.beams); // shaped: no allocation
     for (std::uint32_t i = 0; i < m_config.beams; ++i)
     {

@@ -2,9 +2,9 @@
 
 [⏫ Simulation](../README.md)
 
-A cell is the place where robots work, as in a factory. `RoboticCell` derives from `RobotTeam` and adds what only a simulation has: the objects, the shared physics, the Compages world, one `RobotScene` per robot, and the ground truth with its queries (`requirePose`, `requireQuery("inside", {a, b})`). A `Mission` adds the decisions on top of it. `StandaloneCell` opens a cell with its world in one call, for a program that controls the robots itself.
+A cell is the place where robots work, as in a factory. `SimulatedCell` derives from `RoboticCell` and adds what only a simulation has: the objects, the shared physics, the Compages world, one `RobotScene` per robot, and the ground truth with its queries (`requirePose`, `requireQuery("inside", {a, b})`). A `Mission` adds the decisions on top of it. `SimulatedCell` opens a cell with its world in one call, for a program that controls the robots itself.
 
-![UML class diagram of Simulation/Cell: RoboticCell derives from RobotTeam, owns its CellDesc, its RobotScene objects and a SceneFeed, knows a PhysicsWorld and the Compages world, uses ContainerBounds; StandaloneCell owns a RoboticCell.](architecture.svg)
+![UML class diagram of Simulation/Cell: SimulatedCell derives from RoboticCell, owns its CellDesc, its RobotScene objects and a SceneFeed, knows a PhysicsWorld and the Compages world, uses ContainerBounds.](architecture.svg)
 
 The figure is a UML diagram drawn by [header_diagrams.py](../../../../doc/tools/header_diagrams.py); the colours are explained in [Read the diagrams](../../../../doc/README.md#-read-the-diagrams).
 
@@ -13,13 +13,12 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../../doc/tools/
 | File | What it is for |
 |------|----------------|
 | [CellDesc.hpp](CellDesc.hpp) | plain data: entities, sensors, actuators, physics; filled by a program or a world file |
-| [RoboticCell.hpp](RoboticCell.hpp) | the simulated cell: physics, scenes, truth, world queries, `connect`, `step` |
-| [StandaloneCell.hpp](StandaloneCell.hpp) | a cell and its world in one call, without a mission |
+| [SimulatedCell.hpp](SimulatedCell.hpp) | the simulated cell: physics, scenes, truth, world queries, `connect`, `step` |
 | [Grasp/](Grasp/README.md) | the free space inside an open box |
 
 ## 🧭 Rules
 
-The truth is for metrics, assertions and rewards. Devices are added before `RoboticCell::connect`, which activates the runtimes. A device fixed to the cell (camera, microphone) is `cell.<device>`, held by a robot without joints, `getDevices()`, that is not in `robots()`.
+The truth is for metrics, assertions and rewards. Devices are added before `SimulatedCell::connect`, which activates the runtimes. A device fixed to the cell (camera, microphone) is `cell.<device>`, held by a robot without joints, `devices()`, that is not in `robots()`.
 
 ## 🔗 See also
 

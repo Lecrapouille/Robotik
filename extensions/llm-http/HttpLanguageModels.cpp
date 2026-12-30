@@ -546,7 +546,7 @@ public:
             return std::nullopt;
         }
         // Taken, cancelled or never given: no reply will come.
-        return Result<Reply>(failure(getName() +
+        return Result<Reply>(failure(name() +
                                      ": no request with the ticket " +
                                      std::to_string(p_ticket)));
     }
@@ -572,7 +572,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string getName() const override
+    [[nodiscard]] std::string name() const override
     {
         return m_spec.provider + ":" + m_spec.model;
     }
@@ -668,7 +668,7 @@ private:
         Result<Reply> const reply = exchange(request, one);
         if (!reply && m_trace)
         {
-            std::cerr << "[llm] " << getName() << ": warm up: " << reply.error()
+            std::cerr << "[llm] " << name() << ": warm up: " << reply.error()
                       << '\n';
         }
         m_ready = true;
@@ -694,14 +694,14 @@ private:
             std::lock_guard<std::mutex> const lock(m_mutex);
             if (m_stopping)
             {
-                return failure(getName() + ": stopped");
+                return failure(name() + ": stopped");
             }
             m_client = &client;
         }
         std::string const text = m_format->body(p_spec, p_request).dump();
         if (m_trace)
         {
-            std::cerr << "[llm] " << getName() << " <= " << text << '\n';
+            std::cerr << "[llm] " << name() << " <= " << text << '\n';
         }
         httplib::Result const answer = client.Post(m_prefix + m_format->path(),
                                                    m_format->headers(m_key),
@@ -713,12 +713,12 @@ private:
         }
         if (!answer)
         {
-            return failure(getName() + ": no answer from " + m_spec.url + " (" +
+            return failure(name() + ": no answer from " + m_spec.url + " (" +
                            httplib::to_string(answer.error()) + ")");
         }
         if (m_trace)
         {
-            std::cerr << "[llm] " << getName() << " => " << answer->body
+            std::cerr << "[llm] " << name() << " => " << answer->body
                       << '\n';
         }
         Json const json = Json::parse(answer->body, nullptr, false);
@@ -731,14 +731,14 @@ private:
                 why = error.is_object() ? error.value("message", error.dump())
                                         : error.dump();
             }
-            return failure(getName() + ": HTTP " +
+            return failure(name() + ": HTTP " +
                            std::to_string(answer->status) + ": " + why);
         }
         if (json.is_discarded())
         {
-            return failure(getName() + ": the reply is not JSON");
+            return failure(name() + ": the reply is not JSON");
         }
-        ROBOTIK_TRY_LET(reply, within(getName(), m_format->read(p_spec, json)));
+        ROBOTIK_TRY_LET(reply, within(name(), m_format->read(p_spec, json)));
         return reply;
     }
 
@@ -789,7 +789,7 @@ private:
             found->say = p_reply.text;
         }
         std::ofstream file(m_spec.record);
-        file << "# Recorded from " << getName() << ": play it again with "
+        file << "# Recorded from " << name() << ": play it again with "
              << "the scripted model.\nexchanges:\n";
         for (ScriptedLanguageModel::Exchange const& exchange : m_recorded)
         {

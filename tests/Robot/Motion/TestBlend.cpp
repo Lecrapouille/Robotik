@@ -11,7 +11,7 @@
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Robot/Motion/Motion.hpp"
-#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
+#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -21,13 +21,13 @@ using namespace robotik::literals;
 
 // -----------------------------------------------------------------------------
 //! The arm with six joints and its physics, at a posture of work.
-static robotik::StandaloneRobot readyArm()
+static std::unique_ptr<robotik::RobotScene> readyArm()
 {
-    robotik::StandaloneRobot::Setup setup;
+    robotik::RobotScene::Setup setup;
     setup.home.angles = { { "joint1", 0.0_rad },  { "joint2", 0.3_rad },
                           { "joint3", 1.3_rad },  { "joint4", 0.0_rad },
                           { "joint5", 1.54_rad }, { "joint6", 0.0_rad } };
-    return robotik::require(robotik::StandaloneRobot::open(
+    return robotik::require(robotik::RobotScene::open(
         "robotik.robots.generic.arm6.robot_6axis", setup));
 }
 
@@ -44,9 +44,9 @@ struct Corner
 //! Moves the tool to a corner A with a zone, then to B; both joint moves.
 static Corner throughCorner(robotik::Length p_zone)
 {
-    robotik::StandaloneRobot arm = readyArm();
-    robotik::Robot& robot = arm.robot();
-    robotik::Pose const start = robot.requireFramePose(robot.getTool());
+    auto arm = readyArm();
+    robotik::Robot& robot = arm->robot();
+    robotik::Pose const start = robot.requireFramePose(robot.tool());
     robotik::Pose a = start;
     a.position.x += 0.1;
     robotik::Pose b = a;
@@ -63,11 +63,11 @@ static Corner throughCorner(robotik::Length p_zone)
     {
         robotik::Status const status = skill->tick(context, 0.01_s);
         EXPECT_NE(status, robotik::Status::FAILURE) << skill->failure().why;
-        arm.step(0.01_s);
+        arm->step(0.01_s);
         corner.time += 0.01;
         corner.closest = std::min(
             corner.closest,
-            robotik::distance(robot.requireFramePose(robot.getTool()).position,
+            robotik::distance(robot.requireFramePose(robot.tool()).position,
                               a.position)
                 .value());
         if (status != robotik::Status::SUCCESS)
@@ -78,12 +78,12 @@ static Corner throughCorner(robotik::Length p_zone)
         {
             return corner;
         }
-        for (robotik::JointId id = 0; id < robot.getJoints().countJoints();
+        for (robotik::JointId id = 0; id < robot.joints().countJoints();
              ++id)
         {
             corner.handover =
                 std::max(corner.handover,
-                         std::abs(robot.getJoints().getReferenceVelocity(id)));
+                         std::abs(robot.joints().referenceVelocity(id)));
         }
         skill = &second;
     }
@@ -124,9 +124,9 @@ static double toSegment(robotik::Vector3 const& p_point,
 //! Two straight lines through a corner: start to A with a zone, A to B.
 static Corner throughLines(robotik::Length p_zone, double& p_deviation)
 {
-    robotik::StandaloneRobot arm = readyArm();
-    robotik::Robot& robot = arm.robot();
-    robotik::Pose const start = robot.requireFramePose(robot.getTool());
+    auto arm = readyArm();
+    robotik::Robot& robot = arm->robot();
+    robotik::Pose const start = robot.requireFramePose(robot.tool());
     robotik::Pose a = start;
     a.position.x += 0.1;
     robotik::Pose b = a;
@@ -148,10 +148,10 @@ static Corner throughLines(robotik::Length p_zone, double& p_deviation)
         {
             return corner;
         }
-        arm.step(0.01_s);
+        arm->step(0.01_s);
         corner.time += 0.01;
         robotik::Vector3 const tool =
-            robot.requireFramePose(robot.getTool()).position;
+            robot.requireFramePose(robot.tool()).position;
         corner.closest = std::min(corner.closest,
                                   robotik::distance(tool, a.position).value());
         p_deviation =
@@ -166,12 +166,12 @@ static Corner throughLines(robotik::Length p_zone, double& p_deviation)
         {
             return corner;
         }
-        for (robotik::JointId id = 0; id < robot.getJoints().countJoints();
+        for (robotik::JointId id = 0; id < robot.joints().countJoints();
              ++id)
         {
             corner.handover =
                 std::max(corner.handover,
-                         std::abs(robot.getJoints().getReferenceVelocity(id)));
+                         std::abs(robot.joints().referenceVelocity(id)));
         }
         skill = &second;
     }
@@ -202,7 +202,7 @@ TEST(Blend, TwoLinesWithAZoneTurnByAnArc)
 //! Runs @p_skill until it ends.
 static robotik::Status runSkill(robotik::Skill& p_skill,
                                 robotik::RobotContext& p_context,
-                                robotik::StandaloneRobot& p_arm)
+                                robotik::RobotScene& p_arm)
 {
     robotik::Status status = robotik::Status::RUNNING;
     for (int i = 0; i < 1000 && status == robotik::Status::RUNNING; ++i)
@@ -216,9 +216,9 @@ static robotik::Status runSkill(robotik::Skill& p_skill,
 // -----------------------------------------------------------------------------
 TEST(Blend, ALineAfterAFastJointMoveIsRefused)
 {
-    robotik::StandaloneRobot arm = readyArm();
-    robotik::Robot& robot = arm.robot();
-    robotik::Pose a = robot.requireFramePose(robot.getTool());
+    auto arm = readyArm();
+    robotik::Robot& robot = arm->robot();
+    robotik::Pose a = robot.requireFramePose(robot.tool());
     a.position.x += 0.1;
     robotik::Pose b = a;
     b.position.z -= 0.05;
@@ -226,11 +226,11 @@ TEST(Blend, ALineAfterAFastJointMoveIsRefused)
     robotik::RobotContext context{ { beliefs }, robot };
     robotik::MoveTCPSkill first("", a);
     first.setZone(0.03_m);
-    ASSERT_EQ(runSkill(first, context, arm), robotik::Status::SUCCESS);
+    ASSERT_EQ(runSkill(first, context, *arm), robotik::Status::SUCCESS);
 
     // The joint move leaves the tool (about 0.17 m/s) faster than this
     // line allows.
-    robotik::MotionLimits limits = robotik::limitsOf(robot.getJoints());
+    robotik::MotionLimits limits = robotik::limitsOf(robot.joints());
     limits.tool_speed = robotik::LinearVelocity(0.1);
     robotik::MoveLinearSkill line("", b, limits);
     EXPECT_EQ(line.tick(context, 0.01_s), robotik::Status::FAILURE);
@@ -242,16 +242,16 @@ TEST(Blend, ALineAfterAFastJointMoveIsRefused)
 // -----------------------------------------------------------------------------
 TEST(Blend, ALineBackwardsAfterAZoneIsRefused)
 {
-    robotik::StandaloneRobot arm = readyArm();
-    robotik::Robot& robot = arm.robot();
-    robotik::Pose const start = robot.requireFramePose(robot.getTool());
+    auto arm = readyArm();
+    robotik::Robot& robot = arm->robot();
+    robotik::Pose const start = robot.requireFramePose(robot.tool());
     robotik::Pose a = start;
     a.position.x += 0.1;
     robotik::Beliefs beliefs;
     robotik::RobotContext context{ { beliefs }, robot };
     robotik::MoveLinearSkill first("", a);
     first.setZone(0.03_m);
-    ASSERT_EQ(runSkill(first, context, arm), robotik::Status::SUCCESS);
+    ASSERT_EQ(runSkill(first, context, *arm), robotik::Status::SUCCESS);
 
     // Back to the start: the tool would have to turn around.
     robotik::MoveLinearSkill back("", start);

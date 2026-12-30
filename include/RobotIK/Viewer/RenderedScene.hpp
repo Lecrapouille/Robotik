@@ -118,11 +118,11 @@ struct Shape;
 //! @code
 //! // Opens a scenario headless, then watches it and takes a picture without
 //! // a screen (an OpenGL context is current, robotik::OffscreenGpu).
-//! ROBOTIK_TRY_LET(run, robotik::StandaloneSimulation::open(file));
-//! robotik::RenderedScene view(run.getWorld());
-//! view.attach(run.getFeed());
+//! ROBOTIK_TRY_LET(run, robotik::Simulation::open(file));
+//! robotik::RenderedScene view(run.world());
+//! view.attach(run.feed());
 //! run.step(robotik::Seconds(0.1));
-//! ROBOTIK_TRY_LET(picture, view.takePicture(run.simulation().time(), 320, 240));
+//! ROBOTIK_TRY_LET(picture, view.takePicture(run->time(), 320, 240));
 //! @endcode
 // ****************************************************************************
 class RenderedScene final: private compages::NotCopiable
@@ -160,13 +160,13 @@ public:
     // -------------------------------------------------------------------------
     //! Watches a simulation: draws what its world holds, puts the floor and
     //! the camera of the view where the feed says (@ref
-    //! SceneFeed::getFraming), gives their pictures to
+    //! SceneFeed::framing), gives their pictures to
     //! the robot cameras of the feed that have none, then follows each step
     //! (paths of the tools, camera pictures, entities added). Call it on the
     //! thread of the OpenGL context, between two steps. A view already
     //! attached detaches first.
-    //! @param p_feed The feed of the simulation (@c RoboticCell::getFeed,
-    //!   @c StandaloneSimulation::getFeed, @c StandaloneRobot::getFeed).
+    //! @param p_feed The feed of the simulation (@c SimulatedCell::feed,
+    //!   @c Simulation::feed, @c RobotScene::feed).
     //! @throws std::logic_error when the feed is not on the world of the
     //!   view, or when the simulation of the view closed.
     // -------------------------------------------------------------------------
@@ -281,20 +281,20 @@ public:
 
     //! The Compages scene: the host draws it, picks in it and adds its own
     //! helps (@ref overlay).
-    [[nodiscard]] compages::renderer::Scene& getScene()
+    [[nodiscard]] compages::renderer::Scene& scene()
     {
         return *m_scene;
     }
 
     //! The camera of the view, turned by the mouse (a Compages @c Rig).
-    [[nodiscard]] compages::world::Entity getViewCamera() const
+    [[nodiscard]] compages::world::Entity viewCamera() const
     {
         return m_view_camera;
     }
 
     //! The robot cameras drawn by this scene, in the order the world made
     //! them.
-    [[nodiscard]] std::vector<std::unique_ptr<RenderedCamera>> const& getCameras() const
+    [[nodiscard]] std::vector<std::unique_ptr<RenderedCamera>> const& cameras() const
     {
         return m_cameras;
     }

@@ -64,7 +64,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <path d="M364.0 440V418Q364.0 414 368.0 414H440.0Q444.0 414 444.0 418V440" class="box"/>
 <rect x="364.0" y="440" width="272.0" height="58" rx="4" class="box"/>
 <text x="378.0" y="433" class="name">Cell</text>
-<text x="380.0" y="466" class="small">RoboticCell, CellPhysics.hpp</text>
+<text x="380.0" y="466" class="small">SimulatedCell, CellPhysics.hpp</text>
 <text x="380.0" y="486" class="small">Grasp/GraspModel.hpp (private)</text>
 <path d="M746.0 440V418Q746.0 414 750.0 414H846.0Q850.0 414 850.0 418V440" class="box"/>
 <rect x="746.0" y="440" width="130.4" height="38" rx="4" class="box"/>

@@ -91,7 +91,7 @@ public:
     }
 
     //! Declared graph shape, for the policy-specific contract validation.
-    [[nodiscard]] std::vector<std::int64_t> getInputShape() const
+    [[nodiscard]] std::vector<std::int64_t> inputShape() const
     {
         return m_session.GetInputTypeInfo(0)
             .GetTensorTypeAndShapeInfo()
@@ -99,7 +99,7 @@ public:
     }
 
     //! Declared graph shape, for the policy-specific contract validation.
-    [[nodiscard]] std::vector<std::int64_t> getOutputShape() const
+    [[nodiscard]] std::vector<std::int64_t> outputShape() const
     {
         return m_session.GetOutputTypeInfo(0)
             .GetTensorTypeAndShapeInfo()

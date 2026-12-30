@@ -75,7 +75,7 @@ private:
             p_canvas.text("Grid goal");
             return;
         }
-        GridGoal const shown = grid->getNextGoal().value_or(grid->getGoal());
+        GridGoal const shown = grid->nextGoal().value_or(grid->goal());
         int const degrees = static_cast<int>(
             std::lround(shown.heading.value() * 180 / std::numbers::pi));
         p_canvas.text("Click a crossing to send the base there.");
@@ -88,11 +88,11 @@ private:
                 {
                     p_canvas.sameLine();
                 }
-                bool const goal = column == grid->getGoal().column &&
-                                  row == grid->getGoal().row;
-                bool const next = grid->getNextGoal() &&
-                                  column == grid->getNextGoal()->column &&
-                                  row == grid->getNextGoal()->row;
+                bool const goal = column == grid->goal().column &&
+                                  row == grid->goal().row;
+                bool const next = grid->nextGoal() &&
+                                  column == grid->nextGoal()->column &&
+                                  row == grid->nextGoal()->row;
                 std::string label = goal ? "[ * ]" : next ? "[ > ]" : "[   ]";
                 label +=
                     "##" + std::to_string(column) + "_" + std::to_string(row);
@@ -125,17 +125,17 @@ private:
             }
         }
         std::ostringstream state;
-        state << "Goal (" << grid->getGoal().column << ", "
-              << grid->getGoal().row << ")";
-        if (grid->getNextGoal())
+        state << "Goal (" << grid->goal().column << ", "
+              << grid->goal().row << ")";
+        if (grid->nextGoal())
         {
-            state << "  next (" << grid->getNextGoal()->column << ", "
-                  << grid->getNextGoal()->row << ") at the next crossing";
+            state << "  next (" << grid->nextGoal()->column << ", "
+                  << grid->nextGoal()->row << ") at the next crossing";
         }
         static constexpr char const* PHASES[] = {
             "turning", "along its row", "along the column", "arrived"
         };
-        state << "  - " << PHASES[static_cast<int>(grid->getPhase())];
+        state << "  - " << PHASES[static_cast<int>(grid->phase())];
         p_canvas.text(state.str());
     }
 
@@ -154,7 +154,7 @@ private:
               << line->navigation().rejected << "  error mean "
               << (1000.0 * line->fixErrorMean()) << " mm";
         p_canvas.text(fixes.str());
-        double const perimeter = line->track().getPerimeter().value();
+        double const perimeter = line->track().perimeter().value();
         std::ostringstream laps;
         laps << "Laps "
              << (perimeter > 0.0 ? line->followProgress() / perimeter : 0.0)

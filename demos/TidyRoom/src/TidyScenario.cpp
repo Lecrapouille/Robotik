@@ -36,10 +36,10 @@ namespace tidy_room
 
 // -----------------------------------------------------------------------------
 //! A floor of boards with a round carpet, so that the room looks like one.
-static void paintFloor(robotik::RoboticCell& p_cell)
+static void paintFloor(robotik::SimulatedCell& p_cell)
 {
     robotik::Image floor(ROOM_PIXELS, ROOM_PIXELS, robotik::PixelFormat::RGB8);
-    std::span<std::uint8_t> const bytes = floor.getBytes();
+    std::span<std::uint8_t> const bytes = floor.bytes();
     std::size_t at = 0U;
     constexpr double METRE = ROOM_PIXELS / ROOM;
     for (std::uint32_t row = 0U; row < ROOM_PIXELS; ++row)
@@ -90,7 +90,7 @@ void TidyScenario::addSkills(robotik::SimulatedMission& p_mission)
                               { .hover = robotik::Length(HOVER),
                                 .contact = robotik::Length(0.0),
                                 .priority = robotik::priority::TASK });
-    robotik::ActuatorSet const& joints = arm.getActuators();
+    robotik::ActuatorSet const& joints = arm.actuators();
     skills.add({ .name = "Over(?box)",
                  .resources = { { joints.requireFirstResource<robotik::JointGroup>() } },
                  .priority = robotik::priority::TASK,
@@ -101,7 +101,7 @@ void TidyScenario::addSkills(robotik::SimulatedMission& p_mission)
                        p_args[0], robotik::Length(OVER_BOX));
                });
     skills.add({ .name = "GoTo(?object)",
-                 .resources = { { base.getActuators().getResource(drive) } },
+                 .resources = { { base.actuators().resource(drive) } },
                  .priority = robotik::priority::TASK,
                  .robot = "base" },
                [&drive](robotik::Args p_args)
@@ -124,12 +124,12 @@ void TidyScenario::addPlanning(robotik::PlanningDomain& p_domain)
         {
             robotik::WorldObject const* toy = p_context.beliefs.find(p_args[0]);
             robotik::Robot const* base =
-                robotik::findTeammate(p_context, "base");
+                robotik::findRobot(p_context, "base");
             if (toy == nullptr || base == nullptr)
             {
                 return std::nullopt;
             }
-            robotik::Vector3 const& from = base->getBase().pose.position;
+            robotik::Vector3 const& from = base->base().pose.position;
             return std::hypot(toy->position.x - from.x,
                               toy->position.y - from.y);
         });

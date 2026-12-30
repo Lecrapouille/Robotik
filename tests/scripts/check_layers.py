@@ -27,7 +27,7 @@ its allowed include folders. An include from a forbidden layer then gives
 a compiler error. This also finds headers with missing includes of their own.
 
 Cell and Autonomy cannot include each other. Autonomy also cannot include
-Backends or Robot/RobotRuntime.hpp. Robot (with RobotTeam, the cell of
+Backends or Robot/RobotRuntime.hpp. Robot (with RoboticCell, the cell of
 real robots) sees neither Backends nor Sim. A skill therefore cannot read actual
 simulated positions, call the physics engine or change measurements.
 It can use only its robot API and estimates.

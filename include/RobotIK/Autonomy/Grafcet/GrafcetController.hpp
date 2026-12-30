@@ -153,12 +153,12 @@ public:
     //! @return Operator inputs and their values (the other inputs are
     //!   computed from the beliefs).
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::map<std::string, int> getOperatorInputs() const;
+    [[nodiscard]] std::map<std::string, int> operatorInputs() const;
 
     // -------------------------------------------------------------------------
     //! @return Active steps as "Graph:Xn", in the order of the graphs.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::vector<std::string> getActiveSteps() const;
+    [[nodiscard]] std::vector<std::string> activeSteps() const;
 
     // -------------------------------------------------------------------------
     //! @return Transitions fired since the start of the run.
@@ -168,7 +168,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return Warnings met while running (unstable graphs ...).
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::vector<std::string> const& getWarnings() const;
+    [[nodiscard]] std::vector<std::string> const& warnings() const;
 
     // -------------------------------------------------------------------------
     //! @return Graphs of the file, with their current marking, for viewers

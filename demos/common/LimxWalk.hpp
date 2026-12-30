@@ -437,17 +437,17 @@ WalkDrive::update(robotik::RobotContext& p_context,
 {
     robotik::Robot& robot = p_context.robot;
     auto const* imu = m_body.imu;
-    if (imu == nullptr || !imu->getReading().valid)
+    if (imu == nullptr || !imu->reading().valid)
     {
-        policy_support::damp(robot.getJoints(), m_body.joints);
+        policy_support::damp(robot.joints(), m_body.joints);
         return State::NoImu;
     }
-    robotik::ImuReading const& reading = imu->getReading();
+    robotik::ImuReading const& reading = imu->reading();
     robotik::Vector3 const gravity =
         reading.orientation.conjugate() * robotik::Vector3(0.0, 0.0, -1.0);
     if (gravity.z > limx_walk_detail::FALLEN_GRAVITY_Z)
     {
-        policy_support::damp(robot.getJoints(), m_body.joints);
+        policy_support::damp(robot.joints(), m_body.joints);
         return State::Fallen;
     }
 
@@ -457,11 +457,11 @@ WalkDrive::update(robotik::RobotContext& p_context,
     if (m_wait.value() <= 1e-9)
     {
         m_wait = m_wait + m_period;
-        robotik::JointSet& joints = robot.getJoints();
+        robotik::JointSet& joints = robot.joints();
         for (std::size_t i = 0; i < m_body.joints.size(); ++i)
         {
-            m_positions[i] = joints.getPosition(m_body.joints[i]);
-            m_velocities[i] = joints.getVelocity(m_body.joints[i]);
+            m_positions[i] = joints.position(m_body.joints[i]);
+            m_velocities[i] = joints.velocity(m_body.joints[i]);
         }
         WalkInput const input{ reading.orientation,
                                robotik::plain(reading.angular_velocity),
@@ -515,5 +515,5 @@ inline robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
 // -----------------------------------------------------------------------------
 inline void WalkSkill::cancel(robotik::RobotContext& p_context)
 {
-    p_context.robot.getJoints().hold();
+    p_context.robot.joints().hold();
 }

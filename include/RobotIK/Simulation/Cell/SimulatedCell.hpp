@@ -6,11 +6,11 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file RoboticCell.hpp
+//! @file SimulatedCell.hpp
 //! Runs the robots and objects in one work area, with shared physics. It stores
 //! their actual positions. A Mission adds the decisions and work for the
 //! robots. The part that also exists on real robots (robots, resources,
-//! devices, clock, order of a step) is @ref robotik::RobotTeam, its base.
+//! devices, clock, order of a step) is @ref robotik::RoboticCell, its base.
 //!
 //! A *cell* is the place where robots work, as in a factory (see
 //! doc/reference/glossary.md). This class is the physical part only: what
@@ -20,12 +20,12 @@
 //!
 //! @par Contract
 //! - Promises: same description and same seed, same world. The truth
-//!   (@ref robotik::RoboticCell::requirePose,
-//!   @ref robotik::RoboticCell::requireQuery, @ref robotik::RoboticCell::held)
+//!   (@ref robotik::SimulatedCell::requirePose,
+//!   @ref robotik::SimulatedCell::requireQuery, @ref robotik::SimulatedCell::held)
 //!   is for metrics, assertions and RL rewards; @c make @c check-layers
 //!   compiles the skills and the planner without this header.
-//! - Expects: @ref robotik::RoboticCell::connect once, then one
-//!   @ref robotik::RoboticCell::step per control period.
+//! - Expects: @ref robotik::SimulatedCell::connect once, then one
+//!   @ref robotik::SimulatedCell::step per control period.
 //! - Errors: a description that cannot be built throws @c std::runtime_error
 //!   in the constructor; a name written in C++ that the world does not have
 //!   throws @c std::invalid_argument (methods that start with @c require).
@@ -33,12 +33,15 @@
 
 #pragma once
 
+#include "RobotIK/Hal/Clock.hpp"
+#include "RobotIK/Common/Result.hpp"
+
 #include "RobotIK/Simulation/Backends/External/ExternalWorld.hpp"
 #include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Simulation/Cell/CellDesc.hpp"
 #include "RobotIK/Common/Condition.hpp"
 #include "RobotIK/Common/Random.hpp"
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 #include "RobotIK/Simulation/Scene/SceneFeed.hpp"
 
@@ -71,7 +74,7 @@ struct Shape;
 //! Robots and objects in one world, with one physics, replayable from a
 //! seed.
 //!
-//! A cell is a @ref RobotTeam (the robots, their resources, the devices of
+//! A cell is a @ref RoboticCell (the robots, their resources, the devices of
 //! the cell, the clock, the order of a step) with a simulated world on top:
 //! objects, a floor, the shared physics, the 3D scene, what the grippers
 //! hold and the truth for result measurements. It does not choose the robot
@@ -79,12 +82,12 @@ struct Shape;
 //!
 //! When: a mission builds one; a program that only wants robots and
 //! objects moving in a physics, without a job, uses it alone. A program on
-//! real robots uses a @ref RobotTeam.
+//! real robots uses a @ref RoboticCell.
 //!
 //! The constructor creates robots, devices and world objects from the
 //! description. Call @ref connect after the scenario logic selects its physics
 //! settings or driver: it builds the physics once for all the robots. Each
-//! step runs the step of the team, with the world between its parts: the
+//! step runs the control cycle of RoboticCell, with the world between its parts: the
 //! bodies follow the physics before the sensors read them, then the grasps
 //! and the contacts.
 //!
@@ -92,16 +95,39 @@ struct Shape;
 //! Limits: no controller, no skill, no belief here (see @ref Mission).
 //!
 //! @code
-//! robotik::RoboticCell cell(world, std::move(desc));
+//! robotik::SimulatedCell cell(world, std::move(desc));
 //! cell.connect();
 //! cell.reset(robotik::Seed{ 1 });
 //! cell.step(robotik::Seconds(0.01));
 //! double const x = cell.requirePose("cube").position.x;   // truth
 //! @endcode
 // ****************************************************************************
-class RoboticCell final: public RobotTeam
+class SimulatedCell final: public RoboticCell
 {
+    // An opened mission transfers its world to the cell that uses it.
+    friend class SimulatedMission;
+
 public:
+
+    // -------------------------------------------------------------------------
+    //! Builds a cell, its world and its physics, headless, then starts the
+    //! first episode.
+    //! @param p_desc Robots, objects, physics fidelity.
+    //! @param p_seed Seed of the first episode (layout of the objects, noise
+    //!   of the sensors).
+    //! @return The cell, or why it could not be built.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static Result<std::unique_ptr<SimulatedCell>> open(CellDesc p_desc,
+                                                     Seed p_seed = Seed{ 0U });
+
+    //! Advance the cell for a fixed duration.
+    void run(Seconds p_duration, Seconds p_dt = Seconds(0.01))
+    {
+        for (std::size_t left = countSteps(p_duration, p_dt); left > 0U; --left)
+        {
+            step(p_dt);
+        }
+    }
 
     // -------------------------------------------------------------------------
     //! Builds the robots, their devices and the entities of the description.
@@ -112,8 +138,8 @@ public:
     //! @throws std::runtime_error when the description breaks a rule of
     //!   @ref validate or a model cannot be loaded.
     // -------------------------------------------------------------------------
-    RoboticCell(compages::world::World& p_world, CellDesc p_desc);
-    ~RoboticCell();
+    SimulatedCell(compages::world::World& p_world, CellDesc p_desc);
+    ~SimulatedCell();
 
     // -------------------------------------------------------------------------
     //! Builds the shared MuJoCo physics and connects every robot to it,
@@ -133,7 +159,7 @@ public:
     void connect();
 
     // -------------------------------------------------------------------------
-    //! Lists in the feed (@ref getFeed) each camera that has no source of
+    //! Lists in the feed (@ref feed) each camera that has no source of
     //! its own: a camera of the simulated world, which waits for the
     //! pictures of a view. A camera whose source a scenario logic gave in its
     //! setup (a real USB camera, a procedural picture) is not listed. Call it
@@ -174,8 +200,8 @@ public:
              std::array<float, 3> const& p_color);
 
     // -------------------------------------------------------------------------
-    //! Advances the world by one step: the step of the team (@ref
-    //! RobotTeam::step), with the world between its parts: the bodies follow
+    //! Advances the world by one step: the step of the cell (@ref
+    //! RoboticCell::step), with the world between its parts: the bodies follow
     //! the physics before the sensors read them, then the grasps and the
     //! contacts.
     //! @param p_dt Duration of the step.
@@ -198,11 +224,11 @@ public:
     //! @return The entities that draw it (root, links, sensor readings).
     //! @throws std::logic_error if @p p_runtime is not of this cell.
     // -------------------------------------------------------------------------
-    [[nodiscard]] RobotScene& getScene(RobotRuntime const& p_runtime);
+    [[nodiscard]] RobotScene& scene(RobotRuntime const& p_runtime);
 
-    //! @copydoc getScene(RobotRuntime const&)
+    //! @copydoc scene(RobotRuntime const&)
     [[nodiscard]] RobotScene const&
-    getScene(RobotRuntime const& p_runtime) const;
+    scene(RobotRuntime const& p_runtime) const;
 
     // --- Ground truth: for metrics, assertions, RL rewards; never for skills -
 
@@ -245,7 +271,7 @@ public:
     // -------------------------------------------------------------------------
     //! Truth: the entity a gripper holds. A skill only knows that the cup
     //! holds something (@c VacuumGripper::isHolding) and what it says it took
-    //! (@c VacuumGripper::getLabel).
+    //! (@c VacuumGripper::label).
     //! @param p_gripper A gripper of a robot of the cell.
     //! @return The entity held, or an invalid id.
     // -------------------------------------------------------------------------
@@ -272,11 +298,10 @@ public:
     void addQuery(ConditionQuery p_query);
 
     //! @return The queries of the cell: built in, then added.
-    [[nodiscard]] std::vector<ConditionQuery> const& getQueries() const
+    [[nodiscard]] std::vector<ConditionQuery> const& queries() const
     {
         return m_queries;
     }
-
 
     //! @return Peak count of simultaneous contacts (floor excluded) since
     //!   the last reset, whatever the bodies.
@@ -296,7 +321,6 @@ public:
     //! @throws std::invalid_argument for an unknown entity or frame.
     // -------------------------------------------------------------------------
     [[nodiscard]] Pose requireDescribedPose(std::string_view p_reference) const;
-
 
     // --- The scene -----------------------------------------------------------
 
@@ -360,30 +384,29 @@ public:
     // --- Getters -------------------------------------------------------------
 
     //! @return What the cell was built from: robots, objects, physics.
-    [[nodiscard]] CellDesc const& getDesc() const
+    [[nodiscard]] CellDesc const& desc() const
     {
         return m_desc;
     }
 
     //! @return The ECS world of the entities.
-    [[nodiscard]] compages::world::World& getWorld()
+    [[nodiscard]] compages::world::World& world()
     {
         return m_world;
     }
 
     //! @return What a 3D view follows: the world, each step, the cameras
     //!   that wait for pictures (@ref SceneFeed).
-    [[nodiscard]] SceneFeed& getFeed()
+    [[nodiscard]] SceneFeed& feed()
     {
         return m_feed;
     }
 
-    //! @copydoc getFeed()
-    [[nodiscard]] SceneFeed const& getFeed() const
+    //! @copydoc feed()
+    [[nodiscard]] SceneFeed const& feed() const
     {
         return m_feed;
     }
-
 
 private:
 
@@ -442,7 +465,7 @@ private:
     [[nodiscard]] int contactsOf(Record const& p_record,
                                  std::vector<Contact> const& p_contacts) const;
     //! Fixes each robot with an attach on the link of its carrier
-    //! (RobotTeam::mount).
+    //! (RoboticCell::mount).
     void mountRobots();
     //! Plugs a KinematicBase on every robot with a mobile base actuator,
     //! except at dynamic locomotion and with another simulator.
@@ -460,6 +483,8 @@ private:
     requireGripper(std::string const& p_name) const;
 
     //! ECS world of the entities.
+    //! The factory owns the world. The constructor borrows one.
+    std::unique_ptr<compages::world::World> m_owned_world;
     compages::world::World& m_world;
     //! What the cell was built from.
     CellDesc m_desc;
@@ -471,7 +496,7 @@ private:
     //! The world of another simulator; null with another backend.
     std::shared_ptr<ExternalWorld> m_external;
     //! The entities of each robot, in the order of @ref runtimes(); the
-    //! team (the base) is destroyed after them.
+    //! cell (the base) is destroyed after them.
     std::vector<std::unique_ptr<RobotScene>> m_scenes;
     //! The entities of the devices of the cell.
     std::unique_ptr<RobotScene> m_devices_scene;

@@ -166,8 +166,8 @@ public:
             return;
         }
         m_last = p_frame.stamp;
-        float const scale = std::min(float(SIZE) / float(image.getWidth()),
-                                     float(SIZE) / float(image.getHeight()));
+        float const scale = std::min(float(SIZE) / float(image.width()),
+                                     float(SIZE) / float(image.height()));
         letterbox(image,
                   whole(image),
                   SIZE,
@@ -217,8 +217,8 @@ public:
                 }
             }
         }
-        float const right = float(image.getWidth() - 1U);
-        float const bottom = float(image.getHeight() - 1U);
+        float const right = float(image.width() - 1U);
+        float const bottom = float(image.height() - 1U);
         for (std::size_t k = 0; k < m_indexes.size(); ++k)
         {
             for (std::size_t const i :

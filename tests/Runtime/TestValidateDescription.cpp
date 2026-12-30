@@ -11,7 +11,7 @@
 #include "main.hpp"
 
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
-#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 
 #include <stdexcept>
@@ -33,13 +33,13 @@ static robotik::CellDesc oneArm()
 // -----------------------------------------------------------------------------
 TEST(ValidateDescription, AnEmptyDescriptionIsAMessage)
 {
-    auto const opened = robotik::StandaloneMission::open(robotik::CellDesc{});
+    auto const opened = robotik::SimulatedMission::open(robotik::CellDesc{});
     ASSERT_FALSE(opened) << "an empty world must not reach the first robot";
     EXPECT_EQ(opened.error(),
               "world: a robot, or a device of the cell (cell:), is required");
 
     compages::world::World world;
-    EXPECT_THROW(robotik::RoboticCell(world, robotik::CellDesc{}),
+    EXPECT_THROW(robotik::SimulatedCell(world, robotik::CellDesc{}),
                  std::runtime_error);
 }
 
@@ -54,7 +54,7 @@ public:
              robotik::Seconds /*p_dt*/) override
     {
         ++acts;
-        robot = p_context.robot.getId();
+        robot = p_context.robot.id();
     }
 
     // -----------------------------------------------------------------------------
@@ -83,12 +83,12 @@ TEST(ValidateDescription, ACellOfDevicesNeedsNoRobot)
     // Not a test of the camera: it draws no picture.
     robotik::SimulatedMissionSpec spec;
     spec.perception.fidelity = robotik::PerceptionFidelity::Truth;
-    auto opened = robotik::StandaloneMission::open(description, spec, &logic);
+    auto opened = robotik::SimulatedMission::open(description, spec, &logic);
     ASSERT_TRUE(opened) << opened.error();
-    robotik::SimulatedMission& mission = opened.value().mission();
+    robotik::SimulatedMission& mission = *opened.value();
     EXPECT_TRUE(mission.cell().runtimes().empty());
-    EXPECT_TRUE(mission.getCellContext().team.empty());
-    EXPECT_NE(mission.cell().getDevices().getSensors().find<robotik::Camera>(
+    EXPECT_TRUE(mission.cellContext().robots.empty());
+    EXPECT_NE(mission.cell().devices().sensors().find<robotik::Camera>(
                   "webcam"),
               nullptr);
     EXPECT_THROW((void)mission.cell().robot(), std::logic_error);
@@ -96,7 +96,7 @@ TEST(ValidateDescription, ACellOfDevicesNeedsNoRobot)
     // The clock goes on; the logic acts once a step, with the devices.
     for (int i = 0; i < 20 && mission.status() != robotik::Status::SUCCESS; ++i)
     {
-        opened.value().step(robotik::Seconds(0.01));
+        opened.value()->step(robotik::Seconds(0.01));
     }
     EXPECT_NEAR(mission.cell().time().value(), 0.1, 1e-9);
     EXPECT_EQ(logic.acts, 10);
@@ -133,7 +133,7 @@ TEST(ValidateDescription, TheRulesOfTheWorldFileHoldInCpp)
     cube.physics = robotik::EntityDesc::Physics::Free;
     cube.attach = robotik::Attachment{ .parent = "table" };
     hanging.entities.push_back(cube);
-    auto const opened = robotik::StandaloneMission::open(hanging);
+    auto const opened = robotik::SimulatedMission::open(hanging);
     ASSERT_FALSE(opened);
     EXPECT_EQ(opened.error(),
               "world, entity 'cube': attach.parent 'table' "

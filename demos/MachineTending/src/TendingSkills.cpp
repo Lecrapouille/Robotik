@@ -72,13 +72,13 @@ static robotik::Vector3 line(robotik::Vector3 const& p_a,
 static robotik::Quaternion homeOrientation(robotik::Robot const& p_robot)
 {
     // The six joints of this arm turn.
-    robotik::JointSet const& joints = p_robot.getJoints();
+    robotik::JointSet const& joints = p_robot.joints();
     robotik::JointPosture home;
     for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
     {
-        home.angles[joints.getName(id)] = robotik::Radians(joints.getHome(id));
+        home.angles[joints.name(id)] = robotik::Radians(joints.home(id));
     }
-    return p_robot.requireFramePose(p_robot.getTool(), home).rotation;
+    return p_robot.requireFramePose(p_robot.tool(), home).rotation;
 }
 
 // -----------------------------------------------------------------------------
@@ -89,7 +89,7 @@ static bool servo(robotik::Robot& p_robot,
 {
     // Only the base angle changes the direction of the vertical cup.
     double const turn = std::atan2(p_position.y, p_position.x) -
-                        p_robot.getJoints().getHome(0);
+                        p_robot.joints().home(0);
     auto const yaw = robotik::Quaternion::fromRpy(robotik::Radians(0.0),
                                                   robotik::Radians(0.0),
                                                   robotik::Radians(turn));
@@ -140,7 +140,7 @@ Status GotoSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
             return fail("unknown_object", m_station + " is not in the beliefs");
         }
         m_down = homeOrientation(robot);
-        m_from = robot.requireFramePose(robot.getTool()).position;
+        m_from = robot.requireFramePose(robot.tool()).position;
         m_to = robotik::toBase(p_context,
                                { station->position.x, station->position.y, HOVER_Z });
         m_started = true;
@@ -156,7 +156,7 @@ Status GotoSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 // -----------------------------------------------------------------------------
 void GotoSkill::cancel(robotik::RobotContext& p_context)
 {
-    p_context.robot.getJoints().hold();
+    p_context.robot.joints().hold();
 }
 
 // ----------------------------------------------------------------------------
@@ -194,7 +194,7 @@ Status CarrySkill::beginTransfer(robotik::RobotContext& p_context)
                     (from == nullptr ? m_from : m_to) + " is not in the beliefs");
     }
     m_down = homeOrientation(robot);
-    m_start = robot.requireFramePose(robot.getTool()).position;
+    m_start = robot.requireFramePose(robot.tool()).position;
     // The first part that lies in the station; none: the same moves,
     // empty, down to the floor of the station.
     double height = 0.04;
@@ -289,7 +289,7 @@ Status CarrySkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 // -----------------------------------------------------------------------------
 void CarrySkill::cancel(robotik::RobotContext& p_context)
 {
-    p_context.robot.getJoints().hold();
+    p_context.robot.joints().hold();
 }
 
 // ----------------------------------------------------------------------------

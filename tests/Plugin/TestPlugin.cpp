@@ -8,12 +8,11 @@
 #include "main.hpp"
 
 #include "RobotIK/Mission/Agenda.hpp"
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <algorithm>
 
 #include "RobotIK/Simulation/Package/Plugin/PluginSession.hpp"
-#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scenario/Scenario.hpp"
 #include "simulation/Package/Plugin/PluginManager.hpp"
 
@@ -247,13 +246,13 @@ TEST(PluginSession, APackageOfScenariosOnlyRunsWithoutALibrary)
     EXPECT_EQ(session.logic(), nullptr);
     EXPECT_EQ(session.start(), ROBOTIK_PLUGIN_OK);
 
-    auto opened = robotik::StandaloneSimulation::openPlugin(scenario);
+    auto opened = robotik::Simulation::openPlugin(scenario);
     ASSERT_TRUE(opened) << opened.error();
-    robotik::Simulation& simulation = opened.value().simulation();
-    while (!simulation.finished())
-    {
-        opened.value().step(robotik::Seconds(0.05));
-    }
+    robotik::Simulation& simulation = *opened.value();
+    auto owner = opened.take();
+    EXPECT_EQ(owner.get(), &simulation);
+    EXPECT_FALSE(owner->run(robotik::Seconds(1.0), robotik::Seconds(0.0)));
+    EXPECT_TRUE(owner->run(robotik::Seconds(60.0), robotik::Seconds(0.05)));
     EXPECT_TRUE(simulation.passed());
     EXPECT_EQ(simulation.outcome(), robotik::Simulation::Outcome::StopCondition);
 }
@@ -341,7 +340,7 @@ TEST(PluginSession, LifecycleKeepsTheLibraryAcrossScenarios)
 }
 
 // -----------------------------------------------------------------------------
-TEST(StandaloneSimulation,
+TEST(OpenSimulation,
      InverseKinematicsAssertionTurnsGreenWithoutStoppingEarly)
 {
     std::filesystem::path const scenario =
@@ -353,11 +352,11 @@ TEST(StandaloneSimulation,
     }
     // The library, its scenario logic and the world belong to the
     // simulation: one call, closed in the right order at the end.
-    auto opened = robotik::StandaloneSimulation::openPlugin(
+    auto opened = robotik::Simulation::openPlugin(
         scenario, { .plugins = pluginsRoot() });
     ASSERT_TRUE(opened) << opened.error();
-    ASSERT_NE(opened.value().plugin(), nullptr);
-    robotik::Simulation& simulation = opened.value().simulation();
+    ASSERT_NE(opened.value()->plugin(), nullptr);
+    robotik::Simulation& simulation = *opened.value();
 
     bool saw_failure = false;
     EXPECT_FALSE(simulation.finished());
@@ -372,7 +371,7 @@ TEST(StandaloneSimulation,
 
     for (int step = 0; step < 800 && !simulation.finished(); ++step)
     {
-        opened.value().step(robotik::Seconds(0.01)); // the plugin is called too
+        opened.value()->step(robotik::Seconds(0.01)); // the plugin is called too
     }
     EXPECT_TRUE(simulation.finished());
     bool recovered = false;
@@ -406,7 +405,7 @@ static bool runDualArm(std::string const& p_scenario,
     }
     // The plan runs its independent steps together unless told otherwise:
     // the override is applied with the asset packs of the plugin package.
-    robotik::StandaloneSimulation::PluginSetup setup;
+    robotik::Simulation::PluginSetup setup;
     setup.plugins = pluginsRoot();
     setup.scenario = [&](robotik::AssetResolver const& p_assets)
     {
@@ -422,16 +421,16 @@ static bool runDualArm(std::string const& p_scenario,
         return robotik::readScenario(source, p_assets);
     };
     auto opened =
-        robotik::StandaloneSimulation::openPlugin(scenario, std::move(setup));
+        robotik::Simulation::openPlugin(scenario, std::move(setup));
     EXPECT_TRUE(opened) << opened.error();
     if (!opened)
     {
         return false;
     }
-    robotik::Simulation& simulation = opened.value().simulation();
+    robotik::Simulation& simulation = *opened.value();
     for (int step = 0; step < 6000 && !simulation.finished(); ++step)
     {
-        opened.value().step(robotik::Seconds(0.01));
+        opened.value()->step(robotik::Seconds(0.01));
     }
     if (p_parallel)
     {
@@ -487,18 +486,18 @@ TEST(PluginSession, TheRoomIsTidiedOneToyAtATime)
     {
         GTEST_SKIP() << "tidy room plugin is not built";
     }
-    robotik::StandaloneSimulation::PluginSetup setup;
+    robotik::Simulation::PluginSetup setup;
     setup.plugins = pluginsRoot();
-    auto opened = robotik::StandaloneSimulation::openPlugin(
+    auto opened = robotik::Simulation::openPlugin(
         root / "scenarios" / "tidy_room.scenario.yaml", std::move(setup));
     ASSERT_TRUE(opened) << opened.error();
-    robotik::Simulation& simulation = opened.value().simulation();
+    robotik::Simulation& simulation = *opened.value();
     for (int step = 0; step < 20000 && !simulation.finished(); ++step)
     {
-        opened.value().step(robotik::Seconds(0.01));
+        opened.value()->step(robotik::Seconds(0.01));
     }
     EXPECT_TRUE(simulation.passed());
-    auto const attempts = simulation.mission().getDiagnostics().attempts;
+    auto const attempts = simulation.mission().diagnostics().attempts;
     ASSERT_GE(attempts.size(), 7U);
     EXPECT_EQ(attempts[0].goal, "(tidy red_brick)") << "the nearest one";
     // The child took it out: the robot did it twice.
@@ -509,9 +508,9 @@ TEST(PluginSession, TheRoomIsTidiedOneToyAtATime)
 }
 
 // ----------------------------------------------------------------------------
-TEST(StandaloneSimulation, AScenarioOutsideAPackageIsAMessage)
+TEST(OpenSimulation, AScenarioOutsideAPackageIsAMessage)
 {
-    auto const opened = robotik::StandaloneSimulation::openPlugin(
+    auto const opened = robotik::Simulation::openPlugin(
         repo("tests/Plugin/fixtures/no_package.scenario.yaml"));
     ASSERT_FALSE(opened);
     EXPECT_NE(opened.error().find("not in a plugin package"), std::string::npos)

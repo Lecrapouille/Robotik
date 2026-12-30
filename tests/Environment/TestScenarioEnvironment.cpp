@@ -31,8 +31,8 @@ TEST(ScenarioEnvironment, MovesTheJointsAndRewardsTheConditions)
 {
     // Opens the scenario, then makes the environment of its only robot,
     // rewarded when the cube is in the box.
-    robotik::StandaloneSimulation opened = robotik::require(
-        robotik::StandaloneSimulation::open(pickAndPlace("pick_and_place.rl.yaml")));
+    auto opened = robotik::require(
+        robotik::Simulation::open(pickAndPlace("pick_and_place.rl.yaml")));
     robotik::ScenarioEnvironment::Spec spec;
     spec.observations = { "(inside red_cube box)" };
     spec.rewards = { "(inside red_cube box)" };
@@ -44,7 +44,7 @@ TEST(ScenarioEnvironment, MovesTheJointsAndRewardsTheConditions)
     environment->reset(robotik::Seed(1), observation);
 
     // The joints, their speeds, then the condition.
-    std::size_t const joints = environment->getRobot().getJoints().countJoints();
+    std::size_t const joints = environment->robot().joints().countJoints();
     ASSERT_GT(joints, 0U);
     EXPECT_EQ(environment->actionSize(), joints);
     EXPECT_EQ(environment->observationSize(), 2U * joints + 1U);
@@ -70,7 +70,7 @@ TEST(ScenarioEnvironment, RefusesWhatDoesNotFit)
     robotik::ScenarioEnvironment::Spec spec;
     spec.rewards = { "(inside red_cube box)" };
     auto weightless = robotik::ScenarioEnvironment::open(
-        robotik::require(robotik::StandaloneSimulation::open(pickAndPlace("pick_and_place.rl.yaml"))),
+        robotik::require(robotik::Simulation::open(pickAndPlace("pick_and_place.rl.yaml"))),
         spec);
     ASSERT_FALSE(weightless);
     EXPECT_NE(weightless.error().find("one weight per reward"), std::string::npos);
@@ -78,7 +78,7 @@ TEST(ScenarioEnvironment, RefusesWhatDoesNotFit)
     spec = {};
     spec.robot = "nobody";
     auto unknown = robotik::ScenarioEnvironment::open(
-        robotik::require(robotik::StandaloneSimulation::open(pickAndPlace("pick_and_place.rl.yaml"))),
+        robotik::require(robotik::Simulation::open(pickAndPlace("pick_and_place.rl.yaml"))),
         spec);
     ASSERT_FALSE(unknown);
     EXPECT_NE(unknown.error().find("'nobody'"), std::string::npos);
@@ -87,7 +87,7 @@ TEST(ScenarioEnvironment, RefusesWhatDoesNotFit)
     // be refused, so the scenario is.
     PickPlaceScenario logic;
     auto held = robotik::ScenarioEnvironment::open(
-        robotik::require(robotik::StandaloneSimulation::open(
+        robotik::require(robotik::Simulation::open(
             pickAndPlace("pick_and_place.scenario.yaml"), &logic)),
         {});
     ASSERT_FALSE(held);

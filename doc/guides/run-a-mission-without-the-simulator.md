@@ -25,28 +25,28 @@ public:
     {
         for (robotik::JointId id = 0; id < p_io.countJoints(); ++id)
         {
-            if (!p_io.isPrismatic(id) && p_io.getMode(id) != robotik::JointMode::Disabled)
+            if (!p_io.isPrismatic(id) && p_io.mode(id) != robotik::JointMode::Disabled)
             {
                 p_io.measureJoint(robotik::Revolute{ id },
-                                  robotik::Radians(p_io.getTarget(id)),
+                                  robotik::Radians(p_io.target(id)),
                                   robotik::AngularVelocity(0.0));
             }
         }
     }
 
     // A lost link is reported here, never thrown from write or read.
-    [[nodiscard]] Health getHealth() const noexcept override { return Health{}; }
+    [[nodiscard]] Health health() const noexcept override { return Health{}; }
 };
 ```
 
-A real driver sends the targets in `write` and fills the measures in `read`. Both are called at every control period, so they must not allocate memory nor throw ([The real-time core](../architecture/14-the-real-time-core.md)). If the link is lost, `getHealth()` returns `ok = false`: the runtime puts the actuators in their safe state and the skills see a fault. If one motor is in fault, write `p_io.measureFault(id, "too hot")` in `read`: only its actuator stops.
+A real driver sends the targets in `write` and fills the measures in `read`. Both are called at every control period, so they must not allocate memory nor throw ([The real-time core](../architecture/14-the-real-time-core.md)). If the link is lost, `health()` returns `ok = false`: the runtime puts the actuators in their safe state and the skills see a fault. If one motor is in fault, write `p_io.measureFault(id, "too hot")` in `read`: only its actuator stops.
 
 ## 🧱 2. Build the team and its robot
 
-Add the robot to a `RobotTeam`, give it its devices, then its driver. The order matters: the devices and the driver can only be added before the team is activated.
+Add the robot to a `RoboticCell`, give it its devices, then its driver. The order matters: the devices and the driver can only be added before the team is activated.
 
 ```cpp
-robotik::RobotTeam team;                                 // no physics, no 3D world
+robotik::RoboticCell team;                                 // no physics, no 3D world
 robotik::RobotRuntime& arm = team.addRobot("arm", "tests/data/robots/simple_revolute_robot.urdf");
 arm.addActuator<robotik::JointGroup>("joints");          // the joints that the skills may move
 arm.connect(std::make_unique<ServoDriver>());
@@ -64,7 +64,7 @@ spec.id = "bench";
 robotik::Mission mission(team, spec);
 
 robotik::SkillId const raise = mission.skills().add<robotik::MoveJointSkill>(
-    { .name = "Raise", .resources = { team.getResources().require("joints") } },
+    { .name = "Raise", .resources = { team.resources().require("joints") } },
     "revolute_joint", 0.5_rad);                          // move one joint to 0.5 rad
 mission.start();                                         // activates the robots, adds Home and Stop
 ```

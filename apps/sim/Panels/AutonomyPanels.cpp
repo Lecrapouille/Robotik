@@ -56,14 +56,14 @@ void beliefsPanel(App& p_app)
         "distance "
         "between both; 'prior' means the robot has not seen the object yet.");
 
-    robotik::Beliefs const& beliefs = simulation.mission().getBeliefs();
+    robotik::Beliefs const& beliefs = simulation.mission().beliefs();
     std::unordered_set<std::string> shown;
     ImGuiTableFlags const flags =
         ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
         ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY;
     // With a planner, the symbolic beliefs share the panel with the objects.
     bool const symbolic =
-        simulation.mission().getDiagnostics().planner != nullptr;
+        simulation.mission().diagnostics().planner != nullptr;
     float const objects_height = symbolic
                                      ? ImGui::GetContentRegionAvail().y * 0.5F
                                      : -ImGui::GetFrameHeightWithSpacing();
@@ -210,7 +210,7 @@ void perceptionPanel(App& p_app)
 
     // The camera that feeds the detector, once it has taken a picture.
     robotik::Camera const* camera =
-        simulation.mission().getDiagnostics().detection_camera;
+        simulation.mission().diagnostics().detection_camera;
     if (camera == nullptr)
     {
         emptyState(robotCameras(p_app).empty()
@@ -222,13 +222,13 @@ void perceptionPanel(App& p_app)
 
     // Which picture is shown, and whether its camera still works.
     robotik::ResourceManager const& resources =
-        std::as_const(simulation.cell()).getResources();
+        std::as_const(simulation.cell()).resources();
     robotik::ResourceId const resource = cameraResource(p_app, *camera);
     ImGui::TextDisabled(
         "Detections of %s, frame #%llu",
-        resource == robotik::NO_RESOURCE ? camera->getName().c_str()
-                                         : resources.getName(resource).c_str(),
-        static_cast<unsigned long long>(camera->getFrame().sequence));
+        resource == robotik::NO_RESOURCE ? camera->name().c_str()
+                                         : resources.name(resource).c_str(),
+        static_cast<unsigned long long>(camera->frame().sequence));
     if (!resources.isAvailable(resource))
     {
         ImGui::SameLine();

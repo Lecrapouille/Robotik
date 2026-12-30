@@ -134,7 +134,7 @@ filesOf(Options const& p_options, robotik::RobotSource const& p_source)
     for (std::filesystem::path const& file : p_source.files)
     {
         add(file);
-        for (robotik::AssetPack const& pack : p_options.assets.getPacks())
+        for (robotik::AssetPack const& pack : p_options.assets.packs())
         {
             auto const [end, rest] = std::ranges::mismatch(pack.root, file);
             if (end == pack.root.end())

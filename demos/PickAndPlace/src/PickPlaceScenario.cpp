@@ -42,7 +42,7 @@ need(Set const& p_devices,
     {
         return {};
     }
-    return { { p_devices.getResource(*p_device), p_access } };
+    return { { p_devices.resource(*p_device), p_access } };
 }
 
 // -----------------------------------------------------------------------------
@@ -63,7 +63,7 @@ void PickPlaceScenario::setup(robotik::SimulatedMission& p_mission)
     // its walls, from the world file, set how deep the cup goes.
     using Boxes = std::map<std::string, robotik::ecs::Shape, std::less<>>;
     Boxes boxes;
-    for (robotik::EntityDesc const& prop : p_mission.cell().getDesc().entities)
+    for (robotik::EntityDesc const& prop : p_mission.cell().desc().entities)
     {
         if (prop.type != robotik::EntityDesc::Type::Prop)
         {
@@ -91,11 +91,11 @@ void PickPlaceScenario::setup(robotik::SimulatedMission& p_mission)
     robotik::Robot const& robot = p_mission.cell().robot();
     // Resolve resources once for all parameterized skills. Detection can
     // share a camera while the arm and cup require exclusive access.
-    robotik::ActuatorSet const& actuators = robot.getActuators();
+    robotik::ActuatorSet const& actuators = robot.actuators();
     auto const arm =
         need(actuators, actuators.findFirst<robotik::JointGroup>());
     auto const gripper = need(actuators, robotik::findGripper(robot));
-    auto const camera = need(robot.getSensors(),
+    auto const camera = need(robot.sensors(),
                              robot.findSensor<robotik::Camera>("wrist_camera"),
                              robotik::Access::Shared);
 

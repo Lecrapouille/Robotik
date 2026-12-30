@@ -10,7 +10,7 @@
 //! Run a packaged scenario headlessly and return its verdict.
 // ****************************************************************************
 
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <exception>
 #include <iostream>
@@ -27,21 +27,20 @@ int main(int p_argc, char* p_argv[])
             std::cerr << "Usage: " << p_argv[0] << " <packaged.scenario.yaml>\n";
             return 1;
         }
-        auto package = robotik::require(
-            robotik::StandaloneSimulation::openPlugin(p_argv[1]));
-        auto const& simulation = package.simulation();
+        auto simulation = robotik::require(
+            robotik::Simulation::openPlugin(p_argv[1]));
 
         // Run to the end, 60 simulated seconds at most.
         // The scenario owns the assertions. A failed assertion fails this process.
-        bool const passed = package.run(60.0_s);
-        if (!simulation.finished())
+        bool const passed = simulation->run(60.0_s);
+        if (!simulation->finished())
         {
             std::cerr << "Example stopped at its 60 s simulation limit\n";
             return 2;
         }
 
         std::cout << (passed ? "PASS" : "FAIL") << " at "
-                  << simulation.time().value() << " s\n";
+                  << simulation->time().value() << " s\n";
         return passed ? 0 : 2;
     }
     catch (std::exception const& p_error)

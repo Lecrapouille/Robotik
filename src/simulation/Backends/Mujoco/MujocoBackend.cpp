@@ -343,7 +343,7 @@ static TemporaryFile withInertia(std::filesystem::path const& p_filename)
     // Model image and shape paths are relative to the robot model file. Convert
     // them to absolute paths before copying the file to a temporary folder.
     // A scheme (asset://, package://...) is resolved before, once, by
-    // AssetResolver::prepareModel: a world and a StandaloneRobot give this
+    // AssetResolver::prepareModel: a world and a std::unique_ptr<RobotScene> give this
     // backend a file whose meshes are absolute paths.
     for (pugi::xpath_node found : document.select_nodes("//mesh"))
     {
@@ -1149,7 +1149,7 @@ void MujocoBackend::bind(Member& p_member)
     p_member.joint_of_dof.assign(static_cast<std::size_t>(model->nv), NO_JOINT);
     for (JointId id = 0; id < robot.countJoints(); ++id)
     {
-        std::string const name = p_member.prefix + robot.getJointName(id);
+        std::string const name = p_member.prefix + robot.jointName(id);
         int const joint = mj_name2id(model, mjOBJ_JOINT, name.c_str());
         if (joint < 0)
         {
@@ -1165,7 +1165,7 @@ void MujocoBackend::bind(Member& p_member)
 
     // The chain stands in the world, or hangs from another robot (an arm on a
     // mobile base): then reset must not move its root, and its base is the
-    // carrier link (RobotTeam::mount).
+    // carrier link (RoboticCell::mount).
     Impl::Chain const& chain = m_impl->requireChain(p_member.prefix);
     std::string const root = m_impl->prefixOf(chain) + chain.root;
     p_member.root = m_impl->carrierOf(chain) != nullptr
@@ -1193,7 +1193,7 @@ void MujocoBackend::reset(RobotIo& /*p_robot*/)
     // Every bound robot: resetting one must not move the others.
     for (Member const& member : m_impl->members)
     {
-        Pose const& base = member.robot->getTrueBase().pose;
+        Pose const& base = member.robot->trueBase().pose;
         if (member.free_qpos >= 0)
         {
             mjtNum* const free = data->qpos + member.free_qpos;
@@ -1211,7 +1211,7 @@ void MujocoBackend::reset(RobotIo& /*p_robot*/)
             if (member.bindings[id].qpos >= 0)
             {
                 data->qpos[member.bindings[id].qpos] =
-                    member.robot->getPosition(id);
+                    member.robot->position(id);
             }
         }
     }
@@ -1304,7 +1304,7 @@ void MujocoBackend::Impl::applyEfforts(Member const& p_member,
             continue;
         }
         // The effort includes the compensation (RobotIo biases).
-        double const effort = p_member.robot->getEffort(id);
+        double const effort = p_member.robot->effort(id);
         if (joint.actuator < 0)
         {
             data->qfrc_applied[joint.dof] = effort;
@@ -1350,7 +1350,7 @@ void MujocoBackend::Impl::measureJoints(Member const& p_member) const
 void MujocoBackend::advance(Seconds p_dt) noexcept
 {
     std::vector<Member> const& members = m_impl->members;
-    // The team refuses such a period before (RobotTeam::step answers
+    // The team refuses such a period before (RoboticCell::step answers
     // INVALID_PERIOD): here, in the cycle, the physics only stays still.
     if (members.empty() || !(p_dt.value() > 0.0) ||
         !std::isfinite(p_dt.value()))

@@ -13,8 +13,8 @@
 #include "main.hpp"
 
 #include "RobotIK/Simulation/Package/Plugin/PluginCatalog.hpp"
-#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
 #include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 #include "RobotIK/Viewer/OffscreenGpu.hpp"
@@ -65,10 +65,10 @@ static std::size_t countDrawn(robotik::Image const& p_rgb)
     auto const& back = robotik::RenderedScene::BACKGROUND;
     auto channel = [](float p_value) { return static_cast<int>(p_value * 255.0F + 0.5F); };
     std::size_t drawn = 0;
-    for (std::uint32_t y = 0; y < p_rgb.getHeight(); ++y)
+    for (std::uint32_t y = 0; y < p_rgb.height(); ++y)
     {
-        auto const* row = p_rgb.getRow<std::uint8_t>(y);
-        for (std::uint32_t x = 0; x < p_rgb.getWidth(); ++x)
+        auto const* row = p_rgb.row<std::uint8_t>(y);
+        for (std::uint32_t x = 0; x < p_rgb.width(); ++x)
         {
             if (std::abs(row[3U * x] - channel(back[0])) > 3 ||
                 std::abs(row[3U * x + 1U] - channel(back[1])) > 3 ||
@@ -101,17 +101,17 @@ TEST(RenderedScene, DrawsTheSimulationAndTheRobotCamera)
     }
     // The simulation opens headless; the view attaches to its feed before
     // the first step.
-    auto opened = robotik::StandaloneSimulation::open(viewedScenario());
+    auto opened = robotik::Simulation::open(viewedScenario());
     ASSERT_TRUE(opened) << opened.error();
-    robotik::StandaloneSimulation& run = opened.value();
-    auto view = std::make_unique<robotik::RenderedScene>(run.getWorld());
-    view->attach(run.getFeed());
+    robotik::Simulation& run = *opened.value();
+    auto view = std::make_unique<robotik::RenderedScene>(run.world());
+    view->attach(run.feed());
     EXPECT_TRUE(view->isAttached());
     EXPECT_FALSE(view->hasGround());
-    ASSERT_EQ(view->getCameras().size(), 1U);
+    ASSERT_EQ(view->cameras().size(), 1U);
     // start() gave the camera of the view its rig.
-    EXPECT_NE(view->getScene().world().routines().find<compages::world::Rig>(
-                  view->getViewCamera()),
+    EXPECT_NE(view->scene().world().routines().find<compages::world::Rig>(
+                  view->viewCamera()),
               nullptr);
 
     for (int i = 0; i < 10; ++i)
@@ -120,21 +120,21 @@ TEST(RenderedScene, DrawsTheSimulationAndTheRobotCamera)
     }
 
     // The view of the operator: the floor grid, the arm and the cube.
-    auto picture = view->takePicture(run.simulation().time(), 320U, 240U);
+    auto picture = view->takePicture(run.time(), 320U, 240U);
     ASSERT_TRUE(picture) << picture.error();
-    EXPECT_EQ(picture.value().getWidth(), 320U);
+    EXPECT_EQ(picture.value().width(), 320U);
     EXPECT_GT(countDrawn(picture.value()), 320U * 240U / 10U);
 
     // The wrist camera draws its own picture after a step, read by the robot
     // code at the next sample.
     robotik::Camera const& camera =
-        run.simulation().cell().robot().requireSensor<robotik::Camera>("wrist_camera");
-    robotik::CameraFrame const& frame = camera.getFrame();
+        run.cell().robot().requireSensor<robotik::Camera>("wrist_camera");
+    robotik::CameraFrame const& frame = camera.frame();
     ASSERT_TRUE(frame.valid);
     EXPECT_GT(frame.stamp.value(), 0.0);
-    EXPECT_EQ(frame.rgb.getWidth(), camera.getIntrinsics().width);
-    EXPECT_EQ(frame.rgb.getHeight(), camera.getIntrinsics().height);
-    EXPECT_TRUE(view->getCameras().front()->getTarget().valid());
+    EXPECT_EQ(frame.rgb.width(), camera.intrinsics().width);
+    EXPECT_EQ(frame.rgb.height(), camera.intrinsics().height);
+    EXPECT_TRUE(view->cameras().front()->target().valid());
 }
 
 // -----------------------------------------------------------------------------
@@ -145,14 +145,14 @@ TEST(RenderedScene, CameraFrameShowsTheTimeItWasDrawn)
     {
         GTEST_SKIP() << "no OpenGL context without a window: " << gpu.error();
     }
-    auto opened = robotik::StandaloneSimulation::open(viewedScenario());
+    auto opened = robotik::Simulation::open(viewedScenario());
     ASSERT_TRUE(opened) << opened.error();
-    robotik::StandaloneSimulation& run = opened.value();
-    auto view = std::make_unique<robotik::RenderedScene>(run.getWorld());
-    view->attach(run.getFeed());
+    robotik::Simulation& run = *opened.value();
+    auto view = std::make_unique<robotik::RenderedScene>(run.world());
+    view->attach(run.feed());
     robotik::Camera const& camera =
-        run.simulation().cell().robot().requireSensor<robotik::Camera>("wrist_camera");
-    robotik::CameraFrame const& frame = camera.getFrame();
+        run.cell().robot().requireSensor<robotik::Camera>("wrist_camera");
+    robotik::CameraFrame const& frame = camera.frame();
 
     // Drawn at each step: the scene follows the robot before the sample,
     // so the picture taken is of the step that takes it.
@@ -167,19 +167,19 @@ TEST(RenderedScene, CameraFrameShowsTheTimeItWasDrawn)
         run.step(robotik::Seconds(0.01));
     }
     ASSERT_GT(frame.sequence, sequence);
-    EXPECT_DOUBLE_EQ(frame.stamp.value(), run.simulation().time().value());
+    EXPECT_DOUBLE_EQ(frame.stamp.value(), run.time().value());
 
     // Drawn after the steps (a pool): the picture shows the world of the
     // last step before the drawing, and says so, not the time of the
     // sample that takes it.
-    run.getFeed().setDeferred(true);
+    run.feed().setDeferred(true);
     for (int i = 0; i < 20; ++i)
     {
         run.step(robotik::Seconds(0.01));
     }
-    robotik::Seconds const drawn = run.simulation().time();
+    robotik::Seconds const drawn = run.time();
     robotik::Pose const pose = frame.pose;
-    run.getFeed().renderCameras();
+    run.feed().renderCameras();
     std::uint64_t const before = frame.sequence;
     for (int i = 0; i < 20 && frame.sequence == before; ++i)
     {
@@ -187,7 +187,7 @@ TEST(RenderedScene, CameraFrameShowsTheTimeItWasDrawn)
     }
     ASSERT_GT(frame.sequence, before) << "the picture drawn was never taken";
     EXPECT_DOUBLE_EQ(frame.stamp.value(), drawn.value());
-    EXPECT_LT(frame.stamp.value(), run.simulation().time().value());
+    EXPECT_LT(frame.stamp.value(), run.time().value());
     // The arm holds its pose: the pose of then is near the last one given.
     EXPECT_NEAR((frame.pose.position - pose.position).norm(), 0.0, 1e-3);
 }
@@ -214,18 +214,18 @@ TEST(RenderedScene, AViewMadeAfterTheWorldDrawsIt)
     // look like as data, and nothing is drawn.
     robotik::Scenario scenario = viewedScenario();
     scenario.mission.perception.fidelity = robotik::PerceptionFidelity::Truth;
-    auto opened = robotik::StandaloneSimulation::open(std::move(scenario));
+    auto opened = robotik::Simulation::open(std::move(scenario));
     ASSERT_TRUE(opened) << opened.error();
-    robotik::RoboticCell& cell = opened.value().simulation().cell();
+    robotik::SimulatedCell& cell = opened.value()->cell();
     compages::world::Entity const cube = cell.entity("red_cube");
     EXPECT_FALSE(hasMesh(cube));
 
     // A view attached now finds the arm and the cube in the world.
-    robotik::RenderedScene view(cell.getWorld());
+    robotik::RenderedScene view(cell.world());
     robotik::ViewFraming framing;
     framing.floor = false;
-    opened.value().getFeed().setFraming(framing);
-    view.attach(opened.value().getFeed());
+    opened.value()->feed().setFraming(framing);
+    view.attach(opened.value()->feed());
     EXPECT_TRUE(hasMesh(cube));
     auto picture = view.takePicture(cell.time(), 160U, 120U);
     ASSERT_TRUE(picture) << picture.error();
@@ -237,12 +237,12 @@ TEST(RenderedScene, AViewMadeAfterTheWorldDrawsIt)
     beam.name = "beam";
     compages::world::Entity const added = cell.decorate(beam);
     EXPECT_FALSE(hasMesh(added));
-    opened.value().step(robotik::Seconds(0.01));
+    opened.value()->step(robotik::Seconds(0.01));
     EXPECT_TRUE(hasMesh(added));
 
     // One entity goes and another comes in the same step, the number of
     // entities the same: the new one is drawn too.
-    compages::world::World& world = cell.getWorld();
+    compages::world::World& world = cell.world();
     std::size_t const living = world.living();
     world.destroy(added.id()); // the beam and its mesh
     robotik::ecs::Shape post;
@@ -250,7 +250,7 @@ TEST(RenderedScene, AViewMadeAfterTheWorldDrawsIt)
     compages::world::Entity const replaced = cell.decorate(post);
     (void)world.entity("filler");
     ASSERT_EQ(world.living(), living);
-    opened.value().step(robotik::Seconds(0.01));
+    opened.value()->step(robotik::Seconds(0.01));
     EXPECT_TRUE(hasMesh(replaced));
 }
 
@@ -265,27 +265,26 @@ TEST(RenderedScene, AttachesAndDetachesDuringTheRun)
     // A truth scenario runs headless for a while.
     robotik::Scenario scenario = viewedScenario();
     scenario.mission.perception.fidelity = robotik::PerceptionFidelity::Truth;
-    auto owned = std::make_unique<robotik::StandaloneSimulation>(
-        robotik::require(robotik::StandaloneSimulation::open(std::move(scenario))));
-    robotik::StandaloneSimulation& run = *owned;
+    auto owned = robotik::require(robotik::Simulation::open(std::move(scenario)));
+    robotik::Simulation& run = *owned;
     for (int i = 0; i < 20; ++i)
     {
         run.step(robotik::Seconds(0.01));
     }
-    compages::world::World& world = run.getWorld();
+    compages::world::World& world = run.world();
     std::size_t const bare = world.living();
     ASSERT_EQ(countMeshes(world), 0U);
     std::size_t meshes = 0;
 
     // A window opens on it: the view draws the world as it is now.
     {
-        robotik::RenderedScene view(run.getWorld());
+        robotik::RenderedScene view(run.world());
         view.setFont({});
         view.setTrail("tool0");
-        view.attach(run.getFeed());
+        view.attach(run.feed());
         EXPECT_THROW(view.setFont({}), std::logic_error);
         view.setTrail("");
-        auto picture = view.takePicture(run.simulation().time(), 160U, 120U);
+        auto picture = view.takePicture(run.time(), 160U, 120U);
         ASSERT_TRUE(picture) << picture.error();
         EXPECT_GT(countDrawn(picture.value()), 160U * 120U / 10U);
         meshes = countMeshes(world);
@@ -297,7 +296,7 @@ TEST(RenderedScene, AttachesAndDetachesDuringTheRun)
         view.detach();
         EXPECT_FALSE(view.isAttached());
         // Attached again, the view draws nothing twice.
-        view.attach(run.getFeed());
+        view.attach(run.feed());
         EXPECT_EQ(countMeshes(world), meshes);
         view.detach();
         run.step(robotik::Seconds(0.01));
@@ -313,11 +312,11 @@ TEST(RenderedScene, AttachesAndDetachesDuringTheRun)
 
     // Another window attaches later; then the simulation closes first: the
     // view stays, and refuses to draw a world that is gone.
-    auto later = std::make_unique<robotik::RenderedScene>(run.getWorld());
-    later->attach(run.getFeed());
+    auto later = std::make_unique<robotik::RenderedScene>(run.world());
+    later->attach(run.feed());
     // It draws the whole world again, with its own meshes.
     EXPECT_EQ(countMeshes(world), meshes);
-    auto again = later->takePicture(run.simulation().time(), 160U, 120U);
+    auto again = later->takePicture(run.time(), 160U, 120U);
     ASSERT_TRUE(again) << again.error();
     EXPECT_GT(countDrawn(again.value()), 160U * 120U / 10U);
     owned.reset();
@@ -336,11 +335,11 @@ TEST(RenderedScene, ADetachedViewOutlivesItsSimulation)
     {
         robotik::Scenario scenario = viewedScenario();
         scenario.mission.perception.fidelity = robotik::PerceptionFidelity::Truth;
-        return robotik::require(robotik::StandaloneSimulation::open(std::move(scenario)));
+        return robotik::require(robotik::Simulation::open(std::move(scenario)));
     };
-    auto owned = std::make_unique<robotik::StandaloneSimulation>(truth());
-    auto view = std::make_unique<robotik::RenderedScene>(owned->getWorld());
-    view->attach(owned->getFeed());
+    auto owned = truth();
+    auto view = std::make_unique<robotik::RenderedScene>(owned->world());
+    view->attach(owned->feed());
     owned->step(robotik::Seconds(0.01));
 
     // The window detaches, then the simulation closes: the view learns it,
@@ -348,14 +347,14 @@ TEST(RenderedScene, ADetachedViewOutlivesItsSimulation)
     // gone alone (ASan sees a use of the freed world).
     view->detach();
     owned.reset();
-    robotik::StandaloneSimulation other = truth();
-    EXPECT_THROW(view->attach(other.getFeed()), std::logic_error);
+    auto other = truth();
+    EXPECT_THROW(view->attach(other->feed()), std::logic_error);
     view.reset();
 
     // The closed world no longer counts as viewed: a new world, perhaps at
     // the same address, takes a view.
-    robotik::RenderedScene fresh(other.getWorld());
-    fresh.attach(other.getFeed());
+    robotik::RenderedScene fresh(other->world());
+    fresh.attach(other->feed());
     EXPECT_TRUE(fresh.isAttached());
 }
 
@@ -370,24 +369,24 @@ TEST(RenderedScene, StepsWithoutDrawing)
     // A truth scenario: the robot camera is not drawn, as headless.
     robotik::Scenario scenario = viewedScenario();
     scenario.mission.perception.fidelity = robotik::PerceptionFidelity::Truth;
-    auto opened = robotik::StandaloneSimulation::open(std::move(scenario));
+    auto opened = robotik::Simulation::open(std::move(scenario));
     ASSERT_TRUE(opened) << opened.error();
-    auto view = std::make_unique<robotik::RenderedScene>(opened.value().getWorld());
-    view->attach(opened.value().getFeed());
-    EXPECT_TRUE(view->getCameras().empty());
+    auto view = std::make_unique<robotik::RenderedScene>(opened.value()->world());
+    view->attach(opened.value()->feed());
+    EXPECT_TRUE(view->cameras().empty());
     robotik::Camera const& camera =
-        opened.value().simulation().cell().robot().requireSensor<robotik::Camera>("wrist_camera");
-    EXPECT_EQ(camera.getSource(), nullptr);
+        opened.value()->cell().robot().requireSensor<robotik::Camera>("wrist_camera");
+    EXPECT_EQ(camera.source(), nullptr);
 
     // The steps and the paint draw nothing: the GPU waits for a picture.
     using namespace robotik::literals;
-    robotik::RoboticCell& cell = opened.value().simulation().cell();
+    robotik::SimulatedCell& cell = opened.value()->cell();
     compages::world::Entity const cube = cell.entity("red_cube");
     cell.openCanvas(cube, 0.04_m, 0.04_m);
     compages::gpu::resetFrameStatistics();
     for (int i = 0; i < 10; ++i)
     {
-        opened.value().step(robotik::Seconds(0.01));
+        opened.value()->step(robotik::Seconds(0.01));
         cell.ink(cube, 0.0_m, 0.0_m, { 0.1F, 0.2F, 0.9F });
     }
     EXPECT_EQ(compages::gpu::frameStatistics().passes, 0U);
@@ -395,7 +394,7 @@ TEST(RenderedScene, StepsWithoutDrawing)
     EXPECT_FALSE(compages::gpu::hasFrameError());
 
     // The picture sends the sheet and its paint, then draws.
-    auto picture = view->takePicture(opened.value().simulation().time(), 160U, 120U);
+    auto picture = view->takePicture(opened.value()->time(), 160U, 120U);
     ASSERT_TRUE(picture) << picture.error();
     EXPECT_GT(compages::gpu::frameStatistics().draw_calls, 0U);
 }
@@ -410,15 +409,15 @@ TEST(RenderedScene, MissionOpensWithItsView)
     }
     // The path of a SimulationEnvironment: a cell and its mission, with a
     // view (the mission is sensed: the view draws its camera too).
-    auto opened = robotik::StandaloneMission::open(viewedScenario().cell, {}, nullptr);
+    auto opened = robotik::SimulatedMission::open(viewedScenario().cell, {}, nullptr);
     ASSERT_TRUE(opened) << opened.error();
-    auto view = std::make_unique<robotik::RenderedScene>(opened.value().cell().getWorld());
-    view->attach(opened.value().getFeed());
-    EXPECT_NE(view->getScene().world().routines().find<compages::world::Rig>(
-                  view->getViewCamera()),
+    auto view = std::make_unique<robotik::RenderedScene>(opened.value()->cell().world());
+    view->attach(opened.value()->feed());
+    EXPECT_NE(view->scene().world().routines().find<compages::world::Rig>(
+                  view->viewCamera()),
               nullptr);
-    opened.value().step(robotik::Seconds(0.01));
-    auto picture = view->takePicture(opened.value().cell().time(), 160U, 120U);
+    opened.value()->step(robotik::Seconds(0.01));
+    auto picture = view->takePicture(opened.value()->cell().time(), 160U, 120U);
     ASSERT_TRUE(picture) << picture.error();
     EXPECT_GT(countDrawn(picture.value()), 160U * 120U / 10U);
 }

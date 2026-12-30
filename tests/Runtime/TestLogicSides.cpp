@@ -10,7 +10,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 #include <string>
 #include <type_traits>
@@ -27,23 +27,23 @@ static_assert(
 template <typename T>
 concept HasSkills = requires(T& p_value) { p_value.skills(); };
 template <typename T>
-concept HasBeliefs = requires(T& p_value) { p_value.getBeliefs(); };
-static_assert(!HasSkills<robotik::RoboticCell>);
-static_assert(!HasBeliefs<robotik::RoboticCell>);
+concept HasBeliefs = requires(T& p_value) { p_value.beliefs(); };
+static_assert(!HasSkills<robotik::SimulatedCell>);
+static_assert(!HasBeliefs<robotik::SimulatedCell>);
 static_assert(
     std::is_const_v<std::remove_reference_t<
-        decltype(std::declval<robotik::RoboticCell const&>().robot())>>);
+        decltype(std::declval<robotik::SimulatedCell const&>().robot())>>);
 static_assert(
     std::is_const_v<std::remove_reference_t<
-        decltype(std::declval<robotik::RoboticCell const&>().getDevices())>>);
+        decltype(std::declval<robotik::SimulatedCell const&>().devices())>>);
 static_assert(
     std::is_const_v<std::remove_reference_t<
-        decltype(std::declval<robotik::RoboticCell const&>().runtime())>>);
+        decltype(std::declval<robotik::SimulatedCell const&>().runtime())>>);
 static_assert(std::is_same_v<
-              decltype(std::declval<robotik::RoboticCell const&>().robots()),
+              decltype(std::declval<robotik::SimulatedCell const&>().robots()),
               std::vector<robotik::Robot const*> const&>);
 static_assert(std::is_same_v<
-              decltype(std::declval<robotik::RoboticCell const&>().runtimes()),
+              decltype(std::declval<robotik::SimulatedCell const&>().runtimes()),
               std::vector<robotik::RobotRuntime const*> const&>);
 
 //! Writes the order of its calls.
@@ -59,7 +59,7 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    void simulate(robotik::RoboticCell&, robotik::Seconds) override
+    void simulate(robotik::SimulatedCell&, robotik::Seconds) override
     {
         calls += "s";
     }
@@ -97,9 +97,9 @@ TEST(LogicSides, ActThenSimulateThenObserveAtTheSameTime)
     description.entities = { arm };
 
     SidesLogic logic;
-    auto opened = robotik::StandaloneMission::open(std::move(description), {}, &logic);
+    auto opened = robotik::SimulatedMission::open(std::move(description), {}, &logic);
     ASSERT_TRUE(opened) << opened.error();
-    robotik::SimulatedMission& mission = opened.value().mission();
+    robotik::SimulatedMission& mission = *opened.value();
 
     EXPECT_EQ(mission.run(robotik::Seconds(1.0)), robotik::Status::SUCCESS);
     EXPECT_EQ(logic.calls, "asoasoaso")

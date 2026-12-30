@@ -97,7 +97,7 @@ struct CartesianWaypoint
 //! replay goes exactly where the operator saw the robot.
 //!
 //! @code
-//! robotik::JointTrajectory const taught = pendant.getTrajectory();
+//! robotik::JointTrajectory const taught = pendant.trajectory();
 //! player.play(robot, taught, false);
 //! @endcode
 // ****************************************************************************
@@ -113,7 +113,7 @@ struct JointTrajectory
 //!
 //! @code
 //! robotik::CartesianTrajectory stroke;
-//! stroke.frame = robot.getId();       // poses in the robot base frame
+//! stroke.frame = robot.id();       // poses in the robot base frame
 //! stroke.path = robotik::CartesianTrajectory::Path::Linear;
 //! stroke.waypoints.push_back({ "start", start });
 //! @endcode
@@ -139,7 +139,7 @@ struct CartesianTrajectory
     //! of the robot for its base frame, empty for the world frame.
     std::string frame;
     //! Link of the robot that goes to the poses; empty: the work frame of
-    //! the robot (@ref Robot::getTool).
+    //! the robot (@ref Robot::tool).
     std::string tool_frame;
     //! How the link goes between the waypoints.
     Path path = Path::Joint;

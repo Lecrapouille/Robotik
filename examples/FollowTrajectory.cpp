@@ -11,7 +11,7 @@
 // ****************************************************************************
 
 #include "RobotIK/Robot/TrajectoryPlayer.hpp"
-#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
+#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -25,11 +25,11 @@ int main()
 {
     try
     {
-        auto arm = robotik::require(robotik::StandaloneRobot::open(
+        auto arm = robotik::require(robotik::RobotScene::open(
             "robotik.robots.generic.arm6.robot_6axis"));
 
-        auto& robot = arm.robot();
-        auto const joint = robot.getJoints().requireRevolute("joint2");
+        auto& robot = arm->robot();
+        auto const joint = robot.joints().requireRevolute("joint2");
         robotik::JointTrajectory path;
         path.waypoints = {
             { "raise", { .angles = { { "joint2", 0.3_rad } } }, 1.0_s },
@@ -40,7 +40,7 @@ int main()
         robotik::TrajectoryPlayer player;
         if (!player.play(robot, path, false))
         {
-            std::cerr << player.getError() << '\n';
+            std::cerr << player.error() << '\n';
             return 1;
         }
 
@@ -49,11 +49,11 @@ int main()
         for (int tick = 0; tick < 1000; ++tick)
         {
             player.update(robot, 0.01_s);
-            if (arm.step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
+            if (arm->step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
             {
                 return 1;
             }
-            double const measured = robot.getJoints().getPosition(joint).value();
+            double const measured = robot.joints().position(joint).value();
             peak = std::max(peak, measured);
             if (!player.isPlaying() && std::abs(measured - 0.1) <= 0.02)
             {

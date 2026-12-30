@@ -69,12 +69,12 @@ std::size_t JointHistory::latest() const
 // -----------------------------------------------------------------------------
 robotik::RobotRuntime& shownRuntime(App& p_app)
 {
-    robotik::RoboticCell& cell = p_app.simulation->cell();
+    robotik::SimulatedCell& cell = p_app.simulation->cell();
     // A cell without robot (a station of sensors): its devices, a robot
     // without joints, are what the robot panels show.
     if (cell.runtimes().empty())
     {
-        return cell.getDevices();
+        return cell.devices();
     }
     return cell.requireRuntime(p_app.ui.robot);
 }
@@ -82,7 +82,7 @@ robotik::RobotRuntime& shownRuntime(App& p_app)
 // -----------------------------------------------------------------------------
 robotik::RobotScene& shownScene(App& p_app)
 {
-    return p_app.simulation->cell().getScene(shownRuntime(p_app));
+    return p_app.simulation->cell().scene(shownRuntime(p_app));
 }
 
 // -----------------------------------------------------------------------------
@@ -96,7 +96,7 @@ void JointHistory::record(robotik::Robot const& p_robot,
                           robotik::Seconds p_time)
 {
     // The buffers, made again for another robot (another count of joints).
-    robotik::JointSet const& joints = p_robot.getJoints();
+    robotik::JointSet const& joints = p_robot.joints();
     std::size_t const size = joints.countJoints();
     if (position.size() != size || time.size() != CAPACITY)
     {
@@ -137,10 +137,10 @@ void JointHistory::record(robotik::Robot const& p_robot,
     time[slot] = now;
     for (robotik::JointId id = 0; id < size; ++id)
     {
-        float const speed = static_cast<float>(joints.getVelocity(id));
-        position[id][slot] = static_cast<float>(joints.getPosition(id));
+        float const speed = static_cast<float>(joints.velocity(id));
+        position[id][slot] = static_cast<float>(joints.position(id));
         velocity[id][slot] = speed;
-        effort[id][slot] = static_cast<float>(joints.getEffort(id));
+        effort[id][slot] = static_cast<float>(joints.effort(id));
         float const accel =
             dt > 0.0F ? (speed - velocity[id][previous]) / dt : 0.0F;
         acceleration[id][slot] = accel;
@@ -148,19 +148,19 @@ void JointHistory::record(robotik::Robot const& p_robot,
             dt > 0.0F ? (accel - acceleration[id][previous]) / dt : 0.0F;
 
         // The reference of the loop, or the measure when the mode has none.
-        robotik::JointMode const mode = joints.getMode(id);
+        robotik::JointMode const mode = joints.mode(id);
         bool const track = mode == robotik::JointMode::Track;
         reference_position[id][slot] =
             robotik::isPositionMode(mode)
-                ? static_cast<float>(joints.getTarget(id))
+                ? static_cast<float>(joints.target(id))
                 : position[id][slot];
         reference_velocity[id][slot] =
-            track ? static_cast<float>(joints.getReferenceVelocity(id))
+            track ? static_cast<float>(joints.referenceVelocity(id))
             : mode == robotik::JointMode::Velocity
-                ? static_cast<float>(joints.getTarget(id))
+                ? static_cast<float>(joints.target(id))
                 : speed;
         reference_acceleration[id][slot] =
-            track ? static_cast<float>(joints.getReferenceAcceleration(id))
+            track ? static_cast<float>(joints.referenceAcceleration(id))
                   : accel;
     }
 }
@@ -199,7 +199,7 @@ std::string JointHistory::saveCsv(robotik::JointSet const& p_joints,
     {
         for (char const* column : COLUMNS)
         {
-            file << ',' << p_joints.getName(id) << '.' << column;
+            file << ',' << p_joints.name(id) << '.' << column;
         }
     }
     file << '\n';
@@ -229,7 +229,7 @@ static void report(robotik::Simulation const& p_simulation)
     // The skills that failed, were refused or cancelled, and why.
     robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     robotik::ResourceManager const& resources =
-        p_simulation.cell().getResources();
+        p_simulation.cell().resources();
     for (robotik::SkillRun const& run : skills.trace())
     {
         if (run.state == robotik::SkillState::Succeeded)
@@ -357,8 +357,8 @@ void App::load(bool p_keep_tool)
     {
         scene_view->setTrail(TOOL_PATH_FRAME);
     }
-    scene = &scene_view->getScene();
-    view_camera = scene_view->getViewCamera();
+    scene = &scene_view->scene();
+    view_camera = scene_view->viewCamera();
 
     // Each failure below keeps its reason in @c error (the panels show it)
     // and leaves no simulation.
@@ -468,7 +468,7 @@ void App::load(bool p_keep_tool)
     {
         ui.robot = simulation->cell().robots().empty()
                        ? std::string()
-                       : simulation->cell().robots().front()->getId();
+                       : simulation->cell().robots().front()->id();
     }
     if (ui.workspace == Workspace::Robot && !ui.robot.empty())
     {
@@ -478,7 +478,7 @@ void App::load(bool p_keep_tool)
     // The plots start with the first joint; the panels of the plugin dock
     // themselves at the next frame.
     seed = simulation->seed().value;
-    ui.plotted.assign(shownRobot(*this).getJoints().countJoints(), false);
+    ui.plotted.assign(shownRobot(*this).joints().countJoints(), false);
     if (!ui.plotted.empty())
     {
         ui.plotted.front() = true;
@@ -491,7 +491,7 @@ void App::load(bool p_keep_tool)
     // The view watches the simulation before its first step: the robot
     // cameras of a sensed scenario get their pictures from it. The camera
     // looks from the framing of the package (host.view of plugin.yaml).
-    robotik::SceneFeed& feed = simulation->cell().getFeed();
+    robotik::SceneFeed& feed = simulation->cell().feed();
     feed.setFraming(robotik::framingOf(plugins.catalog().matchScenario(scenario_path).package));
     scene_view->attach(feed);
     if (robotik::Result<void> uploaded = scene_view->upload(); !uploaded)

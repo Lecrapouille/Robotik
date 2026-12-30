@@ -7,7 +7,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Hal/PhysicsWorld.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 
@@ -118,18 +118,18 @@ private:
 };
 
 // ----------------------------------------------------------------------------
-TEST(RobotTeam, AllCommandsGoOutThenThePhysicsMovesOnceThenAllMeasuresComeIn)
+TEST(RoboticCell, AllCommandsGoOutThenThePhysicsMovesOnceThenAllMeasuresComeIn)
 {
     std::filesystem::path const urdf =
         repoFile("tests/data/robots/simple_revolute_robot.urdf");
     Log log;
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     robotik::RobotRuntime& left = team.addRobot("left", urdf);
     robotik::RobotRuntime& right = team.addRobot("right", urdf);
     left.connect(std::make_unique<LoggedWorld>(log, "left"));
     right.connect(std::make_unique<LoggedDriver>(log, "right"));
     team.activate();
-    EXPECT_NE(team.getPhysics(), nullptr) << "the first robot hosts it";
+    EXPECT_NE(team.physics(), nullptr) << "the first robot hosts it";
 
     log.clear();
     team.step(0.01_s);
@@ -148,13 +148,13 @@ TEST(RobotTeam, AllCommandsGoOutThenThePhysicsMovesOnceThenAllMeasuresComeIn)
 }
 
 // ----------------------------------------------------------------------------
-TEST(RobotTeam, NamesItsRobotsAndRefusesMistakes)
+TEST(RoboticCell, NamesItsRobotsAndRefusesMistakes)
 {
     std::filesystem::path const urdf =
         repoFile("tests/data/robots/simple_revolute_robot.urdf");
-    robotik::RobotTeam team;
-    EXPECT_EQ(team.getDevices().robot().getId(), "cell");
-    EXPECT_EQ(team.getPhysics(), nullptr) << "nothing connected";
+    robotik::RoboticCell team;
+    EXPECT_EQ(team.devices().robot().id(), "cell");
+    EXPECT_EQ(team.physics(), nullptr) << "nothing connected";
 
     robotik::RobotRuntime& left = team.addRobot("left", urdf);
     left.addActuator<robotik::JointGroup>("arm");
@@ -165,11 +165,11 @@ TEST(RobotTeam, NamesItsRobotsAndRefusesMistakes)
     EXPECT_EQ(team.findRobot("nobody"), nullptr);
     EXPECT_THROW((void)team.requireRuntime("nobody"), std::invalid_argument);
     EXPECT_EQ(team.robots().size(), 2U);
-    EXPECT_TRUE(team.getResources().isAvailable("left.arm"));
+    EXPECT_TRUE(team.resources().isAvailable("left.arm"));
 
     team.activate();
     EXPECT_THROW((void)team.addRobot("late", urdf), std::logic_error);
-    EXPECT_EQ(left.getStage(), robotik::RobotRuntime::Stage::ACTIVE);
+    EXPECT_EQ(left.stage(), robotik::RobotRuntime::Stage::ACTIVE);
 
     double const nan = std::numeric_limits<double>::quiet_NaN();
     // A bad period is a status in the robot library, and nothing moves.

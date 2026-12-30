@@ -29,7 +29,7 @@ struct Track
         robotik::Length s{ 0.0 };
     };
 
-    [[nodiscard]] robotik::Length getPerimeter() const
+    [[nodiscard]] robotik::Length perimeter() const
     {
         return 2.0 * straight + 2.0 * std::numbers::pi * radius;
     }
@@ -41,7 +41,7 @@ struct Track
     [[nodiscard]] robotik::Length advance(robotik::Length p_from,
                                           robotik::Length p_to) const
     {
-        double const period = getPerimeter().value();
+        double const period = perimeter().value();
         double delta = std::fmod((p_to - p_from).value(), period);
         if (delta > 0.5 * period)
         {

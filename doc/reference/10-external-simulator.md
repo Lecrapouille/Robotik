@@ -163,7 +163,7 @@ A run is recorded at the next `next`, at `quit` or when the other simulator leav
 
 ## 🚧 Limits
 
-A C++ transport can report a lost connection with `ExternalWorld::setHealth(robot, {false, reason})`. The runtime then fails that robot's actuator resources through `RobotBackend::getHealth()`. An external world starts healthy; `clear()` also clears the reported failures. The JSON-RPC requests above do not expose this C++ health API.
+A C++ transport can report a lost connection with `ExternalWorld::setHealth(robot, {false, reason})`. The runtime then fails that robot's actuator resources through `RobotBackend::health()`. An external world starts healthy; `clear()` also clears the reported failures. The JSON-RPC requests above do not expose this C++ health API.
 
 - The other simulator chooses the steps: the scenario is as fine as the messages are frequent (20 per second is enough for people who walk).
 - Nothing is simulated in RobotIK: a range sensor sees nothing, a force sensor measures nothing, a gripper welds nothing.

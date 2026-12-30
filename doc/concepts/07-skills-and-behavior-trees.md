@@ -44,7 +44,7 @@ struct CellContext                             // what every skill of the cell s
     Beliefs& beliefs;                          // what the robot believes about the objects
     Seconds time{};                            // clock of the cell at the start of the tick
     Seconds dt{};                              // duration of the tick
-    std::span<Robot const* const> team{};      // every robot of the cell, read only
+    std::span<Robot const* const> robots{};      // every robot of the cell, read only
     Robot* devices = nullptr;                  // the devices fixed to the cell, if any
     std::string_view id{};                     // id of the cell (world file)
     Seconds time_of_day{};                     // the hour, for a story or a dialog
@@ -80,7 +80,7 @@ A skill is added to the scheduler with a description:
 
 ```cpp
 // in ScenarioLogic::setup(robotik::SimulatedMission& p_mission, ...)
-robotik::ResourceManager const& resources = p_mission.cell().robot().getResources();
+robotik::ResourceManager const& resources = p_mission.cell().robot().resources();
 
 robotik::SkillSpec grasp;
 grasp.name = "Grasp(red_cube)";                       // unique; also the BT action name
@@ -161,11 +161,11 @@ In a world of several robots ([Several robots](../reference/02-world-file.md#-se
 
 ```cpp
 // left.Hover(?object), left.Reach(?object), left.Grasp(?object), left.Release
-robotik::addGripperSkills(skills, robot, { .prefix = robot.getId() + "." });
+robotik::addGripperSkills(skills, robot, { .prefix = robot.id() + "." });
 ```
 
 - The resources are shared by the robots: a skill may hold an arm of each (a move of both arms at once).
-- `p_context.team` lists every robot: a skill reads what the others measure of themselves (joints, tool pose), as a real cell shares it on its network. The drill of the DualArm tray follows the tool of the carrying arm this way. Command another robot only with its resources held.
+- `p_context.robots` lists every robot: a skill reads what the others measure of themselves (joints, tool pose), as a real cell shares it on its network. The drill of the DualArm tray follows the tool of the carrying arm this way. Command another robot only with its resources held.
 - The beliefs are in the world frame: bring them into the base of your robot with `toBase(p_context, belief)`.
 - A skill that names no robot runs on the only robot of the cell; with several robots, the scheduler throws. No robot is implicit.
 
@@ -183,7 +183,7 @@ public:
 };
 ```
 
-The planner, its observers and the conditions of a tree read the same context (`Mission::getCellContext()`). Why: [Cells and factories](11-cells-and-factories.md).
+The planner, its observers and the conditions of a tree read the same context (`Mission::cellContext()`). Why: [Cells and factories](11-cells-and-factories.md).
 
 ## 🔒 Resources
 
@@ -361,7 +361,7 @@ sequenceDiagram
     participant A as Action node (SkillNodes)
     participant S as SkillScheduler
     participant K as Skill
-    participant R as RobotTeam
+    participant R as RoboticCell
     M->>M: update the beliefs (detections), set the time of the contexts
     M->>T: tick()
     T->>A: tick()

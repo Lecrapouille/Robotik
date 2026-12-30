@@ -25,7 +25,7 @@ void Mosaic::retire(std::unique_ptr<RenderedScene>& p_scene)
     // A scene that gives the pictures of a simulation still running leaves
     // the screen only: its cameras keep their pictures until it closes.
     if (p_scene != nullptr && p_scene->isAttached() &&
-        !p_scene->getCameras().empty())
+        !p_scene->cameras().empty())
     {
         m_eyes.push_back(std::move(p_scene));
     }
@@ -56,7 +56,7 @@ RenderedScene& Mosaic::attach(SceneFeed& p_feed)
                               [this](auto& p_scene) { retire(p_scene); });
         m_next = 0U;
     }
-    auto scene = std::make_unique<RenderedScene>(p_feed.getWorld());
+    auto scene = std::make_unique<RenderedScene>(p_feed.world());
     scene->setFont(m_font);
     scene->setTrail(m_trail.frame, m_trail.max_points);
     for (Pose const& mark : m_marks)
@@ -75,7 +75,7 @@ RenderedScene& Mosaic::attachEyes(SceneFeed& p_feed)
     std::erase_if(m_eyes,
                   [](auto const& p_scene) { return !p_scene->isAttached(); });
     auto& scene =
-        m_eyes.emplace_back(std::make_unique<RenderedScene>(p_feed.getWorld()));
+        m_eyes.emplace_back(std::make_unique<RenderedScene>(p_feed.world()));
     scene->setFont(m_font);
     scene->attach(p_feed);
     return *scene;
@@ -159,7 +159,7 @@ void Mosaic::place(std::uint32_t p_width, std::uint32_t p_height)
         float const right = (column + 1U == m_grid.columns) ? 0.0F : half_x;
         float const bottom = (row == 0U) ? 0.0F : half_y;
         float const top = (row + 1U == m_grid.rows) ? 0.0F : half_y;
-        m_scenes[i]->getViewCamera().get<compages::world::Camera>().viewport = {
+        m_scenes[i]->viewCamera().get<compages::world::Camera>().viewport = {
             .x = float(column) * width + left,
             .y = float(row) * height + bottom,
             .width = width - left - right,

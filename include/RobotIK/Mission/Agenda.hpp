@@ -94,7 +94,7 @@ struct AgendaGoal
 //! robot planned although there was a recipe.
 //!
 //! @code
-//! for (robotik::Attempt const& attempt : mission.getDiagnostics().attempts)
+//! for (robotik::Attempt const& attempt : mission.diagnostics().attempts)
 //! {
 //!     std::cout << attempt.goal << ": " << attempt.method << ' '
 //!               << robotik::toString(attempt.result) << '\n';
@@ -187,7 +187,7 @@ public:
     //! @return Where it is; nothing for a number never given, given before
     //!   the last @ref reset, or too old (@ref MAX_OVER).
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::optional<GoalState> getState(GoalId p_id) const;
+    [[nodiscard]] std::optional<GoalState> state(GoalId p_id) const;
 
     // -------------------------------------------------------------------------
     //! Tells what the robot would restore next, or nothing. It replaces the
@@ -253,7 +253,7 @@ public:
     void reset();
 
     //! @return The goal in progress or parked, or null.
-    [[nodiscard]] AgendaGoal const* getCurrent() const
+    [[nodiscard]] AgendaGoal const* current() const
     {
         return m_state == State::Idle ? nullptr : &m_current;
     }

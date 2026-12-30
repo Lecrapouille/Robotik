@@ -106,7 +106,7 @@ std::string describeReason(SkillRun const& p_run,
     }
     if (p_run.blocker != NO_RESOURCE)
     {
-        text += ": " + p_skills.getResources().getName(p_run.blocker);
+        text += ": " + p_skills.resources().name(p_run.blocker);
     }
     if (p_run.other != NO_SKILL)
     {
@@ -200,7 +200,7 @@ SkillId SkillScheduler::add(SkillSpec p_description,
     {
         if (Robot const* robot = m_find_robot(p_description.robot))
         {
-            p_description.resources = p_skill->getNeeds(*robot);
+            p_description.resources = p_skill->needs(*robot);
         }
     }
     p_description.resources = normalize(p_description.resources);
@@ -544,7 +544,7 @@ bool SkillScheduler::isStopping() const
 }
 
 // -----------------------------------------------------------------------------
-std::vector<RunId> SkillScheduler::getStopping() const
+std::vector<RunId> SkillScheduler::stopping() const
 {
     std::vector<RunId> runs;
     for (SkillId id = 0; id < m_entries.size(); ++id)
@@ -699,7 +699,7 @@ RobotContext& SkillScheduler::robotContextOf(SkillId p_id) const
     }
     for (RobotContext& context : m_contexts)
     {
-        if (context.robot.getId() == spec.robot)
+        if (context.robot.id() == spec.robot)
         {
             return context;
         }
@@ -842,7 +842,7 @@ bool SkillScheduler::victims(SkillId p_by, Victim& p_blocker)
     // Adds every holder of the resource itself; false when one of them stays.
     auto const addHoldersOf = [&](ResourceId p_id, Access p_access)
     {
-        if (OwnerId const owner = m_resources.getOwner(p_id); owner != NO_OWNER)
+        if (OwnerId const owner = m_resources.owner(p_id); owner != NO_OWNER)
         {
             return add(static_cast<SkillId>(owner), p_id);
         }
@@ -856,7 +856,7 @@ bool SkillScheduler::victims(SkillId p_by, Victim& p_blocker)
         std::size_t found = 0U;
         for (SkillId holder = 0; holder < m_entries.size(); ++holder)
         {
-            auto const held = m_entries[holder].lease.getResources();
+            auto const held = m_entries[holder].lease.resources();
             if (std::ranges::find(held, p_id, &ResourceRequirement::id) !=
                 held.end())
             {
@@ -876,7 +876,7 @@ bool SkillScheduler::victims(SkillId p_by, Victim& p_blocker)
     {
         return addHoldersOf(p_wanted.id, p_wanted.access) &&
                std::ranges::all_of(
-                   m_resources.getOverlaps(p_wanted.id),
+                   m_resources.overlaps(p_wanted.id),
                    [&](ResourceId p_other)
                    { return addHoldersOf(p_other, p_wanted.access); });
     };

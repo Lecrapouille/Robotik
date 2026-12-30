@@ -27,14 +27,14 @@ namespace robotik::os
 {
 
 //! @return The folder of the running program; empty when it is unknown.
-[[nodiscard]] std::filesystem::path getExecutableDirectory();
+[[nodiscard]] std::filesystem::path executableDirectory();
 
 //! @return The date and the hour of a time, in the time zone of the computer.
-[[nodiscard]] std::tm getLocalTime(std::time_t p_time) noexcept;
+[[nodiscard]] std::tm localTime(std::time_t p_time) noexcept;
 
 //! @param p_name Name of a shared library on Linux (@c libx.so).
 //! @return Its name on this system (@c libx.dll, @c libx.dylib).
-[[nodiscard]] std::string getLibraryName(std::string p_name);
+[[nodiscard]] std::string libraryName(std::string p_name);
 
 // ----------------------------------------------------------------------------
 //! Opens a shared library. Its code stays in memory for ever: the threads of

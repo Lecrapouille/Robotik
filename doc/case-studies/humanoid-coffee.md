@@ -297,7 +297,7 @@ The arrival metrics cover successful stops only. They do not measure error along
 The PDDL goal and the final assertion use the same spelling. They read different data.
 
 - The planner calls the `on` observer in [Cafe.cpp](../../demos/HumanoidWalk/src/Cafe.cpp). It compares the estimated cup centre with a service point.
-- The assertion calls the `on` query in [RoboticCell.cpp](../../src/simulation/Cell/RoboticCell.cpp). It reads the actual prop geometry. The cup centre must lie over the table footprint. The cup bottom must be within 5 mm of the top.
+- The assertion calls the `on` query in [SimulatedCell.cpp](../../src/simulation/Cell/SimulatedCell.cpp). It reads the actual prop geometry. The cup centre must lie over the table footprint. The cup bottom must be within 5 mm of the top.
 
 For example, a cup 10 mm above the ideal point can satisfy the observer and fail the assertion. Both checks use geometric approximations. Neither measures contact forces. The station return is a planner goal. The scenario has no separate assertion for the true final pelvis pose.
 

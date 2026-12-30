@@ -81,7 +81,7 @@ private:
 //! path.
 //!
 //! Both arms follow the same moving reference: the tool of the carrying arm.
-//! They use measurements from that arm through @ref robotik::RobotContext::team instead
+//! They use measurements from that arm through @ref robotik::RobotContext::robots instead
 //! of camera images. Keep the drill spindle stopped. A rotating bit could pull
 //! the tray and its glasses through friction.
 // ****************************************************************************

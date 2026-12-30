@@ -10,7 +10,7 @@
 
 #include "App.hpp"
 
-#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
+#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include <gtest/gtest.h>
 
@@ -23,15 +23,15 @@ using namespace robotik::literals;
 // -----------------------------------------------------------------------------
 TEST(JointHistory, RecordsReferenceJerkAndSavesCsv)
 {
-    robotik::StandaloneRobot arm = robotik::require(robotik::StandaloneRobot::open(
+    auto arm = robotik::require(robotik::RobotScene::open(
         "robotik.robots.generic.arm6.robot_6axis"));
-    robotik::JointSet& joints = arm.robot().getJoints();
+    robotik::JointSet& joints = arm->robot().joints();
     JointHistory history;
     joints.follow(0, 0.2, 0.5, 1.0);
     for (int i = 1; i <= 50; ++i)
     {
-        arm.step(0.01_s);
-        history.record(arm.robot(), robotik::Seconds(0.01 * i));
+        arm->step(0.01_s);
+        history.record(arm->robot(), robotik::Seconds(0.01 * i));
     }
     ASSERT_EQ(history.count, 50U);
     std::size_t const last = history.latest();
@@ -46,7 +46,7 @@ TEST(JointHistory, RecordsReferenceJerkAndSavesCsv)
     std::ifstream file(path);
     std::string header;
     std::getline(file, header);
-    EXPECT_EQ(header.rfind("time," + joints.getName(0) + ".position,", 0), 0U);
+    EXPECT_EQ(header.rfind("time," + joints.name(0) + ".position,", 0), 0U);
     EXPECT_NE(header.find(".jerk"), std::string::npos);
     EXPECT_NE(header.find(".reference_acceleration"), std::string::npos);
     int lines = 0;

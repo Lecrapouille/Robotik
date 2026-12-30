@@ -58,7 +58,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="742.6000000000001" y="138" class="small" text-anchor="middle">«interface»</text>
 <text x="742.6000000000001" y="158" class="abstract" text-anchor="middle">StoryWorld</text>
 <path d="M646.9000000000001 170H838.3000000000001" class="box sep"/>
-<text x="660.9000000000001" y="196" class="member">+ getTime()</text>
+<text x="660.9000000000001" y="196" class="member">+ time()</text>
 <text x="660.9000000000001" y="216" class="member">+ placeActor(...)</text>
 <text x="660.9000000000001" y="236" class="member">+ animateActor(...)</text>
 <text x="660.9000000000001" y="256" class="member">+ showSpeech(...)</text>

@@ -223,21 +223,21 @@ for name, here, page in [
 
 # README and architecture 01: the layers of RobotIK and the class to open at each one.
 s = Overview(842, "The layers of RobotIK",
-             "Read from the bottom. The hardware abstraction (HAL) hides MuJoCo or the drivers of the motors and sensors. The real-time robot layer moves the joints; open it with RobotTeam. Autonomy decides with skills, behavior trees and the PDDL planner; open it with Mission. The optional dialog turns the words of a person into a goal or a skill. The scenario layer adds the simulated world, faults and assertions; open it with StandaloneRobot, StandaloneCell, StandaloneMission or Simulation. The 3D simulator, the tests and Python use the scenario layer; a robot program uses Mission and RobotTeam directly.")
+             "Read from the bottom. The hardware abstraction (HAL) hides MuJoCo or the drivers of the motors and sensors. The real-time robot layer moves the joints; open it with RoboticCell. Autonomy decides with skills, behavior trees and the PDDL planner; open it with Mission. The optional dialog turns the words of a person into a goal or a skill. The scenario layer adds the simulated world, faults and assertions; open it with RobotScene, SimulatedCell, SimulatedMission or Simulation. The 3D simulator, the tests and Python use the scenario layer; a robot program uses Mission and RoboticCell directly.")
 s.center(450, 43, s.title, "heading")
 for x, name in [(24, "3D simulator"), (242, "Automated tests"), (460, "Python, RL"), (676, "Robot program")]:
     s.box(x, 66, 200, 52, name, kind="item", center=True)
 s.path("M124 118V146M342 118V146M560 118V146M776 118V274", "line")
 s.panel(24, 146, 636, 100, "sim", "Scenarios (simulation only)",
         "World, physics, faults, assertions, experiments",
-        "Simulation · StandaloneMission · StandaloneCell · StandaloneRobot")
+        "Simulation · SimulatedMission · SimulatedCell · RobotScene")
 s.path("M342 246V274", "line")
 s.path("M450 350V378M450 478V506M450 606V634", "line")
 s.panel(24, 274, 852, 76, "core", "Dialog (optional)", "A language model turns words into a goal or a skill")
 s.panel(24, 378, 852, 100, "core", "Autonomy",
         "Skills, behavior trees, PDDL planner, beliefs", "Mission")
 s.panel(24, 506, 852, 100, "rt", "Real-time robot",
-        "Joints, sensors, kinematics, planned moves", "RobotTeam · Robot")
+        "Joints, sensors, kinematics, planned moves", "RoboticCell · Robot")
 s.panel(24, 634, 852, 76, "rt", "Hardware abstraction (HAL)", "RobotBackend: joints · SensorSource, FrameSource: sensors")
 s.path("M231 710V738M669 710V738", "line")
 s.panel(24, 738, 414, 76, "sim", "MuJoCo", "physics of the simulation")
@@ -412,12 +412,12 @@ s.path("M450 98V122", "line")
 s.panel(24, 122, 852, 76, "sim", "Package", "SimulatedMission · Scenarios · Assertions · Plugins")
 s.path("M231 198V554M669 198V554M368 414V430H535V446M450 630V662", "line")
 for y, left, right in [
-    (230, ("Cell", "RoboticCell · Objects · Ground truth"),
+    (230, ("Cell", "SimulatedCell · Objects · Ground truth"),
           ("Mission", "Mission · MissionDialog · Controllers")),
     (338, ("Sim", "RobotScene · Assets · YAML files"),
           ("Autonomy", "Beliefs · Skills · Planning · Dialog tools")),
     (446, ("Backends", "MuJoCo · External simulator"),
-          ("Robot", "RobotTeam · RobotRuntime · Sensors")),
+          ("Robot", "RoboticCell · RobotRuntime · Sensors")),
 ]:
     s.panel(24, y, 414, 76, "sim", *left)
     s.panel(462, y, 414, 76, "rt" if y == 446 else "core", *right)
@@ -433,7 +433,7 @@ s.w = 1184
 s.style = s.style.replace("</style>", ".lib { fill: #f1f3f5; stroke: #7d8a96; }\n</style>")
 s.center(592, 43, s.title, "heading")
 cols = [(24, "rt", "Robot program", "librobotik-runtime", "Common · Hal · Robot",
-         ["Pose, Seconds, Result", "RobotBackend, Clock", "Robot, RobotTeam"],
+         ["Pose, Seconds, Result", "RobotBackend, Clock", "Robot, RoboticCell"],
          ["Compages Core", "units and poses"],
          ["Pinocchio: kinematics", "Ruckig: planned moves"]),
         (312, "core", "Mission on robots", "librobotik-autonomy", "Autonomy · Mission",
@@ -441,7 +441,7 @@ cols = [(24, "rt", "Robot program", "librobotik-runtime", "Common · Hal · Robo
          ["BlackThorn", "SkillNodes.hpp only"],
          ["Kairos: the planner", "PlanningEngine"]),
         (600, "sim", "robotik-run, plugins", "librobotik-simulation", "Sim · Cell · Package · Backends",
-         ["RoboticCell", "ScenarioLogic", "PluginAPI.hpp"],
+         ["SimulatedCell", "ScenarioLogic", "PluginAPI.hpp"],
          ["Compages World", "entities of the scene"],
          ["MuJoCo: physics", "rapidyaml: YAML files"]),
         (888, "sim", "robotik-sim", "librobotik-viewer", "Viewer",

@@ -17,7 +17,7 @@
 #include "RobotIK/Mission/MissionDialog.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
 
@@ -54,17 +54,17 @@ public:
         for (robotik::JointId id = 0; id < p_io.countJoints(); ++id)
         {
             if (!p_io.isPrismatic(id) &&
-                p_io.getMode(id) != robotik::JointMode::Disabled)
+                p_io.mode(id) != robotik::JointMode::Disabled)
             {
                 p_io.measureJoint(robotik::Revolute{ id },
-                                  robotik::Radians(p_io.getTarget(id)),
+                                  robotik::Radians(p_io.target(id)),
                                   robotik::AngularVelocity(0.0));
             }
         }
     }
 
     // -------------------------------------------------------------------------
-    [[nodiscard]] Health getHealth() const noexcept override
+    [[nodiscard]] Health health() const noexcept override
     {
         return link ? Health{} : Health{ false, "link lost" };
     }
@@ -94,7 +94,7 @@ public:
 
 // -----------------------------------------------------------------------------
 //! A team of one arm, with a driver and a joint group.
-static robotik::RobotRuntime& addArm(robotik::RobotTeam& p_team)
+static robotik::RobotRuntime& addArm(robotik::RoboticCell& p_team)
 {
     robotik::RobotRuntime& arm = p_team.addRobot(
         "arm", repoFile("tests/data/robots/simple_revolute_robot.urdf"));
@@ -106,7 +106,7 @@ static robotik::RobotRuntime& addArm(robotik::RobotTeam& p_team)
 TEST(MissionWithoutSimulation, AnInstantActionOnlyRunsWhenScheduled)
 {
     std::vector<std::string> visits;
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     robotik::Mission mission(team, {});
     auto& skills = mission.skills();
     skills.add({ .name = "Visit(?place)" },
@@ -134,7 +134,7 @@ TEST(MissionWithoutSimulation, AnInstantActionOnlyRunsWhenScheduled)
 // -----------------------------------------------------------------------------
 TEST(MissionWithoutSimulation, AnInstantActionSaysWhyItFailed)
 {
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     robotik::Mission mission(team, {});
     auto const open = mission.skills().add(
         { .name = "Open" },
@@ -149,10 +149,10 @@ TEST(MissionWithoutSimulation, AnInstantActionSaysWhyItFailed)
 // -----------------------------------------------------------------------------
 TEST(MissionWithoutSimulation, ASkillRunsOnARobotWithoutPhysics)
 {
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     robotik::RobotRuntime& arm = addArm(team);
     arm.connect(std::make_unique<ServoDriver>());
-    ASSERT_EQ(arm.getPhysics(), nullptr) << "a driver is not a simulator";
+    ASSERT_EQ(arm.physics(), nullptr) << "a driver is not a simulator";
 
     robotik::MissionSpec spec;
     spec.id = "bench";
@@ -160,21 +160,21 @@ TEST(MissionWithoutSimulation, ASkillRunsOnARobotWithoutPhysics)
     robotik::SkillId const raise =
         mission.skills().add<robotik::MoveJointSkill>(
             { .name = "Raise",
-              .resources = { team.getResources().require("joints") } },
+              .resources = { team.resources().require("joints") } },
             "revolute_joint",
             0.5_rad);
     mission.start();
 
     EXPECT_EQ(mission.run(raise, 5.0_s), robotik::SkillState::Succeeded);
     robotik::Revolute const joint =
-        arm.robot().getJoints().requireRevolute("revolute_joint");
-    EXPECT_NEAR(arm.robot().getJoints().getPosition(joint).value(), 0.5, 0.02);
+        arm.robot().joints().requireRevolute("revolute_joint");
+    EXPECT_NEAR(arm.robot().joints().position(joint).value(), 0.5, 0.02);
     EXPECT_EQ(mission.requireQuery("skill_succeeded", { "Raise" }), 1.0);
     // Home and Stop are there, as in a simulation.
     EXPECT_NE(mission.skills().find("Home"), robotik::NO_SKILL);
     EXPECT_NE(mission.skills().find("Stop"), robotik::NO_SKILL);
     // Nothing put the truth into the beliefs.
-    EXPECT_TRUE(mission.getBeliefs().objects().empty());
+    EXPECT_TRUE(mission.beliefs().objects().empty());
     EXPECT_THROW((void)mission.requireQuery("inside", { "a", "b" }),
                  std::invalid_argument)
         << "the truth queries belong to the simulated cell";
@@ -185,7 +185,7 @@ TEST(MissionWithoutSimulation, TheRobotsMoveAtEachStepAndDecideAtTheirPeriod)
 {
     for (double const period : { 0.0, 0.05 })
     {
-        robotik::RobotTeam team;
+        robotik::RoboticCell team;
         robotik::RobotRuntime& arm = addArm(team);
         auto driver = std::make_unique<ServoDriver>();
         ServoDriver const& servo = *driver;
@@ -214,7 +214,7 @@ TEST(MissionWithoutSimulation, TheRobotsMoveAtEachStepAndDecideAtTheirPeriod)
     }
 
     // A negative period is a mistake in the code.
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     addArm(team).connect(std::make_unique<ServoDriver>());
     robotik::MissionSpec spec;
     spec.controller.decision_period = robotik::Seconds(-0.1);
@@ -224,7 +224,7 @@ TEST(MissionWithoutSimulation, TheRobotsMoveAtEachStepAndDecideAtTheirPeriod)
 // -----------------------------------------------------------------------------
 TEST(MissionWithoutSimulation, AStepSaysWhenARobotIsLost)
 {
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     robotik::RobotRuntime& arm = addArm(team);
     auto owned = std::make_unique<ServoDriver>();
     ServoDriver& driver = *owned;
@@ -250,7 +250,7 @@ public:
     // -------------------------------------------------------------------------
     bool capture(robotik::Camera const& p_camera, robotik::CameraFrame& p_frame) noexcept override
     {
-        auto const& intrinsics = p_camera.getIntrinsics();
+        auto const& intrinsics = p_camera.intrinsics();
         p_frame.rgb.resize(intrinsics.width, intrinsics.height, robotik::PixelFormat::RGB8);
         return true;
     }
@@ -280,7 +280,7 @@ private:
 // -----------------------------------------------------------------------------
 TEST(MissionWithoutSimulation, TheDetectorsRunAfterTheStepOfTheRobots)
 {
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     robotik::RobotRuntime& arm = addArm(team);
     robotik::CameraDesc desc;
     desc.frequency = robotik::Frequency(100.0); // a picture at each step
@@ -305,13 +305,13 @@ TEST(MissionWithoutSimulation, TheDetectorsRunAfterTheStepOfTheRobots)
     // detectors, once, after the move.
     mission.step(0.01_s);
     EXPECT_EQ(runs, 1);
-    EXPECT_EQ(mission.getDiagnostics().detection_camera, &camera);
+    EXPECT_EQ(mission.diagnostics().detection_camera, &camera);
 }
 
 // -----------------------------------------------------------------------------
 TEST(MissionWithoutSimulation, APersonTalksThroughTheMicrophone)
 {
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     robotik::RobotRuntime& arm = addArm(team);
     robotik::Microphone& ear =
         arm.addSensor<robotik::Microphone>("ear", robotik::MicrophoneDesc{});
@@ -324,7 +324,7 @@ TEST(MissionWithoutSimulation, APersonTalksThroughTheMicrophone)
     spec.dialog->script = { { .heard = "Go home", .call = "home" } };
     robotik::Mission mission(team, spec);
     mission.start();
-    EXPECT_EQ(mission.dialog().getRobot(), "arm");
+    EXPECT_EQ(mission.dialog().robot(), "arm");
 
     // A speech recognizer gives the words to the microphone (here, the
     // test); the dialog hears them and launches the skill Home.
@@ -335,7 +335,7 @@ TEST(MissionWithoutSimulation, APersonTalksThroughTheMicrophone)
                                          .to = {},
                                          .tells = {},
                                          .asks = {} });
-    auto* voice = arm.robot().getActuators().findFirst<robotik::Speaker>();
+    auto* voice = arm.robot().actuators().findFirst<robotik::Speaker>();
     ASSERT_NE(voice, nullptr);
     std::vector<std::string> said;
     for (int i = 0; i < 200 && said.empty(); ++i)
@@ -360,7 +360,7 @@ TEST(MissionWithoutSimulation, APersonTalksThroughTheMicrophone)
 //! stop the mission, nor cut the words.
 TEST(MissionWithoutSimulation, TheAnswerWaitsForTheSkillThatSpeaks)
 {
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     robotik::RobotRuntime& arm = addArm(team);
     robotik::Microphone& ear =
         arm.addSensor<robotik::Microphone>("ear", robotik::MicrophoneDesc{});
@@ -373,8 +373,8 @@ TEST(MissionWithoutSimulation, TheAnswerWaitsForTheSkillThatSpeaks)
     spec.dialog->script = { { .heard = "Go home", .call = "home" } };
     robotik::Mission mission(team, spec);
     mission.start();
-    auto speech = team.getResources().acquire(
-        { team.getResources().require("voice") }, 7U);
+    auto speech = team.resources().acquire(
+        { team.resources().require("voice") }, 7U);
     ASSERT_TRUE(speech);
     ear.hear(robotik::Microphone::Heard{ .time = team.time(),
                                          .speaker = "visitor",

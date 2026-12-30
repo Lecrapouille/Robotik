@@ -110,14 +110,14 @@ public:
 
     void reset(robotik::SimulatedMission& p_mission, robotik::Seed /*p_seed*/) override
     {
-        m_joint = p_mission.cell().robot().getJoints().requireRevolute("joint2");
+        m_joint = p_mission.cell().robot().joints().requireRevolute("joint2");
         m_count = 0;
         m_down = true;
     }
 
     void act(robotik::RobotContext& p_context, robotik::Seconds /*p_dt*/) override
     {
-        robotik::JointSet& joints = p_context.robot.getJoints();
+        robotik::JointSet& joints = p_context.robot.joints();
         robotik::Radians const target(m_down ? 0.8 : 0.2);
         joints.moveTo(m_joint, target);
         if (joints.hasReached(m_joint, robotik::Radians(0.02)))

@@ -236,7 +236,7 @@ void FaceIdentity::detect(robotik::CameraFrame const& p_frame,
     // Only tracks that are not told yet need a face, and the faces are
     // looked for in the upper half of their boxes only, a few times a
     // second.
-    float x0 = float(image.getWidth()), y0 = float(image.getHeight()),
+    float x0 = float(image.width()), y0 = float(image.height()),
           x1 = 0.0F, y1 = 0.0F;
     for (robotik::Detection const& d : p_detections.items)
     {

@@ -9,7 +9,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 // -----------------------------------------------------------------------------
 TEST(TruthPose, APropTurnedInTheWorldReportsItsRotation)
@@ -26,9 +26,9 @@ TEST(TruthPose, APropTurnedInTheWorldReportsItsRotation)
     robotik::CellDesc description;
     description.entities = { arm, box };
 
-    auto opened = robotik::StandaloneMission::open(std::move(description));
+    auto opened = robotik::SimulatedMission::open(std::move(description));
     ASSERT_TRUE(opened) << opened.error();
-    robotik::RoboticCell& cell = opened.value().cell();
+    robotik::SimulatedCell& cell = opened.value()->cell();
     EXPECT_NEAR(
         robotik::yaw(cell.requirePose("box").rotation).value(), 0.0, 1e-6);
 
@@ -60,16 +60,16 @@ TEST(TruthPose, ATruthBeliefIsTheBodyOfThisStep)
     spec.perception.fidelity = robotik::PerceptionFidelity::Truth;
 
     auto opened =
-        robotik::StandaloneMission::open(std::move(description), std::move(spec));
+        robotik::SimulatedMission::open(std::move(description), std::move(spec));
     ASSERT_TRUE(opened) << opened.error();
-    robotik::SimulatedMission& mission = opened.value().mission();
+    robotik::SimulatedMission& mission = *opened.value();
     for (int i = 0; i < 20; ++i)
     {
         mission.step(robotik::Seconds(0.01));
     }
     double const truth = mission.cell().requirePose("cube").position.z;
     ASSERT_LT(truth, 1.0 - 0.01) << "the cube falls in rigid physics";
-    robotik::WorldObject const* belief = mission.getBeliefs().find("cube");
+    robotik::WorldObject const* belief = mission.beliefs().find("cube");
     ASSERT_NE(belief, nullptr);
     EXPECT_NEAR(belief->position.z, truth, 1e-6)
         << "the belief stamped now must hold the pose of now";

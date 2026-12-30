@@ -154,7 +154,7 @@ struct SkillSpec
     //! Unique name, also the behavior tree action name.
     std::string name{};
     //! Resources reserved for the whole run. Empty: those that the skill asks
-    //! for itself (@ref Skill::getNeeds). The skill may command these only:
+    //! for itself (@ref Skill::needs). The skill may command these only:
     //! an actuator that is not here refuses it, even when nobody uses it (see
     //! @ref ResourceManager::checkWrite).
     std::vector<ResourceRequirement> resources{};
@@ -236,12 +236,12 @@ struct SkillSpec
 //! public:
 //!     robotik::Status tick(robotik::RobotContext& p_context, Seconds) override
 //!     {
-//!         // command joints through p_context.robot.getJoints() ...
+//!         // command joints through p_context.robot.joints() ...
 //!         return robotik::Status::RUNNING;
 //!     }
 //!     void cancel(robotik::RobotContext& p_context) override
 //!     {
-//!         p_context.robot.getJoints().hold(); // stop where we are
+//!         p_context.robot.joints().hold(); // stop where we are
 //!     }
 //! };
 //! @endcode
@@ -264,7 +264,7 @@ public:
     //!   have what it needs (@ref tick then says so).
     // -------------------------------------------------------------------------
     [[nodiscard]] virtual std::vector<ResourceRequirement>
-    getNeeds(Robot const& /*p_robot*/) const
+    needs(Robot const& /*p_robot*/) const
     {
         return {};
     }

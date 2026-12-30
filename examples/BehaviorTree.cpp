@@ -28,14 +28,13 @@ int main()
             "doc/tutorials/HelloWorld/scenarios/skills.bt.yaml";
 
         // Register the custom action before the tree resolves its names.
-        auto world = robotik::require(robotik::StandaloneMission::openWorld(
-            lesson::ARM_WORLD, std::move(spec), [](robotik::SimulatedMission& p_mission)
+        auto mission = robotik::require(robotik::SimulatedMission::openWorld(
+            lesson::ARM_WORLD, std::move(spec), [](robotik::Mission& p_mission)
             { lesson::addWave(p_mission); }));
 
         // A successful tree alone would also pass if someone removed Wave.
-        auto& mission = world.mission();
-        auto const status = mission.run(30.0_s);
-        bool const waved = mission.requireQuery("skill_succeeded", { "Wave" }) == 1.0;
+        auto const status = mission->run(30.0_s);
+        bool const waved = mission->requireQuery("skill_succeeded", { "Wave" }) == 1.0;
         std::cout << "Wave succeeded: " << std::boolalpha << waved << '\n';
         return status == robotik::Status::SUCCESS && waved ? 0 : 2;
     }

@@ -45,7 +45,7 @@ struct Knowledge::Evaluation
     //! above it are true only inside this loop, they are not kept.
     std::size_t loop = NO_LOOP;
     std::map<Atom, Truth> known{};         //!< Atoms computed.
-    std::optional<std::set<Atom>> facts{}; //!< @ref getFacts, sorted.
+    std::optional<std::set<Atom>> facts{}; //!< @ref facts, sorted.
     bool given = false; //!< The rules of the file have the facts.
 };
 
@@ -87,7 +87,7 @@ public:
     //! @param p_engine The engine, its rules read.
     // -------------------------------------------------------------------------
     explicit RuleBook(std::unique_ptr<InferenceEngine> p_engine)
-        : defined(p_engine->getDefined()), m_engine(std::move(p_engine))
+        : defined(p_engine->defined()), m_engine(std::move(p_engine))
     {
     }
 
@@ -240,7 +240,7 @@ void Knowledge::checkWords(std::vector<std::string>& p_errors) const
     auto const written =
         [](std::string const& p_name, std::vector<std::string> const& p_types)
     { return toPddl(Atom{ p_name, p_types }); };
-    for (ExpectedPredicate const& word : m_domain.getExpected())
+    for (ExpectedPredicate const& word : m_domain.expected())
     {
         std::string const name = lowerCase(word.name);
         auto const found = m_schema.predicates.find(name);
@@ -278,7 +278,7 @@ void Knowledge::checkWords(std::vector<std::string>& p_errors) const
 // -----------------------------------------------------------------------------
 void Knowledge::checkLooks(std::vector<std::string>& p_errors) const
 {
-    for (LookRule const& rule : m_domain.getLooks())
+    for (LookRule const& rule : m_domain.looks())
     {
         std::string const where = "look '" + rule.predicate + "': ";
         auto const predicate = m_schema.predicates.find(rule.predicate);
@@ -350,7 +350,7 @@ void Knowledge::checkLooks(std::vector<std::string>& p_errors) const
 void Knowledge::addActions(std::vector<std::string>& p_errors)
 {
     std::string added;
-    for (auto const& [name, text] : m_domain.getActions())
+    for (auto const& [name, text] : m_domain.actions())
     {
         if (m_schema.actions.contains(name))
         {
@@ -490,7 +490,7 @@ void Knowledge::readWorldFacts(std::span<PlanningEntity const> p_entities)
                    m_facts,
                    [&p_name](Literal const& p_fact)
                    { return p_fact.atom.predicate == p_name; }) ||
-               std::ranges::any_of(m_domain.getAsked(),
+               std::ranges::any_of(m_domain.asked(),
                                    [&p_name](AskRule const& p_rule)
                                    { return p_rule.predicate == p_name; }) ||
                std::ranges::any_of(
@@ -533,7 +533,7 @@ void Knowledge::checkSources(std::vector<std::string>& p_errors) const
     {
         given.insert(fact.atom.predicate);
     }
-    for (AskRule const& rule : m_domain.getAsked())
+    for (AskRule const& rule : m_domain.asked())
     {
         given.insert(rule.predicate);
     }
@@ -563,7 +563,7 @@ void Knowledge::checkSources(std::vector<std::string>& p_errors) const
                                "' is not a predicate of the domain");
         }
     }
-    for (auto const& [name, derivation] : m_domain.getDerivations())
+    for (auto const& [name, derivation] : m_domain.derivations())
     {
         if (!m_schema.predicates.contains(name))
         {
@@ -574,7 +574,7 @@ void Knowledge::checkSources(std::vector<std::string>& p_errors) const
 }
 
 // -----------------------------------------------------------------------------
-std::string Knowledge::getRuleError() const
+std::string Knowledge::ruleError() const
 {
     return m_rules ? m_rules->error : std::string{};
 }
@@ -677,13 +677,13 @@ std::vector<Match> Knowledge::findDescribed(Goal const& p_goal,
                                             Parameter const& p_variable,
                                             CellContext const& p_context) const
 {
-    Goal description = getDescription(p_goal);
+    Goal description = robotik::description(p_goal);
     std::erase_if(description.variables,
                   [&p_variable](Parameter const& p_other)
                   { return p_other.name == p_variable.name; });
     std::vector<Match> found;
     Evaluation evaluation{ p_context };
-    for (std::string const& name : getNames(p_variable.type))
+    for (std::string const& name : names(p_variable.type))
     {
         // One way to be true is enough: the others say nothing more of it.
         Truth const value = evaluate(
@@ -787,7 +787,7 @@ Truth Knowledge::evaluate(Atom const& p_atom, Evaluation& p_evaluation) const
         // No sensor gives it: true when told by a person, or in the facts.
         if (!p_evaluation.facts)
         {
-            std::vector<Atom> facts = getFacts(context.beliefs);
+            std::vector<Atom> facts = this->facts(context.beliefs);
             p_evaluation.facts.emplace(facts.begin(), facts.end());
         }
         return truth(p_evaluation.facts->contains(p_atom));
@@ -816,7 +816,7 @@ Truth Knowledge::evaluate(Atom const& p_atom, Evaluation& p_evaluation) const
                     Atom{ std::string(p_predicate), std::move(p_args) },
                     p_evaluation);
             },
-            [this](std::string_view p_type) { return ids(getNames(p_type)); });
+            [this](std::string_view p_type) { return ids(names(p_type)); });
         result = (*derivation)(facts, ids(p_atom.args));
     }
     else
@@ -877,7 +877,7 @@ bool Knowledge::search(Search& p_search,
         return p_search.visit(p_search.bindings, p_value);
     }
     Parameter const& variable = p_search.variables[p_index];
-    for (std::string const& name : getNames(variable.type))
+    for (std::string const& name : names(variable.type))
     {
         p_search.bindings["?" + variable.name] = name;
         if (!search(p_search, p_index + 1U, p_value))
@@ -997,7 +997,7 @@ Truth Knowledge::quantify(Formula const& p_formula,
         outside == p_bindings.end() ? std::nullopt
                                     : std::optional(outside->second);
     Truth result = truth(all);
-    for (std::string const& name : getNames(variable.type))
+    for (std::string const& name : names(variable.type))
     {
         p_bindings[key] = name;
         if (combine(all,
@@ -1023,7 +1023,7 @@ Truth Knowledge::infer(Atom const& p_atom, Evaluation& p_evaluation) const
 {
     if (!p_evaluation.given)
     {
-        m_rules->give(getGiven(p_evaluation.context));
+        m_rules->give(given(p_evaluation.context));
         p_evaluation.given = true;
     }
     return m_rules->ask(p_atom);
@@ -1031,7 +1031,7 @@ Truth Knowledge::infer(Atom const& p_atom, Evaluation& p_evaluation) const
 
 // -----------------------------------------------------------------------------
 std::vector<ObservedAtom>
-Knowledge::getGiven(CellContext const& p_context) const
+Knowledge::given(CellContext const& p_context) const
 {
     std::vector<ObservedAtom> facts;
     // What the robot sees, then what the world file says of its objects.
@@ -1068,7 +1068,7 @@ Knowledge::getGiven(CellContext const& p_context) const
                         }
                     });
     }
-    for (Atom& fact : getFacts(p_context.beliefs))
+    for (Atom& fact : this->facts(p_context.beliefs))
     {
         facts.emplace_back(std::move(fact), Truth::True);
     }
@@ -1112,7 +1112,7 @@ void Knowledge::forEachAtom(
     {
         std::string const& arg = p_pattern.args[i];
         candidates.push_back(arg.starts_with('?')
-                                 ? getNames(p_types[i])
+                                 ? names(p_types[i])
                                  : std::vector<std::string>{ arg });
     }
     Atom atom = p_pattern;
@@ -1191,11 +1191,11 @@ std::vector<ObservedAtom> Knowledge::observe(CellContext const& p_context) const
 }
 
 // -----------------------------------------------------------------------------
-std::vector<Atom> Knowledge::getFacts(Beliefs const& p_beliefs) const
+std::vector<Atom> Knowledge::facts(Beliefs const& p_beliefs) const
 {
     std::vector<Atom> facts;
     std::vector<ToldFact> told;
-    for (ToldFact fact : p_beliefs.getTold())
+    for (ToldFact fact : p_beliefs.told())
     {
         // A predicate the robot observes is not taken from words; one the
         // domain does not know is about something else.
@@ -1397,7 +1397,7 @@ Knowledge::ids(std::vector<std::string> const& p_names) const
 
 // -----------------------------------------------------------------------------
 std::vector<std::string> const&
-Knowledge::getNames(std::string_view p_type) const
+Knowledge::names(std::string_view p_type) const
 {
     static std::vector<std::string> const NONE;
     auto const names = m_names.find(p_type);

@@ -9,7 +9,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 
 #include <limits>
 #include <stdexcept>
@@ -38,9 +38,9 @@ static robotik::CellDesc fallingCube()
 // -----------------------------------------------------------------------------
 TEST(StepTime, AStepThatDoesNotMoveTheClockIsRefused)
 {
-    auto opened = robotik::StandaloneMission::open(fallingCube());
+    auto opened = robotik::SimulatedMission::open(fallingCube());
     ASSERT_TRUE(opened) << opened.error();
-    robotik::SimulatedMission& mission = opened.value().mission();
+    robotik::SimulatedMission& mission = *opened.value();
     double const nan = std::numeric_limits<double>::quiet_NaN();
     EXPECT_THROW(mission.step(robotik::Seconds(0.0)), std::invalid_argument);
     EXPECT_THROW(mission.step(robotik::Seconds(-0.01)), std::invalid_argument);
@@ -61,9 +61,9 @@ TEST(StepTime, ThePhysicsCoversTheTimeOfTheStep)
     double const steps[2] = { 0.01, 0.0025 };
     for (int i = 0; i < 2; ++i)
     {
-        auto opened = robotik::StandaloneMission::open(fallingCube());
+        auto opened = robotik::SimulatedMission::open(fallingCube());
         ASSERT_TRUE(opened) << opened.error();
-        robotik::RoboticCell& cell = opened.value().cell();
+        robotik::SimulatedCell& cell = opened.value()->cell();
         while (cell.time().value() < 0.1 - 1e-9)
         {
             cell.step(robotik::Seconds(steps[i]));

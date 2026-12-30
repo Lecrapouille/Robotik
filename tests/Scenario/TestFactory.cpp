@@ -187,11 +187,11 @@ TEST(Factory, MovesThePartsAlongTheLine)
 {
     WorkerLogic load(0.5_s);
     WorkerLogic weld(1.0_s);
-    std::vector<robotik::StandaloneSimulation> cells;
+    std::vector<std::unique_ptr<robotik::Simulation>> cells;
     cells.push_back(robotik::require(
-        robotik::StandaloneSimulation::open(cellScenario(), &load)));
+        robotik::Simulation::open(cellScenario(), &load)));
     cells.push_back(robotik::require(
-        robotik::StandaloneSimulation::open(cellScenario(), &weld)));
+        robotik::Simulation::open(cellScenario(), &weld)));
     robotik::FactoryDesc desc = line();
     desc.assertions.push_back(
         robotik::readAssertion(robotik::ConfigNode("(== factory.produced 3)"))
@@ -208,7 +208,7 @@ TEST(Factory, MovesThePartsAlongTheLine)
     // The cells see the job and the room of the belt in their beliefs.
     factory.step(0.01_s);
     robotik::Beliefs const& beliefs =
-        factory.requireCell("weld").simulation().mission().getBeliefs();
+        factory.requireCell("weld").mission().beliefs();
     EXPECT_EQ(beliefs.recall(robotik::Factory::ROOM).value_or(-1.0),
               robotik::Factory::UNLIMITED);
 
@@ -216,9 +216,9 @@ TEST(Factory, MovesThePartsAlongTheLine)
     {
         factory.step(0.01_s);
     }
-    EXPECT_EQ(factory.getOutcome(), "job done");
+    EXPECT_EQ(factory.outcome(), "job done");
     EXPECT_TRUE(factory.isPassed());
-    robotik::Metrics const metrics = factory.getMetrics();
+    robotik::Metrics const metrics = factory.metrics();
     EXPECT_EQ(metrics.get("factory.produced"), 3.0);
     EXPECT_EQ(metrics.get("factory.started"), 3.0);
     EXPECT_EQ(metrics.get("factory.errors"), 0.0);
@@ -226,11 +226,11 @@ TEST(Factory, MovesThePartsAlongTheLine)
     EXPECT_EQ(metrics.get("factory.cycle"), 1.0);
     // The welding cell sets the pace: about one part a second after the
     // first one reached it.
-    EXPECT_GT(factory.getTime().value(), 3.8);
-    EXPECT_LT(factory.getTime().value(), 5.0);
+    EXPECT_GT(factory.time().value(), 3.8);
+    EXPECT_LT(factory.time().value(), 5.0);
     // One clock: every cell is at the time of the factory.
-    EXPECT_NEAR(factory.requireCell("load").simulation().time().value(),
-                factory.getTime().value(),
+    EXPECT_NEAR(factory.requireCell("load").time().value(),
+                factory.time().value(),
                 1e-9);
     EXPECT_THROW((void)factory.requireCell("paint"), std::invalid_argument);
 }

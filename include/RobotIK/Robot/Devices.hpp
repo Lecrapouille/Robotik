@@ -45,7 +45,7 @@ class Robot;
 class RobotRuntime;
 
 // ----------------------------------------------------------------------------
-//! @return The id of @p_robot (@ref Robot::getId): the first part of the
+//! @return The id of @p_robot (@ref Robot::id): the first part of the
 //!   resource names of its devices. Defined with @ref Robot, which this
 //!   header cannot include.
 // ----------------------------------------------------------------------------
@@ -62,7 +62,7 @@ class RobotRuntime;
 //! Each device is a resource (see doc/reference/glossary.md: "Resource")
 //! named after its robot: the camera @c wrist_camera of the robot @c left is
 //! the resource @c left.wrist_camera. A skill that needs the camera reserves
-//! @ref getResource, and a fault on @c left.wrist_camera stops it. A
+//! @ref resource, and a fault on @c left.wrist_camera stops it. A
 //! scenario may write the short name @c wrist_camera when one robot only
 //! has it (@ref ResourceManager::find).
 //!
@@ -72,7 +72,7 @@ class RobotRuntime;
 //!
 //! @code
 //! auto& camera = runtime.addSensor<robotik::Camera>("wrist_camera", config);
-//! auto* gripper = robot.getActuators().findFirst<robotik::VacuumGripper>();
+//! auto* gripper = robot.actuators().findFirst<robotik::VacuumGripper>();
 //! auto const* imu = robot.findSensor<robotik::Imu>("imu");
 //! @endcode
 //!
@@ -205,7 +205,7 @@ public:
     {
         for (auto const& device : m_devices)
         {
-            if (device->getName() == p_name)
+            if (device->name() == p_name)
             {
                 return device.get();
             }
@@ -248,7 +248,7 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] bool isAvailable(Base const& p_device) const
     {
-        return m_resources.isAvailable(getResource(p_device));
+        return m_resources.isAvailable(resource(p_device));
     }
 
     // -------------------------------------------------------------------------
@@ -266,7 +266,7 @@ public:
     //! @return The resource of the device, to reserve it or fail it without
     //!   a search by name.
     // -------------------------------------------------------------------------
-    [[nodiscard]] ResourceId getResource(std::size_t p_index) const
+    [[nodiscard]] ResourceId resource(std::size_t p_index) const
     {
         return m_ids[p_index];
     }
@@ -276,14 +276,14 @@ public:
     //! use the device alone.
     //! @code
     //! if (auto const* group = actuators.findFirst<robotik::JointGroup>())
-    //!     arm.push_back({ actuators.getResource(*group) });
+    //!     arm.push_back({ actuators.resource(*group) });
     //! @endcode
     //! @param p_device A device of this set.
     //! @return Its resource.
     //! @throws std::logic_error when @p_device is not in this set (a device
     //!   of another robot: a mistake in the code).
     // -------------------------------------------------------------------------
-    [[nodiscard]] ResourceId getResource(Base const& p_device) const
+    [[nodiscard]] ResourceId resource(Base const& p_device) const
     {
         for (std::size_t i = 0; i < m_devices.size(); ++i)
         {
@@ -292,13 +292,13 @@ public:
                 return m_ids[i];
             }
         }
-        raise<std::logic_error>("Device '" + p_device.getName() +
+        raise<std::logic_error>("Device '" + p_device.name() +
                                "' is not a device of this robot");
     }
 
     // -------------------------------------------------------------------------
     //! Reserve the first device of a required kind when registering a skill.
-    //! Use getResource(device) for a specific device among several of one kind.
+    //! Use resource(device) for a specific device among several of one kind.
     //! @throws std::invalid_argument if the robot lacks this kind of device.
     // -------------------------------------------------------------------------
     template <std::derived_from<Base> T>
@@ -306,7 +306,7 @@ public:
     {
         if (auto const* device = findFirst<T>())
         {
-            return getResource(*device);
+            return resource(*device);
         }
         raise<std::invalid_argument>("No device of the required type on robot '" +
                                      robotIdOf(m_robot) + "'");
@@ -336,16 +336,16 @@ private:
     T& add(Args&&... p_args)
     {
         auto device = std::make_unique<T>(std::forward<Args>(p_args)...);
-        if (find(device->getName()) != nullptr)
+        if (find(device->name()) != nullptr)
         {
             raise<std::invalid_argument>("Duplicated device '" +
-                                        device->getName() + "'");
+                                        device->name() + "'");
         }
         // The device is in the set, with its resource, before bind: an actuator
         // guards its joints with it.
         T& added = *device;
         m_ids.push_back(m_resources.add(
-            resourceName(robotIdOf(m_robot), device->getName())));
+            resourceName(robotIdOf(m_robot), device->name())));
         m_devices.push_back(std::move(device));
         if constexpr (std::is_same_v<Base, Actuator>)
         {

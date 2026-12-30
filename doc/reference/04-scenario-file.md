@@ -291,12 +291,12 @@ Rules:
 
 ## 🧭 Localization
 
-A skill reads the base pose of its robot with `robot.getBase()`. On a real robot nobody knows the true pose of a mobile base: an algorithm estimates it (wheel odometry, landmarks). The simulator knows it. So the robot keeps two bases:
+A skill reads the base pose of its robot with `robot.base()`. On a real robot nobody knows the true pose of a mobile base: an algorithm estimates it (wheel odometry, landmarks). The simulator knows it. So the robot keeps two bases:
 
 | Base | Read by | Written by |
 |------|---------|------------|
-| Estimated: `Robot::getBase()`, `getWorldPose`, `requireWorldPose` | skills, observers, the scenario logic when it decides | the runtime (`truth`) or the plugin (`RobotRuntime::estimateBase`) |
-| True: `RobotRuntime::getTrueBase()`, `getTrueWorldPose`, `requireTrueWorldPose` | sensors, rendering, grasp models, truth queries | the backend (`RobotRuntime::measureBase`) |
+| Estimated: `Robot::base()`, `worldPose`, `requireWorldPose` | skills, observers, the scenario logic when it decides | the runtime (`truth`) or the plugin (`RobotRuntime::estimateBase`) |
+| True: `RobotRuntime::trueBase()`, `trueWorldPose`, `requireTrueWorldPose` | sensors, rendering, grasp models, truth queries | the backend (`RobotRuntime::measureBase`) |
 
 ```yaml
 localization: truth    # truth (default) | plugin
@@ -379,7 +379,7 @@ scenario:
     locomotion: kinematic     # ideal | kinematic (default) | dynamic
 ```
 
-The `KinematicBase` backend moves the base at the `ideal` and `kinematic` levels ([Backends](../architecture/07-backends.md#-the-backends-today)). A scenario logic finds it with `dynamic_cast<KinematicBase*>(runtime.getBackend())`, for example to give the real wheels other sizes than the robot file at each run (`KinematicBase::setLayout`). At `dynamic` the cast gives null: the wheels are the size of the URDF, and the errors come from slip.
+The `KinematicBase` backend moves the base at the `ideal` and `kinematic` levels ([Backends](../architecture/07-backends.md#-the-backends-today)). A scenario logic finds it with `dynamic_cast<KinematicBase*>(runtime.backend())`, for example to give the real wheels other sizes than the robot file at each run (`KinematicBase::setLayout`). At `dynamic` the cast gives null: the wheels are the size of the URDF, and the errors come from slip.
 
 At `dynamic`, MuJoCo moves the base in the physics of the world. The cell gives the base a free joint and the world a floor. MuJoCo then adds rollers around each wheel of the robot file:
 
@@ -717,7 +717,7 @@ A value is a number, a metric, or a query on the world:
 | `(belief_error e)` | Distance between where the robot believes `e` is and where it is (m). No answer when `e` was never seen, its belief is older than `perception.max_age`, or a gripper carries it |
 | `(base_error robot)` | Distance between the estimated and the true base ([Localization](#-localization)) (m) |
 
-The story adds its own queries: `(event_done e)`, `(said who id)`, `(at a place)`, `(story_var name)`... ([Queries of the story](07-story-file.md#-queries-of-the-story)). A plugin can add its own queries with `RoboticCell::addQuery` in `ScenarioLogic::setup`. A `;` starts a comment up to the end of the line. Put a name with spaces between double quotes.
+The story adds its own queries: `(event_done e)`, `(said who id)`, `(at a place)`, `(story_var name)`... ([Queries of the story](07-story-file.md#-queries-of-the-story)). A plugin can add its own queries with `SimulatedCell::addQuery` in `ScenarioLogic::setup`. A `;` starts a comment up to the end of the line. Put a name with spaces between double quotes.
 
 RobotIK reads every condition when the scenario loads. A wrong condition stops the load with exit code 1, and the message names the column:
 

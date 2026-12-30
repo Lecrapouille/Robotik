@@ -41,7 +41,7 @@ static std::vector<std::string> const& typesOf(Knowledge const& p_knowledge,
     {
         throw std::runtime_error(p_where + fits.error());
     }
-    return p_knowledge.getSchema()
+    return p_knowledge.schema()
         .predicates.at(p_literal.atom.predicate)
         .types;
 }
@@ -65,9 +65,9 @@ static std::vector<Bindings> bindingsOf(Knowledge const& p_knowledge,
         std::vector<Bindings> longer;
         for (Bindings const& given : all)
         {
-            for (PlanningObject const& object : p_knowledge.getObjects())
+            for (PlanningObject const& object : p_knowledge.objects())
             {
-                if (isA(p_knowledge.getSchema(), object.type, p_types[i]))
+                if (isA(p_knowledge.schema(), object.type, p_types[i]))
                 {
                     longer.push_back(given);
                     longer.back()[variable] = object.id;
@@ -119,7 +119,7 @@ static void checkCondition(Recipe const& p_recipe,
         typesOf(p_knowledge, p_condition, p_where);
     std::vector<std::string> const& goal = p_recipe.achieves.atom.args;
     std::vector<std::string> const& types =
-        p_knowledge.getSchema()
+        p_knowledge.schema()
             .predicates.at(p_recipe.achieves.atom.predicate)
             .types;
     for (std::size_t i = 0U; i < wanted.size(); ++i)
@@ -139,8 +139,8 @@ static void checkCondition(Recipe const& p_recipe,
         // for ever, and the recipe is skipped without a word.
         std::string const& type =
             types[static_cast<std::size_t>(place - goal.begin())];
-        if (!isA(p_knowledge.getSchema(), type, wanted[i]) &&
-            !isA(p_knowledge.getSchema(), wanted[i], type))
+        if (!isA(p_knowledge.schema(), type, wanted[i]) &&
+            !isA(p_knowledge.schema(), wanted[i], type))
         {
             throw std::runtime_error(p_where + arg + " is a " + type +
                                      " in the goal, a " + wanted[i] + " here");
@@ -240,8 +240,8 @@ std::vector<Literal> checkRole(RoleSpec& p_role,
                                PlanningDomain const& p_domain,
                                MethodRunner& p_runner)
 {
-    PlanExecutor const& planner = *p_runner.getPlanner();
-    Knowledge const& knowledge = planner.getKnowledge();
+    PlanExecutor const& planner = *p_runner.planner();
+    Knowledge const& knowledge = planner.knowledge();
     auto const complete = [&planner](char const* p_name, Goal p_goal)
     {
         if (isEmpty(p_goal))
@@ -260,7 +260,7 @@ std::vector<Literal> checkRole(RoleSpec& p_role,
                                  " is any object");
     }
     p_role.rest = std::move(rest.literals);
-    checkServed(p_role, knowledge, p_domain.getOffered());
+    checkServed(p_role, knowledge, p_domain.offered());
     for (Recipe const& recipe : p_role.recipes)
     {
         checkRecipe(recipe, knowledge, p_runner);

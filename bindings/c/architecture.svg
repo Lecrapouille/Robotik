@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 942 564" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">bindings/c: RobotIK from another language</title>
-<desc id="desc">UML class diagram. PyRobotIK calls robotik_c.h and robotik_viewer_c.h. robotik_c.h gives handles on a StandaloneRobot, a StandaloneSimulation and an EnvironmentPool. robotik_viewer_c.h makes the views that these objects open.</desc>
+<desc id="desc">UML class diagram. PyRobotIK calls robotik_c.h and robotik_viewer_c.h. robotik_c.h gives handles on a RobotScene, a Simulation and an EnvironmentPool. robotik_viewer_c.h makes the views that these objects open.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
 <marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
 <marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
@@ -55,20 +55,20 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="578.4" y="308" class="member">rkv_window_open</text>
 <text x="578.4" y="328" class="member">rkv_offscreen_open</text>
 <text x="578.4" y="348" class="member">rkv_maker</text>
-<rect x="32.0" y="438" width="192.0" height="36" rx="4" class="box"/>
-<text x="128.0" y="462" class="name" text-anchor="middle">StandaloneRobot</text>
-<rect x="264.0" y="438" width="244.0" height="36" rx="4" class="box"/>
-<text x="386.0" y="462" class="name" text-anchor="middle">StandaloneSimulation</text>
-<rect x="548.0" y="438" width="192.0" height="36" rx="4" class="box"/>
-<text x="644.0" y="462" class="name" text-anchor="middle">EnvironmentPool</text>
-<rect x="780.0" y="438" width="130" height="36" rx="4" class="box"/>
-<text x="845.0" y="462" class="name" text-anchor="middle">Viewer</text>
+<rect x="110.0" y="438" width="140.0" height="36" rx="4" class="box"/>
+<text x="180.0" y="462" class="name" text-anchor="middle">RobotScene</text>
+<rect x="290.0" y="438" width="140.0" height="36" rx="4" class="box"/>
+<text x="360.0" y="462" class="name" text-anchor="middle">Simulation</text>
+<rect x="470.0" y="438" width="192.0" height="36" rx="4" class="box"/>
+<text x="566.0" y="462" class="name" text-anchor="middle">EnvironmentPool</text>
+<rect x="702.0" y="438" width="130" height="36" rx="4" class="box"/>
+<text x="767.0" y="462" class="name" text-anchor="middle">Viewer</text>
 <path d="M274.5 146.0L274.5 230.0" class="umld" marker-end="url(#open)"/>
 <path d="M358.5 146.0L358.5 172.0L580.4 172.0L580.4 230.0" class="umld" marker-end="url(#open)"/>
-<path d="M189.2 354.0L189.2 438.0" class="umld" marker-end="url(#open)"/>
-<path d="M359.2 354.0L359.2 438.0" class="umld" marker-end="url(#open)"/>
-<path d="M406.3 354.0L406.3 380.0L564.0 380.0L564.0 438.0" class="umld" marker-end="url(#open)"/>
-<path d="M726.7 354.0L726.7 393.0L796.0 393.0L796.0 438.0" class="umld" marker-end="url(#open)"/>
+<path d="M202.2 354.0L202.2 438.0" class="umld" marker-end="url(#open)"/>
+<path d="M360.0 354.0L360.0 438.0" class="umld" marker-end="url(#open)"/>
+<path d="M382.9 354.0L382.9 380.0L487.5 380.0L487.5 438.0" class="umld" marker-end="url(#open)"/>
+<path d="M744.8 354.0L744.8 438.0" class="umld" marker-end="url(#open)"/>
 <path d="M32 518H76" class="umld" marker-end="url(#open)"/>
 <text x="86" y="523" class="small">uses (dependency)</text>
 <rect x="621.4000000000001" y="24" width="18" height="18" rx="3" class="yours"/>

@@ -175,7 +175,7 @@ TEST(Knowledge, ARuleInCxxReadsTheOthers)
         [](robotik::Facts const& p_facts, robotik::Args p_args)
         {
             int count = 0;
-            for (std::string const& toy : p_facts.getObjects("toy"))
+            for (std::string const& toy : p_facts.objects("toy"))
             {
                 count +=
                     p_facts.is("inside", { toy, p_args[0] }) == Truth::True;
@@ -370,9 +370,9 @@ TEST(PrologRules, ATooLongRuleEndsAndIsUnknown)
     Room room("only(T) :- is_a(T, toy), between(1, 100000000, N), N < 0.");
     ASSERT_EQ(room.error, "");
     EXPECT_EQ(room.is("(only red)"), Truth::Unknown);
-    EXPECT_NE(room.knowledge->getRuleError().find("more than"),
+    EXPECT_NE(room.knowledge->ruleError().find("more than"),
               std::string::npos)
-        << room.knowledge->getRuleError();
+        << room.knowledge->ruleError();
 }
 
 #endif

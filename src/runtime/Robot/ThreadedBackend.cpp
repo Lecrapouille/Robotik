@@ -44,7 +44,7 @@ void ThreadedBackend::attach(RobotIo& p_robot)
 void ThreadedBackend::copyRobot(RobotIo const& p_robot)
 {
     m_joints = m_robot_joints;
-    m_base = p_robot.getTrueBase();
+    m_base = p_robot.trueBase();
     m_base_measured = false;
     std::size_t const count = m_joints.countJoints();
     m_from.assign(count, {});
@@ -59,7 +59,7 @@ void ThreadedBackend::copyRobot(RobotIo const& p_robot)
     measures.biases = m_joints.m_biases;
     measures.faults = m_joints.m_faults;
     measures.base = m_base;
-    measures.health = m_driver->getHealth();
+    measures.health = m_driver->health();
     m_measures.fill(measures);
 }
 
@@ -83,7 +83,7 @@ bool ThreadedBackend::activate(RobotIo& p_robot) noexcept
     if (!m_driver->activate(*m_io))
     {
         publish(0.0);
-        (void)m_measures.take(); // getHealth says why.
+        (void)m_measures.take(); // health says why.
         return false;
     }
     launch();
@@ -96,8 +96,8 @@ void ThreadedBackend::deactivate(RobotIo& p_robot) noexcept
     m_thread.stop();
     for (JointId id = 0; id < p_robot.countJoints(); ++id)
     {
-        m_joints.m_modes[id] = p_robot.getMode(id);
-        m_joints.m_targets[id] = p_robot.getTarget(id);
+        m_joints.m_modes[id] = p_robot.mode(id);
+        m_joints.m_targets[id] = p_robot.target(id);
     }
     m_driver->deactivate(*m_io);
 }
@@ -125,7 +125,7 @@ void ThreadedBackend::launch()
 // -----------------------------------------------------------------------------
 void ThreadedBackend::write(RobotIo& /*p_robot*/, Seconds p_dt) noexcept
 {
-    Commands& commands = m_commands.getDraft();
+    Commands& commands = m_commands.draft();
     for (std::size_t i = 0; i < commands.joints.size(); ++i)
     {
         commands.joints[i] = { m_robot_joints.m_modes[i],
@@ -177,7 +177,7 @@ std::optional<Seconds> ThreadedBackend::time() const noexcept
 }
 
 // -----------------------------------------------------------------------------
-RobotBackend::Health ThreadedBackend::getHealth() const noexcept
+RobotBackend::Health ThreadedBackend::health() const noexcept
 {
     return m_measures.get().health;
 }
@@ -257,7 +257,7 @@ void ThreadedBackend::follow() noexcept
 // -----------------------------------------------------------------------------
 void ThreadedBackend::publish(double p_time) noexcept
 {
-    Measures& measures = m_measures.getDraft();
+    Measures& measures = m_measures.draft();
     std::ranges::copy(m_joints.m_positions, measures.positions.begin());
     std::ranges::copy(m_joints.m_velocities, measures.velocities.begin());
     std::ranges::copy(m_joints.m_efforts, measures.efforts.begin());
@@ -267,7 +267,7 @@ void ThreadedBackend::publish(double p_time) noexcept
     measures.base_measured = m_base_measured;
     measures.base = m_base;
     measures.time = p_time;
-    measures.health = m_driver->getHealth();
+    measures.health = m_driver->health();
     m_measures.publish();
 }
 

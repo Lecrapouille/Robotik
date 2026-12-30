@@ -109,19 +109,19 @@ PlanExecutor::PlanExecutor(PlannerSpec p_spec,
       m_engine(p_engine ? std::move(p_engine) : makeKairosPlanner())
 {
     if (std::string const why =
-            m_engine->load(m_knowledge.getText(), m_knowledge.getFile());
+            m_engine->load(m_knowledge.text(), m_knowledge.file());
         !why.empty())
     {
         throw std::runtime_error("PDDL domain rejected by the planner:\n" +
                                  why);
     }
     bindActions(p_domain);
-    m_typed = m_knowledge.getSchema().constants;
-    for (PlanningObject const& object : m_knowledge.getObjects())
+    m_typed = m_knowledge.schema().constants;
+    for (PlanningObject const& object : m_knowledge.objects())
     {
         m_typed[object.name] = object.type;
     }
-    m_static = staticPredicates(m_knowledge.getSchema());
+    m_static = staticPredicates(m_knowledge.schema());
 }
 
 // -----------------------------------------------------------------------------
@@ -149,7 +149,7 @@ static std::string skillOf(std::string const& p_action,
                            SkillScheduler const& p_skills)
 {
     std::vector<std::string> names;
-    for (SkillSpec const& skill : p_skills.getTemplates())
+    for (SkillSpec const& skill : p_skills.templates())
     {
         names.push_back(skill.name);
     }
@@ -179,7 +179,7 @@ static std::string skillOf(std::string const& p_action,
 void PlanExecutor::bindActions(PlanningDomain const& p_domain)
 {
     std::string errors;
-    auto const& actions = m_knowledge.getSchema().actions;
+    auto const& actions = m_knowledge.schema().actions;
     for (auto const& [name, binding] : p_domain.bindings())
     {
         if (!actions.contains(name))
@@ -426,14 +426,14 @@ void PlanExecutor::plan(std::string p_cause)
     if (!isThreaded())
     {
         PlanningRecord record = request(*m_context, std::move(p_cause));
-        record.result = m_engine->solve(record.problem, getOptions());
+        record.result = m_engine->solve(record.problem, options());
         accept(std::move(record));
         return;
     }
     if (!m_request)
     {
         m_request = request(*m_context, std::move(p_cause));
-        m_engine->submit(m_request->problem, getOptions());
+        m_engine->submit(m_request->problem, options());
         return;
     }
     if (!isDue(*m_request, *m_context))
@@ -460,7 +460,7 @@ void PlanExecutor::plan(std::string p_cause)
     {
         current.cause = "the beliefs changed during the search";
         m_request = std::move(current);
-        m_engine->submit(m_request->problem, getOptions());
+        m_engine->submit(m_request->problem, options());
         return;
     }
     m_stale = 0U;
@@ -473,16 +473,16 @@ void PlanExecutor::probe(CellContext const& p_supposed)
     m_probe = request(p_supposed, "would an answer help?");
     if (isThreaded())
     {
-        m_engine->submit(m_probe->problem, getOptions());
+        m_engine->submit(m_probe->problem, options());
     }
     else
     {
-        m_probe->result = m_engine->solve(m_probe->problem, getOptions());
+        m_probe->result = m_engine->solve(m_probe->problem, options());
     }
 }
 
 // -----------------------------------------------------------------------------
-std::optional<bool> PlanExecutor::getProbe(CellContext const& p_context)
+std::optional<bool> PlanExecutor::probeResult(CellContext const& p_context)
 {
     if (!m_probe || (isThreaded() && !isDue(*m_probe, p_context)))
     {
@@ -495,7 +495,7 @@ std::optional<bool> PlanExecutor::getProbe(CellContext const& p_context)
 }
 
 // -----------------------------------------------------------------------------
-PlanningOptions PlanExecutor::getOptions() const
+PlanningOptions PlanExecutor::options() const
 {
     PlanningOptions options;
     options.search = m_spec.search;
@@ -802,7 +802,7 @@ std::vector<Literal> PlanExecutor::effects(std::size_t p_step,
                                            bool& p_partial) const
 {
     GroundAction const& step = m_plan[p_step];
-    auto const& actions = m_knowledge.getSchema().actions;
+    auto const& actions = m_knowledge.schema().actions;
     auto const action = actions.find(step.name);
     p_partial = action == actions.end() || action->second.partial;
     return action == actions.end()
@@ -820,7 +820,7 @@ Truth PlanExecutor::now(Literal const& p_literal) const
 bt::Status PlanExecutor::mayStart(std::size_t p_step)
 {
     GroundAction const& step = m_plan[p_step];
-    auto const& actions = m_knowledge.getSchema().actions;
+    auto const& actions = m_knowledge.schema().actions;
     auto const action = actions.find(step.name);
     // An "over all" condition of a durative action may become true by the
     // start of the action itself: only plain actions are checked.
@@ -993,7 +993,7 @@ std::vector<StepOrder> PlanExecutor::partialOrder() const
     std::vector<StepFootprint> prints;
     for (GroundAction const& step : m_plan)
     {
-        auto const& actions = m_knowledge.getSchema().actions;
+        auto const& actions = m_knowledge.schema().actions;
         auto const action = actions.find(step.name);
         if (action == actions.end())
         {
@@ -1097,7 +1097,7 @@ std::string PlanExecutor::stepFailure() const
         if (ResourceId const blocker = m_skills.blocker(id);
             blocker != NO_RESOURCE)
         {
-            text += ": " + m_skills.getResources().getName(blocker);
+            text += ": " + m_skills.resources().name(blocker);
         }
         return text + ")";
     }
@@ -1136,15 +1136,15 @@ std::string PlanExecutor::problem(CellContext const& p_context) const
 std::string PlanExecutor::problemOf(std::vector<ObservedAtom> const& p_observed,
                                     Beliefs const& p_beliefs) const
 {
-    std::string const& domain = m_knowledge.getSchema().name;
+    std::string const& domain = m_knowledge.schema().name;
     std::ostringstream text;
     text << "; Generated by RobotIK from the world, the scenario and the "
             "beliefs.\n"
          << "(define (problem now)\n  (:domain " << domain << ")\n";
-    if (!m_knowledge.getObjects().empty())
+    if (!m_knowledge.objects().empty())
     {
         text << "  (:objects\n";
-        for (PlanningObject const& object : m_knowledge.getObjects())
+        for (PlanningObject const& object : m_knowledge.objects())
         {
             text << "    " << object.name << " - " << object.type << "\n";
         }
@@ -1159,7 +1159,7 @@ std::string PlanExecutor::problemOf(std::vector<ObservedAtom> const& p_observed,
             text << "    " << toPddl(p_atom) << "\n";
         }
     };
-    std::vector<Atom> const known = m_knowledge.getFacts(p_beliefs);
+    std::vector<Atom> const known = m_knowledge.facts(p_beliefs);
     text << (known.empty()
                  ? ""
                  : "    ; facts of the scenario, and told by persons\n");

@@ -156,7 +156,7 @@ enum class ParamType : std::uint8_t
 //!
 //! The choices of an entity are the objects the robot knows now: they are
 //! filled when the tools are given to the model
-//! (@ref DialogTools::getSpecs), not when the tool is bound.
+//! (@ref DialogTools::specs), not when the tool is bound.
 // ****************************************************************************
 struct ParamSpec
 {
@@ -179,7 +179,7 @@ struct ParamSpec
 //! them.
 //!
 //! @code
-//! for (robotik::ToolSpec const& tool : tools.getSpecs(objects))
+//! for (robotik::ToolSpec const& tool : tools.specs(objects))
 //!     std::cout << tool.name << ": " << tool.description << " ("
 //!               << tool.params.size() << " arguments)\n";
 //! // put: Put an object into a bin. (2 arguments)
@@ -520,7 +520,7 @@ Result<void> check(ParamSpec const& p_spec,
 //! arguments each action takes; writing them in a second place (a YAML, a
 //! JSON schema) lets the two drift apart. When: in the setup of a scenario
 //! logic, before the conversation starts. How: @ref bind takes a function and
-//! one @ref Param per argument; @ref getSpecs gives the model the tools;
+//! one @ref Param per argument; @ref specs gives the model the tools;
 //! @ref check tells what is missing or wrong in a call; @ref call converts
 //! the texts and calls the function. Limits: a tool returns a @ref Launch,
 //! it does not wait for the robot; arguments are values, not references.
@@ -758,7 +758,7 @@ public:
     //! @return Every tool, in the order bound, as a model sees it.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::vector<ToolSpec>
-    getSpecs(ObjectsByType const& p_objects) const;
+    specs(ObjectsByType const& p_objects) const;
 
     // -------------------------------------------------------------------------
     //! @return The number of tools bound.

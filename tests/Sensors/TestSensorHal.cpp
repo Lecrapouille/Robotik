@@ -16,7 +16,7 @@
 #include "RobotIK/Robot/Sensors/ForceTorqueSensor.hpp"
 #include "RobotIK/Robot/Sensors/Imu.hpp"
 #include "RobotIK/Robot/Sensors/RangeScanner.hpp"
-#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
+#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include <cmath>
 #include <functional>
@@ -98,48 +98,48 @@ static void expectContract(std::function<void()> const& p_step,
     // Captured at the first step, delivered after the latency.
     step();
     step();
-    EXPECT_FALSE(p_sensor.getReading().valid) << "delivered before its latency";
+    EXPECT_FALSE(p_sensor.reading().valid) << "delivered before its latency";
     step();
-    ASSERT_TRUE(p_sensor.getReading().valid);
-    EXPECT_EQ(p_sensor.getReading().frame, p_frame);
-    EXPECT_EQ(p_sensor.getReading().sequence, 1U);
-    EXPECT_NEAR(p_sensor.getReading().stamp.value(), STEP, 1e-9);
+    ASSERT_TRUE(p_sensor.reading().valid);
+    EXPECT_EQ(p_sensor.reading().frame, p_frame);
+    EXPECT_EQ(p_sensor.reading().sequence, 1U);
+    EXPECT_NEAR(p_sensor.reading().stamp.value(), STEP, 1e-9);
 
     // One new reading per step, each as old as the latency.
     for (int i = 0; i < 10; ++i)
     {
-        std::uint64_t const before = p_sensor.getReading().sequence;
+        std::uint64_t const before = p_sensor.reading().sequence;
         step();
         robotik::Seconds const clock(now);
-        ASSERT_TRUE(p_sensor.getReading().valid);
-        EXPECT_EQ(p_sensor.getReading().sequence, before + 1U);
-        EXPECT_NEAR(robotik::getAge(p_sensor.getReading(), clock).value(),
+        ASSERT_TRUE(p_sensor.reading().valid);
+        EXPECT_EQ(p_sensor.reading().sequence, before + 1U);
+        EXPECT_NEAR(robotik::age(p_sensor.reading(), clock).value(),
                     LATENCY,
                     1e-9);
         EXPECT_TRUE(robotik::isFresh(
-            p_sensor.getReading(), clock, robotik::Seconds(LATENCY + 1e-6)));
+            p_sensor.reading(), clock, robotik::Seconds(LATENCY + 1e-6)));
         EXPECT_FALSE(robotik::isFresh(
-            p_sensor.getReading(), clock, robotik::Seconds(LATENCY / 2.0)));
+            p_sensor.reading(), clock, robotik::Seconds(LATENCY / 2.0)));
     }
     EXPECT_EQ(p_sensor.countDropped(), 0U);
 
     // A failed resource makes the reading invalid, a restored one valid.
-    p_runtime.getResources().fail(p_sensor.getName());
+    p_runtime.resources().fail(p_sensor.name());
     step();
-    EXPECT_FALSE(p_sensor.getReading().valid);
-    p_runtime.getResources().restore(p_sensor.getName());
+    EXPECT_FALSE(p_sensor.reading().valid);
+    p_runtime.resources().restore(p_sensor.name());
     for (int i = 0; i < 4; ++i)
     {
         step();
     }
-    EXPECT_TRUE(p_sensor.getReading().valid);
+    EXPECT_TRUE(p_sensor.reading().valid);
 }
 
 // -----------------------------------------------------------------------------
 //! The 6-axis arm in MuJoCo.
-static robotik::StandaloneRobot simulatedArm()
+static std::unique_ptr<robotik::RobotScene> simulatedArm()
 {
-    return robotik::require(robotik::StandaloneRobot::open(
+    return robotik::require(robotik::RobotScene::open(
         "robotik.robots.generic.arm6.robot_6axis"));
 }
 
@@ -185,11 +185,11 @@ static robotik::ForceTorqueDesc forceDesc(std::string p_link)
 // -----------------------------------------------------------------------------
 TEST(SensorHal, ASimulatedImuKeepsTheContract)
 {
-    robotik::StandaloneRobot arm = simulatedArm();
+    auto arm = simulatedArm();
     robotik::Imu& imu =
-        arm.runtime().addSensor<robotik::Imu>("imu", imuDesc("link6"));
+        arm->runtime().addSensor<robotik::Imu>("imu", imuDesc("link6"));
     expectContract(
-        [&]() { arm.step(robotik::Seconds(STEP)); }, arm.runtime(), imu, "imu");
+        [&]() { arm->step(robotik::Seconds(STEP)); }, arm->runtime(), imu, "imu");
 }
 
 // -----------------------------------------------------------------------------
@@ -204,8 +204,8 @@ TEST(SensorHal, AnImuFedByADriverKeepsTheContractAndItsValues)
     expectContract(
         [&]() { runtime.step(robotik::Seconds(STEP)); }, runtime, imu, "imu");
     // The values of the driver, without the noise of the simulation.
-    EXPECT_DOUBLE_EQ(imu.getReading().acceleration.z.value(), 9.5);
-    EXPECT_DOUBLE_EQ(imu.getReading().angular_velocity.x.value(), 0.25);
+    EXPECT_DOUBLE_EQ(imu.reading().acceleration.z.value(), 9.5);
+    EXPECT_DOUBLE_EQ(imu.reading().angular_velocity.x.value(), 0.25);
 
     // A driver with nothing new: no sample, the reading gets older.
     driver.online = false;
@@ -216,21 +216,21 @@ TEST(SensorHal, AnImuFedByADriverKeepsTheContractAndItsValues)
     }
     EXPECT_EQ(imu.countSamples(), last);
     EXPECT_FALSE(robotik::isFresh(
-        imu.getReading(), runtime.getTime(), robotik::Seconds(LATENCY + 1e-6)));
+        imu.reading(), runtime.time(), robotik::Seconds(LATENCY + 1e-6)));
 }
 
 // -----------------------------------------------------------------------------
 TEST(SensorHal, ASimulatedRangeScannerKeepsTheContract)
 {
-    robotik::StandaloneRobot arm = simulatedArm();
+    auto arm = simulatedArm();
     robotik::RangeScanner& range =
-        arm.runtime().addSensor<robotik::RangeScanner>("range",
+        arm->runtime().addSensor<robotik::RangeScanner>("range",
                                                        rangeDesc("link6"));
-    expectContract([&]() { arm.step(robotik::Seconds(STEP)); },
-                   arm.runtime(),
+    expectContract([&]() { arm->step(robotik::Seconds(STEP)); },
+                   arm->runtime(),
                    range,
                    "range");
-    EXPECT_EQ(range.getReading().ranges.size(), 16U);
+    EXPECT_EQ(range.reading().ranges.size(), 16U);
 }
 
 // -----------------------------------------------------------------------------
@@ -247,21 +247,21 @@ TEST(SensorHal, ARangeScannerFedByADriverKeepsTheContractAndItsBeams)
                    range,
                    "range");
     // The driver found one distance per beam: the scan was sized before.
-    ASSERT_EQ(range.getReading().ranges.size(), 16U);
-    EXPECT_FLOAT_EQ(range.getReading().ranges[7].value(), 1.5f);
-    EXPECT_DOUBLE_EQ(range.getReading().max_range.value(),
-                     range.getConfig().max_range.value());
+    ASSERT_EQ(range.reading().ranges.size(), 16U);
+    EXPECT_FLOAT_EQ(range.reading().ranges[7].value(), 1.5f);
+    EXPECT_DOUBLE_EQ(range.reading().max_range.value(),
+                     range.config().max_range.value());
 }
 
 // -----------------------------------------------------------------------------
 TEST(SensorHal, ASimulatedForceSensorKeepsTheContract)
 {
-    robotik::StandaloneRobot arm = simulatedArm();
+    auto arm = simulatedArm();
     robotik::ForceTorqueSensor& force =
-        arm.runtime().addSensor<robotik::ForceTorqueSensor>("wrist",
+        arm->runtime().addSensor<robotik::ForceTorqueSensor>("wrist",
                                                             forceDesc("link6"));
-    expectContract([&]() { arm.step(robotik::Seconds(STEP)); },
-                   arm.runtime(),
+    expectContract([&]() { arm->step(robotik::Seconds(STEP)); },
+                   arm->runtime(),
                    force,
                    "link6");
 }
@@ -290,7 +290,7 @@ TEST(SensorHal, AForceSensorNeedsAPhysicsOrADriver)
                    wired,
                    wired_force,
                    "arm_link");
-    EXPECT_DOUBLE_EQ(wired_force.getReading().wrench.force.z.value(), 2.0);
+    EXPECT_DOUBLE_EQ(wired_force.reading().wrench.force.z.value(), 2.0);
 }
 
 // -----------------------------------------------------------------------------
@@ -308,11 +308,11 @@ TEST(LatencyBuffer, AReservedBufferDropsItsOldestSampleWhenFull)
     }
     EXPECT_EQ(buffer.countDropped(), 1U);
     EXPECT_TRUE(buffer.advance(robotik::Seconds(1.15)));
-    EXPECT_EQ(buffer.getCurrent().sequence, 2U) << "the first one was dropped";
+    EXPECT_EQ(buffer.current().sequence, 2U) << "the first one was dropped";
     EXPECT_TRUE(buffer.advance(robotik::Seconds(1.25)));
-    EXPECT_EQ(buffer.getCurrent().sequence, 3U);
+    EXPECT_EQ(buffer.current().sequence, 3U);
 
     buffer.clear();
-    EXPECT_FALSE(buffer.getCurrent().valid);
+    EXPECT_FALSE(buffer.current().valid);
     EXPECT_EQ(buffer.countDropped(), 0U);
 }

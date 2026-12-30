@@ -16,4 +16,4 @@ std::filesystem::path const urdf = robotik::require(assets.resolveModel("robotik
 | `resolve(reference, folder)` | A path or a model id written in a world file |
 | `find(pack id)`, `findCompatible(pack id, version, why)` | A pack |
 | `addRoot(path)` | More places to search |
-| `getPacks()`, `getErrors()` | What was found, and problems (conflicts) |
+| `packs()`, `errors()` | What was found, and problems (conflicts) |

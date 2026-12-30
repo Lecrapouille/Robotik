@@ -13,9 +13,9 @@
 #include "robots/TestArm.hpp"
 #include "robots/TestCart.hpp"
 
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Simulation/Cell/RobotSource.hpp"
-#include "RobotIK/Simulation/Cell/StandaloneCell.hpp"
+#include "RobotIK/Simulation/Cell/SimulatedCell.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
 
 #include <array>
@@ -46,13 +46,13 @@ public:
           char const* p_urdf,
           robotik::Result<void> (*p_configure)(robotik::RobotRuntime&))
         : m_cell(robotik::require(
-              robotik::StandaloneCell::open(alone(p_file, p_id))))
+              robotik::SimulatedCell::open(alone(p_file, p_id))))
     {
         robotik::RobotRuntime& robot =
             m_team.addRobot(p_id, robotik::Urdf{ p_urdf });
         robotik::require(p_configure(robot));
         compiled = &robot.robot();
-        read = &m_cell.cell().requireRobot(p_id);
+        read = &m_cell->requireRobot(p_id);
     }
 
     robotik::Robot* read = nullptr;
@@ -72,36 +72,36 @@ private:
         return one;
     }
 
-    robotik::StandaloneCell m_cell;
-    robotik::RobotTeam m_team;
+    std::unique_ptr<robotik::SimulatedCell> m_cell;
+    robotik::RoboticCell m_team;
 };
 
 // -----------------------------------------------------------------------------
 //! The joints and the actuators are the same, to the last bit.
 static void expectSame(Twins& p_twins)
 {
-    robotik::JointSet const& read = p_twins.read->getJoints();
-    robotik::JointSet const& compiled = p_twins.compiled->getJoints();
+    robotik::JointSet const& read = p_twins.read->joints();
+    robotik::JointSet const& compiled = p_twins.compiled->joints();
     ASSERT_EQ(read.countJoints(), compiled.countJoints());
     for (robotik::JointId id = 0; id < read.countJoints(); ++id)
     {
-        SCOPED_TRACE(read.getName(id));
-        EXPECT_EQ(read.getName(id), compiled.getName(id));
-        EXPECT_EQ(read.getHome(id), compiled.getHome(id));
+        SCOPED_TRACE(read.name(id));
+        EXPECT_EQ(read.name(id), compiled.name(id));
+        EXPECT_EQ(read.home(id), compiled.home(id));
         if (!read.isPrismatic(id))
         {
-            auto const left = read.getLimits(robotik::Revolute{ id });
-            auto const right = compiled.getLimits(robotik::Revolute{ id });
+            auto const left = read.limits(robotik::Revolute{ id });
+            auto const right = compiled.limits(robotik::Revolute{ id });
             EXPECT_EQ(left.acceleration.value(), right.acceleration.value());
             EXPECT_EQ(left.jerk.value(), right.jerk.value());
         }
     }
     // The links are at the same place, and there are as many.
-    robotik::Kinematics const& left = p_twins.read->getKinematics();
-    robotik::Kinematics const& right = p_twins.compiled->getKinematics();
-    std::vector<std::string> const links = left.getLinkFrames();
-    EXPECT_EQ(links, right.getLinkFrames());
-    EXPECT_EQ(p_twins.read->getTool(), p_twins.compiled->getTool());
+    robotik::Kinematics const& left = p_twins.read->kinematics();
+    robotik::Kinematics const& right = p_twins.compiled->kinematics();
+    std::vector<std::string> const links = left.linkFrames();
+    EXPECT_EQ(links, right.linkFrames());
+    EXPECT_EQ(p_twins.read->tool(), p_twins.compiled->tool());
     for (std::string const& link : links)
     {
         SCOPED_TRACE(link);
@@ -113,19 +113,19 @@ static void expectSame(Twins& p_twins)
         EXPECT_EQ(a.rotation.y, b.rotation.y);
         EXPECT_EQ(a.rotation.z, b.rotation.z);
     }
-    auto const& devices = p_twins.read->getActuators();
-    auto const& others = p_twins.compiled->getActuators();
+    auto const& devices = p_twins.read->actuators();
+    auto const& others = p_twins.compiled->actuators();
     ASSERT_EQ(devices.countDevices(), others.countDevices());
     for (std::size_t i = 0U; i < devices.countDevices(); ++i)
     {
-        EXPECT_EQ(devices[i].getName(), others[i].getName());
+        EXPECT_EQ(devices[i].name(), others[i].name());
         EXPECT_EQ(typeid(devices[i]), typeid(others[i]));
         if (auto const* const group =
                 dynamic_cast<robotik::JointGroup const*>(&devices[i]))
         {
             EXPECT_THAT(
-                dynamic_cast<robotik::JointGroup const&>(others[i]).getJoints(),
-                ElementsAreArray(group->getJoints()));
+                dynamic_cast<robotik::JointGroup const&>(others[i]).joints(),
+                ElementsAreArray(group->joints()));
         }
     }
 }
@@ -137,8 +137,8 @@ static void expectSameWheels(Twins& p_twins)
     auto& read = p_twins.read->requireActuator<robotik::MobileBase>("drive");
     auto& compiled =
         p_twins.compiled->requireActuator<robotik::MobileBase>("drive");
-    std::size_t const count = read.getLayout().countWheels();
-    ASSERT_EQ(count, compiled.getLayout().countWheels());
+    std::size_t const count = read.layout().countWheels();
+    ASSERT_EQ(count, compiled.layout().countWheels());
     for (double const forward : { -2.0, 0.0, 0.31 })
     {
         for (double const side : { -0.17, 0.0, 1.3 })
@@ -152,8 +152,8 @@ static void expectSameWheels(Twins& p_twins)
                 };
                 std::vector<robotik::AngularVelocity> left(count);
                 std::vector<robotik::AngularVelocity> right(count);
-                read.getLayout().toWheelSpeeds(read.drive(wanted), left);
-                compiled.getLayout().toWheelSpeeds(compiled.drive(wanted),
+                read.layout().toWheelSpeeds(read.drive(wanted), left);
+                compiled.layout().toWheelSpeeds(compiled.drive(wanted),
                                                    right);
                 for (std::size_t i = 0U; i < count; ++i)
                 {
@@ -180,7 +180,7 @@ TEST(RobotSource, AReversedWheelAndTheLimitsToo)
     expectSame(twins);
     expectSameWheels(twins);
     EXPECT_EQ(twins.compiled->requireActuator<robotik::MobileBase>("drive")
-                  .getLimits()
+                  .limits()
                   .wheel.value(),
               6.5);
 }
@@ -190,12 +190,12 @@ TEST(RobotSource, AnArmWithItsPostureItsLimitsAndItsDevices)
 {
     Twins twins(GENERATED, "arm", robots::arm::URDF, robots::arm::configure);
     expectSame(twins);
-    EXPECT_EQ(twins.compiled->getResources().findAll("arm.hand").size(), 2U);
-    EXPECT_EQ(twins.read->getResources().findAll("arm.hand").size(), 2U);
-    robotik::JointSet const& joints = twins.compiled->getJoints();
-    EXPECT_EQ(joints.getHome(joints.requireRevolute("joint3")).value(),
+    EXPECT_EQ(twins.compiled->resources().findAll("arm.hand").size(), 2U);
+    EXPECT_EQ(twins.read->resources().findAll("arm.hand").size(), 2U);
+    robotik::JointSet const& joints = twins.compiled->joints();
+    EXPECT_EQ(joints.home(joints.requireRevolute("joint3")).value(),
               1.2345678901234567);
-    EXPECT_EQ(joints.getLimits(joints.requireRevolute("joint1")).jerk.value(),
+    EXPECT_EQ(joints.limits(joints.requireRevolute("joint1")).jerk.value(),
               50.0);
 }
 

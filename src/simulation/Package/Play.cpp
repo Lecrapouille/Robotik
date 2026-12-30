@@ -67,10 +67,10 @@ static RunRecord failedRun(std::string p_error,
 }
 
 // ----------------------------------------------------------------------------
-Result<StandaloneSimulation> openScenario(std::filesystem::path const& p_file,
+Result<std::unique_ptr<Simulation>> openScenario(std::filesystem::path const& p_file,
                                           ScenarioChoices const& p_choices)
 {
-    StandaloneSimulation::PluginSetup setup;
+    Simulation::PluginSetup setup;
     setup.plugins = p_choices.plugins;
     // Neither inputs nor a model: the plugin reads the file as it is.
     if (!p_choices.inputs.empty() || !p_choices.llm.empty())
@@ -85,25 +85,25 @@ Result<StandaloneSimulation> openScenario(std::filesystem::path const& p_file,
             return readScenario(source, p_assets);
         };
     }
-    return StandaloneSimulation::openPlugin(p_file, std::move(setup));
+    return Simulation::openPlugin(p_file, std::move(setup));
 }
 
 // ----------------------------------------------------------------------------
-Result<StandaloneSimulation> openCase(Experiment const& p_experiment,
+Result<std::unique_ptr<Simulation>> openCase(Experiment const& p_experiment,
                                       ExperimentCase const& p_case,
                                       std::string const& p_llm)
 {
-    StandaloneSimulation::PluginSetup setup;
+    Simulation::PluginSetup setup;
     setup.scenario = [&p_experiment, llm = p_llm, item = p_case](
                          AssetResolver const& p_assets)
     { return scenarioOf(p_experiment, item, p_assets, llm); };
-    return StandaloneSimulation::openPlugin(p_case.scenario, std::move(setup));
+    return Simulation::openPlugin(p_case.scenario, std::move(setup));
 }
 
 // ----------------------------------------------------------------------------
-RunRecord playRun(StandaloneSimulation& p_opened, RunOptions const& p_options)
+RunRecord playRun(Simulation& p_opened, RunOptions const& p_options)
 {
-    Simulation& simulation = p_opened.simulation();
+    Simulation& simulation = p_opened;
     if (p_options.seed)
     {
         simulation.reset(Seed{ *p_options.seed });
@@ -128,7 +128,7 @@ RunRecord playRun(StandaloneSimulation& p_opened, RunOptions const& p_options)
         if (p_options.log != nullptr)
         {
             *p_options.log << "Loading the language model "
-                           << dialog->getModel()->getName() << "..."
+                           << dialog->model()->name() << "..."
                            << std::endl;
         }
         while (!dialog->isReady())
@@ -199,7 +199,7 @@ static RunRecord playPlanned(Experiment const& p_experiment,
     std::string const scenario = item.scenario.stem().string();
     try
     {
-        Result<StandaloneSimulation> opened =
+        Result<std::unique_ptr<Simulation>> opened =
             openCase(p_experiment, item, p_options.llm);
         if (!opened)
         {
@@ -207,9 +207,9 @@ static RunRecord playPlanned(Experiment const& p_experiment,
         }
         // Let go before the simulation (declared after it).
         std::shared_ptr<void> const watching =
-            p_options.watch ? p_options.watch(opened.value()) : nullptr;
+            p_options.watch ? p_options.watch(*opened.value()) : nullptr;
         if (Result<void> seen =
-                opened.value().simulation().mission().checkPictures();
+                opened.value()->mission().checkPictures();
             !seen)
         {
             return failedRun(seen.error(), scenario, item.id, p_planned.seed);
@@ -219,11 +219,11 @@ static RunRecord playPlanned(Experiment const& p_experiment,
                                   .metrics = p_experiment.metrics,
                                   .pace = p_options.pace,
                                   .log = p_options.log };
-        RunRecord record = playRun(opened.value(), options);
+        RunRecord record = playRun(*opened.value(), options);
         if (p_options.finished)
         {
             std::lock_guard const lock(p_lock);
-            p_options.finished(opened.value().simulation());
+            p_options.finished(*opened.value());
         }
         return record;
     }
@@ -341,7 +341,7 @@ void writeTrace(Simulation const& p_simulation, std::ostream& p_out)
         p_out << "  (" << run.end - run.start << ")\n";
     }
     // The goals: which recipe or plan, and how it ended.
-    Diagnostics const now = p_simulation.mission().getDiagnostics();
+    Diagnostics const now = p_simulation.mission().diagnostics();
     for (Attempt const& attempt : now.attempts)
     {
         p_out << "  goal " << toString(attempt) << '\n';

@@ -19,7 +19,7 @@
 //!   and nothing else writes targets at the same time.
 //! - Errors: a trajectory that does not fit the robot, or a waypoint out of
 //!   reach, is refused by @ref play and @ref goTo (@c false) before the
-//!   robot moves. @ref getError tells why.
+//!   robot moves. @ref error tells why.
 //! - Real time: @ref play and @ref goTo plan every move (they allocate);
 //!   @ref update only plays them and switches from one to the next, without
 //!   allocation.
@@ -66,7 +66,7 @@ class Robot;
 //! shorter rotation (MoveL, @ref planLinearMove): the whole line is planned
 //! before the move, so it cannot fail on the way; a line that cannot be
 //! done (out of reach, through a singular posture) stops the replay at its
-//! start, with @ref getError.
+//! start, with @ref error.
 //!
 //! Limits: the poses of a cartesian trajectory must be in the robot base
 //! frame (its @c frame is the robot id; @c Mission::requireTrajectory moves
@@ -75,7 +75,7 @@ class Robot;
 //!
 //! @code
 //! robotik::TrajectoryPlayer player;
-//! player.play(robot, pendant.getTrajectory(), false);
+//! player.play(robot, pendant.trajectory(), false);
 //! while (player.isPlaying()) {
 //!     player.update(robot, dt);   // next targets of the move
 //!     runtime.step(dt);           // the physics moves the arm
@@ -96,7 +96,7 @@ public:
     //! @param p_robot Robot to move.
     //! @param p_trajectory Waypoints; copied, so it can change after.
     //! @param p_loop After the last waypoint, go back to the first.
-    //! @return False, with @ref getError, when the trajectory is empty or
+    //! @return False, with @ref error, when the trajectory is empty or
     //!   does not fit the robot (unknown joint, link or frame), or a move
     //!   cannot be planned (a pose out of reach); the robot does not move.
     // -------------------------------------------------------------------------
@@ -107,7 +107,7 @@ public:
     //! @param p_robot Robot to move.
     //! @param p_trajectory Waypoints; copied.
     //! @param p_index Waypoint to reach.
-    //! @return False, with @ref getError, for an index out of the list or a
+    //! @return False, with @ref error, for an index out of the list or a
     //!   trajectory that does not fit the robot.
     // -------------------------------------------------------------------------
     bool goTo(Robot& p_robot, Trajectory p_trajectory, std::size_t p_index);
@@ -138,7 +138,7 @@ public:
     //! @return Index of the waypoint the robot goes to, or -1 when no replay
     //!   runs.
     // -------------------------------------------------------------------------
-    [[nodiscard]] int getTargetIndex() const
+    [[nodiscard]] int targetIndex() const
     {
         return m_playing ? m_cursor : -1;
     }
@@ -147,7 +147,7 @@ public:
     //! @return Why the last command failed or the replay stopped; empty
     //!   after a command that worked.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& getError() const
+    [[nodiscard]] std::string const& error() const
     {
         return m_error;
     }
@@ -225,7 +225,7 @@ private:
     bool m_loop = false;
     //! Waypoint the robot goes to, or -1.
     int m_cursor = -1;
-    //! Why the last command failed (see @ref getError).
+    //! Why the last command failed (see @ref error).
     std::string m_error;
 };
 

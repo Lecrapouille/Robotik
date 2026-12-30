@@ -31,7 +31,7 @@ A robot perceives through a chain: a sensor gives raw data (pixels, sound), a de
 3. A `sensed` scenario whose cameras need pictures does not run without a view that draws them. The scenario opens, but the first step refuses to run, and the error gives the fix. Each later step checks again: a view that goes during the run stops it with the same error. It is never a silent fallback.
 4. `perception.blind` is removed. A scenario that still has it gets a load error that says what to write instead.
 
-After the `setup` of the scenario logic, the cell lists the cameras that still have no source in its feed (`RoboticCell::feedCameras`, called by `SimulatedMission`). This order is what lets rule 2 work: a camera already has its source when the simulator looks at it. A view that attaches to the feed (`RenderedScene::attach`) gives each listed camera its pictures. A host attaches its view after the open and before the first step, then asks `SimulatedMission::checkPictures` whether a camera still has no source. robotik-run attaches no view, so a `sensed` scenario with cameras fails there with the message of rule 3.
+After the `setup` of the scenario logic, the cell lists the cameras that still have no source in its feed (`SimulatedCell::feedCameras`, called by `SimulatedMission`). This order is what lets rule 2 work: a camera already has its source when the simulator looks at it. A view that attaches to the feed (`RenderedScene::attach`) gives each listed camera its pictures. A host attaches its view after the open and before the first step, then asks `SimulatedMission::checkPictures` whether a camera still has no source. robotik-run attaches no view, so a `sensed` scenario with cameras fails there with the message of rule 3.
 
 ```mermaid
 flowchart TD
@@ -109,16 +109,16 @@ The scenario `look` is "hardware in the loop": a simulated arm, in a simulated w
 
 ## 🤖 On a real robot
 
-On a real robot there is no simulated world, so there is no truth to give and nothing to draw. The perception levels belong to the simulation: only `SimulatedMission` (the Package layer) reads them. A real robot runs a `Mission` on a `RobotTeam` (librobotik-autonomy and librobotik-runtime), and each of its cameras gets its pictures from its driver, a `FrameSource` like the `UsbCamera` of the tutorial.
+On a real robot there is no simulated world, so there is no truth to give and nothing to draw. The perception levels belong to the simulation: only `SimulatedMission` (the Package layer) reads them. A real robot runs a `Mission` on a `RoboticCell` (librobotik-autonomy and librobotik-runtime), and each of its cameras gets its pictures from its driver, a `FrameSource` like the `UsbCamera` of the tutorial.
 
 | | Simulation, `sensed` | Simulation, `truth` | Real robot |
 |--|----------------------|---------------------|------------|
-| What runs | `SimulatedMission` and `RoboticCell` | the same | `Mission` on a `RobotTeam` |
+| What runs | `SimulatedMission` and `SimulatedCell` | the same | `Mission` on a `RoboticCell` |
 | Where the pictures come from | the GPU draws them | nowhere: the beliefs get the true poses | the driver of the camera |
 | What decides | the scenario | the scenario | the description of the real robot |
 | A camera without a source | drawn | not drawn | an error: nothing can draw it |
 
-The detectors, the skills and the behavior tree are the same in the three columns: they read `Camera::getFrame()` and do not know where the picture comes from. This is how a mission is written once and run in the simulator and on the robot.
+The detectors, the skills and the behavior tree are the same in the three columns: they read `Camera::frame()` and do not know where the picture comes from. This is how a mission is written once and run in the simulator and on the robot.
 
 Today a driver is given in C++, as the Webcam tutorial does. A key `driver:` on a sensor of the description of a real robot, read by a hardware host, is future work: with it, the same rule would apply to a real microphone.
 

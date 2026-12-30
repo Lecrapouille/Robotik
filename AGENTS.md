@@ -39,7 +39,7 @@ include upwards is "file not found"). Cell and Autonomy sit side by side on
 Robot and do not see each other: Autonomy (skills, beliefs, plans) is
 compiled without `Simulation/` and `Robot/RobotRuntime.hpp`, so it
 cannot call the truth nor reach the simulator. Mission (the job of a
-`RobotTeam`) sees Robot and Autonomy, never Cell, Sim nor Backends: it runs
+`RoboticCell`) sees Robot and Autonomy, never Cell, Sim nor Backends: it runs
 the same on real robots; `SimulatedMission` (Package) derives from it and
 adds the cell, the story, the faults and the scenario logic. Robot and
 Backends do not see each other either. Four shared libraries follow the
@@ -95,8 +95,8 @@ src/<library>/...  implementation and private headers, `"runtime/Common/Text.hpp
             commands in, measures out), PhysicsWorld (simulation only),
             JointTypes, Measurements, ToolMount, Clock, Pacer
   Robot/    the robots: Robot, RobotRuntime, ThreadedBackend (a driver in its
-            own thread), RobotTeam (robots, resources,
-            devices `getDevices()`, clock, order of a step: the cell of real
+            own thread), RoboticCell (robots, resources,
+            devices `devices()`, clock, order of a step: the cell of real
             robots; `mount`: a robot on a link of another, world `attach:`),
             JointSet (SoA), LinkRef, Urdf (a model as a text: a file read, or one the program holds),
             Devices, Resources, Actuators, RobotSetup (posture, joint limits, `ActuatorDesc`s as data; `configure`), TeachPendant, Trajectory (waypoints), TrajectoryPlayer, Sensors/,
@@ -105,7 +105,7 @@ src/<library>/...  implementation and private headers, `"runtime/Common/Text.hpp
             WheelOdometry: wheels -> estimated BaseState for estimateBase;
             MobileManipulator: whole-body control, track(target, base, q) ->
             base velocity + joint speeds, weighted least squares, no allocation;
-            Kinematics::getFrameJacobian for the arm columns),
+            Kinematics::frameJacobian for the arm columns),
             Motion/ (planned moves: MotionLimits, Motion, planJointMove, planLinearMove, MotionPlayer;
             only src/runtime/Robot/Motion/Ruckig/ includes Ruckig),
             Kinematics (Pinocchio)
@@ -120,10 +120,10 @@ src/<library>/...  implementation and private headers, `"runtime/Common/Text.hpp
             src/: PlanningEngine, PlanGraph, Backchaining, Kairos/), Agents/
             (Agent, AgentObservation), Dialog/ (DialogTools,
             Conversation, LanguageModel: a person talks, a model fills a form)
-  Mission/  the job of a team, on real robots or simulated: MissionSpec (data:
-            controller, perception, dialog), Mission (on a RobotTeam&: step
-            loop, start(), controllers, scheduler, beliefs, cameras; goals: `submit`, `cancel`, `getGoalState`, the only way
-            to give one; what an interface shows: `getDiagnostics()`; hooks a simulation overrides), MissionDialog (microphone, model, speaker),
+  Mission/  the job of a cell, on real robots or simulated: MissionSpec (data:
+            controller, perception, dialog), Mission (on a RoboticCell&: step
+            loop, start(), controllers, scheduler, beliefs, cameras; goals: `submit`, `cancel`, `goalState`, the only way
+            to give one; what an interface shows: `diagnostics()`; hooks a simulation overrides), MissionDialog (microphone, model, speaker),
             RoleSpec + Agenda (`mission:`: goals, serve, keep, rest; no steps: the
             mission plans, asks a person when no plan is left, goes back);
             private MethodRunner (makes and runs ONE method: tree, plan or
@@ -143,20 +143,20 @@ src/<library>/...  implementation and private headers, `"runtime/Common/Text.hpp
               scenario physics.locomotion: ideal | kinematic; dynamic: Mujoco adds
               passive rollers from the wheel table, ChainOptions::rollers), only Common and Hal
     Scene/    RobotScene, SceneFeed (what a view attaches to: world, steps, cameras waiting
-              for pictures; no view known), StandaloneRobot, Components/ (ECS: the look as data)
+              for pictures; no view known), RobotScene, Components/ (ECS: the look as data)
     Assets/   asset packs, resolver
     Config/   ConfigNode (editable YAML tree, the only YAML reader)
-    Cell/     CellDesc, RoboticCell (RobotTeam with objects, physics, scenes,
-              truth and world queries), StandaloneCell, Grasp/
+    Cell/     CellDesc, SimulatedCell (RoboticCell with objects, physics, scenes,
+              truth and world queries), SimulatedCell, Grasp/
     Story/    actors, events, actions (`move_object`: somebody moves an object) and queries
     Faults/   fault injection
     Learning/ RL environments: SimulationEnvironment (three parts), ScenarioEnvironment
               (a scenario file + conditions, behind rk_pool_open), EnvironmentPool
     Scenario/ World, Scenario, Experiment, FactoryFile, Assertions,
               Trajectory, PackagePath, FileRole
-    Package/  SimulatedMission (Mission with a RoboticCell), SimulatedMissionSpec,
-              StandaloneMission, ScenarioLogic, Simulation (mission and verdict),
-              StandaloneSimulation, RunReport, Factory, Play (playRun, playExperiment,
+    Package/  SimulatedMission (Mission with a SimulatedCell), SimulatedMissionSpec,
+              SimulatedMission, ScenarioLogic, Simulation (mission and verdict),
+              Simulation, RunReport, Factory, Play (playRun, playExperiment,
               playFactory, openScenario, writeTrace: the loops of robotik-run), Plugin/ (PluginABI.h,
               PluginAPI.hpp, catalog, session)
   Viewer/   RenderedScene (a Compages Scene on a world: light, floor, view
@@ -179,7 +179,7 @@ extensions/prolog/  robotik-prolog (shared, desktop, only when `pkg-config swipl
              `ROBOTIK_HAS_PROLOG` in C++): `addPrologRules()` in the hosts' main reads `rules: x.pl`; three values by
              tabling and `undefined/0` (PrologProgram.hpp); one module and one thread per mission; no `->` nor `findall`
 bindings/c/  robotik-c (shared, desktop): the C interface `robotik_c.h` (`rk_*`, opaque handles, RK_ERROR +
-             `rk_last_error`, no exception crosses it) over StandaloneRobot/Simulation and EnvironmentPool;
+             `rk_last_error`, no exception crosses it) over RobotScene/Simulation and EnvironmentPool;
              loaded by PyRobotIK with ctypes; a change of a function raises RK_API_VERSION; tests in tests/CApi;
              the opens take an `rk_view_maker` (NULL: headless; `rk_pool_open` shows its first `p_shown` copies); `rk_run` plays a scenario as robotik-run
              (playRun) and returns the --report JSON; it registers the HTTP language models (robotik-llm-http). robotik-viewer-c (`robotik_viewer_c.h`, `rkv_*`,
@@ -261,7 +261,7 @@ sources. At run time the hosts find the built packages with
   no allocation, no search by name, no exception, no lock, no
   `std::function` in the cycle; memory and handles before `activate`
   (`prepare`, `setup`, constructor); output into the caller's `std::span`;
-  failures as a status or `getHealth()`. If no, the `@par Contract` says
+  failures as a status or `health()`. If no, the `@par Contract` says
   when it runs. Check with `make rt-witness` (the CI runs it, with
   `check-layers` and `check-no-exceptions`). Rules: `robotik-plugin` skill, "Real-time design";
   why: doc/architecture/14-the-real-time-core.md.
@@ -272,26 +272,26 @@ sources. At run time the hosts find the built packages with
   `robotik-plugin` skill, "Core stays agnostic". Report a new leak.
 
 - Skills see only `RobotContext` (robot API + `Beliefs` beliefs). Never
-  give them ground truth (`RoboticCell::requirePose/requireQuery`); that is for metrics,
+  give them ground truth (`SimulatedCell::requirePose/requireQuery`); that is for metrics,
   assertions, RL reward. `RobotRuntime` (own header) owns the `Robot` of
   the skills (composition, `friend`, not a base class) and alone holds the
   backend, the `PhysicsWorld`, the true base and the writable sensors and
-  kinematics. It has no ECS world: `RobotScene` (sim side, `getScene(runtime)`
-  on the cell) draws it. Use `StandaloneRobot::step` or `RoboticCell::step`
-  to update the scene. The sensors of `Robot` are read only, `RobotContext::team` is `Robot const*`,
+  kinematics. It has no ECS world: `RobotScene` (sim side, `scene(runtime)`
+  on the cell) draws it. Use `RobotScene::step` or `SimulatedCell::step`
+  to update the scene. The sensors of `Robot` are read only, `RobotContext::robots` is `Robot const*`,
   and `JointSet` knows no entity (checked in
   `tests/Robot/TestSkillAccess.cpp`). `Autonomy/` is compiled without
   `RobotRuntime.hpp`. A vacuum cup measures
   `isHolding()`; what it holds is the `label` the grasp skill wrote (the
-  entity is truth: `RoboticCell::held`). What is measured is written by
+  entity is truth: `SimulatedCell::held`). What is measured is written by
   the runtime only (`measureJoint`, `measureHolding`, `measureBase`,
   faults, `addSensor`, `addActuator`). Devices and the backend are added
   while the runtime is `CONFIGURED` (a logic's `setup`, before
-  `RoboticCell::connect`, which activates it); later they throw
+  `SimulatedCell::connect`, which activates it); later they throw
   `std::logic_error`. After `activate`, a step of a robot without sensors
   allocates nothing (`make rt-witness`).
-  `Robot::getBase()` is the estimated base (`localization: truth` copies the
-  true one, a mock); sensors and truth queries use `getTrueBase()`. A scenario may choose to feed beliefs from the
+  `Robot::base()` is the estimated base (`localization: truth` copies the
+  true one, a mock); sensors and truth queries use `trueBase()`. A scenario may choose to feed beliefs from the
   truth (`perception.fidelity: truth | noisy_truth`, per object): it is a
   mock of the detectors, done by the `SimulatedMission` and written in the run report,
   never by a skill.
@@ -312,7 +312,7 @@ sources. At run time the hosts find the built packages with
   `ros_package: <name>` or id, then ROS layouts), `plugin://p`, `user://p`
   (`$XDG_DATA_HOME/robotik`; write only, never needed by a scenario).
   `AssetResolver::prepareModel` resolves them once at world load (and in
-  `StandaloneRobot::open`) into a copy with absolute paths: MuJoCo, Pinocchio
+  `RobotScene::open`) into a copy with absolute paths: MuJoCo, Pinocchio
   and Compages never see a scheme (Compages refuses one). Do not resolve mesh
   names anywhere else (doc/reference/03-asset-packs.md).
 - A library used by one plugin goes in `dependencies:` of its `plugin.yaml`
@@ -325,15 +325,15 @@ sources. At run time the hosts find the built packages with
 - Conditions and planner literals use the PDDL notation: `(< time 30)`,
   `(inside red_cube box)`. They are compiled at load (Common/Condition.hpp):
   a typo is a load error. From C++, ask `cell.requireQuery("inside", {a, b})`,
-  never build a condition string; add a query with `RoboticCell::addQuery`
+  never build a condition string; add a query with `SimulatedCell::addQuery`
   (the truth) — the mission adds the queries on skills, beliefs and story.
 - A step of the scenario logic has three sides, kept apart by the types: `act(RobotContext&)`
-  commands from the robot and its beliefs (no truth), `simulate(RoboticCell&)` is
+  commands from the robot and its beliefs (no truth), `simulate(SimulatedCell&)` is
   what the world does by itself (sim only, no skill nor belief there),
   `observe(SimulatedMission const&)` reads the truth for metrics on `cell()` (a const
   mission commands nothing: `skills()`, `cell().robot()`, `cell().runtime()`
   are read only). `setup(SimulatedMission&)` and `reset(SimulatedMission&)` build;
-  the scenario parameters are `getParameters()`. `cell().robot()`
+  the scenario parameters are `parameters()`. `cell().robot()`
   is what a skill sees, `cell().runtime()` what runs it (true base, backend,
   entities).
 - `ScenarioLogic::status` ends a run only when the scenario has no behavior tree
@@ -341,7 +341,7 @@ sources. At run time the hosts find the built packages with
 - Several robots in a world share one physics, one `ResourceManager`, one
   `SkillScheduler` and the beliefs: a device belongs to its robot, its
   resource is `<robot>.<device>` (`left.arm`; short name accepted when
-  unique), C++ reserves `devices.getResource(device)`;
+  unique), C++ reserves `devices.resource(device)`;
   `SkillSpec::robot` says which robot a skill drives; with several
   robots the beliefs are in the world frame (`beliefFrame(mission)`), a
   robot alone keeps its base frame unless the scenario writes
@@ -352,22 +352,22 @@ sources. At run time the hosts find the built packages with
   throw with several robots. A device: `robot.requireSensor<T>(name)`,
   `requireActuator<T>(name)` (`find...` for a name read in a file).
   `ScenarioLogic::act`/`status` run once per robot; the planner, tree
-  conditions and observers read `Mission::getCellContext()` (`CellContext`:
-  beliefs, time, `team` = every robot, `devices`; no robot: `onlyRobot(context)`
+  conditions and observers read `Mission::cellContext()` (`CellContext`:
+  beliefs, time, `robots` = every robot, `devices`; no robot: `onlyRobot(context)`
   throws with several). A skill that drives no robot (a belt) derives from
   `CellSkill` (empty `robot`, no precondition). A device fixed to the cell
   (world `cell:` section: cameras, range, microphones, speakers) is
-  `cell.<device>`, held by a joint-less robot `RoboticCell::getDevices()`
+  `cell.<device>`, held by a joint-less robot `SimulatedCell::devices()`
   that is not in `robots()`. A world may have no robot when `cell:` has a device: the
   devices then host the physics and the clock, `act`/`status` run once with
-  them as robot (id `cell`), `RoboticCell::robot()` throws.
+  them as robot (id `cell`), `SimulatedCell::robot()` throws.
 - A factory (`x.factory.yaml`, `Simulation/Package/Factory.hpp`) runs several cells (one
   scenario each, own physics) on one clock, joined by buffers. It writes
   `(memory parts_waiting)` / `(memory output_room)` in each cell's beliefs; a
   cell logic publishes the counters `factory.parts_in` / `factory.parts_out`.
   The factory never reads the truth of a cell. Not in the simulator.
 - `RobotBackend` (`Hal/`) is the hardware abstraction layer of one robot
-  (`attach`, `reset`, `write`, `read`, `time`, `getHealth`); a simulator also
+  (`attach`, `reset`, `write`, `read`, `time`, `health`); a simulator also
   is a `PhysicsWorld`, advanced once per period by the cell (`advance`)
   between the writes and the reads of all robots. It sees a `RobotIo`, a
   non-virtual view on the joint arrays of the robot (names, commands,
@@ -379,36 +379,36 @@ sources. At run time the hosts find the built packages with
   `Robot/ThreadedBackend.hpp`, a backend around the driver. Exchange by
   `Common/LatestValue.hpp`. Never in a simulation: one thread, one clock, a
   run stays the same.
-- One clock per mission (`Hal/Clock.hpp`): `RoboticCell::time()`, the
+- One clock per mission (`Hal/Clock.hpp`): `SimulatedCell::time()`, the
   contexts, the trees and the planner read it. By default a
-  `SimulatedClock` that follows the physics; `RoboticCell::useClock` gives
+  `SimulatedClock` that follows the physics; `SimulatedCell::useClock` gives
   another one (a `SteadyClock` on hardware). Never ask `std::chrono` in a
   decision. The host chooses the pace (`Hal/Pacer.hpp`: as fast as possible,
   real time times a factor, hardware).
   What only a simulator does (rays, contacts, body poses, welds) is
-  `PhysicsWorld`, null on hardware (`RobotRuntime::getPhysics`). A driver
-  reports a lost link with `getHealth()`, never an exception in `step`; one
+  `PhysicsWorld`, null on hardware (`RobotRuntime::physics`). A driver
+  reports a lost link with `health()`, never an exception in `step`; one
   motor in fault with `RobotIo::measureFault` in `read` (only its narrowest
-  actuator fails, `FaultCause::MOTOR`; `RobotTeam::describeFaults` for a person).
+  actuator fails, `FaultCause::MOTOR`; `RoboticCell::describeFaults` for a person).
 - Devices of a type: `sensors.each<Camera>()`, no loop with `dynamic_cast`.
 - One way to give a goal: `Mission::submit` (a dialog, a scenario, a program; `run(goal, limit)` submits and waits). No other path to the planner.
 - A `Goal` is literals; a variable `?cup` is any object, one in the whole goal, chosen by the planner; `Goal::now` says which one by what is true before (`resolve` in Resolution.hpp reasons and moves nothing; `Supervisor::chooseObjects` acts: one fits, or the robot looks (`PlanningDomain::look`), or a person is asked, or the goal fails with the names); a variable of `now` alone is never a choice (`findSubject`), and `now` without a choice is a condition to start (`NotNow`). The names of the variables change nothing. No PDDL text in it: `parseGoal` reads one, `toPddl` writes one. Another formula is a `:derived` rule.
 - Typed goals (`Words.hpp`: `Entity`, `Predicate`, `any`, `now`, `&&`, `!`) build a `Goal`, nothing else; the domain file stays the source, `PlanningDomain::expect` compares. No C++ twin for the rules, the scenarios or the language model. Kairos gets texts only.
 - An action is in the domain file (+ `bind`), or whole in C++ (`PlanningDomain::action`), never in both. The language model calls neither: it gets goals (`offer`), facts (`ask`), skills with a description and dialog tools.
-- A skill commands only what it holds alone (`SkillSpec::resources`), even when the rest is free. Without resources, `add` asks `Skill::getNeeds(robot)`: a skill that commands an actuator overrides it (narrowest guard of each joint). A command of an actuator starts with `checkWriter()`; its joints are guarded with `guard()` in `bind` (two actuators on one joint: their resources overlap). Add a new kind to `tests/Robot/TestActuatorRights.cpp`.
+- A skill commands only what it holds alone (`SkillSpec::resources`), even when the rest is free. Without resources, `add` asks `Skill::needs(robot)`: a skill that commands an actuator overrides it (narrowest guard of each joint). A command of an actuator starts with `checkWriter()`; its joints are guarded with `guard()` in `bind` (two actuators on one joint: their resources overlap). Add a new kind to `tests/Robot/TestActuatorRights.cpp`.
 - A priority is a name of `robotik::priority` (`BACKGROUND` < `EXPRESSIVE` < `INTERACTION` < `TASK` < `OPERATOR` < `STOP`, urgent only): it says who asks. Several resources: a group (world `groups:`) and `requireAll`; a group is never a resource. Why a run waited or ended, in words: `describeReason` alone.
 - `Stop` (a person) spares the skills with `cancellable = false`; `EmergencyStop` (the button) spares nothing. No motion after either: `Home` is asked for.
 - `Mission::stop` cancels every `cancellable` skill from the next step, whoever asked for it; it never waits for a decision. The rights to end a run are in the scheduler alone (`cancel` of the author, preemption, `stopAll`, `cancelAll`): doc/architecture/09-skill-runs.md. `Mission::cancel` and the end of `run(goal, limit)` do not wait for a decision either.
 - Every goal enters the agenda completed by `PlanExecutor::check` (types of its variables): `Mission::submit` for a person or a program, `checkRole` for `mission.goals` and `mission.rest`. No third way in.
 - The name of a skill has one spelling, `Take(tea, kitchen)`: `toString(parseSkillCall(name))` before a comparison.
 - One `Knowledge` per mission, made in `start()`; it does not need a planner (`controller.knowledge`).
-- Value of a predicate: `Knowledge` alone computes it (`Mission::getKnowledge`):
+- Value of a predicate: `Knowledge` alone computes it (`Mission::knowledge`):
   the planner, the role, `(believed ...)`, a GRAFCET input and the text given to
   the language model read it there. Several at once: `evaluate(span)`. A rule that an action
   changes is `:derived` in the domain (the planner computes it too); C++
   (`derive`) and Prolog give the planner the value of now only. Unknown is
   never false, through a rule too.
-- A person asks, the same person is answered: `MissionDialog::getSpeaker()`
+- A person asks, the same person is answered: `MissionDialog::speaker()`
   in a dialog tool, never the person the robot looks at.
 - Plans run their independent steps together (`planner.parallel`, default
   true): the order comes from what each end of an action reads and changes,
@@ -444,7 +444,7 @@ sources. At run time the hosts find the built packages with
   (URDF links keep Compages `UrdfVisuals`, objects `ecs::Shape`, people
   `ecs::ActorLook` + `ecs::ActorState` (clip, shown) + `ecs::Speech`, ground
   `cell().paintGround` = `ecs::GroundPicture`, a sheet `cell().openCanvas` /
-  `ink` = `ecs::Canvas`). The cell publishes a `SceneFeed` (`getFeed()`:
+  `ink` = `ecs::Canvas`). The cell publishes a `SceneFeed` (`feed()`:
   world, frame, framing, time, signals `stepped`/`rendering`/`closing`, cameras
   waiting for pictures); `RenderedScene::attach(feed)` any time (before the
   first step or mid-run), `detach()` any time; a view outlives the simulation
@@ -452,7 +452,7 @@ sources. At run time the hosts find the built packages with
   decides if cameras are drawn (`sensed`: the feed lists them; `truth` /
   `noisy_truth`: never drawn). A camera given a source in `setup`
   (`Camera::setSource`: USB, procedural) is never drawn.
-  `RoboticCell::feedCameras` runs after the logic setup, before `connect`.
+  `SimulatedCell::feedCameras` runs after the logic setup, before `connect`.
   A host attaches its view after the open, then `SimulatedMission::checkPictures()`;
   each step throws the same error if a fed camera has no source (robotik-run:
   exit 1; a view that goes during the run stops it, never a blind run;
@@ -469,7 +469,7 @@ sources. At run time the hosts find the built packages with
   name says it: a lookup by a name written in C++ starts with `require`
   (`joints.requireRevolute("j")`, `robot.requireFramePose("tool0")`,
   `cell.requirePose("box")`, `cell.requireQuery(...)`); the handle version
-  found once does not throw while it is valid (`robot.getWorldPose(link)`); a
+  found once does not throw while it is valid (`robot.worldPose(link)`); a
   `LinkRef` used on another robot, or never found, throws
   `std::logic_error` (a mistake in the code, one integer compare). `add` refuses a
   duplicate name (`@throws`). `robotik::require(result)` takes a value
@@ -481,7 +481,7 @@ sources. At run time the hosts find the built packages with
   has exceptions, else prints and aborts); the `.cpp` uses `find*` and
   returns a status. A device that does not fit (unknown link): `Result<void>`
   from `Actuator::bind` / `Sensor::prepare`. Cycle virtuals are `noexcept`
-  (backend `write`/`read`/`time`/`getHealth`, `PhysicsWorld::advance` and its
+  (backend `write`/`read`/`time`/`health`, `PhysicsWorld::advance` and its
   queries, `Sensor::sample`/`deliver`/`invalidate`, `simulate`, `capture`,
   `Actuator::disable`, `Clock::now`): overrides write `noexcept`.
   `Health::why` is a `char const*` owned by the backend (a literal). Still
@@ -525,14 +525,17 @@ instead of marking it ✅.
 
 - `.clang-format` (Google based, braces on their own line, 4 spaces).
 - Parameters `p_name`, members `m_name`, constants `UPPER_CASE`.
-- Method names: `getX()` reads a value, `setX(v)` writes it, `isX()` /
-  `hasX()` answer a bool, `countX()` gives a number of items; an action is
-  a verb (`record`, `play`, `jogTool`). One name is one meaning: no getter
-  and setter overloads with the same name. A data type used by one class
-  only is nested in it (`CartesianTrajectory::Path`). The headers above
-  `Robot/` still use bare names (`RoboticCell::seed()`,
-  `SkillScheduler::name()`): ROADMAP.md lists the migration; new and
-  changed code follows the rule.
+- Use a noun for a C++ read accessor (`robot.joints()`, `robot.sensors()`,
+  `mission.cell()`). Do not add a `getXxx()` alias. Use `setXxx(value)` to
+  write, `isXxx()` or `hasXxx()` for a test, `countXxx()` for a count,
+  `findXxx()` for an optional lookup and `requireXxx()` for a required one.
+  Keep verbs for actions and keep the spelling of third-party APIs.
+  Nest a type used by one class in that class.
+- A `RoboticCell` coordinates drivers, devices and resources. Use
+  `Mission&` and `mission.cell()` for code that also runs on hardware.
+  Only simulation code can use `SimulatedCell` and `SimulatedMission`.
+  Open the object directly with its static factory and keep the returned
+  unique pointer alive. Do not add a wrapper for each factory.
 - `friend` declarations go first in the class body, before `public:`, with
   no `private:` above them and a `//` comment that says why.
 - Order of the public part of a class: types, constants and constructors

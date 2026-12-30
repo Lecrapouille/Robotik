@@ -96,11 +96,11 @@ public:
     //! Releases what the run holds outside RobotIK. Safe to repeat.
     virtual void stop() noexcept {}
     //! @return Short name of what runs the duck, shown in the panel.
-    [[nodiscard]] virtual char const* getSource() const = 0;
+    [[nodiscard]] virtual char const* source() const = 0;
     //! @return Trunk height now (ground truth).
-    [[nodiscard]] virtual robotik::Length getHeight() const = 0;
+    [[nodiscard]] virtual robotik::Length height() const = 0;
     //! @return How far the duck went in the plane since the reset.
-    [[nodiscard]] virtual robotik::Length getDistance() const = 0;
+    [[nodiscard]] virtual robotik::Length distance() const = 0;
     //! Makes the duck quack. RobotIK has no audio: the default only
     //! accepts, and the panel shows the sound. Pollen plays it on the
     //! speaker of the computer (robot.sound).
@@ -134,7 +134,7 @@ public:
     void cancelActivity(robotik::Simulation& p_simulation);
     //! @return Name of the running activity, or empty.
     [[nodiscard]] std::string_view
-    getActivity(robotik::Simulation const& p_simulation) const;
+    activity(robotik::Simulation const& p_simulation) const;
 
     //! Changes the command of the Walk skill (applied at its next tick).
     void setCommand(robotik::PlanarVelocity p_command)
@@ -142,7 +142,7 @@ public:
         m_command = p_command;
     }
     //! @return Command of the Walk skill.
-    [[nodiscard]] robotik::PlanarVelocity const& getCommand() const
+    [[nodiscard]] robotik::PlanarVelocity const& command() const
     {
         return m_command;
     }
@@ -152,22 +152,22 @@ public:
         m_head = p_head;
     }
     //! @return Head command.
-    [[nodiscard]] DuckHead const& getHead() const
+    [[nodiscard]] DuckHead const& head() const
     {
         return m_head;
     }
     //! @return Commanded forward speed (m/s), oldest first.
-    [[nodiscard]] std::span<float const> getCommandedSpeeds() const
+    [[nodiscard]] std::span<float const> commandedSpeeds() const
     {
         return m_commanded;
     }
     //! @return Measured forward speed in the trunk frame (m/s), oldest first.
-    [[nodiscard]] std::span<float const> getMeasuredSpeeds() const
+    [[nodiscard]] std::span<float const> measuredSpeeds() const
     {
         return m_measured;
     }
     //! @return Last error of the link to the duck, or empty.
-    [[nodiscard]] std::string const& getError() const
+    [[nodiscard]] std::string const& error() const
     {
         return m_error;
     }

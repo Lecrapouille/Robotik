@@ -115,7 +115,7 @@ namespace robotik
 //! robots and objects in a few lines, with the words of a world file.
 //!
 //! @code
-//! auto cell = StandaloneCell::open(require(parseWorld(R"(
+//! auto cell = SimulatedCell::open(require(parseWorld(R"(
 //!     physics: { fidelity: rigid }
 //!     floor: true
 //!     entities:

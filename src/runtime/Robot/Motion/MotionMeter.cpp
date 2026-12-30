@@ -61,7 +61,7 @@ void MotionMeter::update(JointSet const& p_joints, Seconds p_time)
     bool const count = m_updates > 1U;
     for (JointId id = 0; id < size; ++id)
     {
-        double const velocity = p_joints.getVelocity(id);
+        double const velocity = p_joints.velocity(id);
         if (derive)
         {
             double const raw = (velocity - m_velocity[id]) / dt;
@@ -73,10 +73,10 @@ void MotionMeter::update(JointSet const& p_joints, Seconds p_time)
             m_jerk[id] += alpha * (change - m_jerk[id]);
         }
         m_velocity[id] = velocity;
-        bool const tracked = p_joints.getMode(id) == JointMode::Track;
+        bool const tracked = p_joints.mode(id) == JointMode::Track;
         m_tracking_error[id] =
             tracked
-                ? std::abs(p_joints.getTarget(id) - p_joints.getPosition(id))
+                ? std::abs(p_joints.target(id) - p_joints.position(id))
                 : 0.0;
         m_max_tracking_error =
             std::max(m_max_tracking_error, m_tracking_error[id]);

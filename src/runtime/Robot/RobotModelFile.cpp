@@ -301,8 +301,8 @@ RobotRuntime::RobotRuntime(Urdf const& p_urdf,
             addJoint(m_robot.m_joints, joint);
             model.joints.push_back(joint.name);
             model.links.push_back(joint.child);
-            model.q_indices.push_back(kinematics.getQIndex(joint.name));
-            model.v_indices.push_back(kinematics.getVIndex(joint.name));
+            model.q_indices.push_back(kinematics.qIndex(joint.name));
+            model.v_indices.push_back(kinematics.vIndex(joint.name));
             if (p_frames)
             {
                 model.tool = joint.child;

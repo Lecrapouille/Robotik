@@ -198,9 +198,9 @@ entities:
 
     auto const cart = base(1U);
     EXPECT_FALSE(cart.wheels.isHolonomic());
-    EXPECT_DOUBLE_EQ(cart.wheels.getWheel(0).forward, 1.0);
-    EXPECT_DOUBLE_EQ(cart.wheels.getWheel(1).forward, -1.0);
-    EXPECT_DOUBLE_EQ(cart.wheels.getWheel(1).x.value(), -0.1);
+    EXPECT_DOUBLE_EQ(cart.wheels.wheel(0).forward, 1.0);
+    EXPECT_DOUBLE_EQ(cart.wheels.wheel(1).forward, -1.0);
+    EXPECT_DOUBLE_EQ(cart.wheels.wheel(1).x.value(), -0.1);
     EXPECT_DOUBLE_EQ(cart.limits.speed.value(), 0.5);
 }
 

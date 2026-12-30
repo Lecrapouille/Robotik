@@ -31,7 +31,7 @@
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Simulation/Learning/Environment.hpp"
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "Compages/Core/NotCopiable.hpp"
 
@@ -69,8 +69,8 @@ class Robot;
 //! @code
 //! // Opens the scenario, then makes the environment of its only robot,
 //! // rewarded when the cube is in the box.
-//! robotik::StandaloneSimulation opened =
-//!     robotik::require(robotik::StandaloneSimulation::open(scenario));
+//! auto opened =
+//!     robotik::require(robotik::Simulation::open(scenario));
 //! robotik::ScenarioEnvironment::Spec spec;
 //! spec.rewards = { "(inside red_cube box)" };
 //! spec.weights = { 1.0 };
@@ -123,7 +123,7 @@ public:
     //!   reserves a joint of the robot.
     // -------------------------------------------------------------------------
     [[nodiscard]] static Result<std::unique_ptr<ScenarioEnvironment>>
-    open(StandaloneSimulation p_opened, Spec p_spec);
+    open(std::unique_ptr<Simulation> p_opened, Spec p_spec);
 
     ScenarioEnvironment(ScenarioEnvironment&&) = delete;
     ScenarioEnvironment& operator=(ScenarioEnvironment&&) = delete;
@@ -135,13 +135,13 @@ public:
                     std::span<float> p_observation) override;
 
     //! The simulation of the environment: its world, its feed, its verdict.
-    [[nodiscard]] StandaloneSimulation& getSimulation()
+    [[nodiscard]] Simulation& simulation()
     {
-        return m_opened;
+        return *m_opened;
     }
 
     //! The robot driven, as its skills see it.
-    [[nodiscard]] Robot& getRobot()
+    [[nodiscard]] Robot& robot()
     {
         return *m_robot;
     }
@@ -149,12 +149,12 @@ public:
 private:
 
     //! Use @ref open.
-    ScenarioEnvironment(StandaloneSimulation p_opened, Spec p_spec, Robot& p_robot);
+    ScenarioEnvironment(std::unique_ptr<Simulation> p_opened, Spec p_spec, Robot& p_robot);
     //! Writes the joints and the observed conditions.
     void observe(std::span<float> p_observation);
 
     Spec m_spec;
-    StandaloneSimulation m_opened;
+    std::unique_ptr<Simulation> m_opened;
     //! Found once at @ref open: the simulation owns it.
     Robot* m_robot;
     std::size_t m_joints = 0;

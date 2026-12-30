@@ -121,12 +121,12 @@ void FlyBrainScenario::setup(robotik::SimulatedMission& p_mission)
     m_simulation = &p_mission;
     // The FlyWire tables sit in the pack of the fly body (the plugin's own).
     if (robotik::AssetPack const* pack =
-            p_mission.cell().getDesc().assets.find("robotik.fly"))
+            p_mission.cell().desc().assets.find("robotik.fly"))
     {
         m_tables = pack->root / "flywire";
     }
-    FlyScenario scenario = FlyScenario::from(p_mission.cell().getDesc(),
-                                             p_mission.getSimulatedSpec());
+    FlyScenario scenario = FlyScenario::from(p_mission.cell().desc(),
+                                             p_mission.simulatedSpec());
     m_dt = scenario.dt;
     m_kind = scenario.agent == "reflex" ? FlyBrain::Kind::Reflex
                                         : FlyBrain::Kind::Shiu;
@@ -143,11 +143,11 @@ void FlyBrainScenario::setup(robotik::SimulatedMission& p_mission)
     // A meadow under the arena, then the beams of the eyes and the trail:
     // data in the world, drawn by a view if one watches.
     robotik::Image meadow(2U, 2U, robotik::PixelFormat::RGB8);
-    for (std::size_t i = 0; i < meadow.getBytes().size(); i += 3U)
+    for (std::size_t i = 0; i < meadow.bytes().size(); i += 3U)
     {
-        meadow.getBytes()[i] = 140;
-        meadow.getBytes()[i + 1U] = 158;
-        meadow.getBytes()[i + 2U] = 97;
+        meadow.bytes()[i] = 140;
+        meadow.bytes()[i + 1U] = 158;
+        meadow.bytes()[i + 2U] = 97;
     }
     double const extent = 2.0 * (std::max(arena.x, arena.y) + 2.0);
     p_mission.cell().paintGround(
@@ -187,7 +187,7 @@ void FlyBrainScenario::reset(robotik::SimulatedMission& p_mission, robotik::Seed
     std::span<FlyBox const> const blocks = m_environment->obstacles();
     std::size_t index = 0;
     for (robotik::EntityDesc const& entity :
-         p_mission.cell().getDesc().entities)
+         p_mission.cell().desc().entities)
     {
         if (entity.type == robotik::EntityDesc::Type::Prop &&
             entity.id.starts_with("obstacle") && index < blocks.size())
@@ -222,7 +222,7 @@ void FlyBrainScenario::act(robotik::RobotContext& /*p_context*/,
 }
 
 // -----------------------------------------------------------------------------
-void FlyBrainScenario::simulate(robotik::RoboticCell& /*p_cell*/,
+void FlyBrainScenario::simulate(robotik::SimulatedCell& /*p_cell*/,
                         robotik::Seconds /*p_dt*/)
 {
     drawBeamsAndTrail();

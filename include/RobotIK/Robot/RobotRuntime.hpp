@@ -24,14 +24,14 @@
 //!   configured; then @ref robotik::RobotRuntime::activate, then one
 //!   @ref robotik::RobotRuntime::step per control period. A step never
 //!   activates: before @c activate or after @c deactivate it moves nothing
-//!   and answers @c StepStatus::NOT_ACTIVE (a @c StandaloneRobot activates
+//!   and answers @c StepStatus::NOT_ACTIVE (a @c std::unique_ptr<RobotScene> activates
 //!   its runtime at its first step).
 //! - Promises: after @ref robotik::RobotRuntime::activate, a step of a robot
 //!   without sensors allocates no memory (checked by @c make @c rt-witness),
 //!   even when the backend loses the link and gets it back.
 //! - Errors: an unknown joint name throws @c std::invalid_argument; a URDF
 //!   that cannot be read throws @c std::runtime_error (use
-//!   @ref robotik::StandaloneRobot::open for a @c Result).
+//!   @ref robotik::RobotScene::open for a @c Result).
 // ****************************************************************************
 
 #pragma once
@@ -60,7 +60,7 @@ namespace robotik
 //! measurements and send commands. The runtime holds operations reserved for
 //! the program running the robot. These include setting measurements, advancing
 //! physics, changing sensors and reading actual simulated positions. Its caller
-//! is a @ref RoboticCell, a test or @ref robotik::StandaloneRobot::open.
+//! is a @ref SimulatedCell, a test or @ref robotik::RobotScene::open.
 //!
 //! How: @ref connect plugs a backend, the part that really moves the
 //! joints (MuJoCo in simulation, a driver on hardware, see
@@ -105,7 +105,7 @@ namespace robotik
 //! {
 //!     // 10 ms of physics, then the sensors; no allocation from here.
 //!     if (runtime.step(0.01_s) == robotik::RobotRuntime::StepStatus::UNHEALTHY)
-//!         std::cerr << runtime.getHealth().why << std::endl;
+//!         std::cerr << runtime.health().why << std::endl;
 //! }
 //! robotik::Robot& robot = runtime.robot(); // what a skill gets
 //! @endcode
@@ -159,7 +159,7 @@ public:
         //! The backend drives the robot.
         OK,
         //! The backend lost the robot: the actuators are in their safe
-        //! state (see @ref getHealth).
+        //! state (see @ref health).
         UNHEALTHY,
         //! Refused: the period is not positive and finite; nothing moved.
         INVALID_PERIOD,
@@ -206,8 +206,8 @@ public:
     //! Starts the robot: prepares it if needed, starts the backend
     //! (@c RobotBackend::activate: the drives of a real robot), then allows
     //! @ref step. A backend that refuses leaves the runtime prepared:
-    //! @ref getHealth says why, and a program on hardware checks
-    //! @ref getStage. A @ref step of a runtime that is not active moves
+    //! @ref health says why, and a program on hardware checks
+    //! @ref stage. A @ref step of a runtime that is not active moves
     //! nothing and answers @c StepStatus::NOT_ACTIVE.
     //! @throws std::invalid_argument as @ref prepare.
     // -------------------------------------------------------------------------
@@ -234,7 +234,7 @@ public:
         if (m_stage == Stage::ACTIVE)
         {
             raise<std::logic_error>("RobotRuntime::cleanup: deactivate robot '" +
-                                    m_robot.getId() + "' first");
+                                    m_robot.id() + "' first");
         }
         release();
     }
@@ -332,7 +332,7 @@ public:
     // -------------------------------------------------------------------------
     void hold(JointPosture const& p_posture = {})
     {
-        JointSet const& joints = m_robot.getJoints();
+        JointSet const& joints = m_robot.joints();
         for (auto const& [name, angle] : p_posture.angles)
         {
             if (joints.isPrismatic(joints.require(name)))
@@ -447,7 +447,7 @@ public:
     // -------------------------------------------------------------------------
     //! Writes where the robot thinks its base is: the result of a
     //! localization algorithm of a plugin (odometry, landmarks). The skills
-    //! read it with @ref Robot::getBase. With @ref LocalizationFidelity::Truth
+    //! read it with @ref Robot::base. With @ref LocalizationFidelity::Truth
     //! it does nothing: the skills keep the true base, so the same algorithm
     //! runs under both levels and only the scenario chooses.
     //! @param p_base Estimated pose and velocity in the world.
@@ -461,7 +461,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Puts the base of a robot carried by another (@c RobotTeam::mount)
+    //! Puts the base of a robot carried by another (@c RoboticCell::mount)
     //! where its carrier holds it, and updates the poses of its links. The
     //! team calls it after the measures of each step; allocates nothing.
     //! @param p_true Where the carrier really holds the base.
@@ -478,19 +478,19 @@ public:
     // -------------------------------------------------------------------------
     //! Where a link really is in the world, from the true base. For the
     //! sensors (a camera sees from where it really is) and the checks of a
-    //! scenario; a skill reads @ref Robot::getWorldPose, from the estimated
+    //! scenario; a skill reads @ref Robot::worldPose, from the estimated
     //! base.
     //! @param p_link Link found by @ref Robot::requireLink on this robot.
     //! @throws std::logic_error if @p_link comes from another robot.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Pose getTrueWorldPose(LinkRef const& p_link) const
+    [[nodiscard]] Pose trueWorldPose(LinkRef const& p_link) const
     {
         m_robot.checkLink(p_link);
         return m_robot.poseFrom(m_true_base, p_link);
     }
 
     // -------------------------------------------------------------------------
-    //! Same as @ref getTrueWorldPose, found by name each time: slower, for
+    //! Same as @ref trueWorldPose, found by name each time: slower, for
     //! code that runs once. An empty name gives the base itself.
     //! @param p_frame Link name; empty for the base.
     //! @throws std::invalid_argument if the frame is unknown.
@@ -512,7 +512,7 @@ public:
 
     // -------------------------------------------------------------------------
     //! Set the robot world name, such as left_arm. This distinguishes robots
-    //! built from the same model; see @ref Robot::getId.
+    //! built from the same model; see @ref Robot::id.
     //! @param p_id Entity id of the world file.
     // -------------------------------------------------------------------------
     void setId(std::string p_id)
@@ -534,7 +534,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return Who writes the base pose that the skills read.
     // -------------------------------------------------------------------------
-    [[nodiscard]] LocalizationFidelity getLocalization() const
+    [[nodiscard]] LocalizationFidelity localization() const
     {
         return m_localization;
     }
@@ -545,7 +545,7 @@ public:
     //!   at @ref reset. A skill reads the same time in
     //!   @c RobotContext::time, given at each tick.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Seconds getTime() const
+    [[nodiscard]] Seconds time() const
     {
         return m_time;
     }
@@ -553,7 +553,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return Where the base really is (sensors, rendering, truth queries).
     // -------------------------------------------------------------------------
-    [[nodiscard]] BaseState const& getTrueBase() const
+    [[nodiscard]] BaseState const& trueBase() const
     {
         return m_true_base;
     }
@@ -561,17 +561,17 @@ public:
     // -------------------------------------------------------------------------
     //! @return The sensors, writable: the runtime gives them their image
     //!   source, their noise seed, and forgets their readings. A skill gets
-    //!   them read only (@ref Robot::getSensors).
+    //!   them read only (@ref Robot::sensors).
     // -------------------------------------------------------------------------
-    [[nodiscard]] SensorSet& getSensors()
+    [[nodiscard]] SensorSet& sensors()
     {
         return m_robot.m_sensors;
     }
 
     // -------------------------------------------------------------------------
-    //! @copydoc getSensors()
+    //! @copydoc sensors()
     // -------------------------------------------------------------------------
-    [[nodiscard]] SensorSet const& getSensors() const
+    [[nodiscard]] SensorSet const& sensors() const
     {
         return m_robot.m_sensors;
     }
@@ -580,7 +580,7 @@ public:
     //! @return The resources, writable: a fault marks one as failed and
     //!   back, a new device adds its own.
     // -------------------------------------------------------------------------
-    [[nodiscard]] ResourceManager& getResources()
+    [[nodiscard]] ResourceManager& resources()
     {
         return *m_robot.m_resources;
     }
@@ -589,7 +589,7 @@ public:
     //! @return The geometry model of the robot (Pinocchio), writable: a
     //!   backend or a tool change updates it; a skill only reads it.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Kinematics& getKinematics()
+    [[nodiscard]] Kinematics& kinematics()
     {
         return m_robot.m_kinematics;
     }
@@ -598,15 +598,15 @@ public:
     //! @return What moves the joints (MuJoCo, a driver), or null before
     //!   @ref connect.
     // -------------------------------------------------------------------------
-    [[nodiscard]] RobotBackend* getBackend()
+    [[nodiscard]] RobotBackend* backend()
     {
         return m_backend.get();
     }
 
     // -------------------------------------------------------------------------
-    //! @copydoc getBackend()
+    //! @copydoc backend()
     // -------------------------------------------------------------------------
-    [[nodiscard]] RobotBackend const* getBackend() const
+    [[nodiscard]] RobotBackend const* backend() const
     {
         return m_backend.get();
     }
@@ -616,15 +616,15 @@ public:
     //!   welds), or null on hardware and without a backend. Simulated
     //!   sensors, the truth and the grasp models read it; a skill never.
     // -------------------------------------------------------------------------
-    [[nodiscard]] PhysicsWorld* getPhysics()
+    [[nodiscard]] PhysicsWorld* physics()
     {
         return m_physics;
     }
 
     // -------------------------------------------------------------------------
-    //! @copydoc getPhysics()
+    //! @copydoc physics()
     // -------------------------------------------------------------------------
-    [[nodiscard]] PhysicsWorld const* getPhysics() const
+    [[nodiscard]] PhysicsWorld const* physics() const
     {
         return m_physics;
     }
@@ -634,7 +634,7 @@ public:
     //!   step (see @ref RobotBackend::Health). While it is not, every
     //!   actuator is in its safe state and its resource is failed.
     // -------------------------------------------------------------------------
-    [[nodiscard]] RobotBackend::Health const& getHealth() const
+    [[nodiscard]] RobotBackend::Health const& health() const
     {
         return m_health;
     }
@@ -643,7 +643,7 @@ public:
     //! @return Acceleration, jerk and tracking error of the measured joints,
     //!   updated after each step, cleared by @ref reset.
     // -------------------------------------------------------------------------
-    [[nodiscard]] MotionMeter const& getMotionMeter() const
+    [[nodiscard]] MotionMeter const& motionMeter() const
     {
         return m_motion_meter;
     }
@@ -651,7 +651,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return Where the runtime is in its life (see @ref activate).
     // -------------------------------------------------------------------------
-    [[nodiscard]] Stage getStage() const
+    [[nodiscard]] Stage stage() const
     {
         return m_stage;
     }
@@ -660,7 +660,7 @@ public:
     //! @return The tool mounted on the robot, as given to the constructor
     //!   (no URDF when there is none).
     // -------------------------------------------------------------------------
-    [[nodiscard]] ToolMount const& getToolMount() const
+    [[nodiscard]] ToolMount const& toolMount() const
     {
         return m_tool;
     }
@@ -677,7 +677,7 @@ private:
         {
             raise<std::logic_error>(std::string("RobotRuntime::") + p_what +
                                     ": the devices of robot '" +
-                                    m_robot.getId() +
+                                    m_robot.id() +
                                     "' are fixed once it is prepared");
         }
     }
@@ -752,7 +752,7 @@ private:
     BaseState m_true_base;
     //! Base pose restored by @ref reset.
     Pose m_start;
-    //! Robot clock (see @ref getTime).
+    //! Robot clock (see @ref time).
     Seconds m_time{};
     //! Where the estimated base comes from.
     LocalizationFidelity m_localization = LocalizationFidelity::Truth;

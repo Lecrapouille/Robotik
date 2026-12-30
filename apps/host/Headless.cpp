@@ -26,7 +26,7 @@
 #include "RobotIK/Simulation/Package/RunReport.hpp"
 #include "RobotIK/Simulation/Scenario/Experiment.hpp"
 #include "RobotIK/Simulation/Scenario/FileRole.hpp"
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Story/Story.hpp"
 
 #include "RobotIK/Hal/Pacer.hpp"
@@ -402,22 +402,22 @@ static int runFactory(Options const& p_options)
     }
     robotik::Factory& factory = opened.value();
     robotik::playFactory(factory, p_options.pace);
-    for (robotik::Check const& check : factory.getChecks())
+    for (robotik::Check const& check : factory.checks())
     {
         std::cout << '[' << robotik::toString(check.verdict) << "] "
                   << check.text << "  (" << check.detail << ")\n";
     }
-    robotik::Metrics const metrics = factory.getMetrics();
-    std::cout << "factory " << factory.getDesc().id << ": "
-              << factory.getOutcome() << " at "
-              << factory.getTime().value() << " s\n";
+    robotik::Metrics const metrics = factory.metrics();
+    std::cout << "factory " << factory.desc().id << ": "
+              << factory.outcome() << " at "
+              << factory.time().value() << " s\n";
     for (std::string const& name : metrics.names())
     {
         std::cout << "  " << name << " = " << metrics.get(name).value_or(0.0)
                   << '\n';
     }
     std::cout << (factory.isPassed() ? "[PASS] " : "[FAIL] ")
-              << factory.getDesc().id << std::endl;
+              << factory.desc().id << std::endl;
     return factory.isPassed() ? 0 : 2;
 }
 
@@ -446,14 +446,14 @@ static void printRecord(robotik::RunRecord const& p_record)
 //! @return 0 when it cannot block, 2 when it can, 1 when it does not load.
 static int checkScenario(Options const& p_options)
 {
-    auto opened = robotik::StandaloneSimulation::openPlugin(p_options.file);
+    auto opened = robotik::Simulation::openPlugin(p_options.file);
     if (!opened)
     {
         std::cerr << opened.error() << '\n';
         return 1;
     }
     robotik::Result<robotik::LivenessReport> checked =
-        robotik::checkLiveness(opened.value().simulation().mission());
+        robotik::checkLiveness(opened.value()->mission());
     if (!checked)
     {
         std::cout << "check: " << checked.error() << '\n';
@@ -511,14 +511,14 @@ static int printTools(Options const& p_options)
         return 1;
     }
     robotik::SimulatedMission const& mission =
-        opened.value().simulation().mission();
+        opened.value()->mission();
     robotik::MissionDialog const* dialog = mission.findDialog();
     if (dialog == nullptr)
     {
         std::cerr << p_options.file.string() << ": no dialog: section\n";
         return 1;
     }
-    for (robotik::ToolSpec const& tool : dialog->getOfferedTools(mission))
+    for (robotik::ToolSpec const& tool : dialog->offeredTools(mission))
     {
         std::cout << tool.name << ": " << tool.description << '\n';
         for (robotik::ParamSpec const& param : tool.params)
@@ -784,16 +784,16 @@ static bool runScenarioHere(Options const& p_options,
     }
     // Let go before the simulation (declared after it).
     std::shared_ptr<void> const watching =
-        s_watch ? s_watch(opened.value()) : nullptr;
-    if (auto seen = opened.value().simulation().mission().checkPictures();
+        s_watch ? s_watch(*opened.value()) : nullptr;
+    if (auto seen = opened.value()->mission().checkPictures();
         !seen)
     {
         return refuse(seen.error());
     }
-    robotik::Simulation const& simulation = opened.value().simulation();
+    robotik::Simulation const& simulation = *opened.value();
     p_report.experiment = simulation.scenario().mission.id;
     p_report.runs.push_back(robotik::playRun(
-        opened.value(),
+        *opened.value(),
         { .seed = p_options.seed, .pace = p_options.pace, .log = &std::cout }));
     // A scenario alone always prints what it did.
     robotik::writeTrace(simulation, std::cout);

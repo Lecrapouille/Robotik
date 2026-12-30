@@ -18,7 +18,7 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-void CameraFeed::connect(RobotTeam& p_team)
+void CameraFeed::connect(RoboticCell& p_team)
 {
     // The cameras of the robots and of the cell, with what carries them.
     std::vector<RobotRuntime*> carriers;
@@ -26,12 +26,12 @@ void CameraFeed::connect(RobotTeam& p_team)
     {
         carriers.push_back(robot.get());
     }
-    carriers.push_back(&p_team.getDevices());
+    carriers.push_back(&p_team.devices());
     std::size_t cameras = 0U;
     for (RobotRuntime* carrier : carriers)
     {
         RobotRuntime& runtime = *carrier;
-        for (Camera& found : runtime.getSensors().each<Camera>())
+        for (Camera& found : runtime.sensors().each<Camera>())
         {
             Camera* const camera = &found;
             m_taken.reserve(++cameras);
@@ -58,27 +58,27 @@ void CameraFeed::process(PerceptionPipeline& p_pipeline,
                          CellContext const& p_context,
                          Beliefs& p_beliefs)
 {
-    bool const alone = isInBaseFrame(p_context) && p_context.team.size() == 1U;
+    bool const alone = isInBaseFrame(p_context) && p_context.robots.size() == 1U;
     for (TakenPicture const& taken : m_taken)
     {
         m_last = taken.camera;
         RobotRuntime& runtime = *taken.carrier;
         Detections const& detections =
-            p_pipeline.process(taken.camera->getFrame());
+            p_pipeline.process(taken.camera->frame());
         // The frame is in the base frame of its carrier; the beliefs in the
         // base frame of a robot alone, or in the world frame (several
         // robots, or perception.frame: world).
-        if (alone && &runtime.robot() == p_context.team.front())
+        if (alone && &runtime.robot() == p_context.robots.front())
         {
             p_beliefs.update(detections);
             continue;
         }
         // A detector of the cell, seen from the base of the only robot.
-        Pose const frame = alone ? p_context.team.front()->getBase().pose
+        Pose const frame = alone ? p_context.robots.front()->base().pose
                                  : Pose{ Vector3::ZERO, Quaternion{} };
         Detections lifted = detections;
         lifted.camera =
-            frame.inverse() * runtime.robot().getBase().pose * lifted.camera;
+            frame.inverse() * runtime.robot().base().pose * lifted.camera;
         p_beliefs.update(lifted);
     }
     m_taken.clear();

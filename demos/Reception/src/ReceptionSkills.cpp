@@ -45,11 +45,11 @@ void LookAtSkill::drive(robotik::RobotContext& p_context,
                         double p_goal,
                         double p_dt)
 {
-    robotik::JointSet& joints = p_context.robot.getJoints();
-    robotik::RevoluteLimits const limits = joints.getLimits(p_joint);
+    robotik::JointSet& joints = p_context.robot.joints();
+    robotik::RevoluteLimits const limits = joints.limits(p_joint);
     double const goal =
         std::clamp(p_goal, limits.lower.value(), limits.upper.value());
-    double const now = joints.getPosition(p_joint).value();
+    double const now = joints.position(p_joint).value();
     double const error = goal - now;
     if (std::abs(error) < m_settings.dead_band.value())
     {
@@ -69,8 +69,8 @@ robotik::Status LookAtSkill::tick(robotik::RobotContext& p_context,
     robotik::Robot& robot = p_context.robot;
     if (!m_bound)
     {
-        m_yaw = robot.getJoints().requireRevolute(m_settings.yaw_joint);
-        m_pitch = robot.getJoints().requireRevolute(m_settings.pitch_joint);
+        m_yaw = robot.joints().requireRevolute(m_settings.yaw_joint);
+        m_pitch = robot.joints().requireRevolute(m_settings.pitch_joint);
         m_bound = true;
     }
     double const dt = std::max(p_dt.value(), 1e-3);
@@ -93,7 +93,7 @@ robotik::Status LookAtSkill::tick(robotik::RobotContext& p_context,
     robotik::Vector3 target = fresh ? person->position : m_attention.last_seen;
     // The face is at a known height above the floor: lift the point in the
     // world frame (the estimated base), then come back to the base frame.
-    robotik::Pose const base = robot.getBase().pose;
+    robotik::Pose const base = robot.base().pose;
     robotik::Vector3 world = base * target;
     world.z = m_settings.face_height.value();
     target = base.inverse() * world;
@@ -102,11 +102,11 @@ robotik::Status LookAtSkill::tick(robotik::RobotContext& p_context,
         robot.requireFramePose(m_settings.yaw_link).inverse() * target;
     robotik::Vector3 const in_pitch =
         robot.requireFramePose(m_settings.pitch_link).inverse() * target;
-    robotik::JointSet const& joints = robot.getJoints();
+    robotik::JointSet const& joints = robot.joints();
     double const yaw =
-        joints.getPosition(m_yaw).value() + std::atan2(in_yaw.y, in_yaw.x);
+        joints.position(m_yaw).value() + std::atan2(in_yaw.y, in_yaw.x);
     double const pitch =
-        joints.getPosition(m_pitch).value() +
+        joints.position(m_pitch).value() +
         std::atan2(-in_pitch.z, std::hypot(in_pitch.x, in_pitch.y));
     drive(p_context, m_yaw, yaw, dt);
     drive(p_context, m_pitch, pitch, dt);
@@ -118,8 +118,8 @@ void LookAtSkill::cancel(robotik::RobotContext& p_context)
 {
     if (m_bound)
     {
-        p_context.robot.getJoints().hold(m_yaw.id);
-        p_context.robot.getJoints().hold(m_pitch.id);
+        p_context.robot.joints().hold(m_yaw.id);
+        p_context.robot.joints().hold(m_pitch.id);
     }
 }
 
@@ -202,10 +202,10 @@ std::string const* CheckInSkill::lastReply(robotik::RobotContext const& p_contex
     {
         return nullptr;
     }
-    auto const heard = m_ear->getHeard();
+    auto const heard = m_ear->heard();
     for (auto it = heard.rbegin(); it != heard.rend(); ++it)
     {
-        if (it->speaker != m_person || it->to != p_context.robot.getId())
+        if (it->speaker != m_person || it->to != p_context.robot.id())
         {
             continue;
         }
@@ -408,15 +408,15 @@ static bool asked(robotik::Robot const& p_robot,
     {
         return false;
     }
-    auto const* ear = p_robot.getSensors().findFirst<robotik::Microphone>();
+    auto const* ear = p_robot.sensors().findFirst<robotik::Microphone>();
     if (ear == nullptr)
     {
         return false;
     }
     return std::ranges::any_of(
-        ear->getHeard(),
+        ear->heard(),
         [&](robotik::Microphone::Heard const& p_heard) noexcept
-        { return p_heard.speaker == p_name && p_heard.to == p_robot.getId(); });
+        { return p_heard.speaker == p_name && p_heard.to == p_robot.id(); });
 }
 
 // -----------------------------------------------------------------------------

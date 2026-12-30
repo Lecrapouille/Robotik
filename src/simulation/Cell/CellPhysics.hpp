@@ -8,7 +8,7 @@
 // ****************************************************************************
 //! @file CellPhysics.hpp
 //! Builds the simulated physics of a cell once, and gives each robot its
-//! simulated driver. Private to the core: @ref robotik::RoboticCell calls it
+//! simulated driver. Private to the core: @ref robotik::SimulatedCell calls it
 //! from @c connect.
 //!
 //! @par Contract
@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Simulation/Backends/External/ExternalWorld.hpp"
 #include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Simulation/Cell/CellDesc.hpp"
@@ -76,14 +76,14 @@ struct CellPhysics
 [[nodiscard]] CellPhysics
 connectPhysics(CellDesc const& p_desc,
                MujocoOptions p_options,
-               RobotTeam& p_team,
+               RoboticCell& p_team,
                std::vector<PhysicsEntity> const& p_entities);
 
 // -----------------------------------------------------------------------------
 //! @return The prefix of the names of robot @p p_id in the shared physics:
 //!   empty for the first robot (the host), @c "<id>/" for the others.
 // -----------------------------------------------------------------------------
-[[nodiscard]] std::string physicsPrefix(RobotTeam const& p_team,
+[[nodiscard]] std::string physicsPrefix(RoboticCell const& p_team,
                                         std::string_view p_id);
 
 // -----------------------------------------------------------------------------
@@ -92,13 +92,13 @@ connectPhysics(CellDesc const& p_desc,
 //!   when the robot has no mobile base. One base per robot: the first.
 // -----------------------------------------------------------------------------
 [[nodiscard]] std::optional<ChainOptions::Rollers>
-mobileBaseOf(RobotTeam const& p_team, EntityDesc const& p_spec);
+mobileBaseOf(RoboticCell const& p_team, EntityDesc const& p_spec);
 
 // -----------------------------------------------------------------------------
 //! @return The robot that carries @p p_spec: a robot itself, the robot a
 //!   tool is mounted on, else the host of the physics (a body, a prop).
 // -----------------------------------------------------------------------------
-[[nodiscard]] RobotRuntime const& ownerOf(RobotTeam const& p_team,
+[[nodiscard]] RobotRuntime const& ownerOf(RoboticCell const& p_team,
                                           EntityDesc const& p_spec);
 
 } // namespace robotik

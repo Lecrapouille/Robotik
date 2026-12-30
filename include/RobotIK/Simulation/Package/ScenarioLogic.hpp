@@ -29,7 +29,7 @@
 //!   numbers, never a verdict.
 //! - Expects: @c act decides from the robot and its beliefs only (it gets a
 //!   @ref robotik::RobotContext); @c simulate changes the world only (it gets
-//!   the @ref robotik::RoboticCell, no skill nor belief); @c observe reads the
+//!   the @ref robotik::SimulatedCell, no skill nor belief); @c observe reads the
 //!   truth and commands nothing (it gets a const @ref robotik::SimulatedMission). The
 //!   scenario logic does not keep entities between calls.
 // ****************************************************************************
@@ -46,7 +46,7 @@
 namespace robotik
 {
 
-class RoboticCell;
+class SimulatedCell;
 class SimulatedMission;
 
 // ****************************************************************************
@@ -58,7 +58,7 @@ class SimulatedMission;
 //! scenario logic brings this code to a generic @ref SimulatedMission, so that the
 //! core keeps no demo object. Write one per scenario of a plugin (the table
 //! of @c ScenarioPlugin), or give one to
-//! @ref robotik::StandaloneMission::open from a C++ program. A program that
+//! @ref robotik::SimulatedMission::open from a C++ program. A program that
 //! runs only the built-in skills needs no scenario logic.
 //!
 //! The mission calls @ref setup once, then for each episode @ref reset, and
@@ -73,7 +73,7 @@ class SimulatedMission;
 //! - @ref observe receives a const @ref SimulatedMission. It reads actual positions
 //!   and skill states for measurements, but cannot send commands.
 //! - @ref simulate changes the surrounding world, such as a conveyor or
-//!   paint. It receives only @ref RoboticCell, without skills or estimates.
+//!   paint. It receives only @ref SimulatedCell, without skills or estimates.
 //!   It runs only in simulation.
 //!
 //! Unused methods do nothing by default. The mission owns the world and robots.
@@ -140,7 +140,7 @@ public:
     //! Robot side of a step: command the robot, update what the robot
     //! itself knows (odometry, a control law). Called after each physics
     //! step, once per robot with its own context (its teammates are in
-    //! @c p_context.team).
+    //! @c p_context.robots).
     //! @param p_context Robot API, beliefs and time; no ground truth.
     //! @param p_dt Duration of the step.
     // -------------------------------------------------------------------------
@@ -157,7 +157,7 @@ public:
     //! @param p_cell The cell of the mission: robots, objects, physics.
     //! @param p_dt Duration of the step.
     // -------------------------------------------------------------------------
-    virtual void simulate(RoboticCell& /*p_cell*/, Seconds /*p_dt*/)
+    virtual void simulate(SimulatedCell& /*p_cell*/, Seconds /*p_dt*/)
     {
         // Nothing to do by default.
     }

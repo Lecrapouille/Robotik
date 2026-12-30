@@ -74,7 +74,7 @@ static bool at(Pose const& p_base, Cafe::Stop const& p_stop)
 static Vector3 toWorld(CellContext const& p_context, Vector3 const& p_belief)
 {
     return isInBaseFrame(p_context)
-               ? onlyRobot(p_context).getBase().pose * p_belief
+               ? onlyRobot(p_context).base().pose * p_belief
                : p_belief;
 }
 
@@ -84,7 +84,7 @@ static Vector3 fromPelvis(CellContext const& p_context, Vector3 const& p_point)
 {
     return isInBaseFrame(p_context)
                ? p_point
-               : onlyRobot(p_context).getBase().pose * p_point;
+               : onlyRobot(p_context).base().pose * p_point;
 }
 
 // -----------------------------------------------------------------------------
@@ -92,7 +92,7 @@ static Vector3 fromPelvis(CellContext const& p_context, Vector3 const& p_point)
 static Vector3 fromWorld(CellContext const& p_context, Vector3 const& p_point)
 {
     return isInBaseFrame(p_context)
-               ? onlyRobot(p_context).getBase().pose.inverse() * p_point
+               ? onlyRobot(p_context).base().pose.inverse() * p_point
                : p_point;
 }
 
@@ -107,7 +107,7 @@ static Truth heldOnTray(CellContext const& p_context, WorldObject const* p_cup)
     Vector3 const in_pelvis =
         isInBaseFrame(p_context)
             ? p_cup->position
-            : onlyRobot(p_context).getBase().pose.inverse() * p_cup->position;
+            : onlyRobot(p_context).base().pose.inverse() * p_cup->position;
     return truth(norm(in_pelvis - HOLDER) < 0.06);
 }
 
@@ -170,7 +170,7 @@ public:
         command = {};
         m_elapsed += p_dt.value();
         if (!m_cafe.m_carry.empty() &&
-            heldOnTray(p_context, m_cafe.getCarriedCup(p_context)) !=
+            heldOnTray(p_context, m_cafe.carriedCup(p_context)) !=
                 Truth::True)
         {
             return fail("cup_lost", "The cup left the holder");
@@ -188,7 +188,7 @@ public:
             return fail("missed_stop",
                         "The robot did not reach the stop in 38 s");
         }
-        auto const& base = p_context.robot.getBase();
+        auto const& base = p_context.robot.base();
         auto const delta = m_stop.position - base.pose.position;
         double const distance = std::hypot(delta.x, delta.y);
         double const heading = yaw(base.pose.rotation).value();
@@ -296,7 +296,7 @@ public:
             return fail("balance_lost",
                         "The robot cannot balance during the transfer");
         }
-        if (!at(p_context.robot.getBase().pose, m_stop))
+        if (!at(p_context.robot.base().pose, m_stop))
         {
             return fail("out_of_reach", "The robot left the service position");
         }
@@ -402,7 +402,7 @@ public:
             return fail("balance_lost",
                         "The robot cannot balance during the inspection");
         }
-        if (!at(p_context.robot.getBase().pose, m_stop))
+        if (!at(p_context.robot.base().pose, m_stop))
         {
             return fail("out_of_reach", "The robot left the stop");
         }
@@ -483,7 +483,7 @@ public:
         {
             return fail("balance_lost", "The robot cannot balance");
         }
-        if (!at(p_context.robot.getBase().pose, m_stop))
+        if (!at(p_context.robot.base().pose, m_stop))
         {
             return fail("out_of_reach", "The robot left the stop");
         }
@@ -509,7 +509,7 @@ private:
 void Cafe::readLayout(robotik::SimulatedMission& p_mission)
 {
     using namespace robotik;
-    auto const& layout = p_mission.cell().getDesc();
+    auto const& layout = p_mission.cell().desc();
     for (auto const& entity : layout.entities)
     {
         if (entity.kind == "cup")
@@ -606,7 +606,7 @@ void Cafe::dressCups(robotik::SimulatedMission& p_mission)
     // The look of a cup: a mesh of a pack hung on its prop, as data of the
     // world (any view draws it; headless, nothing is read but the URDF).
     auto& cell = p_mission.cell();
-    ConfigNode const& looks = p_mission.getParameters().at("cup_looks");
+    ConfigNode const& looks = p_mission.parameters().at("cup_looks");
     for (auto const& cup : m_cups)
     {
         std::string const model = looks.text(cup);
@@ -614,8 +614,8 @@ void Cafe::dressCups(robotik::SimulatedMission& p_mission)
         {
             continue;
         }
-        auto const urdf = require(cell.getDesc().assets.resolveModel(model));
-        auto look = compages::world::loadUrdf(cell.getWorld(), urdf);
+        auto const urdf = require(cell.desc().assets.resolveModel(model));
+        auto look = compages::world::loadUrdf(cell.world(), urdf);
         if (!look)
         {
             throw std::runtime_error(look.error());
@@ -640,7 +640,7 @@ void Cafe::addPlanning(robotik::SimulatedMission& p_mission)
     domain.observe("at",
                    [this](CellContext const& p_context, Args p_args)
                    {
-                       return at(onlyRobot(p_context).getBase().pose,
+                       return at(onlyRobot(p_context).base().pose,
                                  requireStop(p_args[0]));
                    });
     domain.observe("visited",
@@ -792,7 +792,7 @@ void Cafe::addEyes(robotik::SimulatedMission& p_mission)
     // The reference colour of each cup: parameters.cup_colours, red, green
     // and blue in [0, 1] (the glaze of its mug).
     std::vector<CupColours::Colour> colours;
-    ConfigNode const& table = p_mission.getParameters().at("cup_colours");
+    ConfigNode const& table = p_mission.parameters().at("cup_colours");
     for (auto const& cup : m_sensed)
     {
         std::vector<double> rgb;
@@ -808,7 +808,7 @@ void Cafe::addEyes(robotik::SimulatedMission& p_mission)
         }
         colours.push_back({ cup, CupColours::hueOf(rgb[0], rgb[1], rgb[2]) });
     }
-    AssetResolver const& assets = p_mission.cell().getDesc().assets;
+    AssetResolver const& assets = p_mission.cell().desc().assets;
     vision::YoloxDetector::Settings eyes;
     eyes.classes = { "cup" };
     PerceptionPipeline& pipeline = p_mission.perception();
@@ -928,7 +928,7 @@ void Cafe::balance(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 
 // -----------------------------------------------------------------------------
 robotik::WorldObject const*
-Cafe::getCarriedCup(robotik::RobotContext const& p_context) const
+Cafe::carriedCup(robotik::RobotContext const& p_context) const
 {
     auto const objects = p_context.beliefs.objects();
     if (m_slot >= objects.size() || objects[m_slot].name != m_carry ||
@@ -940,7 +940,7 @@ Cafe::getCarriedCup(robotik::RobotContext const& p_context) const
 }
 
 // -----------------------------------------------------------------------------
-void Cafe::simulate(robotik::RoboticCell& p_cell)
+void Cafe::simulate(robotik::SimulatedCell& p_cell)
 {
     // A person moved a cup (story): not the one on the tray.
     for (Move const& move : m_moves)
@@ -951,7 +951,7 @@ void Cafe::simulate(robotik::RoboticCell& p_cell)
         }
     }
     m_moves.clear();
-    auto const& base = p_cell.runtime().getTrueBase().pose;
+    auto const& base = p_cell.runtime().trueBase().pose;
     moveProp(p_cell.entity("tray"), base * TRAY, base.rotation);
     if (m_drop)
     {

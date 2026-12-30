@@ -346,11 +346,11 @@ JointPosture postureOf(JointSet const& p_joints,
     {
         if (p_joints.isPrismatic(id))
         {
-            posture.lengths[p_joints.getName(id)] = Length(p_positions[id]);
+            posture.lengths[p_joints.name(id)] = Length(p_positions[id]);
         }
         else
         {
-            posture.angles[p_joints.getName(id)] = Radians(p_positions[id]);
+            posture.angles[p_joints.name(id)] = Radians(p_positions[id]);
         }
     }
     return posture;

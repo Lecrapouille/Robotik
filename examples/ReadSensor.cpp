@@ -11,7 +11,7 @@
 // ****************************************************************************
 
 #include "RobotIK/Robot/Sensors/Imu.hpp"
-#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
+#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include <cmath>
 #include <exception>
@@ -24,23 +24,23 @@ int main()
 {
     try
     {
-        auto arm = robotik::require(robotik::StandaloneRobot::open(
+        auto arm = robotik::require(robotik::RobotScene::open(
             "robotik.robots.generic.arm6.robot_6axis"));
 
         robotik::ImuDesc config;
         config.parent = "link6";
         config.frequency = robotik::Frequency(100.0);
         config.latency = 0.02_s;
-        auto& imu = arm.runtime().addSensor<robotik::Imu>("imu", config);
+        auto& imu = arm->runtime().addSensor<robotik::Imu>("imu", config);
 
         // A 100 Hz device samples at 10 ms. Its first sample arrives at 30 ms.
         for (int tick = 1; tick <= 3; ++tick)
         {
-            if (arm.step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
+            if (arm->step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
             {
                 return 1;
             }
-            auto const& reading = imu.getReading();
+            auto const& reading = imu.reading();
             if (reading.valid != (tick == 3))
             {
                 std::cerr << "Unexpected IMU availability at tick " << tick << '\n';
@@ -49,9 +49,9 @@ int main()
         }
 
         // Valid data can still be too old for a controller with a 10 ms budget.
-        auto const& sample = imu.getReading();
-        auto const now = arm.runtime().getTime();
-        auto const age = robotik::getAge(sample, now);
+        auto const& sample = imu.reading();
+        auto const now = arm->runtime().time();
+        auto const age = robotik::age(sample, now);
         std::cout << "Acceleration Z: " << sample.acceleration.z.value()
                   << " m/s^2, age: " << age.value() << " s\n";
         bool const delayed = std::abs(age.value() - 0.02) < 1e-9;

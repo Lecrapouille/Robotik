@@ -48,7 +48,7 @@ public:
     void setup(robotik::SimulatedMission& p_mission) override;
     void reset(robotik::SimulatedMission& p_mission,
                robotik::Seed p_seed) override;
-    void simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt) override;
+    void simulate(robotik::SimulatedCell& p_cell, robotik::Seconds p_dt) override;
     void observe(robotik::SimulatedMission const& p_mission,
                  robotik::Seconds p_dt) override;
     void measure(robotik::SimulatedMission const& p_mission,
@@ -57,7 +57,7 @@ public:
 private:
 
     //! Moves the parts on the output belt, then back to the stock.
-    void runBelt(robotik::RoboticCell& p_cell, robotik::Seconds p_dt);
+    void runBelt(robotik::SimulatedCell& p_cell, robotik::Seconds p_dt);
 
     //! M1 and M2: their doors.
     std::array<tending::Machine, 2> m_machines;
@@ -83,7 +83,7 @@ class JobsScenario final: public robotik::ScenarioHooks
 public:
 
     void setup(robotik::SimulatedMission& p_mission) override;
-    void simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt) override;
+    void simulate(robotik::SimulatedCell& p_cell, robotik::Seconds p_dt) override;
     void measure(robotik::SimulatedMission const& p_mission,
                  robotik::Metrics& p_metrics) const override;
 

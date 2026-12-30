@@ -26,7 +26,7 @@
 //!   robot of a @ref robotik::RobotContext), the devices of the cell; no
 //!   ground truth.
 //! - Expects: a reader keeps nothing of it after the tick.
-//! - Errors: @ref robotik::onlyRobot and @ref robotik::requireTeammate throw
+//! - Errors: @ref robotik::onlyRobot and @ref robotik::requireRobot throw
 //!   @c std::logic_error: a mistake in the code.
 // ****************************************************************************
 
@@ -73,7 +73,7 @@ using Args = std::span<std::string const>;
 //! Before it, the planner read the context of the first robot, so a plan
 //! of two arms depended on the order of the world file. A cell context
 //! names no robot: a reader that needs one asks for it by id
-//! (@ref requireTeammate), or asks for the only one (@ref onlyRobot), which
+//! (@ref requireRobot), or asks for the only one (@ref onlyRobot), which
 //! throws when the cell has several.
 //!
 //! @ref devices is the cell itself as a robot without joints: the devices
@@ -87,8 +87,8 @@ using Args = std::span<std::string const>;
 //!     [](robotik::CellContext const& p_context, robotik::Args p_args)
 //!     {
 //!         robotik::Robot const& robot =
-//!             robotik::requireTeammate(p_context, p_args[0]);
-//!         return robot.getBase().pose.position.length() < 0.1;
+//!             robotik::requireRobot(p_context, p_args[0]);
+//!         return robot.base().pose.position.length() < 0.1;
 //!     });
 //! @endcode
 // ****************************************************************************
@@ -104,7 +104,7 @@ struct CellContext
     //! themselves (joints, base, sensors), as a real cell shares it on its
     //! network. Read only: a skill commands its own robot, never another
     //! one (the scheduler leases would not see it).
-    std::span<Robot const* const> team{};
+    std::span<Robot const* const> robots{};
     //! The devices fixed to the cell (world file @c cell:), as a robot
     //! without joints; null when the world gives none. A skill of the cell
     //! commands its actuators; any skill reads its sensors.
@@ -112,7 +112,7 @@ struct CellContext
     //! Id of the cell (the @c id: of the world file).
     std::string_view id{};
     //! The hour at the start of the tick, as the time since midnight
-    //! (@c Clock::getTimeOfDay): compare it with an hour of a file
+    //! (@c Clock::timeOfDay): compare it with an hour of a file
     //! (@c parseTimeOfDay("10:00")), never with @c std::chrono.
     Seconds time_of_day{};
     //! Where the positions of @ref beliefs are written; read it with
@@ -129,7 +129,7 @@ struct CellContext
 [[nodiscard]] inline bool isInBaseFrame(CellContext const& p_context) noexcept
 {
     return p_context.belief_frame == BeliefFrame::Robot &&
-           p_context.team.size() <= 1U;
+           p_context.robots.size() <= 1U;
 }
 
 // ----------------------------------------------------------------------------
@@ -139,7 +139,7 @@ struct CellContext
 //! @param p_id Robot entity id, often read from a plan or a file.
 //! @return The robot, read only, or null when the cell has no such robot.
 // ----------------------------------------------------------------------------
-[[nodiscard]] Robot const* findTeammate(CellContext const& p_context,
+[[nodiscard]] Robot const* findRobot(CellContext const& p_context,
                                         std::string_view p_id);
 
 // ----------------------------------------------------------------------------
@@ -149,7 +149,7 @@ struct CellContext
 //! @return The robot, read only.
 //! @throws std::logic_error when the cell has no such robot.
 // ----------------------------------------------------------------------------
-[[nodiscard]] Robot const& requireTeammate(CellContext const& p_context,
+[[nodiscard]] Robot const& requireRobot(CellContext const& p_context,
                                            std::string_view p_id);
 
 // ----------------------------------------------------------------------------
@@ -157,7 +157,7 @@ struct CellContext
 //! @param p_context Context of the tick.
 //! @return The robot, read only.
 //! @throws std::logic_error when the cell has no robot or several: name
-//!   one with @ref requireTeammate.
+//!   one with @ref requireRobot.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Robot const& onlyRobot(CellContext const& p_context);
 
@@ -182,7 +182,7 @@ struct CellContext
 //!     if (box == nullptr)
 //!         return Status::FAILURE;
 //!     auto const q = p_context.robot.inverseKinematics("tool", target(*box));
-//!     // ... command p_context.robot.getJoints() toward q
+//!     // ... command p_context.robot.joints() toward q
 //!     return Status::RUNNING;
 //! }
 //! @endcode

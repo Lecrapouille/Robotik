@@ -20,7 +20,7 @@
 //!
 //! @code
 //! // robotik-run reach.scenario.yaml --seed 3 --input speed=2
-//! robotik::Result<robotik::StandaloneSimulation> opened = robotik::openScenario(
+//! robotik::Result<std::unique_ptr<robotik::Simulation>> opened = robotik::openScenario(
 //!     "lib/robotik/plugins/HelloWorld/scenarios/reach.scenario.yaml",
 //!     { .inputs = { { "speed", "2" } } });
 //! if (!opened)
@@ -49,7 +49,7 @@
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Hal/Pacer.hpp"
 #include "RobotIK/Simulation/Package/RunReport.hpp"
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scenario/Experiment.hpp"
 
 #include <cstdint>
@@ -80,7 +80,7 @@ inline constexpr Seconds HEADLESS_TIMEOUT{ 600.0 };
 //! robotik-sim --headless gives one that draws the camera pictures of a
 //! sensed scenario offscreen. Empty: headless.
 // ----------------------------------------------------------------------------
-using Watcher = std::function<std::shared_ptr<void>(StandaloneSimulation&)>;
+using Watcher = std::function<std::shared_ptr<void>(Simulation&)>;
 
 // ****************************************************************************
 //! What the user chose for a scenario before it opens (@ref openScenario).
@@ -160,7 +160,7 @@ struct ExperimentOptions
 //! @return The simulation, reset with the seed of the file, or why it does
 //!   not load (a file, an input value, a plugin).
 // ----------------------------------------------------------------------------
-[[nodiscard]] Result<StandaloneSimulation>
+[[nodiscard]] Result<std::unique_ptr<Simulation>>
 openScenario(std::filesystem::path const& p_file,
              ScenarioChoices const& p_choices = {});
 
@@ -170,7 +170,7 @@ openScenario(std::filesystem::path const& p_file,
 //! @param p_llm Name of the language model of every dialog; empty keeps the
 //!   one of the case.
 // ----------------------------------------------------------------------------
-[[nodiscard]] Result<StandaloneSimulation>
+[[nodiscard]] Result<std::unique_ptr<Simulation>>
 openCase(Experiment const& p_experiment,
          ExperimentCase const& p_case,
          std::string const& p_llm = {});
@@ -187,7 +187,7 @@ openCase(Experiment const& p_experiment,
 //!   gave it; it stays open after the run, to read its trace.
 //! @return Its record: verdicts, checks, metrics, how to play it again.
 // ----------------------------------------------------------------------------
-[[nodiscard]] RunRecord playRun(StandaloneSimulation& p_opened,
+[[nodiscard]] RunRecord playRun(Simulation& p_opened,
                                 RunOptions const& p_options);
 
 // ----------------------------------------------------------------------------

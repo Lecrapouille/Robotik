@@ -111,7 +111,7 @@ struct ResourceRequirement
 //!
 //! @code
 //! if (robotik::Conflict const c = resources.findConflict(needs))
-//!     std::cout << resources.getName(c.resource)
+//!     std::cout << resources.name(c.resource)
 //!               << (c.unavailable ? " failed" : " is busy") << '\n';
 //! @endcode
 // ****************************************************************************
@@ -230,7 +230,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The skill allowed to command the reserved resources.
     // -------------------------------------------------------------------------
-    [[nodiscard]] OwnerId getOwner() const
+    [[nodiscard]] OwnerId owner() const
     {
         return m_owner;
     }
@@ -238,7 +238,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The resources held, with their access mode, sorted by id.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<ResourceRequirement const> getResources() const
+    [[nodiscard]] std::span<ResourceRequirement const> resources() const
     {
         return { m_items.data(), m_count };
     }
@@ -390,7 +390,7 @@ public:
                  Faults p_faults = Faults::Refuse) const;
 
     // -------------------------------------------------------------------------
-    //! Checks that the current @ref getWriter may command a part of the robot.
+    //! Checks that the current @ref writer may command a part of the robot.
     //! An actuator calls it before each command (@ref Actuator::checkWriter).
     //!
     //! | Writer | May command |
@@ -565,7 +565,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The skill that holds @p_id alone, or @ref NO_OWNER.
     // -------------------------------------------------------------------------
-    [[nodiscard]] OwnerId getOwner(ResourceId p_id) const
+    [[nodiscard]] OwnerId owner(ResourceId p_id) const
     {
         return m_owners[p_id];
     }
@@ -574,7 +574,7 @@ public:
     //! @return The resources that share a part with @p_id (@ref overlap),
     //!   without itself.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<ResourceId const> getOverlaps(ResourceId p_id) const
+    [[nodiscard]] std::span<ResourceId const> overlaps(ResourceId p_id) const
     {
         return m_overlaps[p_id];
     }
@@ -591,7 +591,7 @@ public:
     //! @return Who sends the commands now: the skill ticked by the
     //!   scheduler, else @ref ANONYMOUS (see @ref WriterScope).
     // -------------------------------------------------------------------------
-    [[nodiscard]] OwnerId getWriter() const
+    [[nodiscard]] OwnerId writer() const
     {
         return m_writer;
     }
@@ -599,7 +599,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The name of resource @p_id, for messages.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& getName(ResourceId p_id) const
+    [[nodiscard]] std::string const& name(ResourceId p_id) const
     {
         return m_names[p_id];
     }

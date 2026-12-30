@@ -7,11 +7,10 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "PickPlaceScenario.hpp"
 
-#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -22,14 +21,14 @@
 TEST(SimulationEvents, ToldWhenSkillsEndAndAssertionsChange)
 {
     PickPlaceScenario logic;
-    auto opened = robotik::require(robotik::StandaloneSimulation::open(
+    auto opened = robotik::require(robotik::Simulation::open(
         robotik::loadScenario(
             repoFile(
                 "demos/PickAndPlace/scenarios/pick_and_place.scenario.yaml"),
             testAssets())
             .take(),
         &logic));
-    robotik::Simulation& simulation = opened.simulation();
+    robotik::Simulation& simulation = *opened;
 
     std::map<std::string, robotik::SkillState, std::less<>> skills;
     simulation.mission().skills().changed.connect(

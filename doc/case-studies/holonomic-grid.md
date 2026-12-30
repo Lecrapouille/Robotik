@@ -66,9 +66,9 @@ The same table, read the other way, gives the velocity of the base from the meas
 
 The cell moves the base with the kinematic backend of the core, `KinematicBase` ([Locomotion](../reference/04-scenario-file.md#-locomotion) `kinematic`, the default): each wheel follows its command with a delay of 50 ms, and the base moves as the wheels say, without slip. No physics engine runs. At each run the seed makes the real wheels differ from the robot file: each radius by up to 2 %. The robot does not know it: it commands and estimates with the robot file.
 
-The robot finds where it is in two parts, and the controller reads only the result. The scenarios ask for `localization: plugin` ([Localization](../reference/04-scenario-file.md#-localization)), so `Robot::getBase` gives this estimate, not the true pose.
+The robot finds where it is in two parts, and the controller reads only the result. The scenarios ask for `localization: plugin` ([Localization](../reference/04-scenario-file.md#-localization)), so `Robot::base` gives this estimate, not the true pose.
 
-1. The odometry (`robotik::WheelOdometry`) adds at each period the small move that the wheels measure (`MobileBase::getVelocity`). Its error grows by about 2 cm per metre, because the wheels are not the size of the file.
+1. The odometry (`robotik::WheelOdometry`) adds at each period the small move that the wheels measure (`MobileBase::velocity`). Its error grows by about 2 cm per metre, because the wheels are not the size of the file.
 2. A camera under the chassis (`floor_camera`, 48 × 48 pixels) sees about 16 cm of floor. Each dark pixel is put on the floor from the estimated pose. The lines of the map are at whole metres, so the dark pixels must fall on them. Their mean distance to the line gives the error across it, and their slope gives the error of the heading. The logic removes half of the error at each picture (`lineFix` in `Grid.cpp`). Along a row, the robot learns its position along the row only when it crosses a column.
 
 The logic writes the estimate with `RobotRuntime::estimateBase`. The controller then drives the base along the line to the goal and back to the line across it. While it turns in place, it holds the crossing: wheels of unequal sizes push the base aside as it turns. It stops when the base stays within 2 mm of the goal, slower than 1 cm/s, during 10 periods.
@@ -85,7 +85,7 @@ The `grid_mecanum_arm` world fixes an arm on the deck of the Mecanum base, 0.12 
       attach: { parent: base.base_link, transform: { position: [0, 0, 0.12] } }
 ```
 
-The cell does the rest: the logic of the grid knows nothing of the arm but its metrics. After each step the team puts the base of the arm on the link of the base (`RobotTeam::mount`), so its skills get the right world pose of its flange. At `ideal` and `kinematic`, the joints of the arm reach their commands without mass (`KinematicJoints`). At `dynamic`, MuJoCo hangs the arm from the deck in one model: its motors move its joints, and its mass weighs on the base, which takes 10.85 s to reach the goal against 7.9 s without the arm. The assertions `grid.mount_error_max` and `grid.mount_yaw_max` check that the arm stays on the deck, also when the base tilts.
+The cell does the rest: the logic of the grid knows nothing of the arm but its metrics. After each step the team puts the base of the arm on the link of the base (`RoboticCell::mount`), so its skills get the right world pose of its flange. At `ideal` and `kinematic`, the joints of the arm reach their commands without mass (`KinematicJoints`). At `dynamic`, MuJoCo hangs the arm from the deck in one model: its motors move its joints, and its mass weighs on the base, which takes 10.85 s to reach the goal against 7.9 s without the arm. The assertions `grid.mount_error_max` and `grid.mount_yaw_max` check that the arm stays on the deck, also when the base tilts.
 
 Two limits stay:
 
@@ -110,7 +110,7 @@ The arm is less than 1 m long. In `grid_reach`, its tool must go 1.5 m forward a
 grid_reach: 1/1 runs passed
 ```
 
-The controller `MobileManipulator` (`Robot/Mobility/MobileManipulator.hpp`) takes the base as three more joints of the arm: forward, sideways and turn (a base with two wheels has no sideways joint). At each period it computes how fast the tool moves for each of these speeds and for each arm joint: the Jacobian $J$, 6 rows (three of linear speed, three of turn speed) and one column per unknown. The base columns are simple formulas. The forward column is the heading of the base; the turn column moves the tool on a circle around the base centre. The arm columns come from Pinocchio (`Kinematics::getFrameJacobian`), turned into the world axes. The wanted speed of the tool $v$ is the error times a gain, 2 s⁻¹. The controller takes the smallest move that gives it:
+The controller `MobileManipulator` (`Robot/Mobility/MobileManipulator.hpp`) takes the base as three more joints of the arm: forward, sideways and turn (a base with two wheels has no sideways joint). At each period it computes how fast the tool moves for each of these speeds and for each arm joint: the Jacobian $J$, 6 rows (three of linear speed, three of turn speed) and one column per unknown. The base columns are simple formulas. The forward column is the heading of the base; the turn column moves the tool on a circle around the base centre. The arm columns come from Pinocchio (`Kinematics::frameJacobian`), turned into the world axes. The wanted speed of the tool $v$ is the error times a gain, 2 s⁻¹. The controller takes the smallest move that gives it:
 
 ```math
 \dot z = W J^T \left(J W J^T + \lambda^2 I\right)^{-1} v

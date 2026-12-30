@@ -23,21 +23,20 @@ int main()
 {
     try
     {
-        auto world = robotik::require(robotik::StandaloneMission::openWorld(lesson::ARM_WORLD));
-        auto& mission = world.mission();
-        auto const wave = lesson::addWave(mission);
+        auto mission = robotik::require(robotik::SimulatedMission::openWorld(lesson::ARM_WORLD));
+        auto const wave = lesson::addWave(*mission);
 
         // Reusing the same skill lets us check that reset starts a new gesture.
-        auto& joints = mission.cell().robot().getJoints();
+        auto& joints = mission->cell().robot().joints();
         auto const base = joints.requireRevolute("joint1");
         for (int run = 1; run <= 2; ++run)
         {
-            if (mission.run(wave, 20.0_s) != robotik::SkillState::Succeeded)
+            if (mission->run(wave, 20.0_s) != robotik::SkillState::Succeeded)
             {
                 std::cerr << "Wave failed on run " << run << '\n';
                 return 2;
             }
-            double const angle = joints.getPosition(base).value();
+            double const angle = joints.position(base).value();
             std::cout << "Wave " << run << " ended at " << angle << " rad\n";
             if (std::abs(angle + 0.5) > 0.03)
             {

@@ -85,7 +85,7 @@ struct RangeScannerDesc
 //! @code
 //! auto& lidar = runtime.addSensor<robotik::RangeScanner>(
 //!     "lidar", robotik::RangeScannerDesc{ .parent = "base_link" });
-//! robotik::RangeScanReading const& reading = lidar.getReading();
+//! robotik::RangeScanReading const& reading = lidar.reading();
 //! Lengthf const front = reading.ranges[reading.ranges.size() / 2];
 //! @endcode
 // ****************************************************************************
@@ -143,7 +143,7 @@ public:
     //! @return The configuration given at construction (mount, rate,
     //!   latency, noise).
     // -------------------------------------------------------------------------
-    [[nodiscard]] RangeScannerDesc const& getConfig() const
+    [[nodiscard]] RangeScannerDesc const& config() const
     {
         return m_config;
     }

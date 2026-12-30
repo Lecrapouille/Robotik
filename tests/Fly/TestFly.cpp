@@ -7,7 +7,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "FlyBrain.hpp"
 #include "FlyEnvironment.hpp"
@@ -16,7 +16,6 @@
 
 #include "FlyBrainScenario.hpp"
 
-#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scenario/Scenario.hpp"
 
 #include "Compages/World/World.hpp"
@@ -189,8 +188,8 @@ TEST(FlyBrainScenario, ReachesTheFoodAsARegularPlugin)
         testAssets()).take();
     FlyBrainScenario logic;
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario, &logic));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(scenario, &logic));
+    robotik::Simulation& simulation = *opened;
 
     // The fly starts where the world file puts it.
     EXPECT_NEAR(simulation.cell().requirePose("fly").position.x, 0.5, 1e-6);

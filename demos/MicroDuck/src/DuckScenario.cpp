@@ -58,7 +58,7 @@ static DuckBody bindBody(robotik::JointSet& p_joints, DuckContract const& p_cont
     for (std::size_t i = 0; i < p_contract.joints.size(); ++i)
     {
         robotik::JointId const id = p_joints.require(p_contract.joints[i]);
-        robotik::JointGains& gains = p_joints.getGains(id);
+        robotik::JointGains& gains = p_joints.gains(id);
         gains.kp = p_contract.kp[i];
         gains.kd = p_contract.kd[i];
         gains.speed_ratio = std::numeric_limits<double>::infinity();
@@ -92,7 +92,7 @@ void DuckScenario::readCommands(robotik::ConfigNode const& p_parameters)
 // ----------------------------------------------------------------------------
 void DuckScenario::setup(robotik::SimulatedMission& p_mission)
 {
-    robotik::CellDesc const& cell = p_mission.cell().getDesc();
+    robotik::CellDesc const& cell = p_mission.cell().desc();
     m_base = robotik::onlyRobot(cell).id + "." + TRUNK;
     // The policy is beside the model in the pack, not beside its copy.
     std::filesystem::path const& folder = robotik::onlyRobot(cell).model_folder;
@@ -103,10 +103,10 @@ void DuckScenario::setup(robotik::SimulatedMission& p_mission)
     configurePhysics(p_mission, contract);
     robotik::RobotRuntime& robot = p_mission.cell().runtime();
 
-    auto& joints = robot.robot().getJoints();
+    auto& joints = robot.robot().joints();
     DuckBody body = bindBody(joints, contract);
 
-    robotik::ConfigNode const& parameters = p_mission.getParameters();
+    robotik::ConfigNode const& parameters = p_mission.parameters();
     readHead(parameters);
     m_head_yaw = joints.require("head_yaw");
     readCommands(parameters);
@@ -128,7 +128,7 @@ void DuckScenario::setup(robotik::SimulatedMission& p_mission)
 
     robotik::SkillSpec describe;
     describe.priority = robotik::priority::TASK;
-    describe.resources = { robot.getResources().require("body") };
+    describe.resources = { robot.resources().require("body") };
     robotik::SkillScheduler& skills = p_mission.skills();
     describe.name = "Stand";
     skills.add<StandSkill>(describe, body.joints, posture, stand);
@@ -182,7 +182,7 @@ void DuckScenario::observe(robotik::SimulatedMission const& p_mission,
     m_last_y = y;
     sampleSpeeds(p_mission.cell().time(), base);
     m_head_yaw_now =
-        p_mission.cell().robot().getJoints().getPosition(m_head_yaw);
+        p_mission.cell().robot().joints().position(m_head_yaw);
 }
 
 // ----------------------------------------------------------------------------

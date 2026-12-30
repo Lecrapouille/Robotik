@@ -37,7 +37,7 @@
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Simulation/Scenario/Assertions.hpp"
 #include "RobotIK/Simulation/Scenario/FactoryFile.hpp"
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "Compages/Core/NotCopiable.hpp"
 
@@ -124,7 +124,7 @@ public:
 
     // -------------------------------------------------------------------------
     //! Opens a factory file: each cell is the scenario of a plugin package
-    //! (@ref StandaloneSimulation::openPlugin), headless.
+    //! (@ref Simulation::openPlugin), headless.
     //! @param p_file A @c x.factory.yaml file.
     //! @param p_plugins One more package, or folder of packages, to search;
     //!   empty for the standard folders only.
@@ -142,7 +142,7 @@ public:
     //! @return The factory, or why the description or an assertion is wrong.
     // -------------------------------------------------------------------------
     [[nodiscard]] static Result<Factory>
-    open(FactoryDesc p_desc, std::vector<StandaloneSimulation> p_cells);
+    open(FactoryDesc p_desc, std::vector<std::unique_ptr<Simulation>> p_cells);
 
     Factory(Factory&&) = default;
     Factory& operator=(Factory&&) = delete;
@@ -167,10 +167,10 @@ public:
     //! @return The simulation of the cell.
     //! @throws std::invalid_argument when the factory has no such cell.
     // -------------------------------------------------------------------------
-    [[nodiscard]] StandaloneSimulation& requireCell(std::string_view p_id);
+    [[nodiscard]] Simulation& requireCell(std::string_view p_id);
 
     //! @return The metrics of the factory now (table of the class comment).
-    [[nodiscard]] Metrics getMetrics() const;
+    [[nodiscard]] Metrics metrics() const;
 
     //! @return True once the run ended (the job done, a timeout, a stop).
     [[nodiscard]] bool isFinished() const
@@ -186,25 +186,25 @@ public:
     }
 
     //! @return The assertions of the factory file with their verdicts.
-    [[nodiscard]] std::vector<Check> const& getChecks() const
+    [[nodiscard]] std::vector<Check> const& checks() const
     {
         return m_assertions.checks();
     }
 
     //! @return What the factory was built from.
-    [[nodiscard]] FactoryDesc const& getDesc() const
+    [[nodiscard]] FactoryDesc const& desc() const
     {
         return m_desc;
     }
 
     //! @return Simulated time since the start, the same in every cell.
-    [[nodiscard]] Seconds getTime() const
+    [[nodiscard]] Seconds time() const
     {
         return m_time;
     }
 
     //! @return Why the run ended, in words; empty while it runs.
-    [[nodiscard]] std::string const& getOutcome() const
+    [[nodiscard]] std::string const& outcome() const
     {
         return m_outcome;
     }
@@ -258,7 +258,7 @@ private:
     //! What the factory was built from.
     FactoryDesc m_desc;
     //! One simulation per cell, in the order of @ref FactoryDesc::cells.
-    std::vector<StandaloneSimulation> m_cells;
+    std::vector<std::unique_ptr<Simulation>> m_cells;
     //! One per buffer, in the order of @ref FactoryDesc::buffers.
     std::vector<Flow> m_flows;
     //! One per cell.

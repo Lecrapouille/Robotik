@@ -28,7 +28,7 @@ inline Position clampJoint(JointSet const& p_joints,
                            JointHandle<Position> p_joint,
                            Position p_value)
 {
-    JointLimits<Position> const limits = p_joints.getLimits(p_joint);
+    JointLimits<Position> const limits = p_joints.limits(p_joint);
     return isBounded(limits) ? std::clamp(p_value, limits.lower, limits.upper)
                              : p_value;
 }
@@ -37,7 +37,7 @@ inline Position clampJoint(JointSet const& p_joints,
 inline void applyJointPositions(Robot& p_robot,
                                 std::span<double const> p_positions)
 {
-    JointSet& joints = p_robot.getJoints();
+    JointSet& joints = p_robot.joints();
     std::size_t const count =
         std::min(joints.countJoints(), p_positions.size());
     for (JointId id = 0; id < count; ++id)

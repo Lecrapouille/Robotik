@@ -22,17 +22,17 @@ A window opens and the arm moves the cubes. Turn the camera with the left button
 Open the window first: it makes the OpenGL context. Then open the simulation, which knows no view, and let the window watch it.
 
 ```cpp
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Viewer/Viewer.hpp"
 
 using namespace robotik::literals;
 
 ROBOTIK_TRY_LET(viewer, robotik::Viewer::open({ .title = "RobotIK view" }));
-ROBOTIK_TRY_LET(simulation, robotik::StandaloneSimulation::openPlugin(scenario));
-viewer.watch(simulation.getFeed());
+ROBOTIK_TRY_LET(simulation, robotik::Simulation::openPlugin(scenario));
+viewer.watch(simulation.feed());
 ```
 
-`getFeed()` gives the feed of the simulation (`SceneFeed`): its world, the time of each step and the robot cameras that wait for pictures. `watch` makes a view (`RenderedScene`) on that world and attaches it to the feed. The view puts the floor and the camera where the `host.view` section of `plugin.yaml` asks ([plugin.yaml](../reference/01-plugin.md)); `openPlugin` copies that section into the feed.
+`feed()` gives the feed of the simulation (`SceneFeed`): its world, the time of each step and the robot cameras that wait for pictures. `watch` makes a view (`RenderedScene`) on that world and attaches it to the feed. The view puts the floor and the camera where the `host.view` section of `plugin.yaml` asks ([plugin.yaml](../reference/01-plugin.md)); `openPlugin` copies that section into the feed.
 
 The world does not need the view. The simulation loads the robots and puts the objects in the world, each with what it looks like as data: the visuals of the robot links, the shape and the colour of an object, the model and the clip of a person, the picture of the ground, the ink of a sheet. The view draws that data when it attaches, and what changed after each step. The world is the same with and without a view. A view attaches before the first step or while the simulation runs, and `RenderedScene::detach` stops it at any time. Attach it before the first step when the scenario reads the pictures of its robot cameras: the view gives them their pictures, and it must stay until the end of the run.
 
@@ -42,12 +42,12 @@ Your program keeps the pace. The window adds no clock, and `draw` does not wait 
 
 ```cpp
 auto const start = std::chrono::steady_clock::now();
-while (viewer.isOpen() && !simulation.simulation().finished())
+while (viewer.isOpen() && !simulation->finished())
 {
     simulation.step(0.01_s);
-    viewer.draw(simulation.simulation().time());
+    viewer.draw(simulation->time());
     std::this_thread::sleep_until(
-        start + std::chrono::duration<double>(simulation.simulation().time().value()));
+        start + std::chrono::duration<double>(simulation->time().value()));
 }
 ```
 
@@ -66,11 +66,11 @@ A server, a test or a report has no screen. `OffscreenGpu` makes an OpenGL conte
 #include "RobotIK/Viewer/RenderedScene.hpp"
 
 ROBOTIK_TRY_LET(gpu, robotik::OffscreenGpu::open());
-ROBOTIK_TRY_LET(simulation, robotik::StandaloneSimulation::open(scenario));
-robotik::RenderedScene view(simulation.getWorld());
-view.attach(simulation.getFeed());
+ROBOTIK_TRY_LET(simulation, robotik::Simulation::open(scenario));
+robotik::RenderedScene view(simulation.world());
+view.attach(simulation.feed());
 simulation.step(0.1_s);
-ROBOTIK_TRY_LET(picture, view.takePicture(simulation.simulation().time(), 640, 480));
+ROBOTIK_TRY_LET(picture, view.takePicture(simulation->time(), 640, 480));
 ```
 
 The picture is RGB, top row first, as the pictures of the robot cameras. `takePicture` waits for the GPU. Take one for a report or for each step of a recorded episode, not for each physics step. The test [tests/Viewer/TestRenderedScene.cpp](../../tests/Viewer/TestRenderedScene.cpp) does the same.
@@ -95,19 +95,19 @@ A learning program steps tens of copies of one scenario (`EnvironmentPool`). To 
 
 The pool builds its copies on the thread that calls it, where the OpenGL context is current, then steps them on its threads. That is safe when the scenario draws no camera (`perception: truth`): a step of a copy changes the memory of its own scene, and draws nothing. A `sensed` scenario defers its cameras, as the section above says. Draw between two steps of the pool, never during one. Without a window, a `Mosaic` and an `OffscreenGpu` give a picture of the whole grid (`Mosaic::takePicture`), for a video of the training. The test `Mosaic.EachSimulationTakesTheNextTile` shows the order of the tiles, and `ViewerCApi.AGridShowsTheCopiesOfAPool` four copies stepped by four threads.
 
-When the grid is full, the next call of `watch` starts again at the first tile. Call `getMosaic().forget()` before the copies close when the window stays open. A tile that goes this way never makes a run blind: when its scene draws the cameras of a simulation that still runs, the mosaic keeps it out of the grid, as eyes, until that simulation closes (the test `Mosaic.ATileThatGoesLeavesTheCamerasTheirPictures`).
+When the grid is full, the next call of `watch` starts again at the first tile. Call `mosaic().forget()` before the copies close when the window stays open. A tile that goes this way never makes a run blind: when its scene draws the cameras of a simulation that still runs, the mosaic keeps it out of the grid, as eyes, until that simulation closes (the test `Mosaic.ATileThatGoesLeavesTheCamerasTheirPictures`).
 
-For speech bubbles, call `viewer.getMosaic().setFont(fontPath)` with a TrueType file before `watch`. If you create a `RenderedScene` directly, call `setFont` before `attach`.
+For speech bubbles, call `viewer.mosaic().setFont(fontPath)` with a TrueType file before `watch`. If you create a `RenderedScene` directly, call `setFont` before `attach`.
 
 ## ✏ Draw the path of a tool
 
-Call `viewer.getMosaic().setTrail("tool0")` to draw the path of the URDF link `tool0` on each robot. The setting applies to all current and future tiles. For one tile, call `setTrail("tool0")` on the scene that `viewer.watch(feed)` returns. An empty name removes the path. To mark a target, call `viewer.getMosaic().addMark(pose)`. The three axes stay visible until you call `clearMarks()`.
+Call `viewer.mosaic().setTrail("tool0")` to draw the path of the URDF link `tool0` on each robot. The setting applies to all current and future tiles. For one tile, call `setTrail("tool0")` on the scene that `viewer.watch(feed)` returns. An empty name removes the path. To mark a target, call `viewer.mosaic().addMark(pose)`. The three axes stay visible until you call `clearMarks()`.
 
 The feed signals each step (`SceneFeed::stepped`), when the entities have the poses of the physics. `RenderedScene` then reads the place of the frame, found once by its name, into a buffer reserved at the start. It adds a point only when the frame moved by 1 mm or more, and drops the oldest quarter when the buffer is full (2000 points by default, or 500 with `setTrail("tool0", 500)`). A time earlier than the last one means a reset: the path starts again. The lines go to the debug drawing of Compages just before each picture, so the robot cameras never see them (`Camera::sees_helpers`). A headless run has no view and pays nothing. The test `ViewerCApi.ThePathOfTheToolAndTheMarksAreDrawn` compares pictures with and without the path and a mark. In robotik-sim, the menu View > Tool path draws the path of `tool0`.
 
 ## 🤖 A robot alone
 
-`StandaloneRobot` has a feed too: `viewer.watch(robot.getFeed());` after `StandaloneRobot::open`. The camera starts at its default place, because a robot alone has no package to frame it.
+`RobotScene` has a feed too: `viewer.watch(robot->feed());` after `RobotScene::open`. The camera starts at its default place, because a robot alone has no package to frame it.
 
 ## 🐍 From C and from Python
 

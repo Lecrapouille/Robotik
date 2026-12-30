@@ -39,7 +39,7 @@ The duck pushed the box 33 cm away, walked 3.1 m and never fell (its trunk staye
 
 ## 🔍 How it works
 
-- **The physics of the core.** The scenario logic does not build its own physics. In `setup` it tunes `RoboticCell::physicsOptions()` (a floating base, no gravity compensation, the step of the policy, the exact rotor inertia of the small servos), and the core builds the physics with the room and the box of the world.
+- **The physics of the core.** The scenario logic does not build its own physics. In `setup` it tunes `SimulatedCell::physicsOptions()` (a floating base, no gravity compensation, the step of the policy, the exact rotor inertia of the small servos), and the core builds the physics with the room and the box of the world.
 - **Real contacts, where they matter.** The box is a prop made rigid by the scenario (`physics.overrides: { toy: rigid }`): `(pose_error toy)` measures how far the duck pushed it. The rest of the scenario stays at the `abstract` level.
 - **Slower than asked.** With simple joint servos instead of the motor model used in the training, a command of 0.4 m/s gives about 0.14 m/s. `duck.displacement` measures the real progress; `duck.distance` also counts the sway of the trunk.
 

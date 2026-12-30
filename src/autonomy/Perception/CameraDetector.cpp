@@ -33,13 +33,13 @@ void DepthEstimator::detect(CameraFrame const& p_frame,
                             Detections& p_detections)
 {
     Image const& depth = p_frame.depth;
-    if (depth.isEmpty() || depth.getFormat() != PixelFormat::Depth32F)
+    if (depth.isEmpty() || depth.format() != PixelFormat::Depth32F)
     {
         return;
     }
 
-    int const width = static_cast<int>(depth.getWidth());
-    int const height = static_cast<int>(depth.getHeight());
+    int const width = static_cast<int>(depth.width());
+    int const height = static_cast<int>(depth.height());
     for (Detection& detection : p_detections.items)
     {
         if (detection.position || detection.pose)
@@ -54,7 +54,7 @@ void DepthEstimator::detect(CameraFrame const& p_frame,
              ++y)
         {
             float const* row =
-                depth.getRow<float>(static_cast<std::uint32_t>(y));
+                depth.row<float>(static_cast<std::uint32_t>(y));
             for (int x = std::max(0, u - m_radius);
                  x <= std::min(width - 1, u + m_radius);
                  ++x)
@@ -73,7 +73,7 @@ void DepthEstimator::detect(CameraFrame const& p_frame,
             m_samples.begin() + std::ptrdiff_t(m_samples.size() / 2U);
         std::ranges::nth_element(m_samples, middle);
         Vector3 const ray =
-            p_frame.intrinsics.getRay(detection.center[0], detection.center[1]);
+            p_frame.intrinsics.ray(detection.center[0], detection.center[1]);
         // The depth is measured along the optical axis, not along the ray.
         detection.position = ray * (static_cast<double>(*middle) / ray.z);
     }

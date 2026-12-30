@@ -27,9 +27,9 @@
 //! - Promises: @c now() never goes back between two resets.
 //! - Expects: one owner advances a @ref robotik::SimulatedClock (the step loop
 //!   of the cell, from the time of its physics); everything else only reads
-//!   (@c RoboticCell::time, the behavior trees, the planner, the skills
+//!   (@c SimulatedCell::time, the behavior trees, the planner, the skills
 //!   through @c RobotContext::time).
-//! - Promises: @c getTimeOfDay() is in [0, 24 h): it starts again at
+//! - Promises: @c timeOfDay() is in [0, 24 h): it starts again at
 //!   midnight.
 // ****************************************************************************
 
@@ -69,14 +69,14 @@ public:
 
     virtual ~Clock() = default;
 
-    //! One day, the period of @ref getTimeOfDay.
+    //! One day, the period of @ref timeOfDay.
     static constexpr double DAY_S = 86400.0;
 
     //! @return The time since the start of the episode.
     [[nodiscard]] virtual Seconds now() const noexcept = 0;
 
     //! @return The hour now, as the time since midnight, in [0, 24 h).
-    [[nodiscard]] virtual Seconds getTimeOfDay() const noexcept = 0;
+    [[nodiscard]] virtual Seconds timeOfDay() const noexcept = 0;
 
     //! Back to zero, for a new episode.
     virtual void reset() = 0;
@@ -181,7 +181,7 @@ public:
 
     //! @return The hour of the start (@ref setStartOfDay) plus the
     //!   simulated time, in [0, 24 h).
-    [[nodiscard]] Seconds getTimeOfDay() const noexcept override
+    [[nodiscard]] Seconds timeOfDay() const noexcept override
     {
         return Seconds(std::fmod((m_start_of_day + m_now).value(), DAY_S));
     }
@@ -254,11 +254,11 @@ public:
     }
 
     //! @return The hour of the computer (its time zone), in [0, 24 h).
-    [[nodiscard]] Seconds getTimeOfDay() const noexcept override
+    [[nodiscard]] Seconds timeOfDay() const noexcept override
     {
         std::time_t const now = std::chrono::system_clock::to_time_t(
             std::chrono::system_clock::now());
-        std::tm const local = os::getLocalTime(now);
+        std::tm const local = os::localTime(now);
         return Seconds(local.tm_hour * 3600.0 + local.tm_min * 60.0 +
                        local.tm_sec);
     }

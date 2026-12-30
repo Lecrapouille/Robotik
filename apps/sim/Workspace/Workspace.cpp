@@ -281,7 +281,7 @@ static void switchWorkspace(App& p_app, Workspace p_workspace)
         ui.selection.kind == SelectionKind::None &&
         !p_app.simulation->cell().robots().empty())
         ui.selection = { SelectionKind::Robot,
-                         p_app.simulation->cell().robots().front()->getId() };
+                         p_app.simulation->cell().robots().front()->id() };
     ImGui::MarkIniSettingsDirty();
 }
 
@@ -838,13 +838,13 @@ static std::string alertOf(App const& p_app, Workspace p_workspace)
             line("Emergency stop engaged.");
         }
         robotik::ResourceManager const& resources =
-            simulation.cell().getResources();
+            simulation.cell().resources();
         for (std::size_t i = 0; i < resources.countResources(); ++i)
         {
             robotik::ResourceId const id = static_cast<robotik::ResourceId>(i);
             if (!resources.isAvailable(id))
             {
-                line("Resource in fault: " + resources.getName(id));
+                line("Resource in fault: " + resources.name(id));
             }
         }
     }
@@ -1092,7 +1092,7 @@ static void runStatus(App& p_app)
     ImGui::SetItemTooltip("Show the assertions.");
 
     robotik::ResourceManager const& resources =
-        simulation.cell().getResources();
+        simulation.cell().resources();
     std::size_t faults = 0;
     std::string first;
     for (robotik::ResourceId id = 0; id < resources.countResources(); ++id)
@@ -1100,7 +1100,7 @@ static void runStatus(App& p_app)
         if (!resources.isAvailable(id))
         {
             faults += 1U;
-            first = first.empty() ? resources.getName(id) : first;
+            first = first.empty() ? resources.name(id) : first;
         }
     }
     if (faults > 0U)
@@ -1599,7 +1599,7 @@ void drawPanels(App& p_app)
         (p_app.ui.reset_layout || node == nullptr))
     {
         robotik::Diagnostics const now =
-            p_app.simulation ? p_app.simulation->mission().getDiagnostics()
+            p_app.simulation ? p_app.simulation->mission().diagnostics()
                              : robotik::Diagnostics{};
         bool const graph = now.planner != nullptr || now.grafcet != nullptr ||
                            (now.tree != nullptr && now.tree->hasRoot());
@@ -1634,7 +1634,7 @@ void drawPanels(App& p_app)
             !p_app.simulation->cell().robots().empty())
             p_app.ui.selection = {
                 SelectionKind::Robot,
-                p_app.simulation->cell().robots().front()->getId()
+                p_app.simulation->cell().robots().front()->id()
             };
         p_app.ui.reset_layout = false;
     }

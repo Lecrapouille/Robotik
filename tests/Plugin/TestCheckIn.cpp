@@ -16,7 +16,7 @@
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 
 #include <deque>
 #include <map>
@@ -28,7 +28,7 @@ using namespace robotik::literals;
 // -----------------------------------------------------------------------------
 TEST(CheckIn, AnswersThePersonWhoAskedNotTheOneItLooksAt)
 {
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     robotik::RobotRuntime& robot = team.addRobot(
         "desk", repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     auto& voice = robot.addActuator<robotik::Speaker>("voice");
@@ -48,7 +48,7 @@ appointments:
     robotik::SkillId const check_in =
         mission.skills().add<reception::CheckInSkill>(
             { .name = "CheckIn",
-              .resources = { team.getResources().require("voice") } },
+              .resources = { team.resources().require("voice") } },
             &voice,
             nullptr,
             attention,
@@ -80,7 +80,7 @@ appointments:
     EXPECT_EQ(rooms,
               (std::map<std::string, std::string>{ { "alice", "A" },
                                                    { "bob", "B" } }));
-    robotik::Beliefs const& beliefs = mission.getBeliefs();
+    robotik::Beliefs const& beliefs = mission.beliefs();
     EXPECT_EQ(beliefs.recall("registered_alice"), 1.0);
     EXPECT_EQ(beliefs.recall("registered_bob"), 1.0);
     EXPECT_EQ(beliefs.recall("answered_alice"), 1.0);
@@ -91,7 +91,7 @@ appointments:
 // -----------------------------------------------------------------------------
 TEST(CheckIn, AcceptsACorrectionOnlyFromTheVisitorAddressingThisDesk)
 {
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     auto& robot = team.addRobot(
         "desk", repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     auto& voice = robot.addActuator<robotik::Speaker>("voice");
@@ -109,18 +109,18 @@ appointments:
     robotik::Mission mission(team, spec);
     auto const check_in = mission.skills().add<reception::CheckInSkill>(
         { .name = "CheckIn",
-          .resources = { team.getResources().require("voice") } },
+          .resources = { team.resources().require("voice") } },
         &voice, &ear, attention, visitors);
     mission.start();
     attention.person = "alice";
 
     // Alice corrects the host. A later conversation must not undo the correction.
-    ear.hear({ .speaker = "alice", .to = robot.robot().getId(),
+    ear.hear({ .speaker = "alice", .to = robot.robot().id(),
                .tells = { { "name", "Alice Dupont" }, { "host", "Mr Roux" },
                           { "time", "10:00" } } });
-    ear.hear({ .speaker = "alice", .to = robot.robot().getId(),
+    ear.hear({ .speaker = "alice", .to = robot.robot().id(),
                .tells = { { "host", "Ms Martin" } } });
-    ear.hear({ .speaker = "bob", .to = robot.robot().getId(),
+    ear.hear({ .speaker = "bob", .to = robot.robot().id(),
                .tells = { { "host", "Mr Roux" } } });
     ear.hear({ .speaker = "alice", .to = "bob",
                .tells = { { "host", "Mr Roux" } } });
@@ -130,6 +130,6 @@ appointments:
     {
         mission.step(0.01_s);
     }
-    EXPECT_EQ(mission.getBeliefs().recall("registered_alice"), 1.0);
+    EXPECT_EQ(mission.beliefs().recall("registered_alice"), 1.0);
     EXPECT_EQ(visitors.countArrivals(), 1U);
 }

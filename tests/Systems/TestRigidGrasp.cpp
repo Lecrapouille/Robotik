@@ -7,11 +7,10 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "PickPlaceScenario.hpp"
 
-#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -34,8 +33,8 @@ TEST(RigidGrasp, PickAndPlaceDropsTheCubeIntoTheBox)
 {
     PickPlaceScenario logic;
     auto opened = robotik::require(
-        robotik::StandaloneSimulation::open(rigidPickAndPlace(), &logic));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::Simulation::open(rigidPickAndPlace(), &logic));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 11 });
     bool lifted = false;
     while (!simulation.finished() && simulation.time() < robotik::Seconds(30.0))

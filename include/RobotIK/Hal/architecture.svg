@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1145 772" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">Hal: what a simulator or a motor driver implements</title>
-<desc id="desc">UML class diagram. RobotBackend is the interface of one robot: attach, reset, write, read, time, getHealth. It sees a RobotIo, a view on the joint commands and measures. PhysicsWorld is the interface of what only a simulator does: advance, raycast, contacts, bodyPose, weld. Clock is an interface with SimulatedClock and SteadyClock. Pacer says when the host does the next step. Measurement is the header of every reading.</desc>
+<desc id="desc">UML class diagram. RobotBackend is the interface of one robot: attach, reset, write, read, time, health. It sees a RobotIo, a view on the joint commands and measures. PhysicsWorld is the interface of what only a simulator does: advance, raycast, contacts, bodyPose, weld. Clock is an interface with SimulatedClock and SteadyClock. Pacer says when the host does the next step. Measurement is the header of every reading.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
 <marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
 <marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
@@ -33,35 +33,35 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 </style>
 <rect width="1145" height="772" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">Hal: what a simulator or a motor driver implements</text>
-<rect x="246.60000000000002" y="78" width="208.6" height="184" rx="4" class="box"/>
-<text x="350.90000000000003" y="98" class="small" text-anchor="middle">«interface»</text>
-<text x="350.90000000000003" y="118" class="abstract" text-anchor="middle">RobotBackend</text>
-<path d="M246.60000000000002 130H455.20000000000005" class="box sep"/>
-<text x="260.6" y="156" class="member">+ attach(io)</text>
-<text x="260.6" y="176" class="member">+ reset()</text>
-<text x="260.6" y="196" class="member">+ write(io)</text>
-<text x="260.6" y="216" class="member">+ read(io)</text>
-<text x="260.6" y="236" class="member">+ time()</text>
-<text x="260.6" y="256" class="member">+ getHealth(): Health</text>
-<rect x="511.20000000000005" y="78" width="165.6" height="164" rx="4" class="box"/>
-<text x="594.0" y="98" class="small" text-anchor="middle">«interface»</text>
-<text x="594.0" y="118" class="abstract" text-anchor="middle">PhysicsWorld</text>
-<path d="M511.20000000000005 130H676.8000000000001" class="box sep"/>
-<text x="525.2" y="156" class="member">+ advance(dt)</text>
-<text x="525.2" y="176" class="member">+ raycast(...)</text>
-<text x="525.2" y="196" class="member">+ contacts()</text>
-<text x="525.2" y="216" class="member">+ bodyPose(name)</text>
-<text x="525.2" y="236" class="member">+ weld(a, b)</text>
-<rect x="732.8000000000001" y="78" width="165.6" height="84" rx="4" class="box"/>
-<text x="815.6" y="98" class="small" text-anchor="middle">«interface»</text>
-<text x="815.6" y="118" class="abstract" text-anchor="middle">Clock</text>
-<path d="M732.8000000000001 130H898.4000000000001" class="box sep"/>
-<text x="746.8000000000001" y="156" class="member">+ now(): Seconds</text>
+<rect x="259.5" y="78" width="182.79999999999998" height="184" rx="4" class="box"/>
+<text x="350.9" y="98" class="small" text-anchor="middle">«interface»</text>
+<text x="350.9" y="118" class="abstract" text-anchor="middle">RobotBackend</text>
+<path d="M259.5 130H442.29999999999995" class="box sep"/>
+<text x="273.5" y="156" class="member">+ attach(io)</text>
+<text x="273.5" y="176" class="member">+ reset()</text>
+<text x="273.5" y="196" class="member">+ write(io)</text>
+<text x="273.5" y="216" class="member">+ read(io)</text>
+<text x="273.5" y="236" class="member">+ time()</text>
+<text x="273.5" y="256" class="member">+ health(): Health</text>
+<rect x="498.29999999999995" y="78" width="165.6" height="164" rx="4" class="box"/>
+<text x="581.0999999999999" y="98" class="small" text-anchor="middle">«interface»</text>
+<text x="581.0999999999999" y="118" class="abstract" text-anchor="middle">PhysicsWorld</text>
+<path d="M498.29999999999995 130H663.9" class="box sep"/>
+<text x="512.3" y="156" class="member">+ advance(dt)</text>
+<text x="512.3" y="176" class="member">+ raycast(...)</text>
+<text x="512.3" y="196" class="member">+ contacts()</text>
+<text x="512.3" y="216" class="member">+ bodyPose(name)</text>
+<text x="512.3" y="236" class="member">+ weld(a, b)</text>
+<rect x="719.9" y="78" width="165.6" height="84" rx="4" class="box"/>
+<text x="802.6999999999999" y="98" class="small" text-anchor="middle">«interface»</text>
+<text x="802.6999999999999" y="118" class="abstract" text-anchor="middle">Clock</text>
+<path d="M719.9 130H885.5" class="box sep"/>
+<text x="733.9" y="156" class="member">+ now(): Seconds</text>
 <rect x="101.0" y="346" width="217.2" height="148" rx="4" class="box"/>
 <text x="209.6" y="370" class="name" text-anchor="middle">RobotIo</text>
 <path d="M101.0 382H318.2" class="box sep"/>
-<text x="115.0" y="408" class="member">+ getTarget(j)</text>
-<text x="115.0" y="428" class="member">+ getMode(j)</text>
+<text x="115.0" y="408" class="member">+ target(j)</text>
+<text x="115.0" y="428" class="member">+ mode(j)</text>
 <text x="115.0" y="448" class="member">+ measureJoint(j, ...)</text>
 <text x="115.0" y="468" class="member">+ measureBase(base)</text>
 <text x="115.0" y="488" class="member">+ control(dt)</text>
@@ -103,13 +103,13 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="1043.1" y="618" class="name" text-anchor="middle">ToolMount</text>
 <path d="M973.1999999999999 630H1113.0" class="box sep"/>
 <text x="987.1999999999999" y="656" class="member">parent, frame</text>
-<path d="M282.4 262.0L282.4 346.0" class="umld" marker-end="url(#open)"/>
-<path d="M555.6 242.0L555.6 346.0" class="umld" marker-end="url(#open)"/>
-<path d="M785.2 346.0L785.2 162.0" class="uml" marker-end="url(#tri)"/>
-<path d="M922.8 346.0L922.8 288.0L861.6 288.0L861.6 162.0" class="uml" marker-end="url(#tri)"/>
+<path d="M288.9 262.0L288.9 346.0" class="umld" marker-end="url(#open)"/>
+<path d="M549.1 242.0L549.1 346.0" class="umld" marker-end="url(#open)"/>
+<path d="M778.8 346.0L778.8 162.0" class="uml" marker-end="url(#tri)"/>
+<path d="M919.0 346.0L919.0 288.0L852.5 288.0L852.5 162.0" class="uml" marker-end="url(#tri)"/>
 <path d="M205.2 494.0L205.2 578.0" class="umld" marker-end="url(#open)"/>
 <path d="M578.4 596.0L522.4 596.0" class="uml" marker-end="url(#tri)"/>
-<text x="290.4" y="304.0" class="lbl">reads, writes</text>
+<text x="296.9" y="304.0" class="lbl">reads, writes</text>
 <path d="M32 726H76" class="umld" marker-end="url(#open)"/>
 <text x="86" y="731" class="small">uses (dependency)</text>
 <path d="M256.0 726H300.0" class="uml" marker-end="url(#tri)"/>

@@ -53,7 +53,7 @@ TEST(AssetResolver, LongestPackIdWins)
 {
     robotik::AssetResolver assets;
     assets.addRoot(fixture("roots1"));
-    ASSERT_EQ(assets.getPacks().size(), 2U);
+    ASSERT_EQ(assets.packs().size(), 2U);
     EXPECT_EQ(assets.resolveModel("robotik.robots.arm").take().filename(),
               "arm.urdf");
     EXPECT_EQ(assets.resolveModel("robotik.robots.abb.irb").take().filename(),
@@ -81,13 +81,13 @@ TEST(AssetResolver, FirstRootWinsAndAnotherVersionIsAConflict)
     robotik::AssetResolver assets;
     assets.addRoot(fixture("roots1"));
     assets.addRoot(fixture("roots2"));
-    ASSERT_EQ(assets.getErrors().size(), 1U);
-    EXPECT_NE(assets.getErrors().front().find("conflicts"), std::string::npos);
+    ASSERT_EQ(assets.errors().size(), 1U);
+    EXPECT_NE(assets.errors().front().find("conflicts"), std::string::npos);
     EXPECT_EQ(robotik::toString(assets.find("robotik.robots")->version),
               "1.2.0");
     // Scanning the same root twice is not a conflict.
     assets.addRoot(fixture("roots1"));
-    EXPECT_EQ(assets.getErrors().size(), 1U);
+    EXPECT_EQ(assets.errors().size(), 1U);
 }
 
 // -----------------------------------------------------------------------------
@@ -124,9 +124,9 @@ TEST(AssetPack, ModelLeavingThePackIsRejected)
 {
     robotik::AssetResolver assets;
     assets.addRoot(fixture("escape"));
-    EXPECT_TRUE(assets.getPacks().empty());
-    ASSERT_EQ(assets.getErrors().size(), 1U);
-    EXPECT_NE(assets.getErrors().front().find("passwd"), std::string::npos);
+    EXPECT_TRUE(assets.packs().empty());
+    ASSERT_EQ(assets.errors().size(), 1U);
+    EXPECT_NE(assets.errors().front().find("passwd"), std::string::npos);
 }
 
 // -----------------------------------------------------------------------------
@@ -183,7 +183,7 @@ static bool waitsForABuild(std::filesystem::path const& p_manifest)
 // -----------------------------------------------------------------------------
 TEST(AssetResolver, RepositoryPacksHaveTheirModels)
 {
-    for (robotik::AssetPack const& pack : testAssets().getPacks())
+    for (robotik::AssetPack const& pack : testAssets().packs())
     {
         for (auto const& [key, file] : pack.models)
         {
@@ -212,7 +212,7 @@ TEST(AssetResolver, RepositoryPacksHaveTheirModels)
             waiting.push_back(std::filesystem::weakly_canonical(manifest));
         }
     }
-    for (std::string const& error : testAssets().getErrors())
+    for (std::string const& error : testAssets().errors())
     {
         // An error starts with the path of its manifest.
         std::filesystem::path const manifest =

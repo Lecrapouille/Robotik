@@ -132,7 +132,7 @@ inline std::unique_ptr<OnnxModel> openModel(std::filesystem::path const& p_file)
 //! Bytes per pixel of a colour image, or 0 when it is not RGB or RGBA.
 inline int channels(robotik::Image const& p_image)
 {
-    switch (p_image.getFormat())
+    switch (p_image.format())
     {
         case robotik::PixelFormat::RGB8:
             return 3;
@@ -154,8 +154,8 @@ inline float sample(robotik::Image const& p_image,
                     int p_c,
                     float p_pad)
 {
-    int const w = static_cast<int>(p_image.getWidth());
-    int const h = static_cast<int>(p_image.getHeight());
+    int const w = static_cast<int>(p_image.width());
+    int const h = static_cast<int>(p_image.height());
     if (p_x < 0.0F || p_y < 0.0F || p_x > float(w - 1) || p_y > float(h - 1))
     {
         return p_pad;
@@ -169,7 +169,7 @@ inline float sample(robotik::Image const& p_image,
     auto at = [&](int p_px, int p_py)
     {
         std::uint8_t const* row =
-            p_image.getRow<std::uint8_t>(std::uint32_t(p_py));
+            p_image.row<std::uint8_t>(std::uint32_t(p_py));
         return float(row[p_px * p_step + p_c]);
     };
     float const top = at(x0, y0) * (1.0F - fx) + at(x1, y0) * fx;
@@ -249,13 +249,13 @@ inline void letterbox(robotik::Image const& p_image,
              p_region.x,
              p_region.w,
              p_scale,
-             int(p_image.getWidth()));
+             int(p_image.width()));
     fillAxis(p_rows,
              p_side,
              p_region.y,
              p_region.h,
              p_scale,
-             int(p_image.getHeight()));
+             int(p_image.height()));
     // Output planes in network order: plane k reads source channel order[k].
     std::array<std::size_t, 3> const order =
         p_rgb ? std::array<std::size_t, 3>{ 0U, 1U, 2U }
@@ -267,9 +267,9 @@ inline void letterbox(robotik::Image const& p_image,
             continue;
         }
         std::uint8_t const* top =
-            p_image.getRow<std::uint8_t>(std::uint32_t(p_rows.first[y]));
+            p_image.row<std::uint8_t>(std::uint32_t(p_rows.first[y]));
         std::uint8_t const* bottom =
-            p_image.getRow<std::uint8_t>(std::uint32_t(p_rows.second[y]));
+            p_image.row<std::uint8_t>(std::uint32_t(p_rows.second[y]));
         float const fy = p_rows.weight[y];
         float* const out = p_out.data() + y * std::size_t(p_side);
         for (std::size_t x = 0; x < std::size_t(p_side); ++x)
@@ -307,7 +307,7 @@ struct ResizeTables
 inline Region whole(robotik::Image const& p_image)
 {
     return {
-        0.0F, 0.0F, float(p_image.getWidth()), float(p_image.getHeight())
+        0.0F, 0.0F, float(p_image.width()), float(p_image.height())
     };
 }
 

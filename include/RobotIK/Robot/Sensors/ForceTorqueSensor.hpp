@@ -69,7 +69,7 @@ struct ForceTorqueDesc
 //! auto& ft =
 //!     runtime.addSensor<robotik::ForceTorqueSensor>("wrist_ft", config);
 //! // later, in a skill:
-//! if (ft.getReading().valid && ft.getReading().wrench.force.z > 5.0)
+//! if (ft.reading().valid && ft.reading().wrench.force.z > 5.0)
 //!     return robotik::Status::SUCCESS; // touched
 //! @endcode
 // ****************************************************************************
@@ -97,7 +97,7 @@ public:
     //! @return The configuration given at construction (mount, rate,
     //!   latency, noise).
     // -------------------------------------------------------------------------
-    [[nodiscard]] ForceTorqueDesc const& getConfig() const
+    [[nodiscard]] ForceTorqueDesc const& config() const
     {
         return m_config;
     }

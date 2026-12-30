@@ -156,15 +156,15 @@ hit(Box const& p_box, Vector3 const& p_origin, Vector3 const& p_dir)
 RobotScene::RobotScene(compages::world::World& p_world, RobotRuntime& p_runtime)
     : m_world(p_world),
       m_runtime(p_runtime),
-      m_root(loadModel(p_world, modelFile(p_runtime.robot().getModel()))),
+      m_root(loadModel(p_world, modelFile(p_runtime.robot().model()))),
       m_world_from_urdf(m_root.rotation())
 {
-    Robot::Model const& model = p_runtime.robot().getModel();
+    Robot::Model const& model = p_runtime.robot().model();
     m_root.add<ecs::RobotTag>();
     m_root.set(ecs::RobotIdentity{ model.name, modelFile(model) });
-    if (hasTool(p_runtime.getToolMount()))
+    if (hasTool(p_runtime.toolMount()))
     {
-        mountTool(p_world, m_root, p_runtime.getToolMount());
+        mountTool(p_world, m_root, p_runtime.toolMount());
     }
     m_links.reserve(model.links.size());
     for (std::size_t i = 0; i < model.links.size(); ++i)
@@ -184,7 +184,7 @@ RobotScene::RobotScene(compages::world::World& p_world, RobotRuntime& p_runtime)
 // -----------------------------------------------------------------------------
 RobotScene::~RobotScene()
 {
-    SensorSet& sensors = m_runtime.getSensors();
+    SensorSet& sensors = m_runtime.sensors();
     for (std::size_t i = 0; i < m_bound; ++i)
     {
         if (auto* scanner = dynamic_cast<RangeScanner*>(&sensors[i]))
@@ -199,7 +199,7 @@ RobotRuntime::StepStatus RobotScene::step(Seconds p_dt)
 {
     // A simulated robot alone starts at its first step (devices may be
     // added until then); a runtime on hardware waits for activate.
-    if (m_runtime.getStage() != RobotRuntime::Stage::ACTIVE &&
+    if (m_runtime.stage() != RobotRuntime::Stage::ACTIVE &&
         p_dt.value() > 0.0 && std::isfinite(p_dt.value()))
     {
         m_runtime.activate();
@@ -213,11 +213,15 @@ RobotRuntime::StepStatus RobotScene::step(Seconds p_dt)
         m_runtime.sense();
         publishReadings();
     }
+    if (m_feed)
+    {
+        m_feed->step(m_runtime.time());
+    }
     return status;
 }
 
 // -----------------------------------------------------------------------------
-compages::world::Entity RobotScene::getLink(std::string_view p_name) const
+compages::world::Entity RobotScene::link(std::string_view p_name) const
 {
     return findNamed(m_root, p_name);
 }
@@ -225,8 +229,8 @@ compages::world::Entity RobotScene::getLink(std::string_view p_name) const
 // -----------------------------------------------------------------------------
 void RobotScene::copyPose()
 {
-    publishJoints(m_runtime.robot().getJoints());
-    BaseState const& base = m_runtime.getTrueBase();
+    publishJoints(m_runtime.robot().joints());
+    BaseState const& base = m_runtime.trueBase();
     m_root.position(m_world_from_urdf * toFloat(base.pose.position))
         .rotation(m_world_from_urdf * toFloat(base.pose.rotation));
     m_root.set(base);
@@ -237,7 +241,7 @@ void RobotScene::followRobot()
 {
     copyPose();
     // Plugins can add sensors after the scene is built, up to activation.
-    SensorSet& sensors = m_runtime.getSensors();
+    SensorSet& sensors = m_runtime.sensors();
     for (; m_bound < sensors.countDevices(); ++m_bound)
     {
         if (auto* scanner = dynamic_cast<RangeScanner*>(&sensors[m_bound]))
@@ -258,17 +262,17 @@ void RobotScene::publishJoints(JointSet const& p_joints) const
         compages::world::Entity link = m_links[id];
         if (auto* revolute = link.find<compages::world::RevoluteJoint>())
         {
-            revolute->state.position.value = Radians(p_joints.getPosition(id));
+            revolute->state.position.value = Radians(p_joints.position(id));
             revolute->state.velocity.value =
-                AngularVelocity(p_joints.getVelocity(id));
-            revolute->state.effort.value = Torque(p_joints.getEffort(id));
+                AngularVelocity(p_joints.velocity(id));
+            revolute->state.effort.value = Torque(p_joints.effort(id));
         }
         else if (auto* prismatic = link.find<compages::world::PrismaticJoint>())
         {
-            prismatic->state.position.value = Length(p_joints.getPosition(id));
+            prismatic->state.position.value = Length(p_joints.position(id));
             prismatic->state.velocity.value =
-                LinearVelocity(p_joints.getVelocity(id));
-            prismatic->state.effort.value = Force(p_joints.getEffort(id));
+                LinearVelocity(p_joints.velocity(id));
+            prismatic->state.effort.value = Force(p_joints.effort(id));
         }
     }
 }
@@ -279,7 +283,7 @@ compages::world::Entity RobotScene::holderOf(Holder& p_holder,
 {
     if (!p_holder.resolved)
     {
-        p_holder.entity = p_link.empty() ? m_root : getLink(p_link);
+        p_holder.entity = p_link.empty() ? m_root : link(p_link);
         p_holder.resolved = true;
     }
     return p_holder.entity;
@@ -288,7 +292,7 @@ compages::world::Entity RobotScene::holderOf(Holder& p_holder,
 // -----------------------------------------------------------------------------
 void RobotScene::publishReadings()
 {
-    SensorSet const& sensors = m_runtime.getSensors();
+    SensorSet const& sensors = m_runtime.sensors();
     if (m_holders.size() != sensors.countDevices())
     {
         m_holders.resize(sensors.countDevices());
@@ -313,28 +317,28 @@ void RobotScene::publishReadings()
         };
         if (auto const* imu = dynamic_cast<Imu const*>(&sensor))
         {
-            publish(imu->getReading(), imu->getConfig().parent);
+            publish(imu->reading(), imu->config().parent);
         }
         else if (auto const* scanner =
                      dynamic_cast<RangeScanner const*>(&sensor))
         {
-            publish(scanner->getReading(), scanner->getConfig().parent);
+            publish(scanner->reading(), scanner->config().parent);
         }
         else if (auto const* ft =
                      dynamic_cast<ForceTorqueSensor const*>(&sensor))
         {
-            publish(ft->getReading(), ft->getConfig().link);
+            publish(ft->reading(), ft->config().link);
         }
         else if (auto const* camera = dynamic_cast<Camera const*>(&sensor))
         {
-            CameraFrame const& frame = camera->getFrame();
+            CameraFrame const& frame = camera->frame();
             CameraReading reading;
             static_cast<Measurement&>(reading) =
                 static_cast<Measurement const&>(frame);
             reading.pose = frame.pose;
             reading.width = frame.intrinsics.width;
             reading.height = frame.intrinsics.height;
-            publish(reading, camera->getConfig().parent);
+            publish(reading, camera->config().parent);
         }
     }
 }

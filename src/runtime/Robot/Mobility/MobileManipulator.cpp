@@ -166,8 +166,8 @@ MobileManipulator::MobileManipulator(Kinematics const& p_arm,
       m_arm_jacobian(TWIST * p_arm.countV()),
       m_jacobian(TWIST * (m_base_columns + p_arm.countV())),
       m_joints(p_arm.countV()),
-      m_posture(p_arm.getConfiguration().begin(),
-                p_arm.getConfiguration().end()),
+      m_posture(p_arm.configuration().begin(),
+                p_arm.configuration().end()),
       m_solution(m_base_columns + p_arm.countV()),
       m_pull(m_base_columns + p_arm.countV())
 {
@@ -201,7 +201,7 @@ MobileManipulator::track(Pose const& p_target,
     // Tool pose and arm Jacobian, turned from the arm base axes to the world.
     Pose const arm_base = p_base * m_mount;
     command.tool =
-        arm_base * m_arm.getFrameJacobian(m_tool, p_q, m_arm_jacobian);
+        arm_base * m_arm.frameJacobian(m_tool, p_q, m_arm_jacobian);
     Vector3 const tool = command.tool.position;
     Vector3 const lever = tool - p_base.position;
     double const heading = yaw(p_base.rotation).value();

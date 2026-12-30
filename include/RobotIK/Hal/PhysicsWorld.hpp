@@ -18,7 +18,7 @@
 //! implements and a hardware driver does not.
 //!
 //! @par Contract
-//! - Promises: @ref robotik::RobotRuntime::getPhysics is null on hardware,
+//! - Promises: @ref robotik::RobotRuntime::physics is null on hardware,
 //!   and the code that reads it (simulated sensors, truth, the world side
 //!   of a scenario) does nothing then.
 //! - Expects: a body or link name of the simulated world.
@@ -64,11 +64,11 @@ struct Contact
 //! make to it (see the file comment).
 //!
 //! Simulated sensors use this interface to find obstacles or measure forces.
-//! @ref RoboticCell uses it to read body positions and contacts. Grasp models
+//! @ref SimulatedCell uses it to read body positions and contacts. Grasp models
 //! use it to hold simulated objects with a weld. Skills cannot access it.
 //!
 //! @code
-//! if (robotik::PhysicsWorld const* physics = runtime.getPhysics())
+//! if (robotik::PhysicsWorld const* physics = runtime.physics())
 //!     if (auto const hit = physics->raycast(origin, direction, Length(5.0)))
 //!         distance = *hit;
 //! @endcode

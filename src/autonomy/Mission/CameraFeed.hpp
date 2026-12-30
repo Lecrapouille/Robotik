@@ -26,7 +26,7 @@
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Perception/CameraDetector.hpp"
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 
 #include "Compages/Core/NotCopiable.hpp"
 
@@ -49,7 +49,7 @@ class CameraFeed: private compages::NotCopiable
 public:
 
     //! Listens to every camera of the robots and of the cell.
-    void connect(RobotTeam& p_team);
+    void connect(RoboticCell& p_team);
 
     // -------------------------------------------------------------------------
     //! Detects on the pictures taken since the last call, and updates the
@@ -70,7 +70,7 @@ public:
     }
 
     //! @return The camera of the last picture looked at, or null.
-    [[nodiscard]] Camera const* getLast() const
+    [[nodiscard]] Camera const* last() const
     {
         return m_last;
     }
@@ -85,7 +85,7 @@ private:
     };
 
     std::vector<TakenPicture> m_taken;
-    Camera const* m_last = nullptr; //!< See @ref getLast.
+    Camera const* m_last = nullptr; //!< See @ref last.
 };
 
 } // namespace robotik

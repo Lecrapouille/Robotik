@@ -140,7 +140,7 @@ Some habits keep it small:
 - **Put the job in the domain.** The name of a scenario, a kind of object or an order of steps in a skill is a sign that a sentence of the domain is missing.
 - **Keep the verdict out of the C++.** The logic publishes numbers; the assertions judge ([Your own plugin](../tutorials/07-your-own-plugin.md)).
 
-On a real robot without the simulator, the same skills and observers go in a program that makes a `RobotTeam` and a `Mission` ([Run a mission without the simulator](../guides/run-a-mission-without-the-simulator.md)). The domain and the rules are the same files.
+On a real robot without the simulator, the same skills and observers go in a program that makes a `RoboticCell` and a `Mission` ([Run a mission without the simulator](../guides/run-a-mission-without-the-simulator.md)). The domain and the rules are the same files.
 
 ## 🩺 Signs that a piece is in the wrong place
 

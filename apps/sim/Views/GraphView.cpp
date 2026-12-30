@@ -96,7 +96,7 @@ static std::string detailOf(App const& p_app, std::string const& p_name)
     for (robotik::ResourceRequirement const& need : description.resources)
     {
         text += (&need == &description.resources.front() ? "  " : " ") +
-                mission.cell().getResources().getName(need.id);
+                mission.cell().resources().name(need.id);
     }
     return text;
 }
@@ -332,7 +332,7 @@ static void fromPlan(App& p_app,
                 box.tip +=
                     (box.tip.empty() ? "" : "\n") + name + ": " +
                     skillWhy(skills,
-                             p_app.simulation->cell().getResources(),
+                             p_app.simulation->cell().resources(),
                              id);
             }
         }
@@ -372,7 +372,7 @@ static std::size_t fromNode(App& p_app,
         if (skills.state(id) == robotik::SkillState::Waiting)
         {
             box.tip = skillWhy(
-                skills, p_app.simulation->cell().getResources(), id);
+                skills, p_app.simulation->cell().resources(), id);
         }
     }
     p_boxes.push_back(std::move(box));
@@ -570,7 +570,7 @@ static std::size_t draw(App& p_app,
 //! Plan state, steps done and replans, above the plan.
 static void planHeader(robotik::PlanExecutor const& p_executor)
 {
-    std::string const goal = robotik::toString(p_executor.getGoal());
+    std::string const goal = robotik::toString(p_executor.goal());
     ImGui::TextDisabled("GOAL");
     ImGui::SameLine();
     ImGui::TextWrapped("%s", goal.c_str());
@@ -601,7 +601,7 @@ static void skillCells(App& p_app, robotik::SkillId p_id)
 {
     robotik::SimulatedMission& mission = p_app.simulation->mission();
     robotik::SkillScheduler& skills = mission.skills();
-    robotik::ResourceManager const& resources = mission.cell().getResources();
+    robotik::ResourceManager const& resources = mission.cell().resources();
     robotik::SkillSpec const& description = skills.description(p_id);
     robotik::SkillState const state = skills.state(p_id);
     ImGui::TableNextColumn();
@@ -615,7 +615,7 @@ static void skillCells(App& p_app, robotik::SkillId p_id)
     std::string needs;
     for (robotik::ResourceRequirement const& need : description.resources)
     {
-        needs += (needs.empty() ? "" : " ") + resources.getName(need.id);
+        needs += (needs.empty() ? "" : " ") + resources.name(need.id);
     }
     ImGui::TextDisabled("%s", needs.c_str());
     ImGui::TableNextColumn();
@@ -887,7 +887,7 @@ void graphView(App& p_app, bool p_preview)
         return;
     }
     robotik::SimulatedMission& mission = p_app.simulation->mission();
-    robotik::Diagnostics const now = mission.getDiagnostics();
+    robotik::Diagnostics const now = mission.diagnostics();
     bt::Tree const* tree = now.tree;
     // Without a plan in progress, a recipe may run: its tree is drawn.
     robotik::PlanExecutor const* executor =
@@ -981,7 +981,7 @@ void graphView(App& p_app, bool p_preview)
 void treeDiagram(App& p_app)
 {
     bt::Tree const* tree =
-        p_app.simulation ? p_app.simulation->mission().getDiagnostics().tree
+        p_app.simulation ? p_app.simulation->mission().diagnostics().tree
                          : nullptr;
     if (tree == nullptr || !tree->hasRoot())
     {

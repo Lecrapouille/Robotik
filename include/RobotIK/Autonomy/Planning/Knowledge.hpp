@@ -91,7 +91,7 @@ struct PlanningEntity
 //! An object of the problem: a @ref PlanningEntity with a @c kind.
 //!
 //! @code
-//! for (robotik::PlanningObject const& o : knowledge.getObjects())
+//! for (robotik::PlanningObject const& o : knowledge.objects())
 //!     std::cout << o.name << " - " << o.type << "   ; entity " << o.id <<
 //!     '\n';
 //! @endcode
@@ -135,11 +135,11 @@ struct Match
 
 // ****************************************************************************
 //! What the robot believes, as facts of the PDDL domain (see the file
-//! comment). Owned by the mission (@c Mission::getKnowledge); the planner, the
+//! comment). Owned by the mission (@c Mission::knowledge); the planner, the
 //! role, the dialog and the assertions share it.
 //!
 //! @code
-//! robotik::Knowledge const& knowledge = *mission.getKnowledge();
+//! robotik::Knowledge const& knowledge = *mission.knowledge();
 //! auto const goal = robotik::parseLiteral("(tidy red_brick)").take();
 //! knowledge.evaluate(goal, context);     // True, False or Unknown
 //! // Which toys are in the box? One atom per answer.
@@ -267,7 +267,7 @@ public:
     //! @return What no sensor gives and the robot takes as true: told by
     //!   persons, else the facts of the scenario.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::vector<Atom> getFacts(Beliefs const& p_beliefs) const;
+    [[nodiscard]] std::vector<Atom> facts(Beliefs const& p_beliefs) const;
 
     // -------------------------------------------------------------------------
     //! Checks a literal against the domain and the world: the predicate, the
@@ -307,7 +307,7 @@ public:
 
     //! @return Names of the objects and constants of a type.
     [[nodiscard]] std::vector<std::string> const&
-    getNames(std::string_view p_type) const;
+    names(std::string_view p_type) const;
 
     //! Sets the age after which a belief is unknown (infinite by default).
     void setMaxAge(Seconds p_age)
@@ -316,31 +316,31 @@ public:
     }
 
     //! @return Text of the domain file, with the actions written in C++.
-    [[nodiscard]] std::string const& getText() const
+    [[nodiscard]] std::string const& text() const
     {
         return m_text;
     }
 
     //! @return Path of the domain file.
-    [[nodiscard]] std::filesystem::path const& getFile() const
+    [[nodiscard]] std::filesystem::path const& file() const
     {
         return m_file;
     }
 
     //! @return Predicates, types and actions of the domain.
-    [[nodiscard]] DomainSchema const& getSchema() const
+    [[nodiscard]] DomainSchema const& schema() const
     {
         return m_schema;
     }
 
     //! @return Objects of the world.
-    [[nodiscard]] std::vector<PlanningObject> const& getObjects() const
+    [[nodiscard]] std::vector<PlanningObject> const& objects() const
     {
         return m_objects;
     }
 
     //! @return The last failure of the rules, or empty.
-    [[nodiscard]] std::string getRuleError() const;
+    [[nodiscard]] std::string ruleError() const;
 
 private:
 
@@ -407,7 +407,7 @@ private:
                               Evaluation& p_evaluation) const;
     //! What the files of rules read: seen, told, facts and kinds.
     [[nodiscard]] std::vector<ObservedAtom>
-    getGiven(CellContext const& p_context) const;
+    given(CellContext const& p_context) const;
     //! Looks for the objects and constants of a type.
     [[nodiscard]] std::vector<std::string>
     findNames(std::string_view p_type) const;
@@ -425,11 +425,11 @@ private:
     std::unique_ptr<WorldFacts> m_world;   //!< Colors and sizes.
     //! Predicates that @ref m_world answers.
     std::set<std::string, std::less<>> m_from_world;
-    std::filesystem::path m_file;          //!< See @ref getFile.
-    std::string m_text;                    //!< See @ref getText.
+    std::filesystem::path m_file;          //!< See @ref file.
+    std::string m_text;                    //!< See @ref text.
     //! Id of each object, by name.
     std::map<std::string, std::string, std::less<>> m_ids;
-    //! See @ref getNames.
+    //! See @ref names.
     std::map<std::string, std::vector<std::string>, std::less<>> m_names;
     //! See @ref setMaxAge.
     Seconds m_max_age{ std::numeric_limits<double>::infinity() };

@@ -5,6 +5,11 @@ description: Write a RobotIK skill (robotik::Skill), register it on the SkillSch
 
 # RobotIK skills and behavior trees
 
+Use nouns for RobotIK C++ reads (`robot.joints()`, `robot.sensors()`,
+`mission.cell()`). Do not introduce `getXxx()` aliases. Keep `setXxx`,
+`isXxx`, `hasXxx`, `countXxx`, `findXxx` and `requireXxx`. Keep external
+library names unchanged. See the naming rules in AGENTS.md.
+
 ## Check the required information
 
 Before making changes, check that the request and the available project sources
@@ -33,9 +38,9 @@ public:
 ```
 
 `RobotContext : CellContext { Robot& robot; }`; `CellContext { Beliefs&
-beliefs; Seconds time, dt; span<Robot const* const> team; Robot*
+beliefs; Seconds time, dt; span<Robot const* const> robots; Robot*
 devices; }` — no simulator, no ground truth. A teammate:
-`findTeammate(context, id)` / `requireTeammate`; `onlyRobot(context)` throws
+`findRobot(context, id)` / `requireRobot`; `onlyRobot(context)` throws
 with several robots. A skill that drives no robot (a belt, a cell camera)
 derives from `robotik::CellSkill` and overrides `tick/cancel/stopping` on
 `CellContext&`; its `SkillSpec::robot` stays empty and it has no
@@ -43,7 +48,7 @@ precondition (`logic_error` otherwise). Example: DualArm `ConveySkill`
 (`demos/DualArm/src/Conveyor.hpp`). A robot skill with an empty `robot`
 runs on the only robot; with several robots the scheduler throws. Read objects with
 `p_context.beliefs.find("cube")` (`observed()`, `position`, `size`,
-`confidence`). Reuse inside skills: `MoveTCPSkill(frame = robot.getTool(),
+`confidence`). Reuse inside skills: `MoveTCPSkill(frame = robot.tool(),
 target)` + `setGoal(pose)` (IK once per goal), `MoveJointSkill(joint, target)`,
 `MoveJointsSkill({{"joint1", 0.5}})`, `HomeSkill(group)`; each takes
 `(…, tolerance = 1e-2, speed = SETTLED_SPEED)`: infinity = pass through.
@@ -61,8 +66,8 @@ Example: `doc/tutorials/HelloWorld/src/WaveSkill.cpp`; bigger: `demos/Painter/sr
 Vacuum cup: `isHolding()` is measured (the vacuum), not what is held. The
 grasp skill writes what it went to take with `cup->setLabel("red_cube")` once
 `isHolding()` is true; losing the vacuum clears it. Observers read
-`isHolding()` for "hand empty" and `getLabel()` for "holding X". The entity really
-held is truth: `RoboticCell::held(cup)`, for metrics and the simulator only.
+`isHolding()` for "hand empty" and `label()` for "holding X". The entity really
+held is truth: `SimulatedCell::held(cup)`, for metrics and the simulator only.
 
 ## Register (in ScenarioLogic::setup)
 
@@ -82,8 +87,8 @@ looks only among those made. A vacuum cup: `addGripperSkills(skills, robot,
 ```cpp
 robotik::SkillSpec d;
 d.name = "Wave";                                       // = BT Action name, unique
-d.resources = { p_sim.robot().getResources().require("arm"),
-                p_sim.robot().getResources().require("cam", robotik::Access::Shared) };
+d.resources = { p_sim.robot().resources().require("arm"),
+                p_sim.robot().resources().require("cam", robotik::Access::Shared) };
 d.priority = robotik::priority::TASK; // BACKGROUND < EXPRESSIVE < INTERACTION < TASK < OPERATOR < STOP (urgent only)
 d.wait = true;             // wait when busy/precondition false (else fail at once)
 d.cancellable = true;      // false: neither preempted nor stopped by Mission::stop, only by its author
@@ -158,10 +163,10 @@ first = most urgent; `ReactiveSequence [Condition, skills]` stops when the
 condition turns false, `Sequence [Condition, skills]` tests it once. Example:
 `demos/Reception/scenarios/reception.bt.yaml`. Robot memory:
 `Beliefs::remember(k, v)` / `recall(k)`. What a person told:
-`Beliefs::learn({ predicate, args, speaker, time })` / `getTold()` (the planner
+`Beliefs::learn({ predicate, args, speaker, time })` / `told()` (the planner
 reads it as a fact, unless the domain observes the predicate). People: `Beliefs::persons()`,
 `approachSpeed`, `floorDistance`. Speak: `Speaker::say` (actuator); hear:
-`Microphone::getHeard()` (sensor, written by the mission).
+`Microphone::heard()` (sensor, written by the mission).
 
 `Timeout`, `Delay`, `Wait`, `Cooldown` count the clock of the mission: `Mission`
 and `PlanExecutor` give the tree their clock (`bt::Tree::clock`), so they
@@ -181,8 +186,8 @@ In `ScenarioLogic::setup`: `p_mission.planning().observe("holding",
 robotik::observers::isHolding)` per predicate; ready to use in `Observers.hpp`:
 `isHolding`, `isHandEmpty`, `isInside`, `isSeen`. Your own:
 `[](CellContext const& c, Args a){ return ...; }`, a `bool` or a `Truth`
-(the cell context, `Mission::getCellContext()`: name the robot from `a` with
-`findTeammate(c, a[0])`, or `onlyRobot(c)` for a lone robot; beliefs only; `Truth::Unknown` when not observable), and
+(the cell context, `Mission::cellContext()`: name the robot from `a` with
+`findRobot(c, a[0])`, or `onlyRobot(c)` for a lone robot; beliefs only; `Truth::Unknown` when not observable), and
 `bind("pick", {"Approach({0})", "Grasp({0})"}, {{"color", "{0}"}})` per
 action (BT node names; parameters go to the step blackboard). No `bind` when
 the action runs the skill of the same name and number of arguments
@@ -195,8 +200,8 @@ A predicate that follows from others: a `:derived` rule in the domain when an
 action changes it (planner and robot read the same rule), else a file
 `rules: x.pl` (Prolog, optional library) or `planning().derive("full",
 [](Facts const& f, Args a){...})` (value of now only). Read a fact with
-`Mission::evaluate("(p a)")` / `getKnowledge()->query(...)`. Give a goal from C++:
-`Mission::submit("(on tea table)")` → `Result<GoalId>`, `getGoalState`, `cancel(id)`,
+`Mission::evaluate("(p a)")` / `knowledge()->query(...)`. Give a goal from C++:
+`Mission::submit("(on tea table)")` → `Result<GoalId>`, `goalState`, `cancel(id)`,
 `cancel()`; any object: `"(on ?cup table)"`, `"(exists (?c - cup) (and (clean ?c) (on ?c table)))"`;
 the one that is there now: `"(and (now (on ?c table2)) (on ?c table))"` (asks when several fit);
 with types (`Words.hpp`): `on(any<Cup>("c"), table)`; `run(goal, limit)` waits for the end: the only way to give a goal (needs a domain, and no tree nor GRAFCET in
@@ -211,8 +216,8 @@ from what each end of an action reads/changes + exclusive resources of the
 bound skills; durative actions give required concurrency (`over all`).
 Several robots: `SkillSpec::robot = "left"`, name skills `left.X(...)`,
 bind `"{0}.X({1})"` with the arm as first PDDL argument; observers see the
-other robots in `context.team`; beliefs are in the world frame (bring them
-into the base: `context.robot.getBase().pose.inverse() * p`). Example:
+other robots in `context.robots`; beliefs are in the world frame (bring them
+into the base: `context.robot.base().pose.inverse() * p`). Example:
 `demos/DualArm/src/ConveyorScenario.cpp`, `TrayScenario.cpp`.
 
 ## Real-time design (every new design)
@@ -239,7 +244,7 @@ dialog, UI), say so in its `@par Contract`.
   buffers reserved with the model. Keep a by-name, allocating overload only
   for tools and tests, outside the cycle.
 - Report, do not throw, in the cycle: a status (`StepStatus`,
-  `Status::FAILURE`), a driver's `getHealth()`. Skills and trees are not
+  `Status::FAILURE`), a driver's `health()`. Skills and trees are not
   real time yet (same step as the motors, see the page): `fail(code, why)`
   builds strings and is accepted on failure, but a skill's `tick` on the
   success path allocates nothing, so that the decisions can move to their

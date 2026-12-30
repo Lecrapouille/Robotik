@@ -5,6 +5,11 @@ description: Create, rename or extend a RobotIK plugin (a folder under demos/ wi
 
 # RobotIK plugin
 
+Use nouns for RobotIK C++ reads (`robot.joints()`, `robot.sensors()`,
+`mission.cell()`). Do not introduce `getXxx()` aliases. Keep `setXxx`,
+`isXxx`, `hasXxx`, `countXxx`, `findXxx` and `requireXxx`. Keep external
+library names unchanged. See the naming rules in AGENTS.md.
+
 ## Check the required information
 
 Before making changes, check that the request and the available project sources
@@ -54,7 +59,7 @@ public:
     void setup(robotik::SimulatedMission& p_mission) override; // skills, detectors; the look is world data (cell().paintGround, openCanvas)
     void reset(robotik::SimulatedMission& p_mission, robotik::Seed p_seed) override;      // clear episode state
     void act(robotik::RobotContext& p_ctx, Seconds p_dt) override;         // command: robot + beliefs, no truth
-    void simulate(robotik::RoboticCell& p_cell, Seconds p_dt) override;           // the world itself (conveyor, ink); sim only
+    void simulate(robotik::SimulatedCell& p_cell, Seconds p_dt) override;           // the world itself (conveyor, ink); sim only
     void observe(robotik::SimulatedMission const& p_mission, Seconds p_dt) override;      // truth, read only: count for metrics
     void measure(robotik::SimulatedMission const& p_mission, robotik::Metrics& p_m) const override; // p_m.set("my.x", v)
     [[nodiscard]] robotik::Status status(robotik::RobotContext const& p_ctx) const override; // only without BT
@@ -87,7 +92,7 @@ Plugin methods return `void` and throw on error (caught at the C border:
 
 Lifecycle: manifest read → dlopen on scenario choice → `setup` (no
 simulation yet) → Simulation built (`ScenarioLogic::setup`, `reset`) → `start` →
-[`Simulation::step` (→ `Mission::step` → `RoboticCell::step`, then `ScenarioLogic::act|simulate|observe`) → `Plugin::update`]* → `stop` →
+[`Simulation::step` (→ `Mission::step` → `SimulatedCell::step`, then `ScenarioLogic::act|simulate|observe`) → `Plugin::update`]* → `stop` →
 `shutdown` (simulation already destroyed).
 
 Host services: `bindLogic`, `simulation()` (null before attach), `log`,
@@ -108,7 +113,6 @@ canvas (`text`, `textColored`, `button`, `checkbox`,
   `Length`, `Radians`, `Vector3m`, `Vector3rad`, `Revolute`/`Prismatic`
   handles, never a bare `double` for a quantity; write values with
   `using namespace robotik::literals;` (`0.01_m`, `2.0_s`).
-- Names: `getX`/`setX`/`isX`/`hasX`/`countX`, actions are verbs (AGENTS.md).
 - `friend` declarations go at the top of the class body, before `public:`,
   never after a `private:`; one `//` line says why:
   ```cpp
@@ -150,7 +154,7 @@ dialog, UI), say so in its `@par Contract`.
   buffers reserved with the model. Keep a by-name, allocating overload only
   for tools and tests, outside the cycle.
 - Report, do not throw, in the cycle: a status (`StepStatus`,
-  `Status::FAILURE`), a driver's `getHealth()` (its `why` is a
+  `Status::FAILURE`), a driver's `health()` (its `why` is a
   `char const*` the driver owns: a string literal, never a built string). Skills and trees are not
   real time yet (same step as the motors, see the page): `fail(code, why)`
   builds strings and is accepted on failure, but a skill's `tick` on the
@@ -158,7 +162,7 @@ dialog, UI), say so in its `@par Contract`.
   own thread later. Throw
   only for a mistake in the code, before the cycle (`require*` at setup).
 - Plugin contract of the devices: the cycle virtuals are `noexcept`
-  (`RobotBackend::write`, `read`, `time`, `getHealth`; `Sensor::sample`;
+  (`RobotBackend::write`, `read`, `time`, `health`; `Sensor::sample`;
   `TypedSensor::simulate`; `SensorSource::capture`, `FrameSource::capture`;
   `Actuator::disable`; `Clock::now`): an override writes `noexcept`, and an
   exception there ends the program. `Actuator::bind` and `Sensor::prepare`
@@ -207,9 +211,9 @@ Known leaks (October 2026), to fix:
 
 | Where | Leak | Generic direction |
 |-------|------|-------------------|
-| `Simulation/Cell/Grasp/AbstractGrasp.cpp`, `Simulation/Cell/RoboticCell.cpp` `trackPropPenetration` | the abstract level puts a released box at the centre of the container below (vacuum only) | done for `rigid` (`RigidGrasp`); a gripper interface for fingers (`contact`, doc/reference/04-scenario-file.md "Physics fidelity") |
-| `Simulation/Cell/RoboticCell.cpp` `(holding g)` | only for `VacuumGripper` | a gripper interface (`holding`, `label`, `RoboticCell::held`) for any grasping actuator |
-| `Simulation/Cell/RoboticCell.hpp` `openCanvas`, `ink` (`ecs::Canvas`) | the Painter sheet as a component of the cell | a generic dynamic texture on an entity |
+| `Simulation/Cell/Grasp/AbstractGrasp.cpp`, `Simulation/Cell/SimulatedCell.cpp` `trackPropPenetration` | the abstract level puts a released box at the centre of the container below (vacuum only) | done for `rigid` (`RigidGrasp`); a gripper interface for fingers (`contact`, doc/reference/04-scenario-file.md "Physics fidelity") |
+| `Simulation/Cell/SimulatedCell.cpp` `(holding g)` | only for `VacuumGripper` | a gripper interface (`holding`, `label`, `SimulatedCell::held`) for any grasping actuator |
+| `Simulation/Cell/SimulatedCell.hpp` `openCanvas`, `ink` (`ecs::Canvas`) | the Painter sheet as a component of the cell | a generic dynamic texture on an entity |
 | `Mission/Mission.cpp` built-in `Home` | needs an arm joint group; no sense for a humanoid or a fly | `Home` only when the robot declares a `home:` pose |
 | `apps/sim/Panels/TeachPanel.cpp` `triggerTool` | knows vacuum, gripper, drill and `drill_spindle_joint` | each tool declares its trigger (actuator) in its pack |
 | `ecs::Shape` | box and container only | sphere, cylinder, mesh |

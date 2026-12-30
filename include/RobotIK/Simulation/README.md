@@ -16,7 +16,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../doc/tools/hea
 | [Scene/](Scene/README.md) | the robot in the Compages world, and `SceneFeed`, what a view follows |
 | [Assets/](Assets/README.md) | asset packs, the resolver of model names |
 | [Config/](Config/README.md) | `ConfigNode`, the editable YAML tree that every file reader uses |
-| [Cell/](Cell/README.md) | `RoboticCell`: robots, objects, physics, truth and world queries |
+| [Cell/](Cell/README.md) | `SimulatedCell`: robots, objects, physics, truth and world queries |
 | [Story/](Story/README.md) | people, vehicles or animals played by a story |
 | [Faults/](Faults/README.md) | devices that fail at chosen times or at random |
 | [Scenario/](Scenario/README.md) | world, scenario, experiment and factory files; assertions |

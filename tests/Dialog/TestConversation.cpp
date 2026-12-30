@@ -81,8 +81,8 @@ TEST(Conversation, EverythingSaidAtOnceCallsWithoutQuestion)
     EXPECT_TRUE(call->waived.empty());
 
     // The model got the tools, every argument optional, and the context.
-    ASSERT_EQ(model.getRequests().size(), 1U);
-    robotik::LanguageModel::Request const& request = model.getRequests()[0];
+    ASSERT_EQ(model.requests().size(), 1U);
+    robotik::LanguageModel::Request const& request = model.requests()[0];
     ASSERT_EQ(request.tools.size(), 2U);
     EXPECT_FALSE(request.tools[0].params[0].required);
     // "unknown": a small model that fills every argument can still call.
@@ -107,7 +107,7 @@ TEST(Conversation, AsksForTheMissingArgumentThenCalls)
     EXPECT_EQ(ask->param, "object");
     EXPECT_EQ(ask->question, "Quel objet ?");
     EXPECT_THAT(ask->choices, ElementsAre("red_cube", "blue_cube"));
-    EXPECT_EQ(talk.getTool(), "put");
+    EXPECT_EQ(talk.tool(), "put");
 
     step = say(talk, "Le rouge.");
     auto const* call = std::get_if<Conversation::Call>(&step);
@@ -115,7 +115,7 @@ TEST(Conversation, AsksForTheMissingArgumentThenCalls)
     EXPECT_EQ(call->args.at("object"), "red_cube");
 
     // The reply was classified first, then read again with the question.
-    std::vector<robotik::LanguageModel::Request> const& requests = model.getRequests();
+    std::vector<robotik::LanguageModel::Request> const& requests = model.requests();
     ASSERT_EQ(requests.size(), 3U);
     ASSERT_TRUE(requests[1].answer_shape.has_value());
     EXPECT_EQ(requests[1].answer_shape->name, robotik::CLASSIFY_REPLY_TOOL);
@@ -192,8 +192,8 @@ TEST(Conversation, KeywordCallsWithoutTheModel)
     auto const* call = std::get_if<Conversation::Call>(&step);
     ASSERT_NE(call, nullptr);
     EXPECT_EQ(call->tool, "stop");
-    EXPECT_EQ(model.getRequests().size(), 1U);
-    EXPECT_TRUE(talk.getTool().empty());
+    EXPECT_EQ(model.requests().size(), 1U);
+    EXPECT_TRUE(talk.tool().empty());
 }
 
 // -----------------------------------------------------------------------------
@@ -214,8 +214,8 @@ TEST(Conversation, AnswersInWordsOrSaysItDidNotUnderstand)
     EXPECT_EQ(give_up->code, "not_understood");
 
     // The exchange keeps what both said.
-    ASSERT_EQ(talk.getMessages().size(), 4U);
-    EXPECT_EQ(talk.getMessages()[1].role, robotik::LanguageModel::Message::Role::Assistant);
+    ASSERT_EQ(talk.messages().size(), 4U);
+    EXPECT_EQ(talk.messages()[1].role, robotik::LanguageModel::Message::Role::Assistant);
 }
 
 // -----------------------------------------------------------------------------
@@ -259,7 +259,7 @@ public:
     // -----------------------------------------------------------------------------
     void cancel(Ticket p_ticket) override { cancelled.push_back(p_ticket); }
     // -----------------------------------------------------------------------------
-    std::string getName() const override { return "slow"; }
+    std::string name() const override { return "slow"; }
 
     std::vector<Ticket> cancelled; //!< Tickets the conversation forgot.
 
@@ -467,7 +467,7 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    [[nodiscard]] std::string getName() const override
+    [[nodiscard]] std::string name() const override
     {
         return "translator";
     }

@@ -105,7 +105,7 @@ public:
     void reset(robotik::SimulatedMission& p_mission,
                robotik::Seed p_seed) override;
     void act(robotik::RobotContext& p_context, robotik::Seconds p_dt) override;
-    void simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt) override;
+    void simulate(robotik::SimulatedCell& p_cell, robotik::Seconds p_dt) override;
     void observe(robotik::SimulatedMission const& p_mission,
                  robotik::Seconds p_dt) override;
     void measure(robotik::SimulatedMission const& p_mission,
@@ -114,19 +114,19 @@ public:
     status(robotik::RobotContext const& p_context) const override;
 
     //! @return The goal the base drives to now.
-    [[nodiscard]] GridGoal const& getGoal() const
+    [[nodiscard]] GridGoal const& goal() const
     {
         return m_goal;
     }
 
     //! @return The goal asked by @ref aim and not taken yet.
-    [[nodiscard]] std::optional<GridGoal> const& getNextGoal() const
+    [[nodiscard]] std::optional<GridGoal> const& nextGoal() const
     {
         return m_next;
     }
 
     //! @return What the base does now.
-    [[nodiscard]] Phase getPhase() const
+    [[nodiscard]] Phase phase() const
     {
         return m_phase;
     }

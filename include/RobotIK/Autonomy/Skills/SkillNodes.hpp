@@ -12,7 +12,7 @@
 //!
 //! This is the only RobotIK header that includes BlackThorn. Include it to
 //! write your own tree nodes (@ref robotik::Mission::factory) or to walk a tree
-//! (@ref robotik::Mission::getDiagnostics); the rest of the API names the tree types only
+//! (@ref robotik::Mission::diagnostics); the rest of the API names the tree types only
 //! (TreeTypes.hpp) and answers with @ref robotik::Status.
 //!
 //! The tree decides what to do; the node only asks the scheduler, so resources

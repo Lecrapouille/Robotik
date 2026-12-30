@@ -210,7 +210,7 @@ static Result<void> bindInputs(GrafcetController::Impl& p_impl)
             }
         }
         else if (p_impl.knowledge != nullptr &&
-                 p_impl.knowledge->getSchema().predicates.contains(head))
+                 p_impl.knowledge->schema().predicates.contains(head))
         {
             input.kind = GrafcetInput::Kind::Predicate;
             input.atom = { head, input.args };
@@ -561,7 +561,7 @@ bool GrafcetController::pulse(std::string const& p_name)
 }
 
 // -----------------------------------------------------------------------------
-std::map<std::string, int> GrafcetController::getOperatorInputs() const
+std::map<std::string, int> GrafcetController::operatorInputs() const
 {
     std::map<std::string, int> inputs;
     for (GrafcetInput const& input : m_impl->inputs)
@@ -575,7 +575,7 @@ std::map<std::string, int> GrafcetController::getOperatorInputs() const
 }
 
 // -----------------------------------------------------------------------------
-std::vector<std::string> GrafcetController::getActiveSteps() const
+std::vector<std::string> GrafcetController::activeSteps() const
 {
     std::vector<std::string> steps;
     for (tpne::Net const& net : m_impl->graphs)
@@ -598,7 +598,7 @@ std::size_t GrafcetController::countFirings() const
 }
 
 // -----------------------------------------------------------------------------
-std::vector<std::string> const& GrafcetController::getWarnings() const
+std::vector<std::string> const& GrafcetController::warnings() const
 {
     return m_impl->warnings;
 }

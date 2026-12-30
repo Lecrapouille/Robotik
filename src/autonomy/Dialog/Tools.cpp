@@ -628,7 +628,7 @@ DialogTools::setValue(std::string_view p_tool,
 
 // -----------------------------------------------------------------------------
 std::vector<ToolSpec>
-DialogTools::getSpecs(ObjectsByType const& p_objects) const
+DialogTools::specs(ObjectsByType const& p_objects) const
 {
     std::vector<ToolSpec> specs;
     specs.reserve(m_tools.size());

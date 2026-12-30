@@ -7,14 +7,14 @@
 
 // ****************************************************************************
 //! @file Mission.hpp
-//! Runs a job with a team of robots: it chooses the skills, shares the
+//! Runs a job in a robotic cell: it chooses the skills, shares the
 //! devices, updates what the robots believe and talks with the people. It
 //! works the same on real robots and in the simulator.
 //!
-//! The team is what moves (@ref robotik::RobotTeam: robots, devices,
+//! The cell is what moves (@ref robotik::RoboticCell: robots, devices,
 //! clock); the mission is what the robots do. On real robots a program
-//! builds one on its team; in the simulator the Package layer builds a
-//! @c SimulatedMission, which adds the cell (physics, truth), the story of
+//! builds one on its cell; in the simulator the Package layer builds a
+//! @c SimulatedMission, which adds physics and ground truth, the story of
 //! the people and the faults around this class.
 //!
 //! @par Contract
@@ -28,7 +28,7 @@
 //!   then one @ref robotik::Mission::step per control period.
 //! - Errors: descriptions that cannot be built (a behavior tree, a GRAFCET,
 //!   a domain) throw @c std::runtime_error in @ref robotik::Mission::start;
-//!   a name written in C++ that the team does not have throws
+//!   a name written in C++ that the cell does not have throws
 //!   @c std::invalid_argument (methods that start with @c require).
 // ****************************************************************************
 
@@ -48,7 +48,7 @@
 #include "RobotIK/Common/TreeTypes.hpp"
 #include "RobotIK/Mission/Agenda.hpp"
 #include "RobotIK/Mission/MissionSpec.hpp"
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 
 #include "Compages/Core/NotCopiable.hpp"
 
@@ -77,7 +77,7 @@ class Supervisor;
 //! step.
 //!
 //! @code
-//! for (robotik::Attempt const& attempt : mission.getDiagnostics().attempts)
+//! for (robotik::Attempt const& attempt : mission.diagnostics().attempts)
 //!     std::cout << robotik::toString(attempt) << '\n';
 //! @endcode
 // ****************************************************************************
@@ -108,14 +108,14 @@ struct Diagnostics
 };
 
 // ****************************************************************************
-//! Robots of a team doing a job together, replayable from a seed.
+//! Robots of a cell doing a job together, replayable from a seed.
 //!
 //! Why: the decision of a job (which skill now, what the robots believe,
 //! what a person asked) is the same on real robots and in the simulator.
-//! This class holds it, on a @ref RobotTeam: it never reads the truth, it
+//! This class holds it, on a @ref RoboticCell: it never reads the truth, it
 //! needs no physics and no ECS world.
 //!
-//! When: a program runs a job on real robots (its team has the drivers),
+//! When: a program runs a job on real robots (its cell has the drivers),
 //! or a test runs one on robots without physics. In the simulator, use
 //! @c SimulatedMission (Package layer), which derives from this class.
 //!
@@ -124,7 +124,7 @@ struct Diagnostics
 //! - update the controller (behavior tree, planner or GRAFCET), which
 //!   requests skills;
 //! - start eligible skills and update running skills;
-//! - step the team: commands out, physics (in a simulation), measures in,
+//! - step the cell: commands out, physics (in a simulation), measures in,
 //!   sensors, cameras to beliefs;
 //! - the dialog hears the microphones and answers with the speaker;
 //! - the simulation plays its story and its scenario logic.
@@ -138,15 +138,15 @@ struct Diagnostics
 //!
 //! A program says what the robot can do and see, then what it wants:
 //! @code
-//! robotik::RobotTeam team;
-//! team.addRobot("arm", urdf).connect(std::move(driver)); // a real driver
+//! robotik::RoboticCell cell;
+//! cell.addRobot("arm", urdf).connect(std::move(driver)); // a real driver
 //! robotik::MissionSpec spec;
 //! spec.knowledge.domain = "room.domain.pddl";
-//! robotik::Mission mission(team, spec, objects);
+//! robotik::Mission mission(cell, spec, objects);
 //! mission.skills().add({ .name = "Pick(?toy)" }, makePick);
 //! mission.planning().observe("holding", robotik::observers::isHolding);
 //! auto const goal = mission.submit("(holding ball)").take();
-//! while (!robotik::isOver(*mission.getGoalState(goal)))
+//! while (!robotik::isOver(*mission.goalState(goal)))
 //!     mission.step(robotik::Seconds(0.01));
 //! @endcode
 // ****************************************************************************
@@ -155,10 +155,10 @@ class Mission: private compages::NotCopiable
 public:
 
     // -------------------------------------------------------------------------
-    //! Builds the beliefs, the scheduler and the dialog on a team. Add the
+    //! Builds the beliefs, the scheduler and the dialog on a cell. Add the
     //! skills, the detectors and the planner bindings, then call
     //! @ref start.
-    //! @param p_team The robots; it must outlive the mission. Its robots and
+    //! @param p_cell The robots; it must outlive the mission. Its robots and
     //!   devices are added: the mission adds none.
     //! @param p_spec What the robots must do: controller, beliefs, dialog.
     //! @param p_entities What the planner and the dialog may name: objects,
@@ -167,7 +167,7 @@ public:
     //! @throws std::invalid_argument when the decision period is negative or
     //!   not finite.
     // -------------------------------------------------------------------------
-    Mission(RobotTeam& p_team,
+    Mission(RoboticCell& p_cell,
             MissionSpec p_spec,
             std::vector<PlanningEntity> p_entities = {},
             std::string p_cell_id = {});
@@ -205,7 +205,7 @@ public:
     //! @param p_dt Duration asked for the step (the control period).
     //! @return What the robots did: @c UNHEALTHY when a backend lost its
     //!   robot (its actuators are in their safe state and its skills see a
-    //!   fault, see @ref RobotTeam::getHealthStatus); a supervisor decides
+    //!   fault, see @ref RoboticCell::healthStatus); a supervisor decides
     //!   what follows (stop, wait for the link, call an operator).
     //! @throws std::invalid_argument when @p p_dt is not positive.
     // -------------------------------------------------------------------------
@@ -248,7 +248,7 @@ public:
     //! @endcode
     //!
     //! @param p_skill Skill registered on @ref skills.
-    //! @param p_limit Time allowed on the clock of the team, from now.
+    //! @param p_limit Time allowed on the clock of the cell, from now.
     //! @param p_dt Step.
     //! @return The final state, or @c Waiting / @c Running at the limit.
     // -------------------------------------------------------------------------
@@ -267,7 +267,7 @@ public:
     //! @endcode
     //!
     //! @param p_goal The goal, as for @ref submit.
-    //! @param p_limit Time allowed on the clock of the team, from now; the
+    //! @param p_limit Time allowed on the clock of the cell, from now; the
     //!   goal is cancelled after it, and the call waits until the skills it
     //!   cancelled have stopped (@ref SkillSpec::stop_timeout at most). It does
     //!   not wait while the mission is suspended (@ref suspend): these skills
@@ -284,7 +284,7 @@ public:
     // -------------------------------------------------------------------------
     //! Steps until the controller ends (behavior tree, plan, or the status of
     //! the scenario logic), or until the limit.
-    //! @param p_limit Time allowed on the clock of the team, from now.
+    //! @param p_limit Time allowed on the clock of the cell, from now.
     //! @param p_dt Step.
     //! @return @ref status at the end: @c RUNNING at the limit.
     // -------------------------------------------------------------------------
@@ -299,7 +299,7 @@ public:
     //! @code
     //! robotik::GoalId const box =
     //!     mission.submit("(in red_cube box)").take();
-    //! while (!robotik::isOver(*mission.getGoalState(box)))
+    //! while (!robotik::isOver(*mission.goalState(box)))
     //!     mission.step(dt);
     //! @endcode
     //!
@@ -340,9 +340,9 @@ public:
     bool choose(std::string_view p_object);
 
     // -------------------------------------------------------------------------
-    //! @return Where a goal is, or nothing (@ref Agenda::getState).
+    //! @return Where a goal is, or nothing (@ref Agenda::state).
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::optional<GoalState> getGoalState(GoalId p_goal) const;
+    [[nodiscard]] std::optional<GoalState> goalState(GoalId p_goal) const;
 
     // -------------------------------------------------------------------------
     //! @param p_goal The same text as for @ref submit: @c "(tidy red_brick)",
@@ -432,7 +432,7 @@ public:
 
     // --- 2. Build: what the robots can do, see and say --------------------------
 
-    //! @return The scheduler of every skill of the team.
+    //! @return The scheduler of every skill of the cell.
     [[nodiscard]] SkillScheduler& skills()
     {
         return *m_scheduler;
@@ -446,24 +446,24 @@ public:
 
     // -------------------------------------------------------------------------
     //! What the skills of one robot receive: the robot, the beliefs, the
-    //! time, the team.
-    //! @param p_id Robot id; empty for the only robot of the team.
+    //! time, the cell.
+    //! @param p_id Robot id; empty for the only robot of the cell.
     //! @return Context of the robot.
     //! @throws std::invalid_argument if there is no such robot.
-    //! @throws std::logic_error for an empty @p p_id in a team with several
+    //! @throws std::logic_error for an empty @p p_id in a cell with several
     //!   robots: there is no implicit robot.
     // -------------------------------------------------------------------------
     [[nodiscard]] RobotContext& requireContext(std::string_view p_id = {});
 
     // -------------------------------------------------------------------------
-    //! What decides for the whole team reads: the planner, the conditions of
+    //! What decides for the whole cell reads: the planner, the conditions of
     //! the behavior tree, the observers of the planner and the skills of the
     //! cell (@ref CellSkill). It holds the beliefs (one store for every
-    //! robot), the time, the robots (@c team, read only) and the devices of
+    //! robot), the time, the robots (@c robots, read only) and the devices of
     //! the cell; it names no robot.
     //! @return The context of the cell, valid as long as the mission.
     // -------------------------------------------------------------------------
-    [[nodiscard]] CellContext const& getCellContext() const
+    [[nodiscard]] CellContext const& cellContext() const
     {
         return m_cell_context;
     }
@@ -511,19 +511,19 @@ public:
     //! observers read them through @ref RobotContext.
     //!
     //! @code
-    //! if (robotik::WorldObject const* cube = mission.getBeliefs().find("red_cube"))
+    //! if (robotik::WorldObject const* cube = mission.beliefs().find("red_cube"))
     //!     double const believed_x = cube->position.x;
     //! @endcode
     //!
     //! @return The beliefs.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Beliefs& getBeliefs()
+    [[nodiscard]] Beliefs& beliefs()
     {
         return m_beliefs;
     }
 
-    //! @copydoc getBeliefs()
-    [[nodiscard]] Beliefs const& getBeliefs() const
+    //! @copydoc beliefs()
+    [[nodiscard]] Beliefs const& beliefs() const
     {
         return m_beliefs;
     }
@@ -544,7 +544,7 @@ public:
     //! @return What the robot believes, as facts of the PDDL domain; null
     //!   without a domain, or before @ref start.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Knowledge const* getKnowledge() const
+    [[nodiscard]] Knowledge const* knowledge() const
     {
         return m_knowledge.get();
     }
@@ -552,7 +552,7 @@ public:
     // --- 3. Watch: what a host, a report or a test reads ------------------------
 
     //! @return The goals, the plan, the tries... of now.
-    [[nodiscard]] Diagnostics getDiagnostics() const;
+    [[nodiscard]] Diagnostics diagnostics() const;
 
     //! Drops the current plan and plans again at the next decision (a button
     //! of an operator). No effect without a plan.
@@ -613,25 +613,25 @@ public:
     [[nodiscard]] virtual ConditionVocabulary vocabulary() const;
 
     //! @return The robots of the mission (the cell, in a simulation).
-    [[nodiscard]] RobotTeam& team()
+    [[nodiscard]] RoboticCell& cell()
     {
-        return m_team;
+        return m_cell;
     }
 
-    //! @copydoc team()
-    [[nodiscard]] RobotTeam const& team() const
+    //! @copydoc cell()
+    [[nodiscard]] RoboticCell const& cell() const
     {
-        return m_team;
+        return m_cell;
     }
 
     //! @return What the robots were asked to do.
-    [[nodiscard]] MissionSpec const& getSpec() const
+    [[nodiscard]] MissionSpec const& spec() const
     {
         return m_spec;
     }
 
     //! @return What the planner and the dialog may name.
-    [[nodiscard]] std::span<PlanningEntity const> getEntities() const
+    [[nodiscard]] std::span<PlanningEntity const> entities() const
     {
         return m_entities;
     }
@@ -656,11 +656,18 @@ public:
 
 protected:
 
+    //! Build a mission that owns its cell. The cell outlives the scheduler
+    //! and the device references held by skills, even during unwinding.
+    Mission(std::unique_ptr<RoboticCell> p_cell,
+            MissionSpec p_spec,
+            std::vector<PlanningEntity> p_entities,
+            std::string p_cell_id);
+
     // --- What a simulation adds around the decision --------------------------
 
     // -------------------------------------------------------------------------
     //! Before the controller decides: a simulation injects its faults.
-    //! @param p_now Clock of the team.
+    //! @param p_now Clock of the cell.
     //! @param p_elapsed Time since the last decision.
     // -------------------------------------------------------------------------
     virtual void beforeDecide(Seconds /*p_now*/, Seconds /*p_elapsed*/)
@@ -669,7 +676,7 @@ protected:
     }
 
     // -------------------------------------------------------------------------
-    //! After the team moved, also in operator mode: a simulation copies the
+    //! After the cell moved, also in operator mode: a simulation copies the
     //! truth into the beliefs (perception fidelity).
     // -------------------------------------------------------------------------
     virtual void afterMove()
@@ -690,7 +697,7 @@ protected:
     // -------------------------------------------------------------------------
     //! At the end of a step: a simulation runs its scenario logic.
     //! @param p_dt Duration asked for the step.
-    //! @param p_measured Duration of the step on the clock of the team.
+    //! @param p_measured Duration of the step on the clock of the cell.
     // -------------------------------------------------------------------------
     virtual void afterStep(Seconds /*p_dt*/, Seconds /*p_measured*/)
     {
@@ -716,7 +723,7 @@ protected:
     // -------------------------------------------------------------------------
     //! Gives the time of the tick to the cell context and to each robot
     //! context.
-    //! @param p_time Clock of the team at the tick.
+    //! @param p_time Clock of the cell at the tick.
     //! @param p_dt Time since the last tick.
     // -------------------------------------------------------------------------
     void setTime(Seconds p_time, Seconds p_dt);
@@ -728,8 +735,8 @@ protected:
         m_status = p_status;
     }
 
-    //! @return The context of each robot, in the order of the team.
-    [[nodiscard]] std::span<RobotContext> getContexts()
+    //! @return The context of each robot, in the order of the cell.
+    [[nodiscard]] std::span<RobotContext> contexts()
     {
         return m_contexts;
     }
@@ -746,7 +753,7 @@ protected:
     }
 
     //! @return The queries of the mission: skills, beliefs, inputs.
-    [[nodiscard]] std::vector<ConditionQuery> const& getQueries() const
+    [[nodiscard]] std::vector<ConditionQuery> const& queries() const
     {
         return m_queries;
     }
@@ -761,7 +768,7 @@ private:
         Done,   //!< The mission may run.
     };
 
-    //! Clock of the behavior trees: the clock of the team, as the time point
+    //! Clock of the behavior trees: the clock of the cell, as the time point
     //! BlackThorn reads.
     [[nodiscard]] TreeClock treeClock() const;
     //! Checks a goal that a person or a program reads or asks for now.
@@ -771,14 +778,15 @@ private:
     void decide();
 
     //! The robots, their devices and their clock.
-    RobotTeam& m_team;
+    std::unique_ptr<RoboticCell> m_owned_cell;
+    RoboticCell& m_cell;
     //! What the robots were asked to do.
     MissionSpec m_spec;
     //! What the planner and the dialog may name.
     std::vector<PlanningEntity> m_entities;
     //! @ref CellContext::id.
     std::string m_cell_id;
-    //! @ref CellContext::team: every robot of the team.
+    //! @ref CellContext::robots: every robot of the cell.
     std::vector<Robot const*> m_robots;
     //! Beliefs shared by the robots.
     Beliefs m_beliefs;
@@ -790,7 +798,7 @@ private:
     PerceptionPipeline m_perception;
     //! Scheduler of every skill.
     std::unique_ptr<SkillScheduler> m_scheduler;
-    //! One per robot, in the order of the robots of the team.
+    //! One per robot, in the order of the robots of the cell.
     std::vector<RobotContext> m_contexts;
     //! Factory of the behavior tree nodes.
     std::unique_ptr<bt::NodeFactory> m_factory;
@@ -838,7 +846,7 @@ private:
 //! @c world. A host draws a belief with
 //! @c beliefFrame(mission) * belief; a skill uses @ref toBase instead.
 //! @param p_mission The mission.
-//! @return The frame of @c Mission::getBeliefs in the world.
+//! @return The frame of @c Mission::beliefs in the world.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Pose beliefFrame(Mission const& p_mission);
 

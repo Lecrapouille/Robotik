@@ -148,7 +148,7 @@ public:
     //! @return The name of the sensor, also the name of its resource: a
     //!   skill finds it and reserves it with this name.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& getName() const
+    [[nodiscard]] std::string const& name() const
     {
         return m_name;
     }
@@ -157,7 +157,7 @@ public:
     //! @return How many samples the sensor takes in one second (Hz); 0 takes
     //!   one at every update.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Frequency getFrequency() const
+    [[nodiscard]] Frequency frequency() const
     {
         return m_frequency;
     }
@@ -175,7 +175,7 @@ public:
     //! @return When the last sample was taken; negative before the first
     //!   one. Its age tells if the reading is fresh.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Seconds getStamp() const
+    [[nodiscard]] Seconds stamp() const
     {
         return m_stamp;
     }

@@ -61,9 +61,9 @@ A cartesian trajectory needs two frame names with different roles:
 | `frame` | Relative to what are the target poses expressed? | `easel.canvas_mount` |
 | `tool_frame` | Which link of the robot must reach those poses? | The tool's work frame |
 
-`frame` can name a world entity, an `entity.link`, or a robot id for its base frame. An empty `frame` means the world frame. An empty `tool_frame` selects `Robot::getTool()`, the robot's work frame. See [Tools and frames](03-tools-and-frames.md) for the tool centre point (TCP).
+`frame` can name a world entity, an `entity.link`, or a robot id for its base frame. An empty `frame` means the world frame. An empty `tool_frame` selects `Robot::tool()`, the robot's work frame. See [Tools and frames](03-tools-and-frames.md) for the tool centre point (TCP).
 
-The player and `toJoint` accept cartesian poses in the selected robot's base frame. Their input must have `frame == robot.getId()`. `Mission::requireTrajectory(name, robot_id)` returns a copy with its poses transformed into that base frame. Without `robot_id`, it selects the robot of a cell that has one; with several robots, name it. A joint trajectory needs no frame transformation.
+The player and `toJoint` accept cartesian poses in the selected robot's base frame. Their input must have `frame == robot.id()`. `Mission::requireTrajectory(name, robot_id)` returns a copy with its poses transformed into that base frame. Without `robot_id`, it selects the robot of a cell that has one; with several robots, name it. A joint trajectory needs no frame transformation.
 
 For this transformation, the mission uses the reference entity's described pose and the robot's estimated base pose. It does not read the reference entity's current ground truth. If an easel moves after the world was described, this call does not detect its movement. See [Truth, description and belief](02-worlds-scenarios-experiments.md#-truth-description-and-belief).
 
@@ -135,7 +135,7 @@ sequenceDiagram
     participant R as RobotRuntime
     Op->>TP: record(robot, "above")
     Note over TP: save measured joints in a JointWaypoint
-    Host->>File: saveTrajectory(file, pendant.getTrajectory())
+    Host->>File: saveTrajectory(file, pendant.trajectory())
     Note over File: scenario names the file under trajectories
     File->>M: scenario loader supplies the trajectory
     Host->>M: requireTrajectory("taught")
@@ -156,6 +156,6 @@ Loading a trajectory makes it available by name. It does not select a robot or s
 
 `TrajectoryPlayer` writes joint targets directly and does not reserve scheduler resources. During manual replay, suspend the mission so that its controller does not write competing targets. There is no built-in skill that plays every form of `Trajectory` yet.
 
-`play` and `goTo` return `false` if they cannot start. An error during replay also clears `isPlaying()`. Read `getError()` to distinguish a failed replay from normal completion.
+`play` and `goTo` return `false` if they cannot start. An error during replay also clears `isPlaying()`. Read `error()` to distinguish a failed replay from normal completion.
 
 The simulator can save taught trajectories, but cannot yet load a trajectory file into the pendant. The C++ loader and player can use saved files independently of that panel.

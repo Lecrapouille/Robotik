@@ -14,7 +14,7 @@
 #include "RobotIK/Common/PeriodicThread.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Robot/ThreadedBackend.hpp"
 
 #include <array>
@@ -53,7 +53,7 @@ public:
     // -----------------------------------------------------------------------------
     void deactivate(robotik::RobotIo& p_io) noexcept override
     {
-        last_mode = p_io.getMode(0U);
+        last_mode = p_io.mode(0U);
         stopped = true;
     }
 
@@ -62,13 +62,13 @@ public:
     {
         p_io.control(p_dt);
         std::lock_guard const lock(m_mutex);
-        if (p_io.getMode(0U) == robotik::JointMode::Velocity)
+        if (p_io.mode(0U) == robotik::JointMode::Velocity)
         {
-            m_position += p_io.getTarget(0U) * p_dt.value();
+            m_position += p_io.target(0U) * p_dt.value();
         }
         else
         {
-            m_position = p_io.getTarget(0U);
+            m_position = p_io.target(0U);
         }
         ++writes;
         m_sent.push_back(m_position);
@@ -84,14 +84,14 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    [[nodiscard]] Health getHealth() const noexcept override
+    [[nodiscard]] Health health() const noexcept override
     {
         return link ? Health{} : Health{ false, "link lost" };
     }
 
     // -----------------------------------------------------------------------------
     //! @return The positions sent so far.
-    std::vector<double> getSent()
+    std::vector<double> sent()
     {
         std::lock_guard const lock(m_mutex);
         return m_sent;
@@ -99,7 +99,7 @@ public:
 
     // -----------------------------------------------------------------------------
     //! @return The last position sent.
-    double getPlace()
+    double place()
     {
         std::lock_guard const lock(m_mutex);
         return m_position;
@@ -135,17 +135,17 @@ struct Bench
         driver = owned.get();
         driver->ready = p_ready;
         auto apart = std::make_unique<robotik::ThreadedBackend>(
-            arm.robot().getJoints(),
+            arm.robot().joints(),
             std::move(owned),
             robotik::ThreadedBackend::Settings{ .period = 0.002_s,
                                                 .patience = 0.05_s });
         thread = apart.get();
         arm.connect(std::move(apart));
-        joint = arm.robot().getJoints().requireRevolute("revolute_joint");
+        joint = arm.robot().joints().requireRevolute("revolute_joint");
         team.activate();
     }
 
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     robotik::RobotRuntime& arm;
     BusDriver* driver = nullptr;
     robotik::ThreadedBackend* thread = nullptr;
@@ -174,7 +174,7 @@ TEST(LatestValue, TheReaderGetsTheLastOneOrNothing)
     EXPECT_FALSE(value.take());
     for (int i = 1; i <= 3; ++i)
     {
-        value.getDraft() = i;
+        value.draft() = i;
         value.publish();
     }
     EXPECT_TRUE(value.take());
@@ -193,7 +193,7 @@ TEST(LatestValue, NeverHalfWritten)
         {
             for (int i = 1; i <= 20000; ++i)
             {
-                value.getDraft().fill(i);
+                value.draft().fill(i);
                 value.publish();
             }
             done = true;
@@ -267,14 +267,14 @@ TEST(PeriodicThread, ALongCallIsLateAndNotMadeUp)
     ASSERT_TRUE(waitFor([&] { return calls >= 2; }));
     thread.stop();
     EXPECT_GE(thread.countLate(), 1U);
-    EXPECT_GT(thread.getWorstDelay().value(), 0.05);
+    EXPECT_GT(thread.worstDelay().value(), 0.05);
 }
 
 // -----------------------------------------------------------------------------
 TEST(ThreadedBackend, TheMotorsDoNotWaitForALateMission)
 {
     Bench bench;
-    robotik::JointSet& joints = bench.arm.robot().getJoints();
+    robotik::JointSet& joints = bench.arm.robot().joints();
     joints.moveTo(bench.joint, 0.3_rad);
     EXPECT_EQ(bench.team.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
 
@@ -282,8 +282,8 @@ TEST(ThreadedBackend, TheMotorsDoNotWaitForALateMission)
     int const before = bench.driver->writes;
     ASSERT_TRUE(waitFor([&] { return bench.driver->writes > before + 50; }));
     (void)bench.team.step(0.01_s);
-    EXPECT_NEAR(joints.getPosition(bench.joint).value(), 0.3, 1e-9);
-    EXPECT_GT(bench.thread->getThread().countPeriods(), 50U);
+    EXPECT_NEAR(joints.position(bench.joint).value(), 0.3, 1e-9);
+    EXPECT_GT(bench.thread->thread().countPeriods(), 50U);
     EXPECT_GT(bench.team.time().value(), 0.05) << "the clock of the motors";
 }
 
@@ -292,7 +292,7 @@ TEST(ThreadedBackend, AMoveIsSmoothBetweenTwoStepsThenBrakes)
 {
     // A move at 1 rad/s, given every 20 ms: ten commands of the motors.
     Bench bench;
-    robotik::JointSet& joints = bench.arm.robot().getJoints();
+    robotik::JointSet& joints = bench.arm.robot().joints();
     auto next = std::chrono::steady_clock::now();
     for (int i = 0; i <= 20; ++i)
     {
@@ -305,11 +305,11 @@ TEST(ThreadedBackend, AMoveIsSmoothBetweenTwoStepsThenBrakes)
     ASSERT_TRUE(waitFor(
         [&]
         {
-            std::vector<double> const sent = bench.driver->getSent();
+            std::vector<double> const sent = bench.driver->sent();
             return sent.size() > 10U &&
                    std::abs(sent.back() - sent[sent.size() - 10U]) < 1e-12;
         }));
-    std::vector<double> const sent = bench.driver->getSent();
+    std::vector<double> const sent = bench.driver->sent();
     std::size_t moving = 0U;
     bool back = false;
     for (std::size_t i = 1U; i < sent.size(); ++i)
@@ -329,7 +329,7 @@ TEST(ThreadedBackend, AMoveIsSmoothBetweenTwoStepsThenBrakes)
 TEST(ThreadedBackend, AWheelStopsWhenNobodyDecides)
 {
     Bench bench;
-    robotik::JointSet& joints = bench.arm.robot().getJoints();
+    robotik::JointSet& joints = bench.arm.robot().joints();
     joints.spin(bench.joint, robotik::AngularVelocity(1.0));
     (void)bench.team.step(0.01_s);
     // A slow computer may need several steps.
@@ -337,20 +337,20 @@ TEST(ThreadedBackend, AWheelStopsWhenNobodyDecides)
         [&]
         {
             (void)bench.team.step(0.01_s);
-            return bench.driver->getPlace() > 0.01;
+            return bench.driver->place() > 0.01;
         }));
     // The mission is stuck: after 50 ms, the wheel stops.
     std::this_thread::sleep_for(200ms);
-    double const place = bench.driver->getPlace();
+    double const place = bench.driver->place();
     std::this_thread::sleep_for(50ms);
-    EXPECT_DOUBLE_EQ(bench.driver->getPlace(), place);
+    EXPECT_DOUBLE_EQ(bench.driver->place(), place);
 
     // The mission comes back, and so does the wheel.
     EXPECT_TRUE(waitFor(
         [&]
         {
             (void)bench.team.step(0.01_s);
-            return bench.driver->getPlace() > place + 0.005;
+            return bench.driver->place() > place + 0.005;
         }));
 }
 
@@ -365,7 +365,7 @@ TEST(ThreadedBackend, ALostLinkIsSeenByTheMission)
             return bench.team.step(0.01_s) ==
                    robotik::RobotRuntime::StepStatus::UNHEALTHY;
         }));
-    EXPECT_STREQ(bench.arm.getHealth().why, "link lost");
+    EXPECT_STREQ(bench.arm.health().why, "link lost");
     bench.driver->link = true;
     EXPECT_TRUE(waitFor(
         [&]
@@ -380,7 +380,7 @@ TEST(ThreadedBackend, AMotorInFaultIsSeenByTheMission)
 {
     Bench bench;
     robotik::ResourceManager const& resources =
-        bench.arm.robot().getResources();
+        bench.arm.robot().resources();
     auto const available = [&]
     {
         bench.team.step(0.01_s);
@@ -388,7 +388,7 @@ TEST(ThreadedBackend, AMotorInFaultIsSeenByTheMission)
     };
     bench.driver->hot = true;
     EXPECT_TRUE(waitFor([&] { return !available(); }));
-    EXPECT_STREQ(bench.arm.robot().getJoints().getFault(0U), "too hot");
+    EXPECT_STREQ(bench.arm.robot().joints().fault(0U), "too hot");
     bench.driver->hot = false;
     EXPECT_TRUE(waitFor(available));
 }
@@ -398,7 +398,7 @@ TEST(ThreadedBackend, StartsAndStopsWithTheRobot)
 {
     Bench bench;
     ASSERT_TRUE(waitFor([&] { return bench.driver->writes > 3; }));
-    bench.arm.robot().getJoints().release(bench.joint.id);
+    bench.arm.robot().joints().release(bench.joint.id);
     bench.arm.deactivate();
     EXPECT_TRUE(bench.driver->stopped);
     int const writes = bench.driver->writes;

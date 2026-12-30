@@ -11,7 +11,7 @@
 #include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Robot/Mobility/MobileManipulator.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
+#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include <cmath>
 #include <vector>
@@ -20,14 +20,14 @@ using namespace robotik::literals;
 
 // -----------------------------------------------------------------------------
 //! The arm with six joints, without physics, at a posture of work.
-static robotik::StandaloneRobot workingArm()
+static std::unique_ptr<robotik::RobotScene> workingArm()
 {
-    robotik::StandaloneRobot::Setup setup;
+    robotik::RobotScene::Setup setup;
     setup.physics = std::nullopt;
     setup.home.angles = { { "joint1", 0.0_rad }, { "joint2", 0.3_rad },
                           { "joint3", 1.3_rad }, { "joint4", 0.0_rad },
                           { "joint5", 0.5_rad }, { "joint6", 0.0_rad } };
-    return robotik::require(robotik::StandaloneRobot::open(
+    return robotik::require(robotik::RobotScene::open(
         "robotik.robots.generic.arm6.robot_6axis", setup));
 }
 
@@ -67,14 +67,14 @@ static WholeBodyRun drive(robotik::MobileManipulator& p_body,
 // -----------------------------------------------------------------------------
 TEST(MobileManipulator, JacobianMatchesFiniteDifferences)
 {
-    robotik::StandaloneRobot arm = workingArm();
-    robotik::Kinematics const& model = arm.robot().getKinematics();
-    std::size_t const tool = model.getFrameId(arm.robot().getTool());
-    std::span<double const> const now = model.getConfiguration();
+    auto arm = workingArm();
+    robotik::Kinematics const& model = arm->robot().kinematics();
+    std::size_t const tool = model.frameId(arm->robot().tool());
+    std::span<double const> const now = model.configuration();
     std::vector<double> q(now.begin(), now.end());
     std::vector<double> jacobian(6 * model.countV());
-    robotik::Pose const pose = model.getFrameJacobian(tool, q, jacobian);
-    EXPECT_LT(robotik::distance(pose, model.getFramePose(tool, q)).value(),
+    robotik::Pose const pose = model.frameJacobian(tool, q, jacobian);
+    EXPECT_LT(robotik::distance(pose, model.framePose(tool, q)).value(),
               1e-12);
 
     double const step = 1e-6;
@@ -83,7 +83,7 @@ TEST(MobileManipulator, JacobianMatchesFiniteDifferences)
         std::vector<double> moved = q;
         moved[j] += step;
         robotik::Vector3 const speed =
-            (model.getFramePose(tool, moved).position - pose.position) / step;
+            (model.framePose(tool, moved).position - pose.position) / step;
         for (std::size_t axis = 0; axis < 3; ++axis)
         {
             EXPECT_NEAR(jacobian[axis * model.countV() + j], speed[axis], 1e-4)
@@ -95,18 +95,18 @@ TEST(MobileManipulator, JacobianMatchesFiniteDifferences)
 // -----------------------------------------------------------------------------
 TEST(MobileManipulator, HolonomicBaseBringsTheToolOutOfReach)
 {
-    robotik::StandaloneRobot arm = workingArm();
-    robotik::Kinematics const& model = arm.robot().getKinematics();
-    std::size_t const tool = model.getFrameId(arm.robot().getTool());
+    auto arm = workingArm();
+    robotik::Kinematics const& model = arm->robot().kinematics();
+    std::size_t const tool = model.frameId(arm->robot().tool());
     robotik::Pose const mount{ { 0.0, 0.0, 0.12 }, {} };
     robotik::MobileManipulator body(model, tool, mount, true);
     ASSERT_EQ(body.countUnknowns(), 3U + model.countV());
 
     // 1.5 m ahead and 0.5 m aside, turned by 0.5 rad: the arm alone is
     // under 1 m long.
-    std::span<double const> const now = model.getConfiguration();
+    std::span<double const> const now = model.configuration();
     std::vector<double> q(now.begin(), now.end());
-    robotik::Pose const start = mount * model.getFramePose(tool, q);
+    robotik::Pose const start = mount * model.framePose(tool, q);
     robotik::Pose const target{
         start.position + robotik::Vector3(1.5, 0.5, 0.0),
         robotik::Quaternion::rotation(0.5_rad, 0.0, 0.0, 1.0) * start.rotation
@@ -124,16 +124,16 @@ TEST(MobileManipulator, HolonomicBaseBringsTheToolOutOfReach)
 // -----------------------------------------------------------------------------
 TEST(MobileManipulator, DifferentialBaseNeverSlidesSideways)
 {
-    robotik::StandaloneRobot arm = workingArm();
-    robotik::Kinematics const& model = arm.robot().getKinematics();
-    std::size_t const tool = model.getFrameId(arm.robot().getTool());
+    auto arm = workingArm();
+    robotik::Kinematics const& model = arm->robot().kinematics();
+    std::size_t const tool = model.frameId(arm->robot().tool());
     robotik::Pose const mount{ { 0.0, 0.0, 0.12 }, {} };
     robotik::MobileManipulator body(model, tool, mount, false);
     ASSERT_EQ(body.countUnknowns(), 2U + model.countV());
 
-    std::span<double const> const now = model.getConfiguration();
+    std::span<double const> const now = model.configuration();
     std::vector<double> q(now.begin(), now.end());
-    robotik::Pose const start = mount * model.getFramePose(tool, q);
+    robotik::Pose const start = mount * model.framePose(tool, q);
     robotik::Pose const target{
         start.position + robotik::Vector3(1.2, 0.3, 0.0), start.rotation
     };
@@ -146,15 +146,15 @@ TEST(MobileManipulator, DifferentialBaseNeverSlidesSideways)
 // -----------------------------------------------------------------------------
 TEST(MobileManipulator, KeepsTheSpeedLimits)
 {
-    robotik::StandaloneRobot arm = workingArm();
-    robotik::Kinematics const& model = arm.robot().getKinematics();
-    std::size_t const tool = model.getFrameId(arm.robot().getTool());
+    auto arm = workingArm();
+    robotik::Kinematics const& model = arm->robot().kinematics();
+    std::size_t const tool = model.frameId(arm->robot().tool());
     robotik::MobileManipulator body(model, tool, robotik::Pose{}, true);
     body.setLimits({ .linear = robotik::LinearVelocity(0.2),
                      .turn = robotik::AngularVelocity(0.3),
                      .joint = robotik::AngularVelocity(0.4) });
 
-    std::span<double const> const now = model.getConfiguration();
+    std::span<double const> const now = model.configuration();
     std::vector<double> q(now.begin(), now.end());
     robotik::Pose const far{ { 10.0, -5.0, 0.5 }, {} };
     robotik::MobileManipulator::Command const command =

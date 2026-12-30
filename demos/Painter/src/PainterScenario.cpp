@@ -23,11 +23,11 @@ void PainterScenario::setup(robotik::SimulatedMission& p_mission)
 {
     // The world file creates the easel and canvas. Add the painting actions.
     auto& robot = p_mission.cell().robot();
-    auto const& actuators = robot.getActuators();
+    auto const& actuators = robot.actuators();
     std::vector<robotik::ResourceRequirement> arm;
     if (auto const* group = actuators.findFirst<robotik::JointGroup>())
     {
-        arm.push_back({ actuators.getResource(*group) });
+        arm.push_back({ actuators.resource(*group) });
     }
     auto describe = [&](std::string p_name)
     {
@@ -39,7 +39,7 @@ void PainterScenario::setup(robotik::SimulatedMission& p_mission)
     skills.add<painter::DipSkill>(describe("dip"), m_stroke);
     // Read each saved stroke in coordinates relative to the easel.
     painter::MarkSkill::Strokes strokes;
-    for (auto const& entry : p_mission.getSpec().trajectories)
+    for (auto const& entry : p_mission.spec().trajectories)
     {
         std::vector<robotik::Pose> const stroke =
             robotik::toPoses(std::get<robotik::CartesianTrajectory>(
@@ -48,7 +48,7 @@ void PainterScenario::setup(robotik::SimulatedMission& p_mission)
         m_paths[entry.first] = stroke;
     }
     // Read the stroke accuracy and motor settings from scenario parameters.
-    robotik::ConfigNode const& parameters = p_mission.getParameters();
+    robotik::ConfigNode const& parameters = p_mission.parameters();
     painter::MarkSkill::Settings settings;
     settings.step =
         robotik::require(parameters.quantity("stroke_step", settings.step));
@@ -61,10 +61,10 @@ void PainterScenario::setup(robotik::SimulatedMission& p_mission)
     robotik::ConfigNode const& gains = parameters.at("arm_gains");
     if (gains.isMap())
     {
-        auto& joints = robot.getJoints();
+        auto& joints = robot.joints();
         for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
         {
-            robotik::JointGains& gain = joints.getGains(id);
+            robotik::JointGains& gain = joints.gains(id);
             gain.kp = robotik::require(gains.number("kp", gain.kp));
             gain.kd = robotik::require(gains.number("kd", gain.kd));
             gain.speed_ratio =
@@ -126,7 +126,7 @@ void PainterScenario::registerPlanning(robotik::PlanningDomain& p_domain)
 }
 
 // -----------------------------------------------------------------------------
-void PainterScenario::simulate(robotik::RoboticCell& p_cell,
+void PainterScenario::simulate(robotik::SimulatedCell& p_cell,
                             robotik::Seconds /*p_dt*/)
 {
     if (!m_stroke.painting)
@@ -134,7 +134,7 @@ void PainterScenario::simulate(robotik::RoboticCell& p_cell,
         return;
     }
     robotik::RobotRuntime const& robot = p_cell.runtime();
-    if (robot.robot().getTool().empty())
+    if (robot.robot().tool().empty())
     {
         return;
     }
@@ -143,7 +143,7 @@ void PainterScenario::simulate(robotik::RoboticCell& p_cell,
     robotik::Pose const board = p_cell.requirePose(painter::CANVAS);
     robotik::Vector3 const local =
         board.inverse() *
-        robot.requireTrueWorldPose(robot.robot().getTool()).position;
+        robot.requireTrueWorldPose(robot.robot().tool()).position;
     constexpr double FACE = 0.01;
     if (local.x < FACE || local.x > FACE + 0.05 || std::abs(local.y) > 0.19 ||
         std::abs(local.z) > 0.24)

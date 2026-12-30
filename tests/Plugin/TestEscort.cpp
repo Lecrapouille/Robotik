@@ -8,7 +8,7 @@
 #include "Escort.hpp"
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
-#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
+#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 #include "main.hpp"
 
 using namespace robotik::literals;
@@ -21,27 +21,27 @@ class ReceptionEscort: public ::testing::Test
 {
 protected:
 
-    robotik::StandaloneRobot platform =
-        robotik::require(robotik::StandaloneRobot::open(
+    std::unique_ptr<robotik::RobotScene> platform =
+        robotik::require(robotik::RobotScene::open(
             repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string(),
             { .tool = {},
               .home = {},
               .physics = std::nullopt,
               .backend = {} }));
     reception::PlanarBase& base =
-        platform.runtime().addActuator<reception::PlanarBase>("navigation");
+        platform->runtime().addActuator<reception::PlanarBase>("navigation");
     robotik::Beliefs beliefs;
     reception::Visit visit{ "track_7", "A" };
     reception::EscortSkill::Settings settings;
     robotik::RobotContext context{ { beliefs, 0.0_s, 0.1_s },
-                                   platform.robot() };
+                                   platform->robot() };
 
     // -----------------------------------------------------------------------------
     void SetUp() override
     {
-        platform.runtime().connect(
+        platform->runtime().connect(
             std::make_unique<reception::PlanarBackend>(base));
-        platform.runtime().activate();
+        platform->runtime().activate();
         robotik::Pose target;
         target.position = { 3.0, 0.0, 0.0 };
         settings.routes["A"] = { target };
@@ -61,10 +61,10 @@ protected:
 // -----------------------------------------------------------------------------
 TEST_F(ReceptionEscort, ASkillDrivesTheBaseThatItHoldsOnly)
 {
-    robotik::ResourceManager& resources = platform.runtime().getResources();
+    robotik::ResourceManager& resources = platform->runtime().resources();
     robotik::WriterScope const skill(resources, 1U);
     EXPECT_THROW(base.drive(0.1_mps, 0.0_mps), std::logic_error);
-    EXPECT_EQ(base.getVelocity().x.value(), 0.0);
+    EXPECT_EQ(base.velocity().x.value(), 0.0);
     auto const lease =
         resources.acquire({ resources.require("navigation") }, 1U);
     EXPECT_NO_THROW(base.drive(0.1_mps, 0.0_mps));
@@ -76,21 +76,21 @@ TEST_F(ReceptionEscort, StopsForADistantVisitorAndResumesWithHysteresis)
     reception::EscortSkill guide(base, visit, settings, false);
     see(1.0_m);
     EXPECT_EQ(guide.tick(context, 0.1_s), robotik::Status::RUNNING);
-    EXPECT_GT(base.getVelocity().x.value(), 0.0);
+    EXPECT_GT(base.velocity().x.value(), 0.0);
     see(2.3_m);
     guide.tick(context, 0.1_s);
     EXPECT_TRUE(guide.isWaiting());
-    EXPECT_EQ(base.getVelocity().x.value(), 0.0);
+    EXPECT_EQ(base.velocity().x.value(), 0.0);
     see(1.9_m);
     guide.tick(context, 0.1_s);
-    EXPECT_EQ(base.getVelocity().x.value(), 0.0);
+    EXPECT_EQ(base.velocity().x.value(), 0.0);
     see(1.6_m);
     guide.tick(context, 0.1_s);
     EXPECT_FALSE(guide.isWaiting());
-    EXPECT_GT(base.getVelocity().x.value(), 0.0);
+    EXPECT_GT(base.velocity().x.value(), 0.0);
     guide.cancel(context);
-    EXPECT_EQ(base.getVelocity().x.value(), 0.0);
-    EXPECT_EQ(base.getVelocity().y.value(), 0.0);
+    EXPECT_EQ(base.velocity().x.value(), 0.0);
+    EXPECT_EQ(base.velocity().y.value(), 0.0);
 }
 
 // -----------------------------------------------------------------------------
@@ -105,11 +105,11 @@ TEST_F(ReceptionEscort, CannotReplaceALostVisitorWithAnotherPerson)
     // Even a changed visit cannot replace the person captured at skill start.
     visit.person = "other";
     EXPECT_EQ(guide.tick(context, 0.1_s), robotik::Status::RUNNING);
-    EXPECT_EQ(base.getVelocity().x.value(), 0.0);
+    EXPECT_EQ(base.velocity().x.value(), 0.0);
     context.time = 5.1_s;
     EXPECT_EQ(guide.tick(context, 0.1_s), robotik::Status::FAILURE);
     EXPECT_EQ(guide.failure().code, "visitor_lost");
-    EXPECT_EQ(base.getVelocity().x.value(), 0.0);
+    EXPECT_EQ(base.velocity().x.value(), 0.0);
 }
 
 // -----------------------------------------------------------------------------
@@ -119,7 +119,7 @@ TEST_F(ReceptionEscort, ReachingTheRoomWithoutTheVisitorIsNotSuccess)
     reception::EscortSkill guide(base, visit, settings, false);
     see(1.6_m);
     EXPECT_EQ(guide.tick(context, 0.1_s), robotik::Status::RUNNING);
-    EXPECT_EQ(base.getVelocity().x.value(), 0.0);
+    EXPECT_EQ(base.velocity().x.value(), 0.0);
     see(1.0_m);
     EXPECT_EQ(guide.tick(context, 0.1_s), robotik::Status::SUCCESS);
 }
@@ -128,12 +128,12 @@ TEST_F(ReceptionEscort, ReachingTheRoomWithoutTheVisitorIsNotSuccess)
 TEST_F(ReceptionEscort, ResetClearsThePlatformCommandAndPose)
 {
     base.drive(robotik::LinearVelocity(0.6), robotik::LinearVelocity(0.0));
-    platform.runtime().step(1.0_s);
-    EXPECT_GT(platform.robot().getBase().pose.position.x, 0.5);
-    platform.runtime().reset();
-    platform.runtime().step(1.0_s);
-    EXPECT_EQ(base.getVelocity().x.value(), 0.0);
-    EXPECT_NEAR(platform.robot().getBase().pose.position.x, 0.0, 1e-10);
+    platform->runtime().step(1.0_s);
+    EXPECT_GT(platform->robot().base().pose.position.x, 0.5);
+    platform->runtime().reset();
+    platform->runtime().step(1.0_s);
+    EXPECT_EQ(base.velocity().x.value(), 0.0);
+    EXPECT_NEAR(platform->robot().base().pose.position.x, 0.0, 1e-10);
 }
 
 // -----------------------------------------------------------------------------
@@ -145,13 +145,13 @@ TEST_F(ReceptionEscort, ReturnSkipsTheDeskAndStopsAtTheNextPoint)
     settings.return_path.push_back(target);
     reception::EscortSkill back(base, visit, settings, true);
     EXPECT_EQ(back.tick(context, 0.1_s), robotik::Status::RUNNING);
-    platform.runtime().step(0.1_s);
-    auto const& position = platform.robot().getBase().pose.position;
+    platform->runtime().step(0.1_s);
+    auto const& position = platform->robot().base().pose.position;
     EXPECT_NEAR(position.x, 0.03, 1e-10);
     EXPECT_NEAR(position.y, -0.04, 1e-10);
     EXPECT_EQ(back.tick(context, 0.1_s), robotik::Status::SUCCESS);
-    EXPECT_EQ(base.getVelocity().x.value(), 0.0);
-    EXPECT_EQ(base.getVelocity().y.value(), 0.0);
+    EXPECT_EQ(base.velocity().x.value(), 0.0);
+    EXPECT_EQ(base.velocity().y.value(), 0.0);
 }
 
 // -----------------------------------------------------------------------------

@@ -238,7 +238,7 @@ public:
     Result<void> load(std::vector<std::filesystem::path> const& p_files,
                       std::vector<PredicateName> const& p_given) override;
     // -----------------------------------------------------------------------------
-    std::vector<PredicateName> getDefined() const override
+    std::vector<PredicateName> defined() const override
     {
         return m_defined;
     }
@@ -254,7 +254,7 @@ private:
     void serve();
 
     std::string const m_module = "robotik_rules_" + std::to_string(++s_count);
-    std::vector<PredicateName> m_defined;          //!< See @ref getDefined.
+    std::vector<PredicateName> m_defined;          //!< See @ref defined.
     std::mutex m_mutex;                            //!< Of the two next ones.
     std::condition_variable m_changed;             //!< Work given, or done.
     std::function<void()> const* m_work = nullptr; //!< To do, or null.

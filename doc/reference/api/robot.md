@@ -1,4 +1,4 @@
-# 🤖 The robot: `Robot`, `RobotRuntime`, `RobotScene`, `StandaloneRobot`
+# 🤖 The robot: `Robot`, `RobotRuntime`, `RobotScene`
 
 [⏫ API reference](README.md)
 
@@ -6,17 +6,11 @@ One robot is seen through three classes. They do not give three robots: they giv
 
 ## 🧭 Three classes, one robot
 
-A skill must behave the same in a test, in the simulator and on the real robot. If it could read the true position of the robot, write the measure of a joint or step the physics, it would work in simulation and fail on the hardware. So the code that decides (a skill, a plan, a tree) gets a `Robot`, and the code that runs the robot (the cell, a test, a driver) gets a `RobotRuntime`. The runtime draws nothing: in the simulator, a `RobotScene` puts the robot in the ECS world of Compages and follows it. A motor program has no scene. `StandaloneRobot` is a helper: a runtime, its scene and its world, built in one call.
+A skill must behave the same in a test, in the simulator and on the real robot. If it could read the true position of the robot, write the measure of a joint or step the physics, it would work in simulation and fail on the hardware. So the code that decides (a skill, a plan, a tree) gets a `Robot`, and the code that runs the robot (the cell, a test, a driver) gets a `RobotRuntime`. The runtime draws nothing: in the simulator, a `RobotScene` puts the robot in the ECS world of Compages and follows it. A motor program has no scene. `RobotScene::open` builds a scene with its own runtime and world.
 
 ```mermaid
 classDiagram
     direction LR
-    class StandaloneRobot {
-        +robot() Robot&
-        +runtime() RobotRuntime&
-        +getScene() RobotScene&
-        +getWorld() World&
-    }
     class RobotRuntime {
         +robot() Robot&
         +connect(backend)
@@ -25,30 +19,33 @@ classDiagram
         +hold(posture)
         +addSensor~T~(name)
         +addActuator~T~(name)
-        +getTrueBase() BaseState
-        +getPhysics() PhysicsWorld*
-        +getTime() Seconds
+        +trueBase() BaseState
+        +physics() PhysicsWorld*
+        +time() Seconds
         +move(dt)
         +sense()
     }
     class RobotScene {
+        +open(model)$
+        +robot() Robot&
+        +runtime() RobotRuntime&
         +step(dt)
         +followRobot()
         +publishReadings()
         +raycast()
-        +getRoot() Entity
-        +getLink(name) Entity
-        +getJointLink(joint) Entity
-        +getWorld() World&
+        +root() Entity
+        +link(name) Entity
+        +jointLink(joint) Entity
+        +world() World&
     }
     class Robot {
-        +getJoints() JointSet&
-        +getSensors() SensorSet const&
-        +getActuators() ActuatorSet&
+        +joints() JointSet&
+        +sensors() SensorSet const&
+        +actuators() ActuatorSet&
         +requireFramePose(frame) Pose
         +inverseKinematics(frame, pose)
-        +getBase() BaseState
-        +getModel() Model const&
+        +base() BaseState
+        +model() Model const&
     }
     class RobotBackend {
         <<interface>>
@@ -57,7 +54,7 @@ classDiagram
         +write(RobotIo, dt)
         +read(RobotIo)
         +time()
-        +getHealth() Health
+        +health() Health
     }
     class PhysicsWorld {
         <<interface>>
@@ -70,22 +67,21 @@ classDiagram
         +placeBody()
     }
     class MujocoBackend
-    class RoboticCell
+    class SimulatedCell
     class RobotContext {
         +robot Robot&
         +beliefs Beliefs&
         +time Seconds
         +team read-only robots
     }
-    StandaloneRobot *-- World : owns, destroyed last
-    StandaloneRobot *-- RobotRuntime : owns
-    StandaloneRobot *-- RobotScene : owns, destroyed first
-    RoboticCell *-- "1..*" RobotRuntime : owns one per robot
-    RoboticCell *-- "1..*" RobotScene : owns one per robot
+    RobotScene *-- World : open only
+    RobotScene *-- RobotRuntime : open only
+    SimulatedCell *-- "1..*" RobotRuntime : owns one per robot
+    SimulatedCell *-- "1..*" RobotScene : owns one per robot
     RobotScene --> RobotRuntime : reads
     RobotRuntime *-- Robot : owns, lends robot()
     RobotRuntime o-- RobotBackend : connect()
-    RobotRuntime ..> PhysicsWorld : getPhysics(), null on hardware
+    RobotRuntime ..> PhysicsWorld : physics(), null on hardware
     MujocoBackend ..|> RobotBackend
     MujocoBackend ..|> PhysicsWorld
     Robot *-- JointSet
@@ -95,15 +91,15 @@ classDiagram
     RobotContext --> Robot : what a skill gets
 ```
 
-| | `Robot` | `RobotRuntime` | `RobotScene` | `StandaloneRobot` |
+| | `Robot` | `RobotRuntime` | `RobotScene` (borrowed world) | `RobotScene::open` (owned world) |
 |--|---------|----------------|--------------|-------------------|
 | Is | the robot as a skill sees it | what runs the robot | the robot drawn in the simulator | a robot alone, with its world |
 | Owns | joints, sensors, actuators, kinematics, estimated base | the `Robot`, the clock, the backend, the true base | the entities of the links, the root and the sensor readings | the ECS world, the `RobotRuntime` and its `RobotScene` |
 | Can | read the measures and the sensors, command the joints and actuators, compute FK and IK | step, reset, write the measures, add devices, change a sensor, read the truth | follow the runtime after each step, give the entity of a link, cast rays through the boxes of the world | everything the runtime can, through `runtime()` |
 | Cannot | step, read the truth, change or add a device, reach an entity, command another robot | reach an entity | move the robot | — |
-| Who has it | a skill (`RobotContext::robot`), a tree node, a plan step | `RoboticCell`, a sensor, a backend, a grasp model, a test | `RoboticCell::getScene(runtime)`, the simulator panels | a program with its own loop, a test, a benchmark |
-| Built by | the runtime only (private constructor) | you, from a URDF | you, on a runtime and a world | `StandaloneRobot::open(model, setup)` |
-| Header | `Robot/Robot.hpp` | `Robot/RobotRuntime.hpp` | `Simulation/Scene/RobotScene.hpp` | `Simulation/Scene/StandaloneRobot.hpp` |
+| Who has it | a skill (`RobotContext::robot`), a tree node, a plan step | `SimulatedCell`, a sensor, a backend, a grasp model, a test | `SimulatedCell::scene(runtime)`, the simulator panels | a program with its own loop, a test, a benchmark |
+| Built by | the runtime only (private constructor) | you, from a URDF | you, on a runtime and a world | `RobotScene::open(model, setup)` |
+| Header | `Robot/Robot.hpp` | `Robot/RobotRuntime.hpp` | `Simulation/Scene/RobotScene.hpp` | `Simulation/Scene/RobotScene.hpp` |
 
 The runtime does not derive from `Robot`: it owns it. So a skill cannot cast its `Robot&` to the runtime, and the `Robot` does not even store the world, the backend or the true base. Three checks keep it so: the storage, the compiler (`tests/Robot/TestSkillAccess.cpp`), and the layers (`make check-layers` compiles the skills without `RobotRuntime.hpp`). The long story: [What a skill sees, what runs the robot](../../architecture/06-what-a-skill-sees.md).
 
@@ -113,27 +109,27 @@ The runtime does not derive from `Robot`: it owns it. So a skill cannot cast its
 flowchart TD
     A{What do you write?} -->|a skill, a tree node| R[take the Robot& you are given]
     A -->|a scenario logic| L[act gets the Robot<br/>simulate gets the cell, observe the mission:<br/>cell.runtime is the runtime]
-    A -->|one robot, a few lines, no cell| S[StandaloneRobot::open]
+    A -->|one robot, a few lines, no cell| S[RobotScene::open]
     A -->|a backend, a sensor, a driver,<br/>a motor program| T[RobotRuntime<br/>+ RobotScene to draw it]
-    A -->|several robots, objects, a plan| C[RoboticCell: one RobotRuntime per robot]
+    A -->|several robots, objects, a plan| C[SimulatedCell: one RobotRuntime per robot]
 ```
 
-A localization (odometry, landmarks) reads the `Robot` and writes its result with `RobotRuntime::estimateBase`: it lives on the runtime side, in the scenario logic or the plugin. `WheelOdometry` (`Robot/Mobility/WheelOdometry.hpp`) adds the moves that the wheels measure (`MobileBase::getVelocity`) and gives the `BaseState` to write; a landmark corrects it. The skills read the estimate only with `localization: plugin`; with `truth`, `estimateBase` is ignored. The [line follower](../../case-studies/line-follower.md) corrects it with tags, the [holonomic grid](../../case-studies/holonomic-grid.md) with the lines of the floor.
+A localization (odometry, landmarks) reads the `Robot` and writes its result with `RobotRuntime::estimateBase`: it lives on the runtime side, in the scenario logic or the plugin. `WheelOdometry` (`Robot/Mobility/WheelOdometry.hpp`) adds the moves that the wheels measure (`MobileBase::velocity`) and gives the `BaseState` to write; a landmark corrects it. The skills read the estimate only with `localization: plugin`; with `truth`, `estimateBase` is ignored. The [line follower](../../case-studies/line-follower.md) corrects it with tags, the [holonomic grid](../../case-studies/holonomic-grid.md) with the lines of the floor.
 
 An arm on a mobile base reaches farther when both move together. `MobileManipulator` (`Robot/Mobility/MobileManipulator.hpp`) takes the estimated base pose and the arm joints at each period and gives the base velocity (for `MobileBase::drive`) and the joint speeds that bring the tool to a target ([whole-body control](../glossary.md)). It allocates nothing in `track`. The [holonomic grid](../../case-studies/holonomic-grid.md#-reach-beyond-the-arm) uses it in `grid_reach`.
 
-Two things a skill does not find on its `Robot`: the time, given at each tick in `RobotContext::time` and `dt` (the clock is `RobotRuntime::getTime`), and the truth (a skill reads the beliefs and `Robot::getBase`; the true base is `RobotRuntime::getTrueBase`).
+Two things a skill does not find on its `Robot`: the time, given at each tick in `RobotContext::time` and `dt` (the clock is `RobotRuntime::time`), and the truth (a skill reads the beliefs and `Robot::base`; the true base is `RobotRuntime::trueBase`).
 
 ## 🏗 How a robot is created
 
-A `Robot` is never built alone: the `RobotRuntime` builds it in its constructor, and only the runtime can. Two paths create a runtime: `StandaloneRobot::open` for one robot alone, and `RoboticCell` for each robot of a world.
+A `Robot` is never built alone: the `RobotRuntime` builds it in its constructor, and only the runtime can. Two paths create a runtime: `RobotScene::open` for one robot alone, and `SimulatedCell` for each robot of a world.
 
-`StandaloneRobot::open(model, setup)`:
+`RobotScene::open(model, setup)`:
 
 ```mermaid
 sequenceDiagram
     participant App as Your program
-    participant SR as StandaloneRobot
+    participant SR as RobotScene
     participant Res as AssetResolver
     participant RT as RobotRuntime
     participant Robot
@@ -158,26 +154,26 @@ sequenceDiagram
     end
     RT->>BE: attach(RobotIo)
     SR->>RT: hold(setup.home)
-    SR-->>App: Result#lt;StandaloneRobot#gt;
+    SR-->>App: Result holding a unique pointer to RobotScene
     Note over App,SR: a loader that throws becomes the error of the Result
 ```
 
-In a cell, the `RoboticCell` constructor makes one runtime per robot of the `CellDesc`, then adds the devices of the world file. The backend comes later, in `connect()`, so that a scenario logic can change the physics options or plug its own backend in its `setup`:
+In a cell, the `SimulatedCell` constructor makes one runtime per robot of the `CellDesc`, then adds the devices of the world file. The backend comes later, in `connect()`, so that a scenario logic can change the physics options or plug its own backend in its `setup`:
 
 ```mermaid
 sequenceDiagram
-    participant Owner as Mission or StandaloneCell
-    participant Cell as RoboticCell
+    participant Owner as Mission or SimulatedCell
+    participant Cell as SimulatedCell
     participant RT as RobotRuntime
     participant Robot
     participant BE as MujocoBackend
-    Owner->>Cell: RoboticCell(world, desc, view)
+    Owner->>Cell: SimulatedCell(world, desc, view)
     Cell->>Cell: validate(desc)
     loop each robot of the desc
         Cell->>RT: RobotRuntime(model, tool mount, shared resources)
         RT->>Robot: Robot(urdf, tool, resources)
         Cell->>RT: setId(id)
-        Cell->>Cell: RobotScene(world, runtime, view)
+        Cell->>Cell: RobotScene(world, runtime)
     end
     loop each robot (build)
         Cell->>RT: setStartPose(pose), hold(home)
@@ -196,14 +192,14 @@ sequenceDiagram
 
 ## ⏱ One step of a robot in a cell
 
-What `Mission::step` does with the robot: the mission ticks the skills, then its cell (`RoboticCell::step`) moves the robots. The skills command during the tick; the runtime moves the robot after; the sensors read the result for the next tick.
+What `Mission::step` does with the robot: the mission ticks the skills, then its cell (`SimulatedCell::step`) moves the robots. The skills command during the tick; the runtime moves the robot after; the sensors read the result for the next tick.
 
 ```mermaid
 sequenceDiagram
     participant Mission
     participant Sched as SkillScheduler
     participant Skill
-    participant Cell as RoboticCell
+    participant Cell as SimulatedCell
     participant Robot
     participant RT as RobotRuntime
     participant BE as RobotBackend
@@ -211,7 +207,7 @@ sequenceDiagram
     participant Sensors
     Mission->>Sched: update(contexts)
     Sched->>Skill: tick(RobotContext)
-    Skill->>Robot: getJoints().moveTo(joint, target)
+    Skill->>Robot: joints().moveTo(joint, target)
     Cell->>RT: secure()
     Note over RT: failed actuators go to their safe state
     Cell->>RT: write(dt)
@@ -220,7 +216,7 @@ sequenceDiagram
     Cell->>RT: read(dt)
     RT->>BE: read(RobotIo)
     BE->>RT: measureJoint, measureBase (through RobotIo)
-    RT->>BE: time(), getHealth()
+    RT->>BE: time(), health()
     Note over RT: a lost link fails the actuator resources
     RT->>Robot: kinematics on the measured joints
     Note over Cell: copy the bodies and all robot poses, update the world
@@ -230,9 +226,9 @@ sequenceDiagram
     Note over Mission: then truth beliefs, story, act / simulate / observe
 ```
 
-With several robots, the cell calls `secure` and `write` for all of them, advances the shared physics once, then calls `read` and `sense` for all of them. Use `StandaloneRobot::step(dt)` to run a single robot with its scene. This step also advances the physics of the backend, if the backend is one.
+With several robots, the cell calls `secure` and `write` for all of them, advances the shared physics once, then calls `read` and `sense` for all of them. Use `RobotScene::step(dt)` to run a single robot with its scene. This step also advances the physics of the backend, if the backend is one.
 
-The runtime has a life in three stages. It is `CONFIGURED` when it is built: devices and the backend may be added. `prepare()` reserves the memory of the cycle and fixes the devices (`PREPARED`). `activate()` allows the steps (`ACTIVE`). `deactivate()` puts the actuators in their safe state, and `cleanup()` allows devices again. A step never activates: before `activate()`, or after `deactivate()`, it moves nothing and returns `StepStatus::NOT_ACTIVE`, so a stopped robot stays stopped. `RoboticCell::connect` and `Mission::start` activate every robot of the cell, and `StandaloneRobot::step` activates its runtime at the first step. `prepare()` also lets each sensor find its link once. After `activate`, a step of a robot without sensors allocates no memory, even when it plays a planned move (`MotionPlayer`) and searches joint values with `solveIK` on a frame index: `make rt-witness` checks it.
+The runtime has a life in three stages. It is `CONFIGURED` when it is built: devices and the backend may be added. `prepare()` reserves the memory of the cycle and fixes the devices (`PREPARED`). `activate()` allows the steps (`ACTIVE`). `deactivate()` puts the actuators in their safe state, and `cleanup()` allows devices again. A step never activates: before `activate()`, or after `deactivate()`, it moves nothing and returns `StepStatus::NOT_ACTIVE`, so a stopped robot stays stopped. `SimulatedCell::connect` and `Mission::start` activate every robot of the cell, and `RobotScene::step` activates its runtime at the first step. `prepare()` also lets each sensor find its link once. After `activate`, a step of a robot without sensors allocates no memory, even when it plays a planned move (`MotionPlayer`) and searches joint values with `solveIK` on a frame index: `make rt-witness` checks it.
 
 `RobotRuntime::step(dt)` does not throw for a problem of the robot. It returns a `StepStatus`: `OK`, `UNHEALTHY` (the backend lost the robot) or `INVALID_PERIOD` (a `dt` that is not positive and finite; nothing moved).
 
@@ -240,25 +236,25 @@ The runtime has a life in three stages. It is `CONFIGURED` when it is built: dev
 
 ```cpp
 // In a function that returns a robotik::Result (see Errors: result.md)
-ROBOTIK_TRY_LET(arm, robotik::StandaloneRobot::open("robotik.robots.generic.arm6.robot_6axis"));  // a missing model goes up as a message
-robotik::RobotRuntime& runtime = arm.runtime();              // what runs it
+ROBOTIK_TRY_LET(arm, robotik::RobotScene::open("robotik.robots.generic.arm6.robot_6axis"));  // a missing model goes up as a message
+robotik::RobotRuntime& runtime = arm->runtime();              // what runs it
 robotik::Robot& robot = runtime.robot();                      // what a skill gets
-robotik::JointSet& joints = robot.getJoints();
+robotik::JointSet& joints = robot.joints();
 joints.moveTo(joints.requireRevolute("joint2"), 0.3_rad);
-arm.step(0.01_s);                                             // activates the runtime, then makes time pass
+arm->step(0.01_s);                                             // activates the runtime, then makes time pass
 ```
 
-`StandaloneRobot::open(model, setup)` returns a [`Result`](result.md) and takes a URDF file or an asset id ([Assets](assets.md)). Its `StandaloneRobot::Setup` has four fields, all with a default: `tool` (a `ToolMount { urdf, flange = "flange", mount = "tool_mount" }`; no URDF for a robot without tool), `home` (a [`JointPosture`](joints.md#-jointposture)), `physics` (`std::optional<MujocoOptions>`; `std::nullopt` for no physics), and `backend` (a function that builds another backend from the URDF and the tool: a driver of real motors, a kinematic model; when given, `physics` is not used):
+`RobotScene::open(model, setup)` returns a [`Result`](result.md) and takes a URDF file or an asset id ([Assets](assets.md)). Its `RobotScene::Setup` has four fields, all with a default: `tool` (a `ToolMount { urdf, flange = "flange", mount = "tool_mount" }`; no URDF for a robot without tool), `home` (a [`JointPosture`](joints.md#-jointposture)), `physics` (`std::optional<MujocoOptions>`; `std::nullopt` for no physics), and `backend` (a function that builds another backend from the URDF and the tool: a driver of real motors, a kinematic model; when given, `physics` is not used):
 
 ```cpp
-auto legs = robotik::StandaloneRobot::open(
+auto legs = robotik::RobotScene::open(
     "legs.urdf",
     { .physics = robotik::MujocoOptions{ .floating_base = true, .floor = true } });
 ```
 
 ```cpp
 // A driver of real motors instead of MuJoCo (a RobotBackend that sees a RobotIo).
-auto real = robotik::StandaloneRobot::open(
+auto real = robotik::RobotScene::open(
     "robotik.robots.generic.arm6.robot_6axis",
     { .backend = [](std::filesystem::path const&, robotik::ToolMount const&)
       { return std::make_unique<MyDriver>("/dev/ttyUSB0"); } });
@@ -268,17 +264,17 @@ auto real = robotik::StandaloneRobot::open(
 
 | Method | Does |
 |--------|------|
-| `getJoints()` | The joints: measured state and commands ([Joints](joints.md)) |
-| `getSensors()` | The sensors, read only (`first<Camera>()`, `find<Imu>("imu")`) |
-| `getActuators()` | The actuators, to command ([Actuators](actuators.md)) |
+| `joints()` | The joints: measured state and commands ([Joints](joints.md)) |
+| `sensors()` | The sensors, read only (`first<Camera>()`, `find<Imu>("imu")`) |
+| `actuators()` | The actuators, to command ([Actuators](actuators.md)) |
 | `requireFramePose("frame")`, `requireWorldPose("frame")` | Forward kinematics, in the base frame or the world frame |
 | `inverseKinematics("frame", pose, goal)` | Joint values that put a frame at a pose, or nothing |
-| `getKinematics().solveIK(frameId, pose, seed, solution, goal)` | Same search in the control cycle: the frame found once (`getFrameId`), the joint values written in your memory, no allocation |
-| `getKinematics().getFrameJacobian(frameId, q, jacobian)` | Pose of a frame and how it moves with each joint (6 rows: linear then angular speed, base axes), in your memory, no allocation: for a speed controller |
-| `getFramePose(link)` | Pose of a link found once (`requireLink`), in the base frame, without a search by name |
-| `requireLink("frame")` then `getWorldPose(link)` | A link found once, then its pose with no search by name (hot loops) |
-| `getBase()` | The estimated base |
-| `getModel()` | `Robot::Model`: name, URDF, work frame, joint names in `JointId` order |
+| `kinematics().solveIK(frameId, pose, seed, solution, goal)` | Same search in the control cycle: the frame found once (`frameId`), the joint values written in your memory, no allocation |
+| `kinematics().frameJacobian(frameId, q, jacobian)` | Pose of a frame and how it moves with each joint (6 rows: linear then angular speed, base axes), in your memory, no allocation: for a speed controller |
+| `framePose(link)` | Pose of a link found once (`requireLink`), in the base frame, without a search by name |
+| `requireLink("frame")` then `worldPose(link)` | A link found once, then its pose with no search by name (hot loops) |
+| `base()` | The estimated base |
+| `model()` | `Robot::Model`: name, URDF, work frame, joint names in `JointId` order |
 
 ## ⚙ `RobotRuntime`: the methods you use most
 
@@ -287,24 +283,24 @@ auto real = robotik::StandaloneRobot::open(
 | `RobotRuntime(urdf, tool, resources)` | Loads the joints and the kinematics from the URDF; no world; `tool` is a `ToolMount` |
 | `robot()` | The `Robot` to give to the skills |
 | `connect(backend)`, `step(dt)`, `reset()` | Plug what moves the joints, make time pass (returns a `StepStatus`), start an episode |
-| `prepare()`, `activate()`, `deactivate()`, `cleanup()`, `getStage()` | The life of the runtime: fix the devices and reserve the memory, start, stop, allow devices again |
+| `prepare()`, `activate()`, `deactivate()`, `cleanup()`, `stage()` | The life of the runtime: fix the devices and reserve the memory, start, stop, allow devices again |
 | `hold(posture)`, `setStartPose(pose)` | The home position, the start pose of the base |
 | `addSensor<T>(…)`, `addActuator<T>(…)` | The only way to add a device |
 | `measureJoint`, `measureBase`, `measureHolding` | What a backend or a driver writes after each step |
-| `getTrueBase()`, `getTrueWorldPose(link)` | The truth, for sensors and checks |
-| `getPhysics()`, `getHealth()` | The simulated world (null on hardware), and whether the backend drives the robot |
+| `trueBase()`, `trueWorldPose(link)` | The truth, for sensors and checks |
+| `physics()`, `health()` | The simulated world (null on hardware), and whether the backend drives the robot |
 | `move(dt)`, `sense()` | Run one period in two parts when the world must change before the sensors sample |
 
 ## 🎨 `RobotScene`: the robot drawn in the simulator
 
-`RobotScene(world, runtime, view)` (`Simulation/Scene/RobotScene.hpp`) loads the robot and its tool into the world of Compages. Destroy the scene before the runtime. The scene removes the obstacle queries it supplied to the range scanners.
+`RobotScene(world, runtime)` (`Simulation/Scene/RobotScene.hpp`) loads the robot and its tool into the world of Compages. Destroy the scene before the runtime. The scene removes the obstacle queries it supplied to the range scanners.
 
-For one robot, call `StandaloneRobot::step(dt)` or `RobotScene::step(dt)`. A direct call to `RobotRuntime::step(dt)` leaves the drawn links and readings unchanged.
+For one robot, call `RobotScene::step(dt)`. A direct call to `RobotRuntime::step(dt)` leaves the drawn links and readings unchanged.
 
-For several robots, call `RoboticCell::step(dt)`. The cell copies all measured joints and bases with `followRobot()`, then updates the shared world once before the sensors sample. The scanners see the closest hit from physics or the boxes in the world. After sampling, `publishReadings()` puts each new reading on the entity of the sensor link.
+For several robots, call `SimulatedCell::step(dt)`. The cell copies all measured joints and bases with `followRobot()`, then updates the shared world once before the sensors sample. The scanners see the closest hit from physics or the boxes in the world. After sampling, `publishReadings()` puts each new reading on the entity of the sensor link.
 
 ## 🔌 `RobotBackend`, `RobotIo` and `PhysicsWorld`
 
 One `ToolMount` (`Hal/ToolMount.hpp`) says how a tool is mounted: its URDF, the link of the robot that carries it (`flange`) and the link of the tool that lands on it (`tool_mount`). The kinematics, the `RobotScene` and MuJoCo (`MujocoBackend::loadRobot`) read the same one, and a cell fills it from the `attach:` block of the world file.
 
-`RobotBackend` (`Hal/RobotBackend.hpp`) is the hardware abstraction layer of one robot: `attach`, `reset`, `step` (commands to the motors, encoders back as measures), `time`, `getHealth`. It sees the robot through a `RobotIo` (`Hal/RobotIo.hpp`): `countJoints`, `getJointName`, `findJoint`, `isPrismatic`, `getMode`, `getTarget`, `control(dt)`, `getEffort`, `getPosition`, `measureJoint`, `getTrueBase`, `measureBase`. A driver for real hardware implements `RobotBackend` alone, and `StandaloneRobot::open` builds it with `Setup::backend`. `PhysicsWorld` is what only a simulator knows: rays, wrenches, body poses, contacts, welds. `MujocoBackend` implements both. The contract for a driver (time, errors, safety) is at the top of `RobotBackend.hpp` and in [the concept page](../../architecture/07-backends.md).
+`RobotBackend` (`Hal/RobotBackend.hpp`) is the hardware abstraction layer of one robot: `attach`, `reset`, `step` (commands to the motors, encoders back as measures), `time`, `health`. It sees the robot through a `RobotIo` (`Hal/RobotIo.hpp`): `countJoints`, `jointName`, `findJoint`, `isPrismatic`, `mode`, `target`, `control(dt)`, `effort`, `position`, `measureJoint`, `trueBase`, `measureBase`. A driver for real hardware implements `RobotBackend` alone, and `RobotScene::open` builds it with `Setup::backend`. `PhysicsWorld` is what only a simulator knows: rays, wrenches, body poses, contacts, welds. `MujocoBackend` implements both. The contract for a driver (time, errors, safety) is at the top of `RobotBackend.hpp` and in [the concept page](../../architecture/07-backends.md).

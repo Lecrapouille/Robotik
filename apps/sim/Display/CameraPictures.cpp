@@ -57,17 +57,17 @@ bool CameraPictures::show(std::size_t p_index,
                               bool p_depth)
 {
     robotik::Image const& image = p_frame.rgb;
-    if (image.getFormat() != robotik::PixelFormat::RGB8 || image.isEmpty())
+    if (image.format() != robotik::PixelFormat::RGB8 || image.isEmpty())
     {
         return false;
     }
     robotik::Image const& depth = p_frame.depth;
     bool const show_depth = p_depth && !depth.isEmpty() &&
-                            depth.getFormat() == robotik::PixelFormat::Depth32F;
+                            depth.format() == robotik::PixelFormat::Depth32F;
     (void)get(p_index);
     ShownPicture& target = *m_frames[p_index];
-    std::uint32_t const width = image.getWidth();
-    std::uint32_t const height = image.getHeight();
+    std::uint32_t const width = image.width();
+    std::uint32_t const height = image.height();
     bool const same_size = target.width == width && target.height == height;
     if (same_size && target.sequence == p_frame.sequence && target.depth == show_depth)
     {
@@ -85,14 +85,14 @@ bool CameraPictures::show(std::size_t p_index,
         std::byte* out = m_pixels.data() + (height - 1U - y) * stride;
         if (!show_depth)
         {
-            std::memcpy(out, image.getRow<std::uint8_t>(y), stride);
+            std::memcpy(out, image.row<std::uint8_t>(y), stride);
             continue;
         }
         float const* metres =
-            depth.getRow<float>(y * depth.getHeight() / height);
+            depth.row<float>(y * depth.height() / height);
         for (std::uint32_t x = 0; x < width; ++x)
         {
-            float const d = metres[x * depth.getWidth() / width];
+            float const d = metres[x * depth.width() / width];
             float const t = std::isfinite(d) && d > 0.0F
                                 ? 1.0F - std::clamp((d - DEPTH_NEAR_M) / (DEPTH_FAR_M - DEPTH_NEAR_M),
                                                     0.0F, 1.0F)

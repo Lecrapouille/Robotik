@@ -27,14 +27,14 @@ RenderedCamera::RenderedCamera(RenderedScene& p_owner,
                                compages::world::Entity p_link)
     : m_owner(p_owner), m_camera(p_camera)
 {
-    compages::renderer::Scene& scene = p_owner.getScene();
+    compages::renderer::Scene& scene = p_owner.scene();
     compages::world::Entity const active = scene.activeCamera();
 
-    m_entity = scene.camera(p_camera.getName()).parent(p_link);
+    m_entity = scene.camera(p_camera.name()).parent(p_link);
     sync(p_camera);
     auto& lens = m_entity.get<compages::world::Camera>();
     lens.fov =
-        units::angle::radian_t(p_camera.getIntrinsics().getFov().value());
+        units::angle::radian_t(p_camera.intrinsics().fov().value());
     lens.near_plane = 0.03F;
     lens.far_plane = 20.0F;
     // The robot does not see the helps drawn for the operator.
@@ -105,7 +105,7 @@ bool RenderedCamera::draw() noexcept
 {
     Camera const& p_camera = m_camera;
     CameraFrame& p_frame = m_picture;
-    CameraIntrinsics const& intrinsics = p_camera.getIntrinsics();
+    CameraIntrinsics const& intrinsics = p_camera.intrinsics();
     if (auto sized = m_target.resize(intrinsics.width, intrinsics.height);
         !sized)
     {
@@ -119,7 +119,7 @@ bool RenderedCamera::draw() noexcept
         return false;
     }
     sync(p_camera);
-    m_owner.getScene().render(m_entity, m_target);
+    m_owner.scene().render(m_entity, m_target);
     // RGBA, the top row first, as RobotIK images: only the alpha goes.
     auto pixels = m_target.readColor();
     if (!pixels)
@@ -134,7 +134,7 @@ bool RenderedCamera::draw() noexcept
     }
     for (std::uint32_t y = 0; y < intrinsics.height; ++y)
     {
-        auto* row = p_frame.rgb.getRow<std::uint8_t>(y);
+        auto* row = p_frame.rgb.row<std::uint8_t>(y);
         std::byte const* from =
             bytes.data() + std::size_t(y) * intrinsics.width * 4U;
         for (std::uint32_t x = 0; x < intrinsics.width; ++x)
@@ -146,7 +146,7 @@ bool RenderedCamera::draw() noexcept
     }
     // An RGB-D camera: the distance along the optical axis, in metres
     // (+infinity where nothing was drawn).
-    if (p_camera.getConfig().depth)
+    if (p_camera.config().depth)
     {
         auto metres =
             m_target.readDepth(m_entity.get<compages::world::Camera>());
@@ -158,7 +158,7 @@ bool RenderedCamera::draw() noexcept
             intrinsics.width, intrinsics.height, PixelFormat::Depth32F);
         for (std::uint32_t y = 0; y < intrinsics.height; ++y)
         {
-            std::memcpy(p_frame.depth.getRow<float>(y),
+            std::memcpy(p_frame.depth.row<float>(y),
                         metres.value().data() +
                             std::size_t(y) * intrinsics.width,
                         std::size_t(intrinsics.width) * sizeof(float));
@@ -175,7 +175,7 @@ bool RenderedCamera::draw() noexcept
 void RenderedCamera::sync(Camera const& p_camera)
 {
     // Compages cameras look down their -Z, optical frames down their +Z.
-    Pose const& mount = p_camera.getConfig().mount;
+    Pose const& mount = p_camera.config().mount;
     Quaternion const rotation =
         (mount.rotation * Quaternion::fromAngleAxis(Radians(std::numbers::pi),
                                                     { 1.0, 0.0, 0.0 }))

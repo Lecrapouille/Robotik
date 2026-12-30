@@ -51,7 +51,7 @@ protected:
 
     robotik::RobotRuntime runtime{ repoFile(
         "tests/data/robots/simple_diff_drive_robot.urdf") };
-    robotik::ResourceManager& resources = runtime.getResources();
+    robotik::ResourceManager& resources = runtime.resources();
 
     //! A kind of actuator that is not here fails the test CoversEachKind.
     std::map<std::string, std::function<void()>> commands{
@@ -77,7 +77,7 @@ TEST_F(ActuatorRights, CoversEachKind)
 {
     EXPECT_EQ(commands.size(),
               std::variant_size_v<decltype(ActuatorDesc::kind)>);
-    EXPECT_EQ(commands.size(), runtime.robot().getActuators().countDevices());
+    EXPECT_EQ(commands.size(), runtime.robot().actuators().countDevices());
 }
 
 // -----------------------------------------------------------------------------
@@ -122,7 +122,7 @@ TEST_F(ActuatorRights, TheCodeOutsideTheSkillsCommandsWhatNobodyHolds)
     {
         SCOPED_TRACE(name);
         robotik::ResourceRequirement const alone = resources.require(name);
-        auto const& device = *runtime.robot().getActuators().find(name);
+        auto const& device = *runtime.robot().actuators().find(name);
         EXPECT_NO_THROW(command());
         EXPECT_TRUE(device.isFree());
         {

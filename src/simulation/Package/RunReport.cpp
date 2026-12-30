@@ -93,17 +93,17 @@ RunRecord captureRun(Simulation const& p_simulation,
     // The limits that no file gives, so that RobotIK chose.
     for (RobotRuntime const* runtime : p_simulation.cell().runtimes())
     {
-        JointSet const& joints = runtime->robot().getJoints();
+        JointSet const& joints = runtime->robot().joints();
         for (JointId const id : limitsOf(joints).estimated)
         {
-            record.estimated_limits.push_back(runtime->robot().getId() + "." +
-                                              joints.getName(id));
+            record.estimated_limits.push_back(runtime->robot().id() + "." +
+                                              joints.name(id));
         }
     }
     record.checks = p_simulation.checks();
 
     // What the robot decided: its plans, then the goals it tried.
-    Diagnostics const now = p_simulation.mission().getDiagnostics();
+    Diagnostics const now = p_simulation.mission().diagnostics();
     if (PlanExecutor const* planner = now.planner)
     {
         PlannerSummary& summary = record.planner;

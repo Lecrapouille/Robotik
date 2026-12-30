@@ -126,7 +126,7 @@ static std::string wheels(WheelLayout const& p_layout)
         "        robotik::WheelLayout::Wheel const wheels[] = {\n";
     for (std::size_t i = 0U; i < p_layout.countWheels(); ++i)
     {
-        WheelLayout::Wheel const& wheel = p_layout.getWheel(i);
+        WheelLayout::Wheel const& wheel = p_layout.wheel(i);
         bool const fixed = wheel.kind == WheelLayout::Wheel::Kind::Fixed;
         text += "            { .x = " + quantity("Length", wheel.x.value()) +
                 ",\n              .y = " + quantity("Length", wheel.y.value()) +
@@ -395,7 +395,7 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
             urdf +
             ")urdf\";\n\n"
             "//! Gives the robot its posture at the start and its actuators.\n"
-            "//! Call it before RobotTeam::activate; on a failure, the robot\n"
+            "//! Call it before RoboticCell::activate; on a failure, the robot\n"
             "//! is unchanged.\n"
             "[[nodiscard]] inline robotik::Result<void>\n"
             "configure(robotik::RobotRuntime& p_robot)\n{\n"

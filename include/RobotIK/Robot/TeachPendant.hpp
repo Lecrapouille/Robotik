@@ -23,7 +23,7 @@
 //!   nothing else (a mission, a behavior tree) writes targets at the same
 //!   time.
 //! - Errors: a command that cannot be done returns @c false, keeps the
-//!   targets as they were and tells why in @ref TeachPendant::getError.
+//!   targets as they were and tells why in @ref TeachPendant::error.
 // ****************************************************************************
 
 #pragma once
@@ -61,9 +61,9 @@ namespace robotik
 //!   the joint angles that put it there (inverse kinematics, see
 //!   doc/reference/glossary.md).
 //! - Record: @ref record saves where every joint is now, as a
-//!   @ref JointWaypoint at the end of @ref getTrajectory.
+//!   @ref JointWaypoint at the end of @ref trajectory.
 //!
-//! The replay is not here: give @ref getTrajectory to a
+//! The replay is not here: give @ref trajectory to a
 //! @ref TrajectoryPlayer, or save it in a @c x.trajectory.yaml file
 //! (@c saveTrajectory, Package layer) for a scenario.
 //!
@@ -89,7 +89,7 @@ namespace robotik
 //! pendant.record(robot, "turned", 1.0_s);
 //! // The robot replays the two positions, again and again.
 //! robotik::TrajectoryPlayer player;
-//! player.play(robot, pendant.getTrajectory(), true);
+//! player.play(robot, pendant.trajectory(), true);
 //! while (player.isPlaying()) {
 //!     player.update(robot, dt);    // next targets of the move
 //!     runtime.step(dt);            // the physics moves the arm
@@ -124,7 +124,7 @@ public:
     // -------------------------------------------------------------------------
     //! Move or turn the selected robot part by a small amount. The tool is
     //! selected by default. Use directions relative to the robot base. Find the
-    //! joint positions needed to reach the new target; see @ref getJogGoal.
+    //! joint positions needed to reach the new target; see @ref jogGoal.
     //! @param p_robot Robot to move.
     //! @param p_translation Step along X, Y, Z; 1 mm to 5 cm is usual.
     //! @param p_rotation Turn about X, Y, Z; 0.01 to 0.3 rad is usual.
@@ -162,7 +162,7 @@ public:
     //! Chooses the part of the robot that @ref jogTool moves. By default it is the tool, but it can be any link:
     //! the foot of a walking robot, the elbow of an arm.
     //! @param p_frame Name of a link of the robot. Empty: go back to the
-    //!   tool (@ref Robot::getTool).
+    //!   tool (@ref Robot::tool).
     // -------------------------------------------------------------------------
     void setFrame(std::string p_frame)
     {
@@ -174,7 +174,7 @@ public:
     //! @return The name of the link moved by @ref jogTool; empty when no
     //!   link was chosen and the robot has no tool.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& getFrame(Robot const& p_robot) const;
+    [[nodiscard]] std::string const& frame(Robot const& p_robot) const;
 
     // -------------------------------------------------------------------------
     //! Tells in which directions @ref jogTool can move the chosen link now,
@@ -184,7 +184,7 @@ public:
     //! @return Six flags: move along X, Y, Z of the robot base, then turn
     //!   about X, Y, Z. All false when there is no link to move.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::array<bool, 6> getJogAxes(Robot const& p_robot) const;
+    [[nodiscard]] std::array<bool, 6> jogAxes(Robot const& p_robot) const;
 
     // -------------------------------------------------------------------------
     //! Tells what @ref jogTool asks the inverse kinematics to keep. A link
@@ -196,13 +196,13 @@ public:
     //! @param p_rotation True for a turn, false for a straight move.
     //! @return What the inverse kinematics must reach.
     // -------------------------------------------------------------------------
-    [[nodiscard]] IkGoal getJogGoal(Robot const& p_robot,
+    [[nodiscard]] IkGoal jogGoal(Robot const& p_robot,
                                     bool p_rotation) const;
 
     // -------------------------------------------------------------------------
     //! @return The recorded waypoints, in the order of replay.
     // -------------------------------------------------------------------------
-    [[nodiscard]] JointTrajectory const& getTrajectory() const
+    [[nodiscard]] JointTrajectory const& trajectory() const
     {
         return m_trajectory;
     }
@@ -211,7 +211,7 @@ public:
     //! @return A sentence for the operator that says why the last command
     //!   returned false; empty after a command that worked.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& getError() const
+    [[nodiscard]] std::string const& error() const
     {
         return m_error;
     }

@@ -5,12 +5,12 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-// A robot carried by another (RobotTeam::mount): its base follows a link of
+// A robot carried by another (RoboticCell::mount): its base follows a link of
 // its carrier, on hardware as in simulation.
 
 #include "main.hpp"
 
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 
 #include <cmath>
 #include <memory>
@@ -76,7 +76,7 @@ TEST(Mount, TheCarriedBaseFollowsTheLinkOfItsCarrier)
 {
     std::filesystem::path const urdf =
         repoFile("tests/data/robots/simple_revolute_robot.urdf");
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     robotik::RobotRuntime& base = team.addRobot("base", urdf);
     robotik::RobotRuntime& arm = team.addRobot("arm", urdf);
     base.connect(std::make_unique<TurningBase>());
@@ -93,7 +93,7 @@ TEST(Mount, TheCarriedBaseFollowsTheLinkOfItsCarrier)
         ASSERT_EQ(team.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
     }
     double const yaw = 0.5;
-    robotik::BaseState const& carried = arm.getTrueBase();
+    robotik::BaseState const& carried = arm.trueBase();
     EXPECT_NEAR(carried.pose.position.x, 1.0 + 0.5 * std::cos(yaw), 1e-9);
     EXPECT_NEAR(carried.pose.position.y, 2.0 + 0.5 * std::sin(yaw), 1e-9);
     EXPECT_NEAR(carried.pose.position.z, 0.3, 1e-9);
@@ -103,7 +103,7 @@ TEST(Mount, TheCarriedBaseFollowsTheLinkOfItsCarrier)
     EXPECT_NEAR(carried.twist.angular.z.value(), 1.0, 1e-9);
     // The skills of the arm see the same base (localization: truth).
     EXPECT_NEAR(
-        arm.robot().getBase().pose.position.x, carried.pose.position.x, 1e-12);
+        arm.robot().base().pose.position.x, carried.pose.position.x, 1e-12);
 }
 
 // -----------------------------------------------------------------------------
@@ -112,7 +112,7 @@ TEST(Mount, RefusesWhatIsNotOneLevelBeforeTheStart)
 {
     std::filesystem::path const urdf =
         repoFile("tests/data/robots/simple_revolute_robot.urdf");
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     robotik::RobotRuntime& base = team.addRobot("base", urdf);
     robotik::RobotRuntime& arm = team.addRobot("arm", urdf);
     robotik::RobotRuntime& hand = team.addRobot("hand", urdf);
