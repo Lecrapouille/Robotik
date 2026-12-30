@@ -4,7 +4,7 @@
 
 A behavior tree or a planner answers "what should be done". The skill scheduler answers "what can be done now". A skill is one action of a robot (move the arm, grasp a cube). It is ticked again and again until it succeeds or fails. Its `SkillSpec` lists the resources it reserves, its priority and its preconditions. Before a skill starts, the scheduler checks that its resources are free and its preconditions true; it can also make it wait, preempt it, cancel it, or stop it when a resource fails.
 
-![UML class diagram of Autonomy/Skills: SkillNodes requests skills from the SkillScheduler; the scheduler owns Skill objects and one SkillRun per request and knows the ResourceManager; a Skill owns its SkillSpec; CellSkill, the motion skills and your skills derive from Skill.](architecture.svg)
+![UML class diagram of Autonomy/Skills: SkillNodes requests skills from the SkillScheduler; the scheduler owns Skill objects and one SkillRun per request and knows the ResourceManager; each skill has a SkillSpec; Skill and CellSkill derive from SkillBase, the motion skills and your skills from Skill.](architecture.svg)
 
 The figure is a UML diagram drawn by [header_diagrams.py](../../../../doc/tools/header_diagrams.py); the colours are explained in [Read the diagrams](../../../../doc/README.md#-read-the-diagrams).
 

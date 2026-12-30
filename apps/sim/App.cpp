@@ -69,12 +69,12 @@ std::size_t JointHistory::latest() const
 // -----------------------------------------------------------------------------
 robotik::RobotRuntime& shownRuntime(App& p_app)
 {
-    robotik::RoboticCell& cell = p_app.simulation->cell();
+    robotik::SimulatedCell& cell = p_app.simulation->cell();
     // A cell without robot (a station of sensors): its devices, a robot
     // without joints, are what the robot panels show.
     if (cell.runtimes().empty())
     {
-        return cell.getDevices();
+        return cell.devices();
     }
     return cell.requireRuntime(p_app.ui.robot);
 }
@@ -82,7 +82,7 @@ robotik::RobotRuntime& shownRuntime(App& p_app)
 // -----------------------------------------------------------------------------
 robotik::RobotScene& shownScene(App& p_app)
 {
-    return p_app.simulation->cell().getScene(shownRuntime(p_app));
+    return p_app.simulation->cell().scene(shownRuntime(p_app));
 }
 
 // -----------------------------------------------------------------------------
@@ -96,7 +96,7 @@ void JointHistory::record(robotik::Robot const& p_robot,
                           robotik::Seconds p_time)
 {
     // The buffers, made again for another robot (another count of joints).
-    robotik::JointSet const& joints = p_robot.getJoints();
+    robotik::JointSet const& joints = p_robot.joints();
     std::size_t const size = joints.countJoints();
     if (position.size() != size || time.size() != CAPACITY)
     {
@@ -137,10 +137,10 @@ void JointHistory::record(robotik::Robot const& p_robot,
     time[slot] = now;
     for (robotik::JointId id = 0; id < size; ++id)
     {
-        float const speed = static_cast<float>(joints.getVelocity(id));
-        position[id][slot] = static_cast<float>(joints.getPosition(id));
+        float const speed = static_cast<float>(joints.velocity(id));
+        position[id][slot] = static_cast<float>(joints.position(id));
         velocity[id][slot] = speed;
-        effort[id][slot] = static_cast<float>(joints.getEffort(id));
+        effort[id][slot] = static_cast<float>(joints.effort(id));
         float const accel =
             dt > 0.0F ? (speed - velocity[id][previous]) / dt : 0.0F;
         acceleration[id][slot] = accel;
@@ -148,19 +148,19 @@ void JointHistory::record(robotik::Robot const& p_robot,
             dt > 0.0F ? (accel - acceleration[id][previous]) / dt : 0.0F;
 
         // The reference of the loop, or the measure when the mode has none.
-        robotik::JointMode const mode = joints.getMode(id);
+        robotik::JointMode const mode = joints.mode(id);
         bool const track = mode == robotik::JointMode::Track;
         reference_position[id][slot] =
             robotik::isPositionMode(mode)
-                ? static_cast<float>(joints.getTarget(id))
+                ? static_cast<float>(joints.target(id))
                 : position[id][slot];
         reference_velocity[id][slot] =
-            track ? static_cast<float>(joints.getReferenceVelocity(id))
+            track ? static_cast<float>(joints.referenceVelocity(id))
             : mode == robotik::JointMode::Velocity
-                ? static_cast<float>(joints.getTarget(id))
+                ? static_cast<float>(joints.target(id))
                 : speed;
         reference_acceleration[id][slot] =
-            track ? static_cast<float>(joints.getReferenceAcceleration(id))
+            track ? static_cast<float>(joints.referenceAcceleration(id))
                   : accel;
     }
 }
@@ -199,7 +199,7 @@ std::string JointHistory::saveCsv(robotik::JointSet const& p_joints,
     {
         for (char const* column : COLUMNS)
         {
-            file << ',' << p_joints.getName(id) << '.' << column;
+            file << ',' << p_joints.name(id) << '.' << column;
         }
     }
     file << '\n';
@@ -229,7 +229,7 @@ static void report(robotik::Simulation const& p_simulation)
     // The skills that failed, were refused or cancelled, and why.
     robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     robotik::ResourceManager const& resources =
-        p_simulation.cell().getResources();
+        p_simulation.cell().resources();
     for (robotik::SkillRun const& run : skills.trace())
     {
         if (run.state == robotik::SkillState::Succeeded)
@@ -270,10 +270,8 @@ App::~App()
 // -----------------------------------------------------------------------------
 void App::closeSimulation()
 {
-    // The plugin stops listening first, then the simulation goes, then the
-    // plugin library. Each call does nothing when there is nothing to do.
-    plugins.stop();
-    plugins.detach();
+    // The simulation stops the plugin and goes, then the plugin library. Each
+    // call does nothing when there is nothing to do.
     external_session.reset();
     simulation.reset();
     plugins.release();
@@ -310,7 +308,6 @@ void App::forgetScenario(bool p_keep_tool)
     ui.planner_saved.clear();
     ui.graph_seen.clear();
     ui.held_detections.clear();
-    ui.held_at = -1.0;
     ui.graph_tree = false;
     ui.grafcet_views.reset();
     ui.grafcet_file.reset();
@@ -357,8 +354,8 @@ void App::load(bool p_keep_tool)
     {
         scene_view->setTrail(TOOL_PATH_FRAME);
     }
-    scene = &scene_view->getScene();
-    view_camera = scene_view->getViewCamera();
+    scene = &scene_view->scene();
+    view_camera = scene_view->viewCamera();
 
     // Each failure below keeps its reason in @c error (the panels show it)
     // and leaves no simulation.
@@ -389,11 +386,10 @@ void App::load(bool p_keep_tool)
         }
         // Prepared first: a package opened by its path brings its own asset
         // pack, which the world may use.
-        robotik::PluginPrepare const prepared = plugins.prepare(scenario_path);
-        if (prepared != robotik::PluginPrepare::Ready)
+        if (robotik::Result<void> prepared = plugins.prepare(scenario_path);
+            !prepared)
         {
-            fail(plugins.error().empty() ? "scenario is not a demo package"
-                                         : plugins.error());
+            fail(prepared.error());
             return;
         }
         // The files, with the language model chosen in the Model list of
@@ -442,11 +438,9 @@ void App::load(bool p_keep_tool)
         scenario_title = plugins.scenarioName();
         simulation = std::make_unique<robotik::Simulation>(
             *world, std::move(scenario), plugins.logic());
-        plugins.attach(simulation.get());
-        if (plugins.start() != ROBOTIK_PLUGIN_OK)
+        if (robotik::Result<void> plugged = simulation->plug(plugins); !plugged)
         {
-            fail(plugins.error().empty() ? "plugin start failed"
-                                         : plugins.error());
+            fail(plugged.error());
             return;
         }
     }
@@ -468,7 +462,7 @@ void App::load(bool p_keep_tool)
     {
         ui.robot = simulation->cell().robots().empty()
                        ? std::string()
-                       : simulation->cell().robots().front()->getId();
+                       : simulation->cell().robots().front()->id();
     }
     if (ui.workspace == Workspace::Robot && !ui.robot.empty())
     {
@@ -478,7 +472,7 @@ void App::load(bool p_keep_tool)
     // The plots start with the first joint; the panels of the plugin dock
     // themselves at the next frame.
     seed = simulation->seed().value;
-    ui.plotted.assign(shownRobot(*this).getJoints().countJoints(), false);
+    ui.plotted.assign(shownRobot(*this).joints().countJoints(), false);
     if (!ui.plotted.empty())
     {
         ui.plotted.front() = true;
@@ -491,7 +485,7 @@ void App::load(bool p_keep_tool)
     // The view watches the simulation before its first step: the robot
     // cameras of a sensed scenario get their pictures from it. The camera
     // looks from the framing of the package (host.view of plugin.yaml).
-    robotik::SceneFeed& feed = simulation->cell().getFeed();
+    robotik::SceneFeed& feed = simulation->cell().feed();
     feed.setFraming(robotik::framingOf(plugins.catalog().matchScenario(scenario_path).package));
     scene_view->attach(feed);
     if (robotik::Result<void> uploaded = scene_view->upload(); !uploaded)
@@ -655,7 +649,12 @@ void App::stepExternal()
             }
             continue;
         }
+        robotik::Seconds const before = simulation->time();
         std::string const answer = external_session->handle(line);
+        if (simulation->time() != before)
+        {
+            history.record(shownRobot(*this), simulation->time());
+        }
         if (!external_session->running())
         {
             break;
@@ -704,14 +703,24 @@ void App::openExternalSession()
 {
     // Each step the other simulator asks moves the plugin and the plots too.
     run_announced = false;
-    external_session = std::make_unique<robotik::ExternalSession>(
-        *simulation,
-        [this](robotik::Seconds p_dt)
-        {
-            simulation->step(p_dt);
-            plugins.afterStep(p_dt);
-            history.record(shownRobot(*this), simulation->time());
-        });
+    robotik::Result<robotik::ExternalSession> opened =
+        robotik::ExternalSession::open(*simulation);
+    if (!opened)
+    {
+        error = opened.error();
+        return;
+    }
+    external_session =
+        std::make_unique<robotik::ExternalSession>(opened.take());
+}
+
+// -----------------------------------------------------------------------------
+void App::pausePlugin(bool p_paused)
+{
+    if (robotik::Result<void> told = plugins.setPaused(p_paused); !told)
+    {
+        error = told.error();
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -724,7 +733,6 @@ void App::stepFixed()
         teach.player.update(shownRobot(*this), dt);
     }
     simulation->step(dt);
-    plugins.afterStep(dt);
     history.record(shownRobot(*this), simulation->time());
 }
 
@@ -744,17 +752,17 @@ void App::step(robotik::Seconds p_elapsed)
         if (step_once)
         {
             step_once = false;
-            plugins.afterStep(robotik::Seconds(SIMULATOR_DT_S));
+            simulation->step(robotik::Seconds(SIMULATOR_DT_S));
         }
         else if (!playing)
         {
-            plugins.setPaused(true);
+            pausePlugin(true);
             m_lag = robotik::Seconds(0.0);
         }
         else
         {
-            plugins.setPaused(false);
-            plugins.afterStep(robotik::allowedTime(pace(), p_elapsed));
+            pausePlugin(false);
+            simulation->step(robotik::allowedTime(pace(), p_elapsed));
         }
         seed = simulation->seed().value;
         return;
@@ -781,11 +789,11 @@ void App::step(robotik::Seconds p_elapsed)
     // the operator moves it without pressing Play.
     if (!playing && !teach.manual)
     {
-        plugins.setPaused(true);
+        pausePlugin(true);
         m_lag = robotik::Seconds(0.0);
         return;
     }
-    plugins.setPaused(false);
+    pausePlugin(false);
 
     // The robot loads its language model before its job: the clock starts
     // when the model is ready (LlmSpec::warm_up).

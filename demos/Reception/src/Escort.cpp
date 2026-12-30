@@ -84,7 +84,7 @@ robotik::Status EscortSkill::checkVisitor(robotik::RobotContext const& p_context
     // Reception stores tracks in the base frame. Compare both positions
     // in the world frame and keep the previous state between the thresholds.
     m_unseen_since = robotik::Seconds(-1.0);
-    auto const& pose = p_context.robot.getBase().pose;
+    auto const& pose = p_context.robot.base().pose;
     p_visitor = pose * person->position;
     auto const delta = p_visitor - pose.position;
     robotik::Length const gap(std::hypot(delta.x, delta.y));
@@ -152,7 +152,7 @@ robotik::Status EscortSkill::tick(robotik::RobotContext& p_context,
             return status;
         }
     }
-    if (!followRoute(p_context.robot.getBase().pose.position, p_dt))
+    if (!followRoute(p_context.robot.base().pose.position, p_dt))
     {
         return robotik::Status::RUNNING;
     }
@@ -185,7 +185,7 @@ bool EscortSkill::isWaiting() const
     return m_waiting;
 }
 // -----------------------------------------------------------------------------
-robotik::Seconds EscortSkill::getWaitTime() const
+robotik::Seconds EscortSkill::waitTime() const
 {
     return m_wait_time;
 }

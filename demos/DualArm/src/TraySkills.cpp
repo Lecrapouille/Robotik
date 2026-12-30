@@ -5,13 +5,13 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "../../common/ArmMotion.hpp"
 #include "TraySkills.hpp"
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/ObjectSkills.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Robot/Motion/Servo.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Robot/Sensors/ForceTorqueSensor.hpp"
 
@@ -21,8 +21,8 @@
 namespace dual_arm
 {
 
+using robotik::minimumJerk;
 using robotik::Status;
-using demo_motion::minimumJerk;
 
 //! Tool close enough to the end of a straight move (m).
 static constexpr double PATH_TOLERANCE = 0.015;
@@ -77,8 +77,8 @@ Status PathSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
     robotik::Robot& robot = p_context.robot;
     if (!m_started)
     {
-        m_arm = robot.getActuators().findFirst<robotik::JointGroup>();
-        m_from = robot.requireFramePose(robot.getTool());
+        m_arm = robot.actuators().findFirst<robotik::JointGroup>();
+        m_from = robot.requireFramePose(robot.tool());
         m_to = m_from.position + m_offset;
         if (!m_object.empty())
         {
@@ -107,12 +107,12 @@ Status PathSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
     double const k = minimumJerk(s);
     robotik::Pose const target{ m_from.position + k * (m_to - m_from.position),
                                 m_from.rotation };
-    if (!demo_motion::servo(robot, target, m_arm))
+    if (!robotik::servoTool(robot, target, m_arm))
     {
         return fail("no_ik_solution", "no joint solution on the way");
     }
     double const left =
-        robotik::distance(robot.requireFramePose(robot.getTool()).position, m_to)
+        robotik::distance(robot.requireFramePose(robot.tool()).position, m_to)
             .value();
     return s >= 1.0 && left < PATH_TOLERANCE ? Status::SUCCESS
                                              : Status::RUNNING;
@@ -121,7 +121,7 @@ Status PathSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 // -----------------------------------------------------------------------------
 void PathSkill::cancel(robotik::RobotContext& p_context)
 {
-    p_context.robot.getJoints().hold();
+    p_context.robot.joints().hold();
 }
 
 // ----------------------------------------------------------------------------
@@ -238,11 +238,11 @@ bool TraceSkill::updateContact(robotik::Pose const& p_carrier,
 static std::optional<robotik::Pose> carrierPose(robotik::RobotContext& p_context,
                                                 std::string const& p_tray)
 {
-    for (auto const* robot : p_context.team)
+    for (auto const* robot : p_context.robots)
     {
         if (robotik::heldObject(*robot) == p_tray)
         {
-            return robot->requireWorldPose(robot->getTool());
+            return robot->requireWorldPose(robot->tool());
         }
     }
     return std::nullopt;
@@ -258,14 +258,14 @@ Status TraceSkill::prepareTrace(robotik::RobotContext& p_context,
     if (m_offsets.empty())
     {
         auto const& robot = p_context.robot;
-        m_arm = robot.getActuators().findFirst<robotik::JointGroup>();
-        m_sensor = robot.getSensors().findFirst<robotik::ForceTorqueSensor>();
+        m_arm = robot.actuators().findFirst<robotik::JointGroup>();
+        m_sensor = robot.sensors().findFirst<robotik::ForceTorqueSensor>();
     }
     if (m_sensor == nullptr)
     {
         return fail("no_force_sensor", "no force sensor on the robot");
     }
-    if (!m_sensor->getReading().valid)
+    if (!m_sensor->reading().valid)
     {
         return fail("no_force_reading", "the force sensor gives nothing");
     }
@@ -307,8 +307,8 @@ bool TraceSkill::driveTool(robotik::RobotContext& p_context,
         }
     }
     auto const at = robotik::toBase(p_context, goal);
-    return demo_motion::servo(p_context.robot,
-                              { at, robotik::pointingDown(at) }, m_arm);
+    return robotik::servoTool(
+        p_context.robot, { at, robotik::pointingDown(at) }, m_arm);
 }
 
 // -----------------------------------------------------------------------------
@@ -327,8 +327,8 @@ Status TraceSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
     // Move the reference with the tray before solving IK in the drill base.
     robotik::Robot const& self = p_context.robot;
     robotik::Vector3 const tool =
-        self.requireWorldPose(self.getTool()).position;
-    if (!updateContact(*carrier, tool, m_sensor->getReading().wrench.force, p_dt))
+        self.requireWorldPose(self.tool()).position;
+    if (!updateContact(*carrier, tool, m_sensor->reading().wrench.force, p_dt))
     {
         return fail("no_contact", "the tool felt no " + m_tray + " under it");
     }
@@ -357,7 +357,7 @@ Status TraceSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 // -----------------------------------------------------------------------------
 void TraceSkill::cancel(robotik::RobotContext& p_context)
 {
-    p_context.robot.getJoints().hold();
+    p_context.robot.joints().hold();
 }
 
 } // namespace dual_arm

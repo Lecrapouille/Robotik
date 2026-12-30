@@ -49,7 +49,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="70.39999999999998" y="200" class="member">+ addRoot(path)</text>
 <text x="70.39999999999998" y="220" class="member">+ resolveModel(name): Result</text>
 <text x="70.39999999999998" y="240" class="member">+ resolveRobot(name): Result</text>
-<text x="70.39999999999998" y="260" class="member">+ getPacks()</text>
+<text x="70.39999999999998" y="260" class="member">+ packs()</text>
 </g>
 <rect x="381.19999999999993" y="118" width="200.0" height="104" rx="4" class="box"/>
 <text x="481.19999999999993" y="138" class="small" text-anchor="middle">«struct»</text>

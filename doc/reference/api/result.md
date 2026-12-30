@@ -75,11 +75,11 @@ robotik::Result<void> run()
 }
 ```
 
-`ROBOTIK_TRY_ASSIGN` assigns, it does not declare: `target` must exist before the macro, and its type must be assignable. `StandaloneRobot`, `StandaloneMission` and `StandaloneSimulation` are not assignable: an assignment would destroy the old world before the old cell. For them, use `ROBOTIK_TRY_LET`. It declares `name` as a reference to the value, and the value stays in a hidden `Result` until the end of the block:
+`ROBOTIK_TRY_ASSIGN` assigns, it does not declare: `target` must exist before the macro, and its type must be assignable. `RobotScene`, `Simulation` are not assignable: an assignment would destroy the old world before the old cell. For them, use `ROBOTIK_TRY_LET`. It declares `name` as a reference to the value, and the value stays in a hidden `Result` until the end of the block:
 
 ```cpp
-ROBOTIK_TRY_LET(arm, robotik::StandaloneRobot::open("robotik.robots.generic.arm6.robot_6axis"));
-arm.step(0.01_s);
+ROBOTIK_TRY_LET(arm, robotik::RobotScene::open("robotik.robots.generic.arm6.robot_6axis"));
+arm->step(0.01_s);
 ```
 
 `ROBOTIK_TRY_LET` declares two names in the enclosing block, so it cannot be the only statement of an `if` or a loop without braces. `ROBOTIK_TRY` and `ROBOTIK_TRY_ASSIGN` are the Compages macros under a RobotIK name; `ROBOTIK_TRY_LET` exists only in RobotIK.
@@ -89,7 +89,7 @@ arm.step(0.01_s);
 A plugin method or a test may throw: the plugin border turns the exception into an error code, and GoogleTest reports it. There, `robotik::require(result)` gives the value, or throws `std::runtime_error` with the message:
 
 ```cpp
-double const vx = robotik::require(p_mission.getParameters().number("vx", 0.3));
+double const vx = robotik::require(p_mission.parameters().number("vx", 0.3));
 ```
 
 A reader of files does not use `require`: it passes the `Result` on with `ROBOTIK_TRY`.

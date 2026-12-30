@@ -7,7 +7,7 @@
 
 #include "PeopleDetectors.hpp"
 
-#include "../../common/OnnxVision.hpp"
+#include "onnx/OnnxVision.hpp"
 
 #include <onnxruntime_cxx_api.h>
 
@@ -20,15 +20,15 @@
 namespace reception
 {
 
-using vision::channels;
-using vision::letterbox;
-using vision::openModel;
-using vision::OnnxModel;
-using vision::Region;
-using vision::ResizeTables;
-using vision::sample;
-using vision::suppress;
-using vision::whole;
+using robotik::onnx::channels;
+using robotik::onnx::letterbox;
+using robotik::onnx::OnnxModel;
+using robotik::onnx::openModel;
+using robotik::onnx::Region;
+using robotik::onnx::ResizeTables;
+using robotik::onnx::sample;
+using robotik::onnx::suppress;
+using robotik::onnx::whole;
 
 //! Side of the square input of YuNet.
 static constexpr int YUNET_SIZE = 640;
@@ -236,7 +236,7 @@ void FaceIdentity::detect(robotik::CameraFrame const& p_frame,
     // Only tracks that are not told yet need a face, and the faces are
     // looked for in the upper half of their boxes only, a few times a
     // second.
-    float x0 = float(image.getWidth()), y0 = float(image.getHeight()),
+    float x0 = float(image.width()), y0 = float(image.height()),
           x1 = 0.0F, y1 = 0.0F;
     for (robotik::Detection const& d : p_detections.items)
     {

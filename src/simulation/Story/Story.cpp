@@ -344,7 +344,7 @@ void Story::reset(StoryWorld& p_world, Seed p_seed)
     }
     m_utterances.clear();
     m_log.clear();
-    m_now = p_world.getTime();
+    m_now = p_world.time();
     m_frozen = false;
     m_stops.clear();
     for (EventState& event : m_events)
@@ -1190,8 +1190,8 @@ void Story::step(StoryWorld& p_world, Seconds p_dt)
         }
     } const thaw{ m_frozen };
 
-    m_now = p_world.getTime();
-    m_metrics = p_world.getMetrics();
+    m_now = p_world.time();
+    m_metrics = p_world.metrics();
     for (ActorState& actor : m_actors)
     {
         actor.speed = LinearVelocity(0.0);

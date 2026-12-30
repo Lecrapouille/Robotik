@@ -170,7 +170,7 @@ experiments:
 |-----|-------|
 | `library.entrypoint` | A file name ending in `.so`, with no folder and no `..`. Without `library`, the package holds scenarios only: they run without a scenario logic, with the story, the behavior tree or the planner of the scenario, or with [another simulator](10-external-simulator.md) |
 | `resources.packs` | A missing pack, or one with an incompatible version: the scenario is refused with the reason. Version `"1.2"` accepts 1.2.0 and any newer 1.x, not 2.0 |
-| `host.clock: plugin` | The host does not call `Simulation::step`: `update(dt)` advances the simulation. Default for every scenario; an entry can change it with its own `clock:` (the RL scenario of PickAndPlace). It says who steps, not how fast: the host still chooses the pace (`Hal/Pacer.hpp`: real time times the speed in the simulator, as fast as possible or `--real-time` in robotik-run) and gives it as the `dt` of `update` |
+| `host.clock: plugin` | `Simulation::step` calls the plugin only, and its `update(dt)` advances the simulation: it calls `simulation.step(period)` for each period it wants. Default for every scenario; an entry can change it with its own `clock:` (the RL scenario of PickAndPlace). It says who steps, not how fast: the host still chooses the pace (`Hal/Pacer.hpp`: real time times the speed in the simulator, as fast as possible or `--real-time` in robotik-run) and gives it as the `dt` of `update` |
 | `entries[].menu` | Groups the scenario in a submenu of the package in the **Demos** (or **Tutorials**) menu (PickAndPlace: Behavior tree, PDDL planner, Reinforcement learning) |
 | `scenarios.entries` | Without `entries`, every runnable file of the folder is taken: `*.scenario.yaml`, `*.rl.yaml`, `*.experiment.yaml`, and an older YAML file without a role. Trees, domains and trajectories are skipped. The id is the name without the double extension |
 
@@ -216,7 +216,7 @@ endif
 
 `EXCLUDE_OS` at the top of the file applies to all its targets. MyMakefile also leaves out the third parties used only by them (here AprilTag), before it fetches anything. `make list-targets` shows the targets not built and why.
 
-A release of binaries is a target with a `URL`, or a rule that fetches it when a target needs it (ONNX Runtime: `$(eval $(ROBOTIK_ONNXRUNTIME))` of `demos/plugin.mk`). Data made by a script is a Make rule, named in the `STAGE_DEPENDS` of the plugin target so that it is made before the copy (`MicroDuck.mk`). A file that the web page must not hold goes in `STAGE_EXCLUDE` (`FlyBrain.mk`).
+A release of binaries is a target with a `URL`, or a rule that fetches it when a target needs it (ONNX Runtime and the headers of [extensions/onnx](../../extensions/onnx/README.md): `$(eval $(ROBOTIK_ONNX))`, then `robotik-onnx` in `DEPENDS`). Data made by a script is a Make rule, named in the `STAGE_DEPENDS` of the plugin target so that it is made before the copy (`MicroDuck.mk`). A file that the web page must not hold goes in `STAGE_EXCLUDE` (`FlyBrain.mk`).
 
 ## 🔎 Where the hosts look for plugins
 
@@ -233,7 +233,7 @@ A scenario given by its path brings its package with it: `robotik-run demos/Pain
 
 - **The plugin does not own the world.** The `Simulation` builds the entities from the world file and destroys them. Find them by id (`cell.entity("canvas")`, `cell.requirePose("canvas")`); never keep a pointer to a world object after `shutdown`.
 - **A reset rebuilds the state** without unloading the plugin: put all episode state back in `ScenarioLogic::reset`.
-- **Skills see beliefs, not truth.** In a skill, use `RobotContext` (`robot`, `beliefs`). Ground truth (`RoboticCell::requirePose`) is for metrics and assertions.
+- **Skills see beliefs, not truth.** In a skill, use `RobotContext` (`robot`, `beliefs`). Ground truth (`SimulatedCell::requirePose`) is for metrics and assertions.
 - **Publish metrics, do not judge.** The scenario file holds the verdict.
 - **Units are SI**: metres, radians, seconds. Use the typed handles (`Revolute`, `Prismatic`, `Seconds`, `Radians`) when you can.
 - **Headless first.** `view` is null in `robotik-run`: your scenario logic must still work. A scenario that needs camera pictures (`perception.fidelity: sensed`) does not load there; one that tests something else writes `truth` ([Simulated and real sensors](../concepts/12-simulated-and-real-sensors.md)). A camera that your logic gives a source of its own (`Camera::setSource` in `setup`) is never drawn by the simulator.

@@ -24,14 +24,14 @@ Only the headers of `include/RobotIK/` are public: the classes of this page. The
 | Write a plugin entry point | `Plugin`, `Host`, `Canvas` | [Plugin API](plugin.md) |
 | Add behaviour to a simulation | `ScenarioLogic` | [`ScenarioLogic`](scenario-logic.md) |
 | Run a job: skills, controller, beliefs | `Mission` | [`Mission`](robotic-cell.md#-mission-what-the-robots-do) |
-| Read the world state, simulation time, and ground truth | `RoboticCell` (and `Simulation` for the verdict) | [`RoboticCell`](robotic-cell.md#-roboticcell-what-exists) |
-| Run a plugin scenario without a window | `StandaloneSimulation::openPlugin` | [`StandaloneSimulation`](robotic-cell.md#-standalonesimulation) |
+| Read the world state, simulation time, and ground truth | `SimulatedCell` (and `Simulation` for the verdict) | [`SimulatedCell`](robotic-cell.md#-simulatedcell-what-exists) |
+| Run a plugin scenario without a window | `Simulation::openPlugin` | [`Simulation`](robotic-cell.md#-simulation) |
 | See a simulation in a window, or take a picture of it without a screen; several copies side by side | `Viewer`, `RenderedScene`, `OffscreenGpu`, `Mosaic` | [Show a simulation in a window](../../guides/show-a-simulation-in-a-window.md) |
-| Choose between the robot API, its runtime, and a standalone robot | `Robot`, `RobotRuntime`, `StandaloneRobot` | [The robot](robot.md#-three-classes-one-robot) |
+| Choose between the robot API, its runtime, and a standalone robot | `Robot`, `RobotRuntime`, `RobotScene` | [The robot](robot.md#-three-classes-one-robot) |
 | Read joints and sensors or compute kinematics from a skill | `Robot` | [The robot](robot.md#-robot-the-methods-you-use-most) |
 | Step a robot, connect a backend, read ground truth, or write a driver | `RobotRuntime`, `RobotBackend`, `PhysicsWorld` | [The robot](robot.md#-robotruntime-the-methods-you-use-most) |
-| Create a robot without a cell | `StandaloneRobot::open` | [The robot](robot.md#-get-a-robot-in-one-call) |
-| Create robots and objects in one physics, without a job | `StandaloneCell::open` | [`RoboticCell`](robotic-cell.md#-standalonecell-standalonemission-standalonesimulation-and-standalonerobot) |
+| Create a robot without a cell | `RobotScene::open` | [The robot](robot.md#-get-a-robot-in-one-call) |
+| Create robots and objects in one physics, without a job | `SimulatedCell::open` | [`SimulatedCell`](robotic-cell.md#-opening-and-owning-a-world) |
 | Command joints or set a posture | `JointSet`, `JointPosture` | [Joints](joints.md) |
 | Jog the robot, save positions, replay a trajectory | `TeachPendant`, `TrajectoryPlayer` | [`TeachPendant` and `TrajectoryPlayer`](teach-pendant.md) |
 | Control a gripper or motor | actuators | [Actuators](actuators.md) |

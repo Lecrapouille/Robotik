@@ -12,7 +12,7 @@
 //!
 //! Plain data: a program fills it in a few lines, or the Package layer reads
 //! it from a scenario file (with what only a simulation has: faults, story,
-//! parameters, in @c SimulatedMissionSpec).
+//! parameters, in @c MissionSpec).
 //!
 //! Why plain data: the same job must run from a scenario file in the
 //! simulator and from C++ on a real robot, where there is no YAML reader
@@ -110,7 +110,7 @@ struct ControllerSpec
     std::optional<GrafcetSpec> grafcet;
     //! Time between two decisions: the tree, the planner, the GRAFCET or the
     //! role tick at this period; the skills and the robots move at each step
-    //! (@c Mission::step). Zero: a decision at each step.
+    //! (@c Mission::update). Zero: a decision at each step.
     Seconds decision_period{ 0.0 };
 };
 

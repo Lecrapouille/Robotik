@@ -51,7 +51,7 @@ static robotik::ExternalRun deskRun(std::string const& p_approach,
             source.world = robotik::ConfigNode::parse(DESK).take();
             source.package = ".";
             source.inputs = { { "approach", p_approach } };
-            return robotik::StandaloneSimulation::open(robotik::require(
+            return robotik::Simulation::open(robotik::require(
                 robotik::readScenario(source, testAssets())));
         } };
 }
@@ -159,7 +159,7 @@ TEST(ExternalRuns, AClientThatNeverAsksPlaysTheFirstRun)
 TEST(ExternalRuns, ARunThatDoesNotOpenIsRecordedAndSkipped)
 {
     robotik::ExternalRun broken{
-        "broken", "desk", 3U, {}, []() -> robotik::Result<robotik::StandaloneSimulation>
+        "broken", "desk", 3U, {}, []() -> robotik::Result<std::unique_ptr<robotik::Simulation>>
         { return robotik::failure("no such world"); } };
     robotik::ExternalRuns runs({ broken, deskRun("back", 7U) }, {});
     std::string const answer = runs.handle(rpc("next"));
@@ -183,7 +183,7 @@ TEST(ExternalRuns, AScenarioOfThisSimulatorIsRecordedAndSkipped)
                                   .take();
             source.world = robotik::ConfigNode::parse(DESK).take();
             source.package = ".";
-            return robotik::StandaloneSimulation::open(robotik::require(
+            return robotik::Simulation::open(robotik::require(
                 robotik::readScenario(source, testAssets())));
         } };
     robotik::ExternalRuns runs({ internal }, {});
@@ -260,7 +260,7 @@ TEST(ExternalRuns, NextRefusesAnIndexOutOfTheRuns)
 TEST(ExternalRuns, NextOfAnIndexThatDoesNotOpenAnswersItsError)
 {
     robotik::ExternalRun broken{
-        "broken", "desk", 3U, {}, []() -> robotik::Result<robotik::StandaloneSimulation>
+        "broken", "desk", 3U, {}, []() -> robotik::Result<std::unique_ptr<robotik::Simulation>>
         { return robotik::failure("no such world"); } };
     robotik::ExternalRuns runs({ deskRun("front", 5U), broken }, {});
     EXPECT_EQ(runs.handle(rpc("next", R"({"index": 1})")),

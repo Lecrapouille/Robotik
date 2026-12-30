@@ -53,7 +53,7 @@ $(foreach p,$(PLUGINS),$(if $(call plugin-dir,$p),,$(error plugin $p is not in P
 # own.
 SUBMAKEFILES := external/external.mk \
     src/libraries.mk src/runtime/runtime.mk src/autonomy/autonomy.mk src/simulation/simulation.mk src/viewer/viewer.mk \
-    extensions/llm-http/llm-http.mk extensions/prolog/prolog.mk \
+    extensions/llm-http/llm-http.mk extensions/prolog/prolog.mk extensions/onnx/onnx.mk \
     apps/sim/sim.mk apps/host/host.mk apps/run/run.mk apps/gen/gen.mk bindings/c/c.mk \
     examples/examples.mk demos/plugin.mk \
     $(foreach p,$(PLUGINS),$(call plugin-dir,$p)$p.mk $(wildcard $(call plugin-dir,$p)app/app.mk)) \

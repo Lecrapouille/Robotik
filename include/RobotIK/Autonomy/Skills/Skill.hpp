@@ -22,6 +22,9 @@
 //! - Expects: a skill reads only its @ref robotik::RobotContext (a skill
 //!   of the cell, @ref robotik::CellSkill, its @ref robotik::CellContext);
 //!   it declares the resources it needs in its @ref robotik::SkillSpec.
+//! - Two kinds, side by side: @ref robotik::Skill drives one robot,
+//!   @ref robotik::CellSkill drives none. The scheduler sees only what they
+//!   share, @ref robotik::SkillBase, and never asks which one it holds.
 // ****************************************************************************
 
 #pragma once
@@ -154,7 +157,7 @@ struct SkillSpec
     //! Unique name, also the behavior tree action name.
     std::string name{};
     //! Resources reserved for the whole run. Empty: those that the skill asks
-    //! for itself (@ref Skill::getNeeds). The skill may command these only:
+    //! for itself (@ref Skill::needs). The skill may command these only:
     //! an actuator that is not here refuses it, even when nobody uses it (see
     //! @ref ResourceManager::checkWrite).
     std::vector<ResourceRequirement> resources{};
@@ -204,6 +207,105 @@ struct SkillSpec
 };
 
 // ****************************************************************************
+//! What the scheduler needs from a skill, whatever it drives.
+//!
+//! Do not derive from it: derive from @ref Skill (it drives one robot) or from
+//! @ref CellSkill (it drives no robot: a belt, a light). Each of them gives
+//! the context that fits, so a skill of the cell has no method with a robot
+//! that it does not have.
+//!
+//! Why a common base: the scheduler reserves, preempts and stops both kinds
+//! with the same rules. It hands over the two contexts (@ref Contexts), and
+//! the skill takes its own.
+// ****************************************************************************
+class SkillBase
+{
+public:
+
+    virtual ~SkillBase() = default;
+
+    // -------------------------------------------------------------------------
+    //! Clears the run state; called each time the skill starts.
+    // -------------------------------------------------------------------------
+    virtual void reset()
+    {
+        /* no-op */
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return Why the current run returned @ref Status::FAILURE; empty
+    //!   while it has not failed, or when the skill gave no reason. The
+    //!   scheduler clears it when a run starts.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] SkillFailure const& failure() const
+    {
+        return m_failure;
+    }
+
+protected:
+
+    // -------------------------------------------------------------------------
+    //! Records why the run fails; return its result from @c tick.
+    //! @param p_code Short name of the failure (@ref SkillFailure::code).
+    //! @param p_why The failure in words for a person.
+    //! @return @ref Status::FAILURE.
+    // -------------------------------------------------------------------------
+    Status fail(std::string p_code, std::string p_why)
+    {
+        m_failure = { std::move(p_code), std::move(p_why) };
+        return Status::FAILURE;
+    }
+
+    // -------------------------------------------------------------------------
+    //! Records the failure of a child skill as the failure of this run.
+    //! @param p_failure The failure of the child.
+    //! @return @ref Status::FAILURE.
+    // -------------------------------------------------------------------------
+    Status fail(SkillFailure p_failure)
+    {
+        m_failure = std::move(p_failure);
+        return Status::FAILURE;
+    }
+
+private:
+
+    // The scheduler alone runs a skill, and clears its failure at each start.
+    friend class SkillScheduler;
+    // The two kinds: nothing else derives from this class.
+    friend class Skill;
+    friend class CellSkill;
+
+    //! Only @ref Skill and @ref CellSkill are built on it.
+    SkillBase() = default;
+
+    //! The two views of one update.
+    struct Contexts
+    {
+        CellContext& cell;             //!< Always there.
+        RobotContext* robot = nullptr; //!< Null for a skill of the cell.
+    };
+
+    //! @return True when the skill needs the context of a robot.
+    [[nodiscard]] virtual bool drivesRobot() const noexcept = 0;
+    //! @return What the skill reserves on its robot when its author wrote no
+    //!   resource; nothing for a skill of the cell.
+    [[nodiscard]] virtual std::vector<ResourceRequirement>
+    listNeeds(Robot const& /*p_robot*/) const
+    {
+        return {};
+    }
+    //! Ticks the skill with the context of its kind.
+    virtual Status runTick(Contexts const& p_contexts) = 0;
+    //! Cancels the skill with the context of its kind.
+    virtual void runCancel(Contexts const& p_contexts) = 0;
+    //! Asks the skill if it is safe, with the context of its kind.
+    virtual Status runStopping(Contexts const& p_contexts) = 0;
+
+    //! Why the current run failed.
+    SkillFailure m_failure;
+};
+
+// ****************************************************************************
 //! One-shot or continuous robot action.
 //!
 //! A skill is the smallest action that a tree, a plan or a test can ask for
@@ -236,21 +338,19 @@ struct SkillSpec
 //! public:
 //!     robotik::Status tick(robotik::RobotContext& p_context, Seconds) override
 //!     {
-//!         // command joints through p_context.robot.getJoints() ...
+//!         // command joints through p_context.robot.joints() ...
 //!         return robotik::Status::RUNNING;
 //!     }
 //!     void cancel(robotik::RobotContext& p_context) override
 //!     {
-//!         p_context.robot.getJoints().hold(); // stop where we are
+//!         p_context.robot.joints().hold(); // stop where we are
 //!     }
 //! };
 //! @endcode
 // ****************************************************************************
-class Skill
+class Skill: public SkillBase
 {
 public:
-
-    virtual ~Skill() = default;
 
     // -------------------------------------------------------------------------
     //! Says what the skill commands, for a @ref SkillSpec without resources:
@@ -264,17 +364,9 @@ public:
     //!   have what it needs (@ref tick then says so).
     // -------------------------------------------------------------------------
     [[nodiscard]] virtual std::vector<ResourceRequirement>
-    getNeeds(Robot const& /*p_robot*/) const
+    needs(Robot const& /*p_robot*/) const
     {
         return {};
-    }
-
-    // -------------------------------------------------------------------------
-    //! Clears the run state; called each time the skill starts.
-    // -------------------------------------------------------------------------
-    virtual void reset()
-    {
-        /* no-op */
     }
 
     // -------------------------------------------------------------------------
@@ -312,48 +404,33 @@ public:
         return Status::SUCCESS;
     }
 
-    // -------------------------------------------------------------------------
-    //! @return Why the current run returned @ref Status::FAILURE; empty
-    //!   while it has not failed, or when the skill gave no reason. The
-    //!   scheduler clears it when a run starts.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] SkillFailure const& failure() const
-    {
-        return m_failure;
-    }
-
-protected:
-
-    // -------------------------------------------------------------------------
-    //! Records why the run fails; return its result from @ref tick.
-    //! @param p_code Short name of the failure (@ref SkillFailure::code).
-    //! @param p_why The failure in words for a person.
-    //! @return @ref Status::FAILURE.
-    // -------------------------------------------------------------------------
-    Status fail(std::string p_code, std::string p_why)
-    {
-        m_failure = { std::move(p_code), std::move(p_why) };
-        return Status::FAILURE;
-    }
-
-    // -------------------------------------------------------------------------
-    //! Records the failure of a child skill as the failure of this run.
-    //! @param p_failure The failure of the child.
-    //! @return @ref Status::FAILURE.
-    // -------------------------------------------------------------------------
-    Status fail(SkillFailure p_failure)
-    {
-        m_failure = std::move(p_failure);
-        return Status::FAILURE;
-    }
-
 private:
 
-    //! The scheduler clears the failure when a run starts.
-    friend class SkillScheduler;
+    [[nodiscard]] bool drivesRobot() const noexcept final
+    {
+        return true;
+    }
 
-    //! Why the current run failed.
-    SkillFailure m_failure;
+    [[nodiscard]] std::vector<ResourceRequirement>
+    listNeeds(Robot const& p_robot) const final
+    {
+        return needs(p_robot);
+    }
+
+    Status runTick(Contexts const& p_contexts) final
+    {
+        return tick(*p_contexts.robot, p_contexts.robot->dt);
+    }
+
+    void runCancel(Contexts const& p_contexts) final
+    {
+        cancel(*p_contexts.robot);
+    }
+
+    Status runStopping(Contexts const& p_contexts) final
+    {
+        return stopping(*p_contexts.robot, p_contexts.robot->dt);
+    }
 };
 
 } // namespace robotik

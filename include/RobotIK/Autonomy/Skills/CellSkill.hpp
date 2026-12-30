@@ -37,9 +37,9 @@ namespace robotik
 //! plugin (a conveyor belt, a door, a light).
 //!
 //! A belt that carries a part between two arms belongs to neither of
-//! them. Before this class, such a skill got the context of the first
-//! robot of the world file. A cell skill gets the @ref CellContext: the
-//! beliefs, the time, the robots (read only) and the devices of the cell.
+//! them. A cell skill gets the @ref CellContext: the beliefs, the time, the
+//! robots (read only) and the devices of the cell. It stands beside
+//! @ref Skill, not below it: a method with a robot context does not exist here.
 //! It reserves its devices like any skill, by its resources.
 //!
 //! It leaves @ref SkillSpec::robot empty and takes no precondition: the
@@ -56,7 +56,7 @@ namespace robotik
 //! };
 //! @endcode
 // ****************************************************************************
-class CellSkill: public Skill
+class CellSkill: public SkillBase
 {
 public:
 
@@ -91,27 +91,25 @@ public:
 
 private:
 
-    // A composite skill may hold a cell skill as a child and call it with
-    // the context of its robot: the cell part of that context is given.
-    // A derived skill overrides only the CellContext versions and so hides
-    // these ones on purpose: -Woverloaded-virtual is silenced for them.
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Woverloaded-virtual"
-    Status tick(RobotContext& p_context, Seconds p_dt) final
+    [[nodiscard]] bool drivesRobot() const noexcept final
     {
-        return tick(static_cast<CellContext&>(p_context), p_dt);
+        return false;
     }
 
-    void cancel(RobotContext& p_context) final
+    Status runTick(Contexts const& p_contexts) final
     {
-        cancel(static_cast<CellContext&>(p_context));
+        return tick(p_contexts.cell, p_contexts.cell.dt);
     }
 
-    Status stopping(RobotContext& p_context, Seconds p_dt) final
+    void runCancel(Contexts const& p_contexts) final
     {
-        return stopping(static_cast<CellContext&>(p_context), p_dt);
+        cancel(p_contexts.cell);
     }
-#pragma GCC diagnostic pop
+
+    Status runStopping(Contexts const& p_contexts) final
+    {
+        return stopping(p_contexts.cell, p_contexts.cell.dt);
+    }
 };
 
 } // namespace robotik

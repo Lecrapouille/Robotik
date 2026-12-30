@@ -26,6 +26,15 @@ public:
 p_mission.perception().add<RedBlobDetector>();
 ```
 
+**Several cameras.** `perception()` runs on the pictures of every camera. A stage that follows things from one picture to the next, such as `PersonTracker`, would mix the pictures of two cameras: give each camera its own detectors, by name.
+
+```cpp
+p_mission.perception("left.wrist").add<RedBlobDetector>();
+p_mission.perception("cell.hall").add<robotik::PersonTracker>();
+```
+
+`Mission::findDetections(camera)` gives what one camera saw on its last picture. The pictures of a step are read from the oldest to the newest. A picture that comes late is placed where the robot was when the camera took it (`CameraFrame::base`), and a sighting older than what is known changes nothing.
+
 `Detection`: `label`, `id` (fiducial id or -1), `confidence`, `box` (pixels), `center` (pixels), `position` (optional, optical frame), `pose` (optional).
 
 **Read beliefs** (in a skill, through `p_context.beliefs`):
@@ -39,6 +48,6 @@ p_mission.perception().add<RedBlobDetector>();
 
 `WorldObject`: `name`, `position`, `size`, `confidence`, `seen` (time), `observations`, `observed()`, `top()`.
 
-Other sensors (`RobotIK/Robot/Sensors/`): `Imu`, `RangeScanner`, `ForceTorqueSensor`. All derive from `Sensor` (`getName()`, `getFrequency()`, `countSamples()`, `getStamp()`), and their readings derive from `Measurement` (time stamp, frame, sequence, validity). A skill reads them through `Robot::getSensors()`, read only; the runtime adds them (`RobotRuntime::addSensor`) and sets their image source and noise seed.
+Other sensors (`RobotIK/Robot/Sensors/`): `Imu`, `RangeScanner`, `ForceTorqueSensor`. All derive from `Sensor` (`name()`, `frequency()`, `countSamples()`, `stamp()`), and their readings derive from `Measurement` (time stamp, frame, sequence, validity). A skill reads them through `Robot::sensors()`, read only; the runtime adds them (`RobotRuntime::addSensor`) and sets their image source and noise seed.
 
 Sensor rates use `Frequency`. Each `NoiseModel<Quantity>` carries the unit of its channel: acceleration, angular velocity, force, torque or length. Lidar distances use `Lengthf`, which keeps the float precision of the buffer.

@@ -313,10 +313,10 @@ TEST(JointMove, AMoveOfSomeJointsLeavesTheOthersAlone)
     while (player.update(joints, 0.001_s))
     {
     }
-    EXPECT_NEAR(joints.getTarget(2), 0.3, 1e-9);
-    EXPECT_NEAR(joints.getTarget(4), -0.3, 1e-9);
-    EXPECT_EQ(joints.getMode(0), robotik::JointMode::Position);
-    EXPECT_DOUBLE_EQ(joints.getTarget(0), 0.7);
+    EXPECT_NEAR(joints.target(2), 0.3, 1e-9);
+    EXPECT_NEAR(joints.target(4), -0.3, 1e-9);
+    EXPECT_EQ(joints.mode(0), robotik::JointMode::Position);
+    EXPECT_DOUBLE_EQ(joints.target(0), 0.7);
 }
 
 // -----------------------------------------------------------------------------
@@ -332,16 +332,16 @@ TEST(MotionPlayer, FollowsTheMoveThenStopsAtTheGoal)
     int steps = 0;
     while (player.update(joints, 0.001_s))
     {
-        ASSERT_EQ(joints.getMode(0), robotik::JointMode::Track);
+        ASSERT_EQ(joints.mode(0), robotik::JointMode::Track);
         ++steps;
     }
     EXPECT_GT(steps, 10);
     EXPECT_FALSE(player.isPlaying());
     for (robotik::JointId id = 0; id < 6; ++id)
     {
-        EXPECT_NEAR(joints.getTarget(id), goal[id], 1e-9);
+        EXPECT_NEAR(joints.target(id), goal[id], 1e-9);
     }
-    EXPECT_NEAR(player.getState().velocity[0], 0.0, 1e-9);
+    EXPECT_NEAR(player.state().velocity[0], 0.0, 1e-9);
 }
 
 // -----------------------------------------------------------------------------
@@ -351,13 +351,13 @@ TEST(Joints, TrackModeUsesTheReferenceAndItsSpeed)
     robotik::RevoluteLimits limits;
     limits.velocity = robotik::AngularVelocity(2.0);
     robotik::Revolute const joint = joints.add("joint", limits);
-    joints.getGains(joint.id).kp = 100.0;
-    joints.getGains(joint.id).kd = 10.0;
+    joints.gains(joint.id).kp = 100.0;
+    joints.gains(joint.id).kd = 10.0;
     // No rate limit: the whole error and the reference speed count at once.
     joints.follow(joint.id, 0.5, 0.3);
     joints.control(0.001_s);
-    EXPECT_NEAR(joints.getEffort(0), 100.0 * 0.5 + 10.0 * 0.3, 1e-9);
-    EXPECT_TRUE(robotik::isPositionMode(joints.getMode(0)));
+    EXPECT_NEAR(joints.effort(0), 100.0 * 0.5 + 10.0 * 0.3, 1e-9);
+    EXPECT_TRUE(robotik::isPositionMode(joints.mode(0)));
     EXPECT_FALSE(joints.hasReached(joint, 0.01_rad));
     joints.follow(joint.id, 0.0, 0.0);
     EXPECT_TRUE(joints.hasReached(joint, 0.01_rad));

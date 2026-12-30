@@ -37,9 +37,9 @@ A plugin is loaded in four steps. Each step can fail with a clear message, and n
 1. Find: `PluginCatalog` looks for folders that contain a `plugin.yaml`: first in the folders of the variable `ROBOTIK_PLUGINS` (separated by `:`), then next to the program (`plugins/`, `../lib/robotik/plugins/`). It reads only the manifest: the id, the name, the version, the library and the list of scenarios.
 2. Choose: the user picks a scenario (a menu of the window, a file on the command line). A scenario file that is not listed in a `plugin.yaml` is refused: "scenario is not in a plugin package".
 3. Load: `PluginManager` opens the library of this plugin (`dlopen`). It checks two numbers before it calls anything else: the version of the C border (`robotik_plugin_abi_version`) and the build id (`robotik_plugin_build_id`). A plugin built by another RobotIK build is refused: "build it again".
-4. Run: `PluginSession` creates the plugin, calls its `setup` with the id of the scenario, and keeps the plugin and its `ScenarioLogic` alive while the `Simulation` runs. The plugin then gets `start`, one `update(dt)` per step, the events of the run (assertions, skills) after each step, `pause` and `stop`.
+4. Run: `PluginSession` creates the plugin, calls its `setup` with the id of the scenario, and keeps the plugin and its `ScenarioLogic` alive while the `Simulation` runs. `Simulation::plug` then runs it: the simulation calls `start`, one `update(dt)` per step, sends the events of the run (assertions, skills) after each step, and calls `stop` at the end. No host writes this loop. An error of the plugin comes back as a `Result`; a plugin that fails in `update` ends the run (`Outcome::PluginFailed`), and the report keeps its words.
 
-The order of the end matters, because the simulation still uses the scenario logic: stop the plugin, destroy the `Simulation`, release the session (which deletes the scenario logic), then close the library. `PluginSession.hpp` writes this order in its contract.
+The order of the end matters, because the simulation still uses the scenario logic: destroy the `Simulation` (it stops the plugin first), release the session (which deletes the scenario logic), then close the library. `PluginSession.hpp` writes this order in its contract.
 
 ## 🚪 The border: a C interface
 

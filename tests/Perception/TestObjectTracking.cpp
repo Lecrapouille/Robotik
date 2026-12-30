@@ -223,8 +223,8 @@ TEST(ObjectTracking, APriorNeverSeenTakesTheFirstDetectionOfItsName)
     robotik::WorldObject const& coffee = *beliefs.find("coffee");
     EXPECT_EQ(coffee.observations, 1U);
     EXPECT_NEAR(coffee.position.x, COFFEE.x, 1e-6);
-    EXPECT_EQ(beliefs.getCounts().reacquisitions, 0U);
-    EXPECT_EQ(beliefs.getCounts().refused, 0U);
+    EXPECT_EQ(beliefs.counts().reacquisitions, 0U);
+    EXPECT_EQ(beliefs.counts().refused, 0U);
 }
 
 // -----------------------------------------------------------------------------
@@ -366,7 +366,7 @@ TEST(ObjectTracking, WithoutTrackingTheBeliefsAreAsBefore)
     EXPECT_EQ(coffee.state, TrackState::Tentative);
     EXPECT_EQ(coffee.existence.confidence, 0.0);
     EXPECT_EQ(coffee.position_variance, 0.0);
-    EXPECT_FALSE(beliefs.getTracking());
+    EXPECT_FALSE(beliefs.tracking());
 }
 
 // -----------------------------------------------------------------------------
@@ -422,14 +422,14 @@ TEST(ObjectTracking, ACupMovedInViewIsLostThenFoundAgain)
     EXPECT_EQ(coffee.state, TrackState::Confirmed);
     EXPECT_NEAR(coffee.position.x, moved.x, 0.01);
     EXPECT_NEAR(coffee.position.y, moved.y, 0.01);
-    robotik::Beliefs::Counts const& counts = beliefs.getCounts();
+    robotik::Beliefs::Counts const& counts = beliefs.counts();
     EXPECT_GE(counts.refused, 4U);
     EXPECT_LE(counts.refused, 8U);
     EXPECT_EQ(counts.losses, 1U);
     EXPECT_EQ(counts.reacquisitions, 1U);
 
     beliefs.clear();
-    EXPECT_EQ(beliefs.getCounts().losses, 0U);
+    EXPECT_EQ(beliefs.counts().losses, 0U);
 }
 
 // -----------------------------------------------------------------------------
@@ -443,7 +443,7 @@ TEST(ObjectTracking, ALostCupIsNotFoundByItsClassAlone)
     EXPECT_EQ(coffee.state, TrackState::Lost)
         << "a cup without its name could be any cup";
     EXPECT_NEAR(coffee.position.x, COFFEE.x, 0.02);
-    EXPECT_EQ(beliefs.getCounts().reacquisitions, 0U);
+    EXPECT_EQ(beliefs.counts().reacquisitions, 0U);
 }
 
 // -----------------------------------------------------------------------------

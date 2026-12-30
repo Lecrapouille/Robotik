@@ -29,7 +29,7 @@ RobotIK does not try to make every part real time. A PDDL planner or a language 
 
 ## 🔁 The life of a robot: allocate first, then run
 
-The main idea is to do every slow thing **before** the robot runs. `RobotRuntime` (one robot) and `RobotTeam` (several robots) have stages:
+The main idea is to do every slow thing **before** the robot runs. `RobotRuntime` (one robot) and `RoboticCell` (several robots) have stages:
 
 ```mermaid
 stateDiagram-v2
@@ -43,7 +43,7 @@ stateDiagram-v2
 
 In `CONFIGURED`, the program adds the sensors, the actuators and the backend. Everything may allocate, and a mistake throws: this is the time to fail. `prepare()` reserves the memory of the cycle: the list of actuators that a lost link fails, the buffers of the motion meter, the delay line of each sensor. Each sensor also finds its link once and keeps a handle. After `prepare()`, adding a device throws `std::logic_error`, because a new device would need new memory. `activate()` allows the steps. `deactivate()` puts every actuator in its safe state and keeps the memory. `cleanup()` gives the memory back.
 
-The promise is written in the contract of [RobotRuntime.hpp](../../include/RobotIK/Robot/RobotRuntime.hpp): after `activate()`, a step allocates nothing, even when the backend loses the link and gets it back. A `step` never activates the runtime: before `activate()`, or after `deactivate()`, it moves nothing and returns `StepStatus::NOT_ACTIVE`. A stop asked by the program is not undone by the next step of the loop. `StandaloneRobot::step`, which is for simulations, activates its runtime at the first step.
+The promise is written in the contract of [RobotRuntime.hpp](../../include/RobotIK/Robot/RobotRuntime.hpp): after `activate()`, a step allocates nothing, even when the backend loses the link and gets it back. A `step` never activates the runtime: before `activate()`, or after `deactivate()`, it moves nothing and returns `StepStatus::NOT_ACTIVE`. A stop asked by the program is not undone by the next step of the loop. `RobotScene::step`, which is for simulations, activates its runtime at the first step.
 
 ## 🧰 The rules that make a step predictable
 
@@ -55,9 +55,9 @@ The caller gives the memory of the result. A function in the cycle does not retu
 
 Fixed memory for streams of data. A sensor with a latency keeps its readings in a ring of fixed size (`LatencyBuffer`), sized by `prepare()` from the latency and the rate. When it is full, it drops the oldest reading and counts it (`countDropped`) instead of growing. A new reading is written into the slot of an old one: the array of a range scan is never copied.
 
-Report, do not throw. `RobotRuntime::step` and `RobotTeam::step` return a `StepStatus` (`OK`, `UNHEALTHY`, `INVALID_PERIOD`). A lost link is reported by the driver in `getHealth()`, never by an exception in `write` or `read`. The runtime then fails the actuator resources, so the actuators go to their safe state and the skills see a fault ([Backends](07-backends.md#-the-contract-of-a-backend)). The reason of the driver is a `char const*` that the driver owns: the runtime copies the health at every step, and a copy of a pointer never allocates, also during a long failure.
+Report, do not throw. `RobotRuntime::step` and `RoboticCell::step` return a `StepStatus` (`OK`, `UNHEALTHY`, `INVALID_PERIOD`). A lost link is reported by the driver in `health()`, never by an exception in `write` or `read`. The runtime then fails the actuator resources, so the actuators go to their safe state and the skills see a fault ([Backends](07-backends.md#-the-contract-of-a-backend)). The reason of the driver is a `char const*` that the driver owns: the runtime copies the health at every step, and a copy of a pointer never allocates, also during a long failure.
 
-The functions of the cycle are `noexcept`: the `write`, `read`, `time` and `getHealth` of a backend, the `advance` of a physics, the `sample` of a sensor, the `disable` of an actuator, the `now` of a clock. A plugin that overrides one of them writes `noexcept` too, or the compiler refuses it. An exception there stops the program at once (`std::terminate`), which is the right end for a bug in a motor loop.
+The functions of the cycle are `noexcept`: the `write`, `read`, `time` and `health` of a backend, the `advance` of a physics, the `sample` of a sensor, the `disable` of an actuator, the `now` of a clock. A plugin that overrides one of them writes `noexcept` too, or the compiler refuses it. An exception there stops the program at once (`std::terminate`), which is the right end for a bug in a motor loop.
 
 ## 🥁 The motors in their own thread
 
@@ -67,7 +67,7 @@ In a simulation, nothing changes: the mission, the physics and the motors stay i
 
 ```cpp
 arm.connect(std::make_unique<robotik::ThreadedBackend>(
-    arm.robot().getJoints(),
+    arm->robot().joints(),
     std::make_unique<MyDriver>("can0"),
     robotik::ThreadedBackend::Settings{ .period = 0.001_s,
                                     .patience = 0.1_s,
@@ -106,7 +106,7 @@ thread.start({ .period = 0.0025_s },
              });
 ```
 
-Make one thread per rhythm, not one per device. Two parts that share a bus, or that must keep an order, go in the same work, one line after the other. `countLate()` and `getWorstDelay()` say how regular the thread is. The priority and the processor come from the operating system: set them in `on_start`.
+Make one thread per rhythm, not one per device. Two parts that share a bus, or that must keep an order, go in the same work, one line after the other. `countLate()` and `worstDelay()` say how regular the thread is. The priority and the processor come from the operating system: set them in `on_start`.
 
 RobotIK has no class that owns all the threads of a robot. No robot of the repository needs one yet, and a program with two or three threads starts them itself.
 
@@ -116,11 +116,11 @@ A hard real-time program is often compiled without exceptions (`-fno-exceptions`
 
 | Error | Example | Form |
 |-------|---------|------|
-| A problem of the robot | the link to the motors is lost | a status (`StepStatus`, `getHealth`) |
+| A problem of the robot | the link to the motors is lost | a status (`StepStatus`, `health`) |
 | A device that does not fit the robot | a sensor names a link the robot does not have | a `Result` (`Actuator::bind`, `Sensor::prepare`), raised by `prepare()` |
 | A mistake in the calling code | a joint name written wrong in C++, a device added after `activate()` | `robotik::raise`, from an `inline` function of a header |
 
-The third form is the subtle one. [Raise.hpp](../../include/RobotIK/Common/Raise.hpp) throws when the code that calls it has exceptions, and writes the message and stops the program when it has none. A check that calls `raise` is an `inline` function of a header (`JointSet::requireRevolute`, `RobotRuntime::connect`, `RobotTeam::addRobot`), so it is compiled in the code of the caller, and the caller decides. The source files of rt look up with `find*` and return a status.
+The third form is the subtle one. [Raise.hpp](../../include/RobotIK/Common/Raise.hpp) throws when the code that calls it has exceptions, and writes the message and stops the program when it has none. A check that calls `raise` is an `inline` function of a header (`JointSet::requireRevolute`, `RobotRuntime::connect`, `RoboticCell::addRobot`), so it is compiled in the code of the caller, and the caller decides. The source files of rt look up with `find*` and return a status.
 
 `make check-no-exceptions` ([check_no_exceptions.py](../../tests/scripts/check_no_exceptions.py)) compiles every source file of rt, and every public header of rt alone, with `-fno-exceptions`, and refuses a source file that calls `raise`. Three files are still excluded: `Kinematics.cpp` (Pinocchio throws in its headers), `RuckigLaw.cpp` (Ruckig too), and `RobotModelFile.cpp` (an URDF that cannot be read throws).
 
@@ -146,7 +146,7 @@ The second program links a `Mission` with `librobotik-autonomy` and `librobotik-
 
 - The witness measures allocations, not time. No test measures the duration of a step or the missed deadlines on a real computer.
 - `make rt-witness` prints a report, and fails when a check fails; the CI runs it on Linux. Its counter is in the witness program, not yet in a GoogleTest guard.
-- The behavior tree, the skills and the planner run in the same thread and the same step as the motors. A slow plan delays the step, unless `planner.background` moves the search to its own thread. `controller.decision_period` already gives the two sides their own rates: the skills and the robots move at each step, the decisions tick at their period (`MissionSpec::controller.decision_period`), on one thread and one clock, so a simulation stays the same from one run to the next. On a real robot, `ThreadedBackend` keeps the motors at their own rate; the decisions and the skills stay together in the thread of the mission. The detectors of the cameras already run outside the step of the robots: a camera callback only notes the picture, and `Mission::step` gives it to the perception after the move.
+- The behavior tree, the skills and the planner run in the same thread and the same step as the motors. A slow plan delays the step, unless `planner.background` moves the search to its own thread. `controller.decision_period` already gives the two sides their own rates: the skills and the robots move at each step, the decisions tick at their period (`MissionSpec::controller.decision_period`), on one thread and one clock, so a simulation stays the same from one run to the next. On a real robot, `ThreadedBackend` keeps the motors at their own rate; the decisions and the skills stay together in the thread of the mission. The detectors of the cameras already run outside the step of the robots: a camera callback only notes the picture, and `Mission::update` gives it to the perception after the move.
 - No test asks for a maximum delay of `PeriodicThread`: a shared computer is late whenever it wants. Measure it on the computer of the robot.
 - `ThreadedBackend` drives the joints only. The IMU, the range scanners and the force sensors are still read in the thread of the mission, at each step.
 - `LatestValue` keeps the last value and drops the others. That is right for a command or a joint position. It is wrong for readings that a filter must all add up: they need a queue, which does not exist yet.

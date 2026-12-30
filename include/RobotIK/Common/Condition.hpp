@@ -90,7 +90,7 @@ struct Evaluation
 //! it takes, and the function that answers.
 //!
 //! The world queries (@c inside, @c distance...) belong to the
-//! @ref RoboticCell, which knows the entities; a plugin may add its own. The
+//! @ref SimulatedCell, which knows the entities; a plugin may add its own. The
 //! compiler only needs this card to check a condition.
 //!
 //! @code
@@ -215,7 +215,7 @@ askQuery(std::span<ConditionQuery const> p_queries,
 //! What a condition may name: the metrics and the queries.
 //!
 //! The compiler checks every name against this list, so a typo is found at
-//! load and not at the end of a run. The @ref RoboticCell builds it from what it
+//! load and not at the end of a run. The @ref SimulatedCell builds it from what it
 //! measures (@c time, the plugin metrics, the planner counters) and from
 //! its queries (@ref Mission::vocabulary).
 // ****************************************************************************

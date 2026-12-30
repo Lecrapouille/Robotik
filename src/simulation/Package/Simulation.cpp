@@ -7,6 +7,9 @@
 
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
+#include "Compages/World/World.hpp"
+
+#include <cmath>
 #include <stdexcept>
 
 namespace robotik
@@ -33,24 +36,63 @@ char const* toString(Simulation::Outcome p_outcome)
             return "assertion failed";
         case Simulation::Outcome::Interrupted:
             return "interrupted";
+        case Simulation::Outcome::PluginFailed:
+            return "plugin failed";
     }
     return "?";
 }
 
-// ----------------------------------------------------------------------------
+// -----------------------------------------------------------------------------
+//! Reject invalid scenarios before creating drivers or starting a plugin.
+static Scenario checked(Scenario p_scenario)
+{
+    robotik::require(validate(p_scenario));
+    return p_scenario;
+}
+
+// -----------------------------------------------------------------------------
+//! What the planner and the dialog may name: every entity of the world,
+//! with its kind and its words.
+static std::vector<PlanningEntity> namedEntities(CellDesc const& p_desc)
+{
+    std::vector<PlanningEntity> entities;
+    for (EntityDesc const& entity : p_desc.entities)
+    {
+        PlanningEntity& named = entities.emplace_back();
+        named.id = entity.id;
+        named.kind = entity.kind;
+        named.words = entity.words;
+        named.color = entity.color;
+        if (entity.shape)
+        {
+            named.size = Vector3m(Length(entity.shape->size.x),
+                                  Length(entity.shape->size.y),
+                                  Length(entity.shape->size.z));
+        }
+    }
+    return entities;
+}
+
+// -----------------------------------------------------------------------------
 Simulation::Simulation(compages::world::World& p_world,
                        Scenario p_scenario,
                        ScenarioLogic* p_logic)
-    : m_scenario(std::move(p_scenario)),
-      m_mission(p_world, m_scenario.cell, m_scenario.mission, p_logic),
+    : m_scenario(checked(std::move(p_scenario))),
+      m_cell(p_world, m_scenario.cell),
+      m_mission(m_cell,
+                m_scenario.mission,
+                namedEntities(m_scenario.cell),
+                m_scenario.cell.id),
+      m_logic(p_logic),
+      m_faults(m_scenario.faults, m_scenario.random_faults),
       m_assertions(m_scenario.assertions)
 {
+    configure();
     // Read every condition now: a typo stops the load, not the run.
     std::string const where = m_scenario.file.string() + ": ";
     for (std::string const& text : m_assertions.conditions())
     {
-        Result<Condition> condition =
-            compileCondition(text, m_mission.vocabulary());
+        Result<Condition> condition = compileCondition(text, vocabulary());
         if (!condition)
         {
             throw std::runtime_error(where + "assertion " + condition.error());
@@ -60,7 +102,7 @@ Simulation::Simulation(compages::world::World& p_world,
     if (!m_scenario.stop_when.empty())
     {
         Result<Condition> condition =
-            compileCondition(m_scenario.stop_when, m_mission.vocabulary());
+            compileCondition(m_scenario.stop_when, vocabulary());
         if (!condition)
         {
             throw std::runtime_error(where + "stop_when " + condition.error());
@@ -73,19 +115,101 @@ Simulation::Simulation(compages::world::World& p_world,
 void Simulation::reset(Seed p_seed)
 {
     m_mission.reset(p_seed);
+    resetWorld(p_seed);
     m_outcome = Outcome::Running;
     m_assertions = AssertionEngine(m_scenario.assertions);
     m_colors.clear();
+    m_error.clear();
+}
+
+// ----------------------------------------------------------------------------
+Result<void> Simulation::plug(PluginSession& p_session)
+{
+    p_session.attach(*this);
+    if (Result<void> started = p_session.start(); !started)
+    {
+        p_session.detach();
+        return started;
+    }
+    m_plugin = &p_session;
+    return success();
 }
 
 // ----------------------------------------------------------------------------
 void Simulation::step(Seconds p_dt)
 {
-    m_mission.step(p_dt);
-    if (!m_mission.suspended())
+    // The plugin that owns the clock makes the periods itself, from its update
+    // below: those calls come back here and move the cell alone.
+    if (m_plugin == nullptr || m_in_plugin || !m_plugin->ownsClock())
     {
-        settle();
+        advance(p_dt);
     }
+    if (m_plugin == nullptr || m_in_plugin ||
+        m_outcome == Outcome::PluginFailed)
+    {
+        return;
+    }
+    // Back to false on an exception of the plugin too.
+    struct InPlugin
+    {
+        // -----------------------------------------------------------------------------
+        explicit InPlugin(bool& p_flag) : flag(p_flag)
+        {
+            flag = true;
+        }
+        // -----------------------------------------------------------------------------
+        ~InPlugin()
+        {
+            flag = false;
+        }
+        bool& flag;
+    };
+    InPlugin const scope(m_in_plugin);
+    if (Result<void> const updated = m_plugin->update(p_dt);
+        !updated && !finished())
+    {
+        // A plugin that fails measures nothing any more: its numbers would
+        // give a verdict on nothing.
+        m_error = updated.error();
+        finish(Outcome::PluginFailed);
+    }
+}
+
+// ----------------------------------------------------------------------------
+void Simulation::advance(Seconds p_dt)
+{
+    if (!(p_dt.value() > 0.0) || !std::isfinite(p_dt.value()))
+    {
+        throw std::invalid_argument(
+            "Simulation requires a finite positive period");
+    }
+    Seconds const before = time();
+    Seconds const elapsed = m_mission.sinceLastTick(before, p_dt);
+    if (!m_mission.suspended() && elapsed.value() > 0.0)
+    {
+        robotik::require(checkPictures());
+        m_faults.update(m_cell.resources(), before, elapsed);
+    }
+    m_mission.decideAt(before, p_dt);
+    auto const moved = m_cell.step(p_dt);
+    if (moved == RobotRuntime::StepStatus::NOT_ACTIVE ||
+        moved == RobotRuntime::StepStatus::INVALID_PERIOD)
+    {
+        throw std::runtime_error("Simulation could not advance its cell");
+    }
+    m_mission.processPictures();
+    if (m_perception_mock)
+    {
+        perceiveTruth();
+    }
+    if (m_mission.suspended())
+    {
+        return;
+    }
+    playStory(p_dt);
+    m_mission.listen();
+    runLogic(p_dt, time() - before);
+    settle();
 }
 
 // ----------------------------------------------------------------------------
@@ -96,8 +220,13 @@ void Simulation::settle()
         return;
     }
     // One measure per step, shared by every condition. The table is kept
-    // from step to step: its strings are not allocated again.
-    m_mission.measure(m_metrics);
+    // from step to step: its strings are not allocated again. Nothing to
+    // judge (a learning environment): nothing is measured, and the step
+    // allocates no memory.
+    if (!m_conditions.empty() || !m_stop_when.nodes.empty())
+    {
+        measure(m_metrics);
+    }
     Metrics const& metrics = m_metrics;
     m_assertions.update(
         time(),
@@ -123,7 +252,7 @@ void Simulation::settle()
     {
         finish(Outcome::StopCondition);
     }
-    else if (m_mission.isDialogDone())
+    else if (isDialogDone())
     {
         finish(Outcome::DialogDone);
     }
@@ -138,11 +267,13 @@ void Simulation::finish(Outcome p_outcome)
 {
     m_outcome = p_outcome;
     m_mission.stopController();
-    Metrics const metrics = m_mission.metrics();
-    m_assertions.conclude(
-        time(),
-        [this, &metrics](std::size_t p_condition)
-        { return robotik::evaluate(m_conditions[p_condition], metrics); });
+    Metrics const final_metrics = metrics();
+    m_assertions.conclude(time(),
+                          [this, &final_metrics](std::size_t p_condition)
+                          {
+                              return robotik::evaluate(
+                                  m_conditions[p_condition], final_metrics);
+                          });
     announceChecks();
     ended(p_outcome);
 }
@@ -178,15 +309,14 @@ void Simulation::conclude()
 // -----------------------------------------------------------------------------
 Evaluation Simulation::evaluate(std::string_view p_condition) const
 {
-    Result<Condition> condition =
-        compileCondition(p_condition, m_mission.vocabulary());
+    Result<Condition> condition = compileCondition(p_condition, vocabulary());
     if (!condition)
     {
         Evaluation failed;
         failed.detail = condition.error();
         return failed;
     }
-    return robotik::evaluate(condition.value(), m_mission.metrics());
+    return robotik::evaluate(condition.value(), metrics());
 }
 
 } // namespace robotik

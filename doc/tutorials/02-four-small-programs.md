@@ -36,7 +36,7 @@ same behavior in C++ so it can run without loading a plugin.
 The four snippets below come from regression tests. Build RobotIK and its tests as [Getting started](01-getting-started.md#-build) shows. Then run this command from the root of the repository:
 
 ```bash
-./build/linux-gcc-debug/bin/RobotIK-tests --gtest_filter='StandaloneRobot.MovesAJointInAFewLines:StandaloneCell.RobotsAndObjectsMoveWithoutAJob:LayerExamples.TaskRunsOneSkill:LayerExamples.PackageScenarioFile'
+./build/linux-gcc-debug/bin/RobotIK-tests --gtest_filter='OpenRobotScene.MovesAJointInAFewLines:OpenSimulatedCell.RobotsAndObjectsMoveWithoutAJob:LayerExamples.TaskRunsOneSkill:LayerExamples.PackageScenarioFile'
 ```
 
 The last lines of the output are:
@@ -48,7 +48,7 @@ The last lines of the output are:
 
 No window opens: the four programs run without a display. Each test reads the joint positions or the state of the world to know what happened.
 
-The code below comes from [TestStandaloneRobot.cpp](../../tests/Robot/TestStandaloneRobot.cpp), [TestStandaloneCell.cpp](../../tests/Cell/TestStandaloneCell.cpp) and [TestLayerExamples.cpp](../../tests/Examples/TestLayerExamples.cpp). Open these files to see the includes. Three names come from the tests and not from RobotIK:
+The code below comes from [TestOpenRobotScene.cpp](../../tests/Robot/TestOpenRobotScene.cpp), [TestOpenSimulatedCell.cpp](../../tests/Cell/TestOpenSimulatedCell.cpp) and [TestLayerExamples.cpp](../../tests/Examples/TestLayerExamples.cpp). Open these files to see the includes. Three names come from the tests and not from RobotIK:
 
 - `repoFile` makes a path from the root of the repository.
 - `EXPECT_EQ` and `EXPECT_NEAR` compare a result with the expected value.
@@ -59,21 +59,21 @@ A function that loads a file returns a `Result`: the value, or a message that te
 
 ![Robot layer: command joint2, step the physics, then read its measured position.](images/robot-joint-loop.svg)
 
-The first program has one robot, no object and no controller. A [URDF](../reference/glossary.md#-robot) file describes the links and the joints of the robot. `StandaloneRobot::open` reads this file and gives a `StandaloneRobot`: the robot, its world and its physics. `robot()` is the robot as a skill sees it (joints, sensors, commands); `runtime()` is what runs it (`step`, `reset`).
+The first program has one robot, no object and no controller. A [URDF](../reference/glossary.md#-robot) file describes the links and the joints of the robot. `RobotScene::open` reads this file and gives a `RobotScene`: the robot, its world and its physics. `robot()` is the robot as a skill sees it (joints, sensors, commands); `runtime()` is what runs it (`step`, `reset`).
 
 ```cpp
 // Load the robot model, its world and its physics.
-robotik::StandaloneRobot arm = robotik::require(
-    robotik::StandaloneRobot::open(repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string()));
+auto arm = robotik::require(
+    robotik::RobotScene::open(repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string()));
 
 // Find joint2 and set its target to 0.3 radians.
-robotik::JointSet& joints = arm.robot().getJoints();
+robotik::JointSet& joints = arm->robot().joints();
 robotik::Revolute const joint = joints.requireRevolute("joint2");
 joints.moveTo(joint, robotik::Radians(0.3));
 
 // Simulate four seconds, then check the measured angle.
-arm.run(robotik::Seconds(4.0));
-EXPECT_NEAR(joints.getPosition(joint).value(), 0.3, 0.02);
+arm->run(robotik::Seconds(4.0));
+EXPECT_NEAR(joints.position(joint).value(), 0.3, 0.02);
 ```
 
 `requireRevolute` finds the joint `joint2` in the model and returns a handle. Keep the handle: the next calls use it without a search by name. If the name is wrong, `requireRevolute` throws, because a name written in the code is a mistake of the programmer.
@@ -87,15 +87,15 @@ Use this layer if your program already has its own control loop. You decide when
 The second program puts the arm and a cube in one world. The cube is a free body 1 m above the floor, and the physics is `rigid`: MuJoCo moves the arm and the cube together. There is no skill and no controller: the program commands the joint itself, as in the first program.
 
 ```cpp
-robotik::StandaloneCell opened =
-    robotik::require(robotik::StandaloneCell::open(armAndCube()));
-robotik::RoboticCell& cell = opened.cell();
-robotik::JointSet& joints = cell.robot().getJoints();
+auto opened =
+    robotik::require(robotik::SimulatedCell::open(armAndCube()));
+robotik::SimulatedCell& cell = *opened;
+robotik::JointSet& joints = cell.robot().joints();
 robotik::Revolute const joint = joints.requireRevolute("joint2");
 joints.moveTo(joint, 0.3_rad);
-opened.run(3.0_s);
+opened->run(3.0_s);
 // The physics moved the arm and dropped the cube; no skill ran.
-EXPECT_NEAR(joints.getPosition(joint).value(), 0.3, 0.02);
+EXPECT_NEAR(joints.position(joint).value(), 0.3, 0.02);
 EXPECT_NEAR(cell.requirePose("cube").position.z, 0.02, 0.005); // on the floor
 ```
 
@@ -116,7 +116,7 @@ return robotik::require(robotik::parseWorld(R"(
 )"));
 ```
 
-`use` takes a robot of an [asset pack](../reference/03-asset-packs.md) with its home posture and its actuators. `StandaloneCell::open` builds the world, the robots, the cube and the physics, then starts the first episode.
+`use` takes a robot of an [asset pack](../reference/03-asset-packs.md) with its home posture and its actuators. `SimulatedCell::open` builds the world, the robots, the cube and the physics, then starts the first episode.
 
 `cell.requirePose("cube")` reads the true pose of the cube. A program, a test or a reward may read it. A skill never does: it reads beliefs, in the Mission layer.
 
@@ -126,12 +126,12 @@ Use this layer if your program has its own control loop and needs objects, a flo
 
 ![Mission layer: register Raise, then run the mission until the skill succeeds or the time limit is reached.](images/task-skill-run.svg)
 
-The third program has the same two items, and the cube sits on the floor. What the robots must do (a behavior tree, faults) would go in a `SimulatedMissionSpec`; this program needs none. The program opens a mission on this world, adds a skill and runs it:
+The third program has the same two items, and the cube sits on the floor. What the robots must do (a behavior tree or goals) would go in a `MissionSpec`; this program needs none. The program opens a mission on this world, adds a skill and runs it:
 
 ```cpp
 // Describe the arm and the cube, then build their world.
-robotik::StandaloneMission opened = robotik::require(
-    robotik::StandaloneMission::open(robotik::require(robotik::parseWorld(R"(
+auto opened = robotik::require(
+    robotik::Simulation::openWorld(robotik::require(robotik::parseWorld(R"(
         entities:
           - { id: arm, use: robotik.robots.generic.arm6.arm_6axis }
           - id: cube
@@ -139,16 +139,16 @@ robotik::StandaloneMission opened = robotik::require(
             shape: { type: box, size: [0.04, 0.04, 0.04] }
             pose: { position: [0.4, 0.2, 0.02] }
     )"))));
-robotik::SimulatedMission& mission = opened.mission();
+robotik::Mission& mission = opened->mission();
 
 // Register Raise and run it with a ten-second limit.
 auto const raise = mission.skills().add<robotik::MoveJointSkill>({ .name = "Raise" }, "joint2", robotik::Radians(0.5));
-EXPECT_EQ(mission.run(raise, robotik::Seconds(10.0)), robotik::SkillState::Succeeded);
+EXPECT_EQ(robotik::run(*opened, raise, robotik::Seconds(10.0)), robotik::SkillState::Succeeded);
 ```
 
-The `id` is the name of the item in the world. Positions are in metres, with z up: the centre of the cube is 2 cm above the floor. For a robot alone, `StandaloneMission::openRobot("robotik.robots.generic.arm6.arm_6axis")` replaces the text.
+The `id` is the name of the item in the world. Positions are in metres, with z up: the centre of the cube is 2 cm above the floor. For a robot alone, `Simulation::openRobot("robotik.robots.generic.arm6.arm_6axis")` replaces the text.
 
-`StandaloneMission::open` builds the world and its physics, without a window. The mission belongs to `opened`: keep `opened` alive while you use `mission`.
+`Simulation::openWorld` builds the world and its physics, without a window. The mission belongs to `opened`: keep `opened` alive while you use `mission`.
 
 `add<MoveJointSkill>` registers a skill named `Raise` that moves `joint2` to 0.5 radians. The skill does not start yet. It reserves the arm by itself, because it knows the joint that it moves: another skill cannot move the arm at the same time. `run` asks the scheduler to start it, then steps the mission until the skill ends. The skill succeeds when the measured position of the joint reaches its target.
 
@@ -156,7 +156,7 @@ The ten seconds are a limit of simulated time. If the skill has not ended at the
 
 Use this layer without a controller if your C++ code chooses the next skill. A behavior tree or a plan uses the same scheduler to run its skills.
 
-A mission can also receive a goal instead of a skill, with `mission.run("(sorted apple)", 60.0_s)`: a planner then chooses the skills. [A robot that reasons](13-a-robot-that-reasons.md#-the-same-robot-without-a-plugin) shows such a program.
+A mission can also receive a goal instead of a skill, with `robotik::run(*opened, "(sorted apple)", 60.0_s)`: a planner then chooses the skills. [A robot that reasons](13-a-robot-that-reasons.md#-the-same-robot-without-a-plugin) shows such a program.
 
 ## 📦 4. Load a scenario: the Package layer
 
@@ -185,14 +185,14 @@ robotik::Scenario scenario = robotik::require(robotik::loadScenario(
     repoFile("doc/tutorials/HelloWorld/scenarios/hello.scenario.yaml"), testAssets()));
 
 HelloLogic logic;
-robotik::StandaloneSimulation opened =
-    robotik::require(robotik::StandaloneSimulation::open(std::move(scenario), &logic));
+auto opened =
+    robotik::require(robotik::Simulation::open(std::move(scenario), &logic));
 
-EXPECT_TRUE(opened.run(robotik::Seconds(10.0)));
-EXPECT_EQ(opened.simulation().outcome(), robotik::Simulation::Outcome::ControllerSucceeded);
+EXPECT_TRUE(opened->run(robotik::Seconds(10.0)));
+EXPECT_EQ(opened->outcome(), robotik::Simulation::Outcome::ControllerSucceeded);
 ```
 
-`testAssets()` tells where the robot models are. `std::move(scenario)` moves the descriptions of the cell and of the mission into the simulation. `StandaloneSimulation::open` builds the simulation and its world, without a window: nothing is drawn. A world that cannot be built, or an assertion that does not compile, is a message, thrown by `require`. Keep `logic` alive as long as you use `opened`. With a file path instead of a `Scenario`, `open` loads the file itself.
+`testAssets()` tells where the robot models are. `std::move(scenario)` moves the descriptions of the cell and of the mission into the simulation. `Simulation::open` builds the simulation and its world, without a window: nothing is drawn. A world that cannot be built, or an assertion that does not compile, is a message, thrown by `require`. Keep `logic` alive as long as you use `opened`. With a file path instead of a `Scenario`, `open` loads the file itself.
 
 `run` steps the mission and evaluates the assertions after each step, until the run ends or ten simulated seconds pass. It returns true when the run ended and all the assertions hold. `outcome()` tells why the run ended. `simulation().passed()` tells if all the assertions hold. The two are different: a controller can succeed and an assertion can still fail.
 
@@ -209,7 +209,7 @@ The scenario file is short, but the layers of the first three programs are still
 | The scenario file, the keys `controller` (a `behavior_tree`), `mission` (goals for the planner) and `perception` | Mission | Program 3: the mission, and the code that chooses the skills and runs them |
 | The scenario file, the keys `seed`, `timeout` and `assertions` | Package | Program 4: the end of the run and its verdict |
 
-A world file is the text of programs 2 and 3, in its own file. The keys `controller` and `mission` replace the calls to `mission.run`: a behavior tree or a planner chooses the next skill. Read each key of a YAML file with this table: it tells you which layer reads the key, and where to look when the key does not do what you expect.
+A world file is the text of programs 2 and 3, in its own file. The keys `controller` and `mission` replace the calls to `robotik::run`: a behavior tree or a planner chooses the next skill. Read each key of a YAML file with this table: it tells you which layer reads the key, and where to look when the key does not do what you expect.
 
 The lower layers stay available. A scenario logic still gives targets to the joints (Robot), reads the true pose of an object for a metric (Cell), and registers skills on the scheduler (Mission). The files only save you the code that builds them.
 

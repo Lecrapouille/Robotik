@@ -56,24 +56,24 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="852.5" y="138" class="small" text-anchor="middle">«file»</text>
 <text x="852.5" y="158" class="name" text-anchor="middle">plugin.yaml</text>
 <g class="entry">
-<rect x="150.20000000000005" y="306" width="320.4" height="128" rx="4" class="box"/>
-<text x="310.40000000000003" y="330" class="name" text-anchor="middle">PluginSession</text>
-<path d="M150.20000000000005 342H470.6" class="box sep"/>
-<text x="164.20000000000005" y="368" class="member">+ scan()</text>
-<text x="164.20000000000005" y="388" class="member">+ prepare(scenario): PluginPrepare</text>
-<text x="164.20000000000005" y="408" class="member">+ start(), stop()</text>
-<text x="164.20000000000005" y="428" class="member">+ release(), unload()</text>
+<rect x="180.3" y="306" width="260.2" height="128" rx="4" class="box"/>
+<text x="310.4" y="330" class="name" text-anchor="middle">PluginSession</text>
+<path d="M180.3 342H440.5" class="box sep"/>
+<text x="194.3" y="368" class="member">+ scan()</text>
+<text x="194.3" y="388" class="member">+ prepare(scenario): Result</text>
+<text x="194.3" y="408" class="member">+ setPaused(on): Result</text>
+<text x="194.3" y="428" class="member">+ release(), unload()</text>
 </g>
-<rect x="526.6" y="306" width="191.4" height="88" rx="4" class="box"/>
-<text x="622.3000000000001" y="330" class="name" text-anchor="middle">PluginHost</text>
-<path d="M526.6 342H718.0" class="box sep"/>
-<text x="540.6" y="368" class="member">+ menus(), panels()</text>
-<text x="540.6" y="388" class="member">+ logic()</text>
-<rect x="774.0" y="306" width="268.79999999999995" height="84" rx="4" class="box"/>
-<text x="908.4" y="326" class="small" text-anchor="middle">«free functions»</text>
-<text x="908.4" y="346" class="name" text-anchor="middle">BuiltinPlugins</text>
-<path d="M774.0 358H1042.8" class="box sep"/>
-<text x="788.0" y="384" class="member">+ registerBuiltinPlugin(...)</text>
+<rect x="496.5" y="306" width="191.4" height="88" rx="4" class="box"/>
+<text x="592.2" y="330" class="name" text-anchor="middle">PluginHost</text>
+<path d="M496.5 342H687.9" class="box sep"/>
+<text x="510.5" y="368" class="member">+ menus(), panels()</text>
+<text x="510.5" y="388" class="member">+ logic()</text>
+<rect x="743.9" y="306" width="268.79999999999995" height="84" rx="4" class="box"/>
+<text x="878.3" y="326" class="small" text-anchor="middle">«free functions»</text>
+<text x="878.3" y="346" class="name" text-anchor="middle">BuiltinPlugins</text>
+<path d="M743.9 358H1012.6999999999999" class="box sep"/>
+<text x="757.9" y="384" class="member">+ registerBuiltinPlugin(...)</text>
 <rect x="342.70000000000005" y="518" width="268.79999999999995" height="104" rx="4" class="box"/>
 <text x="477.1" y="538" class="small" text-anchor="middle">«C interface»</text>
 <text x="477.1" y="558" class="name" text-anchor="middle">PluginABI.h</text>
@@ -101,14 +101,14 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <path d="M465.3 136.0L521.3 136.0" class="uml" marker-start="url(#diam)"/>
 <path d="M721.3 136.0L777.3 136.0" class="umld" marker-end="url(#open)"/>
 <path d="M403.7 306.0L403.7 248.0L537.3 248.0L537.3 222.0" class="umld" marker-end="url(#open)"/>
-<path d="M470.6 324.0L526.6 324.0" class="uml" marker-start="url(#diam)"/>
-<path d="M406.7 434.0L406.7 518.0" class="umld" marker-end="url(#open)"/>
+<path d="M440.5 324.0L496.5 324.0" class="uml" marker-start="url(#diam)"/>
+<path d="M391.6 434.0L391.6 518.0" class="umld" marker-end="url(#open)"/>
 <path d="M611.5 536.0L667.5 536.0" class="umld" marker-end="url(#open)"/>
 <path d="M473.9 724.0L529.9 724.0" class="uml" marker-end="url(#tri)"/>
 <path d="M717.9 774.0L717.9 832.0L457.9 832.0L457.9 810.0" class="uml" marker-end="url(#tri)"/>
 <path d="M408.3 706.0L408.3 622.0" class="umld" marker-end="url(#tri)"/>
 <text x="475.3" y="129.0" class="lbl">*</text>
-<text x="414.7" y="476.0" class="lbl">dlopen</text>
+<text x="399.6" y="476.0" class="lbl">dlopen</text>
 <path d="M32 854H76" class="uml" marker-start="url(#diam)"/>
 <text x="86" y="859" class="small">owns, same lifetime (composition)</text>
 <path d="M384.0 854H428.0" class="umld" marker-end="url(#open)"/>

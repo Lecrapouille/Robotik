@@ -19,10 +19,10 @@ protected:
 struct SkillFailure { std::string code; std::string why; };  // code for the tree, why for a person
 
 struct RobotContext { Robot& robot; Beliefs& beliefs; Seconds time; Seconds dt;
-                      std::span<Robot const* const> team; };   // team: every robot, read only; empty when alone
+                      std::span<Robot const* const> robots; };   // all robots, read only
 
 Vector3 toBase(RobotContext const&, Vector3 const& belief);         // a belief in the base frame of the robot
-Robot const* findTeammate(RobotContext const&, std::string_view id); // a robot of the team, or null
+Robot const* findRobot(CellContext const&, std::string_view id); // a robot of the cell, or null
 ```
 
 `Status`: `IDLE`, `RUNNING`, `SUCCESS`, `FAILURE`.
@@ -55,10 +55,10 @@ Header: `RobotIK/Autonomy/Skills/SkillScheduler.hpp`.
 | `add({ .name = "Pour(?cup)", ... }, maker)` | Registers one skill for every object ([why](../../concepts/07-skills-and-behavior-trees.md#-one-skill-for-every-object)). `maker` gets the objects (`Args`) and returns the skill, or null when it cannot serve them. Throws on a duplicate name, or a name without `?` |
 | `find(name)` | `SkillId`, or `NO_SKILL`; looks among the skills that exist |
 | `obtain(name)` | The same, and makes the skill when one with `?` serves this name |
-| `serves(name)`, `getTemplates()` | Whether such a skill exists or may be made; the skills with `?` |
+| `serves(name)`, `templates()` | Whether such a skill exists or may be made; the skills with `?` |
 | `request(id)`, `request(name)` | Ask for a run and return its `RunId`; by name, the skill is made when needed, and `NO_RUN` says that no skill has this name |
 | `cancel(run)`, `cancelAll(id)`, `cancelAll()` | Cancel at the next update: one run, every run of a skill, everything at once |
-| `stopAll()`, `isStopping()`, `getStopping()` | A person said stop: cancels every skill but those with `cancellable = false`. Then, does something still move to a safe state, and which runs? |
+| `stopAll()`, `isStopping()`, `stopping()` | A person said stop: cancels every skill but those with `cancellable = false`. Then, does something still move to a safe state, and which runs? |
 | `update(context)` | Admit, preempt, tick (the simulation calls it) |
 | `state(id)`, `reason(id)`, `blocker(id)` | `SkillState`, `SkillReason`, the resource behind it |
 | `precondition(id)` | The false precondition, if blocked by one |

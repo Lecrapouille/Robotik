@@ -14,7 +14,7 @@
 //! A scenario names its model by a name, not a file: the model depends on
 //! the computer (what is installed, which keys exist), not on the package.
 //! The name @c qwen is the file @c qwen.llm.yaml of the first folder of
-//! @ref getLlmRoots that has it. Without @c model:, the dialog plays its
+//! @ref llmRoots that has it. Without @c model:, the dialog plays its
 //! script (the tests). A host replaces the model of every dialog with
 //! @c ScenarioSource::llm (@c robotik-run @c --llm, the Model list of the
 //! Conversation panel), as an experiment replaces @c scenario.dialog.model.
@@ -61,8 +61,9 @@
 #pragma once
 
 #include "RobotIK/Common/Result.hpp"
+#include "RobotIK/Mission/MissionSpec.hpp"
+#include "RobotIK/Simulation/Cell/CellDesc.hpp"
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMissionSpec.hpp"
 
 #include <filesystem>
 #include <functional>
@@ -86,12 +87,12 @@ inline constexpr std::string_view SCRIPTED_LLM = "scripted";
 //! @li @c data/llms next to the build folder of the executable.
 //! @return The folders that exist.
 // ----------------------------------------------------------------------------
-[[nodiscard]] std::vector<std::filesystem::path> getLlmRoots();
+[[nodiscard]] std::vector<std::filesystem::path> llmRoots();
 
 // ----------------------------------------------------------------------------
 //! The models a person can choose (the Model list of the Conversation panel).
 //! @return Name (file name without @c .llm.yaml) -> file, from
-//!   @ref getLlmRoots; the first folder wins for a name. Without the
+//!   @ref llmRoots; the first folder wins for a name. Without the
 //!   scripted model, which needs no file.
 // ----------------------------------------------------------------------------
 [[nodiscard]] std::map<std::string, std::filesystem::path, std::less<>>

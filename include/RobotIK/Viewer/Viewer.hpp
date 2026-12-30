@@ -59,12 +59,12 @@ namespace robotik
 //!
 //! @code
 //! ROBOTIK_TRY_LET(viewer, robotik::Viewer::open({ .title = "pick" }));
-//! ROBOTIK_TRY_LET(run, robotik::StandaloneSimulation::openPlugin(file));
-//! viewer.watch(run.getFeed());
-//! while (viewer.isOpen() && !run.simulation().finished())
+//! ROBOTIK_TRY_LET(run, robotik::Simulation::openPlugin(file));
+//! viewer.watch(run.feed());
+//! while (viewer.isOpen() && !run->finished())
 //! {
 //!     run.step(robotik::Seconds(0.01));
-//!     viewer.draw(run.simulation().time());
+//!     viewer.draw(run->time());
 //! }
 //! @endcode
 // ****************************************************************************
@@ -108,7 +108,7 @@ public:
     //! watched again replaces the last one. A simulation that closes leaves
     //! its tile empty.
     //! @param p_feed The feed of the simulation
-    //!   (@c StandaloneSimulation::getFeed); the camera looks from its
+    //!   (@c Simulation::feed); the camera looks from its
     //!   framing.
     //! @return The view of the tile, owned by the window.
     // -------------------------------------------------------------------------
@@ -131,10 +131,10 @@ public:
     //! @return False once the user closed the window.
     [[nodiscard]] bool isOpen() const;
 
-    //! @return The scenes drawn, one per tile: @c getMosaic().getScene(0)
+    //! @return The scenes drawn, one per tile: @c mosaic().scene(0)
     //!   is the view of a single simulation; @c forget() before the
     //!   simulations close, when the window stays open.
-    [[nodiscard]] Mosaic& getMosaic();
+    [[nodiscard]] Mosaic& mosaic();
 
 private:
 

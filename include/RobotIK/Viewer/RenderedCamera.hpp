@@ -56,7 +56,7 @@ class RenderedScene;
 //! @ref robotik::FrameSource, the same way on a real USB camera and here.
 //! When: made by the view when it attaches to the feed of a simulation
 //! (@ref robotik::RenderedScene::attach), for each camera the feed lists
-//! (@ref robotik::RoboticCell::feedCameras); a host reads @ref getTarget
+//! (@ref robotik::SimulatedCell::feedCameras); a host reads @ref target
 //! to show what the camera drew last.
 //!
 //! How: the picture is drawn after the step, not during it. A sample of the
@@ -70,10 +70,10 @@ class RenderedScene;
 //! @code
 //! // In a panel of the simulator: the last picture drawn by the camera.
 //! if (auto const* source =
-//!         dynamic_cast<robotik::RenderedCamera const*>(camera.getSource());
-//!     source != nullptr && source->getTarget().valid())
+//!         dynamic_cast<robotik::RenderedCamera const*>(camera.source());
+//!     source != nullptr && source->target().valid())
 //! {
-//!     compages::renderer::RenderTarget const& drawn = source->getTarget();
+//!     compages::renderer::RenderTarget const& drawn = source->target();
 //!     show(drawn.color(), drawn.width(), drawn.height());
 //! }
 //! @endcode
@@ -131,7 +131,7 @@ public:
     void sync(Camera const& p_camera);
 
     //! The picture drawn by the last capture; invalid before the first one.
-    [[nodiscard]] compages::renderer::RenderTarget const& getTarget() const
+    [[nodiscard]] compages::renderer::RenderTarget const& target() const
     {
         return m_target;
     }
@@ -154,6 +154,8 @@ private:
     //! picture: in a pool, @ref render draws that world after the steps.
     Seconds m_asked_at{ -1.0 };
     Pose m_asked_pose{};
+    //! Base of the robot at the same instant (@ref CameraFrame::base).
+    Pose m_asked_base{};
     //! A capture asked for a picture: the next @ref render draws it.
     bool m_wanted = false;
     //! @ref m_picture holds a picture no capture took yet.

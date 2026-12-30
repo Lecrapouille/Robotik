@@ -45,7 +45,7 @@ class JointSet;
 //! player sends the reference and its speed (track mode), so the joints do
 //! the move that was planned.
 //!
-//! The player keeps the last commanded state (@ref getState): the next
+//! The player keeps the last commanded state (@ref state): the next
 //! move can start from it, speed included, with no jolt.
 //!
 //! @code
@@ -61,7 +61,7 @@ public:
 
     // ------------------------------------------------------------------------
     //! Starts a move from its first row. A move already playing is
-    //! replaced (plan the new one from @ref getState to avoid a jolt). It
+    //! replaced (plan the new one from @ref state to avoid a jolt). It
     //! takes the memory of the move: @ref update then allocates nothing.
     //! @param p_motion The planned move.
     // ------------------------------------------------------------------------
@@ -105,7 +105,7 @@ public:
     // ------------------------------------------------------------------------
     //! @return Time since the start of the move.
     // ------------------------------------------------------------------------
-    [[nodiscard]] Seconds getTime() const
+    [[nodiscard]] Seconds time() const
     {
         return m_time;
     }
@@ -114,7 +114,7 @@ public:
     //! @return The state last sent to the joints: the start of the next
     //!   move. Empty before the first @ref update.
     // ------------------------------------------------------------------------
-    [[nodiscard]] MotionState const& getState() const
+    [[nodiscard]] MotionState const& state() const
     {
         return m_state;
     }
@@ -122,7 +122,7 @@ public:
     // ------------------------------------------------------------------------
     //! @return The move being played, or the last one.
     // ------------------------------------------------------------------------
-    [[nodiscard]] Motion const& getMotion() const
+    [[nodiscard]] Motion const& motion() const
     {
         return m_motion;
     }

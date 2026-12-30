@@ -131,7 +131,7 @@ bool Agenda::cancel(GoalId p_id)
 }
 
 // -----------------------------------------------------------------------------
-std::optional<GoalState> Agenda::getState(GoalId p_id) const
+std::optional<GoalState> Agenda::state(GoalId p_id) const
 {
     if (auto const over = m_over.find(p_id); over != m_over.end())
     {

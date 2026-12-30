@@ -34,18 +34,18 @@ void Inquiry::start(AgendaGoal const& p_goal, CellContext const& p_now)
         for (std::string const& arg : literal.atom.args)
         {
             std::ranges::copy_if(
-                m_knowledge.getObjects(),
+                m_knowledge.objects(),
                 std::back_inserter(concerned),
                 [name = lowerCase(arg)](PlanningObject const& p_object)
                 { return p_object.name == name; });
         }
     }
-    for (AskRule const& rule : m_domain.getAsked())
+    for (AskRule const& rule : m_domain.asked())
     {
         // The last argument is what the person tells. The first one tells
         // the question: one per object concerned.
         std::vector<std::string> types =
-            m_knowledge.getSchema().predicates.at(rule.predicate).types;
+            m_knowledge.schema().predicates.at(rule.predicate).types;
         types.pop_back();
         std::size_t const count = types.empty() ? 1U : concerned.size();
         for (std::size_t first = 0U; first < count; ++first)
@@ -62,7 +62,7 @@ void Inquiry::start(AgendaGoal const& p_goal, CellContext const& p_now)
                     objects,
                     [&](PlanningObject const& p_object)
                     {
-                        return isA(m_knowledge.getSchema(),
+                        return isA(m_knowledge.schema(),
                                    p_object.type,
                                    type) &&
                                std::ranges::find(question.known, p_object.id) ==
@@ -98,13 +98,13 @@ std::optional<bool> Inquiry::search(CellContext const& p_now)
             m_planner.probe(CellContext{ .beliefs = supposed,
                                          .time = p_now.time,
                                          .dt = p_now.dt,
-                                         .team = p_now.team,
+                                         .robots = p_now.robots,
                                          .devices = p_now.devices,
                                          .id = p_now.id,
                                          .time_of_day = p_now.time_of_day,
                                          .belief_frame = p_now.belief_frame });
         }
-        std::optional<bool> const helps = m_planner.getProbe(p_now);
+        std::optional<bool> const helps = m_planner.probeResult(p_now);
         if (!helps || *helps)
         {
             return helps;
@@ -120,10 +120,10 @@ Beliefs Inquiry::suppose(Question const& p_question,
 {
     AskRule const& rule = *p_question.rule;
     std::string const& type =
-        m_knowledge.getSchema().predicates.at(rule.predicate).types.back();
+        m_knowledge.schema().predicates.at(rule.predicate).types.back();
     Beliefs supposed = p_beliefs;
     for (std::string const& answer :
-         m_knowledge.ids(m_knowledge.getNames(type)))
+         m_knowledge.ids(m_knowledge.names(type)))
     {
         std::vector<std::string> args = p_question.known;
         args.push_back(answer);

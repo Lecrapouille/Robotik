@@ -103,7 +103,7 @@ static void require(Result<void> const& p_result, std::string const& p_where)
 // -----------------------------------------------------------------------------
 void MissionDialog::start(Mission& p_mission)
 {
-    bindRobot(p_mission.team());
+    bindRobot(p_mission.cell());
     // What a person may ask is decided in C++, never in the scenario.
     bindDomain(p_mission);
     bindSkills(p_mission.skills());
@@ -131,7 +131,7 @@ void MissionDialog::start(Mission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void MissionDialog::bindRobot(RobotTeam& p_team)
+void MissionDialog::bindRobot(RoboticCell& p_team)
 {
     m_robot = m_spec.robot;
     if (m_robot.empty())
@@ -141,11 +141,11 @@ void MissionDialog::bindRobot(RobotTeam& p_team)
             throw std::runtime_error("dialog: the world has several robots; "
                                      "name the one that talks (robot:)");
         }
-        m_robot = p_team.robots().front()->getId();
+        m_robot = p_team.robots().front()->id();
     }
     Robot& robot = p_team.requireRobot(m_robot);
-    m_microphone = robot.getSensors().findFirst<Microphone>();
-    m_voice = robot.getActuators().findFirst<Speaker>();
+    m_microphone = robot.sensors().findFirst<Microphone>();
+    m_voice = robot.actuators().findFirst<Speaker>();
     if (m_microphone == nullptr || m_voice == nullptr)
     {
         throw std::runtime_error("dialog: the robot '" + m_robot +
@@ -169,11 +169,11 @@ void MissionDialog::bindDomain(Mission const& p_mission)
     // Every goal offered, unless the role names those it serves. None when a
     // behavior tree or a GRAFCET drives the robots.
     std::vector<std::string> goals;
-    if (hasGoals(p_mission.getSpec()))
+    if (hasGoals(p_mission.spec()))
     {
-        goals = p_mission.planning().getOffered();
+        goals = p_mission.planning().offered();
     }
-    if (std::vector<Literal> const& serve = p_mission.getSpec().role.serve;
+    if (std::vector<Literal> const& serve = p_mission.spec().role.serve;
         !serve.empty())
     {
         goals.clear();
@@ -182,11 +182,11 @@ void MissionDialog::bindDomain(Mission const& p_mission)
             goals.push_back(served.atom.predicate);
         }
     }
-    if (Knowledge const* const knowledge = p_mission.getKnowledge())
+    if (Knowledge const* const knowledge = p_mission.knowledge())
     {
-        DomainSchema const& domain = knowledge->getSchema();
+        DomainSchema const& domain = knowledge->schema();
         require(bindGoals(m_tools, domain, goals), "dialog: ");
-        require(bindFacts(m_tools, domain, p_mission.planning().getAsked()),
+        require(bindFacts(m_tools, domain, p_mission.planning().asked()),
                 "dialog: ");
         for (std::string_view const tool : { CHOICE_TOOL, IDENTIFY_TOOL })
         {
@@ -206,13 +206,13 @@ void MissionDialog::bindDomain(Mission const& p_mission)
 void MissionDialog::bindValues(Mission const& p_mission)
 {
     ObjectsByType const known = objects(p_mission);
-    for (Literal const& served : p_mission.getSpec().role.serve)
+    for (Literal const& served : p_mission.spec().role.serve)
     {
         // (in ?cube box): the bin of this role is always the box.
-        Knowledge const& knowledge = *p_mission.getKnowledge();
+        Knowledge const& knowledge = *p_mission.knowledge();
         std::string const& name = served.atom.predicate;
         std::vector<ParamSpec> const params =
-            paramsOf(knowledge.getSchema().predicates.at(name));
+            paramsOf(knowledge.schema().predicates.at(name));
         std::vector<std::string> const ids = knowledge.ids(served.atom.args);
         for (std::size_t i = 0U; i < params.size(); ++i)
         {
@@ -374,7 +374,7 @@ bool MissionDialog::isTalking() const
 // -----------------------------------------------------------------------------
 bool MissionDialog::isIdle(Mission const& p_mission) const
 {
-    Agenda const* const agenda = p_mission.getDiagnostics().agenda;
+    Agenda const* const agenda = p_mission.diagnostics().agenda;
     if (m_conversation == nullptr || isTalking() ||
         (agenda != nullptr && agenda->isWorking()))
     {
@@ -436,16 +436,16 @@ bool MissionDialog::isReady() const
 // -----------------------------------------------------------------------------
 ObjectsByType MissionDialog::objects(Mission const& p_mission) const
 {
-    if (Knowledge const* const knowledge = p_mission.getKnowledge())
+    if (Knowledge const* const knowledge = p_mission.knowledge())
     {
         ObjectsByType result =
-            objectsByType(knowledge->getSchema(), p_mission.getEntities());
+            objectsByType(knowledge->schema(), p_mission.entities());
         result[std::string(CANDIDATE)] = m_candidates;
         return result;
     }
     // No domain: each kind is its own type.
     ObjectsByType result;
-    for (PlanningEntity const& entity : p_mission.getEntities())
+    for (PlanningEntity const& entity : p_mission.entities())
     {
         if (!entity.kind.empty())
         {
@@ -457,9 +457,9 @@ ObjectsByType MissionDialog::objects(Mission const& p_mission) const
 
 // -----------------------------------------------------------------------------
 std::vector<ToolSpec>
-MissionDialog::getOfferedTools(Mission const& p_mission) const
+MissionDialog::offeredTools(Mission const& p_mission) const
 {
-    std::vector<ToolSpec> specs = m_tools.getSpecs(objects(p_mission));
+    std::vector<ToolSpec> specs = m_tools.specs(objects(p_mission));
     std::erase_if(specs, std::mem_fn(&ToolSpec::answers_only));
     return specs;
 }
@@ -467,11 +467,11 @@ MissionDialog::getOfferedTools(Mission const& p_mission) const
 // -----------------------------------------------------------------------------
 std::string MissionDialog::describe(Mission const& p_mission) const
 {
-    return robotik::describe({ .context = p_mission.getCellContext(),
-                               .entities = p_mission.getEntities(),
-                               .knowledge = p_mission.getKnowledge(),
+    return robotik::describe({ .context = p_mission.cellContext(),
+                               .entities = p_mission.entities(),
+                               .knowledge = p_mission.knowledge(),
                                .skills = &p_mission.skills(),
-                               .planner = p_mission.getDiagnostics().planner });
+                               .planner = p_mission.diagnostics().planner });
 }
 
 // -----------------------------------------------------------------------------
@@ -484,7 +484,7 @@ void MissionDialog::say(Mission& p_mission,
     {
         return;
     }
-    m_unsaid.push_back(Speaker::Sentence{ p_mission.team().time(),
+    m_unsaid.push_back(Speaker::Sentence{ p_mission.cell().time(),
                                           std::move(p_id),
                                           std::move(p_text),
                                           m_speaker,
@@ -502,7 +502,7 @@ void MissionDialog::speak(Mission& p_mission)
     }
     for (Speaker::Sentence& sentence : m_unsaid)
     {
-        sentence.time = p_mission.team().time();
+        sentence.time = p_mission.cell().time();
         m_voice->say(std::move(sentence));
     }
     m_unsaid.clear();
@@ -513,7 +513,7 @@ void MissionDialog::step(Mission& p_mission)
 {
     speak(p_mission);
     // --- New sentences of the microphone. ------------------------------------
-    auto const heard = m_microphone->getHeard();
+    auto const heard = m_microphone->heard();
     if (heard.size() < m_heard)
     {
         m_heard = 0U; // The microphone restarted.
@@ -531,7 +531,7 @@ void MissionDialog::step(Mission& p_mission)
     // who may have left: it does not wait for ever.
     if (m_conversation->isWaitingForAnswer() && m_conversation->hasUnread() &&
         !m_conversation->isThinking() &&
-        p_mission.team().time() - m_waiting_since > OTHERS_WAIT)
+        p_mission.cell().time() - m_waiting_since > OTHERS_WAIT)
     {
         m_conversation->drop();
     }
@@ -542,9 +542,9 @@ void MissionDialog::step(Mission& p_mission)
         m_conversation->update([&] { return describe(p_mission); }, known);
     // The robot answers the person of the request, whoever spoke last.
     if (!std::holds_alternative<Conversation::Idle>(next) &&
-        !m_conversation->getSpeaker().empty())
+        !m_conversation->speaker().empty())
     {
-        m_speaker = m_conversation->getSpeaker();
+        m_speaker = m_conversation->speaker();
     }
     // The model starts to think: the skill Reply runs until it answers.
     bool const thinking = m_conversation->isThinking();
@@ -556,7 +556,7 @@ void MissionDialog::step(Mission& p_mission)
     m_thinking = thinking;
     if (auto const* ask = std::get_if<Conversation::Ask>(&next))
     {
-        m_waiting_since = p_mission.team().time();
+        m_waiting_since = p_mission.cell().time();
         say(p_mission, "ask_" + ask->param, ask->question, { ask->param });
     }
     else if (auto const* words = std::get_if<Conversation::Say>(&next))
@@ -651,7 +651,7 @@ void MissionDialog::launch(Mission& p_mission, Launch const& p_launch)
                 p_mission.learn({ fact.atom.predicate,
                                   fact.atom.args,
                                   m_speaker,
-                                  p_mission.team().time() });
+                                  p_mission.cell().time() });
             }
             say(p_mission, "acknowledge", m_spec.acknowledge);
             break;
@@ -675,12 +675,12 @@ void MissionDialog::launchSkill(Mission& p_mission, std::string const& p_name)
         // again.
         p_mission.stop();
     }
-    else if (!p_mission.getSpec().controller.behavior_tree.empty())
+    else if (!p_mission.spec().controller.behavior_tree.empty())
     {
         // Somebody wants something again after a stop: the tree starts from
         // its root. The tree decides: it reads (memory tool_<skill>).
         p_mission.resume();
-        p_mission.getBeliefs().remember("tool_" + p_name, 1.0);
+        p_mission.beliefs().remember("tool_" + p_name, 1.0);
         say(p_mission, "acknowledge", m_spec.acknowledge);
         return;
     }
@@ -697,7 +697,7 @@ void MissionDialog::launchSkill(Mission& p_mission, std::string const& p_name)
 void MissionDialog::launchGoal(Mission& p_mission, Goal const& p_goal)
 {
     using OnBusy = DialogSpec::OnBusy;
-    Agenda const* const agenda = p_mission.getDiagnostics().agenda;
+    Agenda const* const agenda = p_mission.diagnostics().agenda;
     if (agenda == nullptr)
     {
         say(p_mission, "refuse", "I have no planner.");

@@ -15,9 +15,7 @@
 #include "RobotIK/Autonomy/Skills/CellSkill.hpp"
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Simulation/Package/Liveness.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -88,9 +86,9 @@ class FeedLogic final: public robotik::ScenarioLogic
 public:
 
     // -----------------------------------------------------------------------------
-    void setup(robotik::SimulatedMission& p_mission) override
+    void setup(robotik::Mission& p_mission) override
     {
-        robotik::ResourceManager& resources = p_mission.cell().getResources();
+        robotik::ResourceManager& resources = p_mission.cell().resources();
         (void)resources.add("robot");
         (void)resources.add("machine");
         robotik::SkillScheduler& skills = p_mission.skills();
@@ -123,8 +121,8 @@ robotik::LivenessReport check(std::string const& p_wait)
     scenario.mission.controller.grafcet = spec;
     FeedLogic logic;
     auto opened = robotik::require(
-        robotik::StandaloneSimulation::open(std::move(scenario), &logic));
-    return robotik::require(robotik::checkLiveness(opened.simulation().mission()));
+        robotik::Simulation::open(std::move(scenario), &logic));
+    return robotik::require(robotik::checkLiveness(opened->mission()));
 }
 
 } // namespace
@@ -166,6 +164,6 @@ TEST(Liveness, NeedsAGrafcet)
     scenario.cell = robotik::require(robotik::readWorld(
         robotik::ConfigNode::parse(CELL).take(), ".", testAssets()));
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(std::move(scenario)));
-    EXPECT_FALSE(robotik::checkLiveness(opened.simulation().mission()));
+        robotik::require(robotik::Simulation::open(std::move(scenario)));
+    EXPECT_FALSE(robotik::checkLiveness(opened->mission()));
 }

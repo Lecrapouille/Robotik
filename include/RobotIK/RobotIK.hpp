@@ -18,27 +18,27 @@
 //!     sensors, actuators, kinematics and planned moves, and the hardware
 //!     abstraction (HAL) that connects them to a simulator or to drivers.
 //!     No physics engine, no file reader. Open it with
-//!     @ref robotik::RobotTeam, or with @ref robotik::StandaloneRobot::open
+//!     @ref robotik::RoboticCell, or with @ref robotik::RobotScene::open
 //!     for one simulated robot.
 //! @li Mission (librobotik-autonomy: layers Autonomy, Mission): what decides.
 //!     Skills on a scheduler with resources, beliefs, a controller
 //!     (behavior tree, PDDL planner, GRAFCET) and the dialog. It reads the
 //!     beliefs, never the truth, so it runs the same on real robots. Open it
 //!     with @ref robotik::Mission on a team, or
-//!     @ref robotik::StandaloneMission in a simulated world.
+//!     @ref std::unique_ptr<robotik::Simulation> in a simulated world.
 //! @li Simulation (librobotik-simulation: layers Backends, Sim, Cell,
 //!     Package): what only a simulation has. MuJoCo, the simulated world
-//!     and its truth (@ref robotik::RoboticCell), faults, the story of the
+//!     and its truth (@ref robotik::SimulatedCell), faults, the story of the
 //!     people, the YAML files, the plugins and the verdict of a run. Open it
-//!     with @ref robotik::StandaloneCell (a world without a job) or
+//!     with @ref std::unique_ptr<robotik::SimulatedCell> (a world without a job) or
 //!     @ref robotik::Simulation (a scenario file and its assertions).
 //!
 //! A fourth library, librobotik-viewer, draws a simulation in 3D; this
 //! header does not include it (RobotIK/Viewer/).
 //!
 //! Which one to open: doc/tutorials/02-four-small-programs.md gives one small
-//! program for each entry point (StandaloneRobot, StandaloneCell,
-//! StandaloneMission, Simulation).
+//! program for each entry point (std::unique_ptr<RobotScene>, std::unique_ptr<SimulatedCell>,
+//! std::unique_ptr<Simulation>, Simulation).
 //!
 //! Include it for a small application or a test. Inside the library and the
 //! plugins, include the precise header: it builds faster.

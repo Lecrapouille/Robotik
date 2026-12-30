@@ -5,7 +5,6 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "../../common/PlanarMotion.hpp"
 #include "TidySkills.hpp"
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
@@ -65,7 +64,7 @@ static void collectObstacles(robotik::RobotContext const& p_context,
     for (robotik::WorldObject const& other : p_context.beliefs.objects())
     {
         bool const held = std::ranges::any_of(
-            p_context.team,
+            p_context.robots,
             [&other](robotik::Robot const* p_robot)
             { return robotik::heldObject(*p_robot) == other.name; });
         if (other.name != p_object && !held)
@@ -173,8 +172,11 @@ Status GoToSkill::driveToGoal(robotik::Pose const& p_pose,
         m_drive.stop();
         return fail("no_way", "obstacle at the centre of the base");
     }
-    m_drive.drive(demo_motion::inBase(yaw, vx, vy,
-                                     std::clamp(GAIN * turn, -TURN, TURN)));
+    m_drive.drive(robotik::toBaseVelocity(
+        yaw,
+        robotik::LinearVelocity(vx),
+        robotik::LinearVelocity(vy),
+        robotik::AngularVelocity(std::clamp(GAIN * turn, -TURN, TURN))));
     return Status::RUNNING;
 }
 
@@ -187,7 +189,7 @@ Status GoToSkill::tick(robotik::RobotContext& p_context, robotik::Seconds p_dt)
         m_drive.stop();
         return fail("unknown_object", m_object + " is not in the beliefs");
     }
-    robotik::Pose const pose = p_context.robot.getBase().pose;
+    robotik::Pose const pose = p_context.robot.base().pose;
     // The target stays fixed during this trip. Other toys can move.
     collectObstacles(p_context, m_object, m_obstacles);
     if (!m_goal)

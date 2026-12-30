@@ -141,8 +141,8 @@ static void bubble(robotik::Utterance const& p_said,
 static void chatView(App& p_app)
 {
     robotik::Simulation& simulation = *p_app.simulation;
-    robotik::SimulatedMission& mission = simulation.mission();
-    robotik::Story const* story = mission.story();
+    robotik::Mission& mission = simulation.mission();
+    robotik::Story const* story = simulation.story();
     robotik::MissionDialog const* dialog = mission.findDialog();
 
     float const footer = ImGui::GetFrameHeightWithSpacing() * 2.2F;
@@ -164,16 +164,16 @@ static void chatView(App& p_app)
             ImGui::TextColored(ORANGE, "...");
             ImGui::SameLine();
             ImGui::TextDisabled("Loading %s: the run starts when it is ready",
-                                dialog->getModel()->getName().c_str());
+                                dialog->model()->name().c_str());
         }
-        else if (dialog != nullptr && dialog->getConversation() != nullptr &&
-                 dialog->getConversation()->isThinking())
+        else if (dialog != nullptr && dialog->conversation() != nullptr &&
+                 dialog->conversation()->isThinking())
         {
             ImGui::TextColored(ORANGE, "...");
             ImGui::SameLine();
             ImGui::TextDisabled("%s thinks",
-                                dialog->getModel() != nullptr
-                                    ? dialog->getModel()->getName().c_str()
+                                dialog->model() != nullptr
+                                    ? dialog->model()->name().c_str()
                                     : "the model");
         }
         // Follow the last sentence unless the operator scrolled up.
@@ -186,7 +186,7 @@ static void chatView(App& p_app)
 
     // --- Speak for a person of the story. -----------------------------------
     std::vector<std::string> actors;
-    for (robotik::EntityDesc const& entity : simulation.cell().getDesc().entities)
+    for (robotik::EntityDesc const& entity : simulation.cell().desc().entities)
     {
         if (entity.type == robotik::EntityDesc::Type::Actor)
         {
@@ -227,7 +227,7 @@ static void chatView(App& p_app)
     {
         try
         {
-            mission.sayAs(ui.chat_actor, ui.chat_text);
+            simulation.sayAs(ui.chat_actor, ui.chat_text);
             ui.chat_text.clear();
         }
         catch (std::exception const& p_error)
@@ -244,8 +244,8 @@ static void chatView(App& p_app)
 //! The tools offered, as the model receives them.
 static void toolsView(App& p_app, robotik::MissionDialog const& p_dialog)
 {
-    robotik::SimulatedMission const& mission = p_app.simulation->mission();
-    for (robotik::ToolSpec const& tool : p_dialog.getOfferedTools(mission))
+    robotik::Mission const& mission = p_app.simulation->mission();
+    for (robotik::ToolSpec const& tool : p_dialog.offeredTools(mission))
     {
         if (!ImGui::TreeNodeEx(tool.name.c_str(),
                                ImGuiTreeNodeFlags_DefaultOpen))
@@ -313,8 +313,8 @@ static std::string whereItRuns(std::string const& p_url)
 //! chosen.
 static void modelChooser(App& p_app, robotik::MissionDialog const& p_dialog)
 {
-    std::string const current = p_dialog.getModel() != nullptr
-                                    ? p_dialog.getModel()->getName()
+    std::string const current = p_dialog.model() != nullptr
+                                    ? p_dialog.model()->name()
                                     : std::string("no model");
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.6F);
     if (!ImGui::BeginCombo("Model", current.c_str()))

@@ -99,7 +99,7 @@ static void objects(DescribeInput const& p_input, std::string& p_out)
                      [](WorldObject const* p_a, WorldObject const* p_b)
                      { return observed(*p_a) && !observed(*p_b); });
     bool const base =
-        p_input.context.team.size() == 1U && isInBaseFrame(p_input.context);
+        p_input.context.robots.size() == 1U && isInBaseFrame(p_input.context);
     p_out += "Objects:\n";
     std::size_t count = 0U;
     for (WorldObject const* object : list)
@@ -137,7 +137,7 @@ static void people(DescribeInput const& p_input, std::string& p_out)
         return;
     }
     bool const base =
-        p_input.context.team.size() == 1U && isInBaseFrame(p_input.context);
+        p_input.context.robots.size() == 1U && isInBaseFrame(p_input.context);
     p_out += "People:\n";
     for (WorldPerson const& person : persons)
     {
@@ -163,7 +163,7 @@ static void facts(DescribeInput const& p_input, std::string& p_out)
         return;
     }
     std::vector<std::string> lines;
-    for (auto const& [name, predicate] : knowledge->getSchema().predicates)
+    for (auto const& [name, predicate] : knowledge->schema().predicates)
     {
         if (lines.size() >= p_input.max_facts)
         {
@@ -188,7 +188,7 @@ static void facts(DescribeInput const& p_input, std::string& p_out)
             }
         }
     }
-    for (ToldFact const& told : p_input.context.beliefs.getTold())
+    for (ToldFact const& told : p_input.context.beliefs.told())
     {
         lines.push_back("- " + toPddl(Atom{ told.predicate, told.args }) +
                         " (told by " + told.speaker + ")");
@@ -214,7 +214,7 @@ static void activity(DescribeInput const& p_input, std::string& p_out)
     if (PlanExecutor const* planner = p_input.planner;
         planner != nullptr && planner->state() != PlanState::Idle)
     {
-        text += "- goal " + toString(planner->getGoal()) + ": " +
+        text += "- goal " + toString(planner->goal()) + ": " +
                 toString(planner->state()) + "\n";
         std::vector<GroundAction> const& plan = planner->plan();
         for (std::size_t i = 0U; i < plan.size(); ++i)

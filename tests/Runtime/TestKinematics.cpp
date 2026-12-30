@@ -39,14 +39,14 @@ TEST(Kinematics, NeutralPoseOfRevoluteArm)
 TEST(RobotRuntime, LoadsJointsFromUrdf)
 {
     robotik::RobotRuntime robot(assetFile("robotik.robots.generic.arm6.robot_6axis"));
-    EXPECT_EQ(robot.robot().getJoints().countJoints(), 6U);
-    EXPECT_EQ(robot.robot().getJoints().find("joint3"), 2U);
-    EXPECT_EQ(robot.robot().getJoints().find("nope"), robotik::NO_JOINT);
-    EXPECT_FALSE(robot.robot().getTool().empty());
+    EXPECT_EQ(robot.robot().joints().countJoints(), 6U);
+    EXPECT_EQ(robot.robot().joints().find("joint3"), 2U);
+    EXPECT_EQ(robot.robot().joints().find("nope"), robotik::NO_JOINT);
+    EXPECT_FALSE(robot.robot().tool().empty());
     // The tool frame is a link of the drawn robot too.
     compages::world::World world;
     robotik::RobotScene scene(world, robot);
-    EXPECT_TRUE(scene.getLink(robot.robot().getTool()));
+    EXPECT_TRUE(scene.link(robot.robot().tool()));
 }
 
 // -----------------------------------------------------------------------------
@@ -54,12 +54,12 @@ TEST(RobotRuntime, GripperJointsJoinTheArm)
 {
     robotik::RobotRuntime robot(assetFile("robotik.robots.generic.arm6.robot_6axis"),
                                 { .urdf = assetFile("robotik.tools.gripper") });
-    EXPECT_EQ(robot.robot().getJoints().countJoints(), 8U);
-    EXPECT_NE(robot.robot().getJoints().find("gripper_finger_left_joint"),
+    EXPECT_EQ(robot.robot().joints().countJoints(), 8U);
+    EXPECT_NE(robot.robot().joints().find("gripper_finger_left_joint"),
               robotik::NO_JOINT);
-    EXPECT_NE(robot.robot().getJoints().find("gripper_finger_right_joint"),
+    EXPECT_NE(robot.robot().joints().find("gripper_finger_right_joint"),
               robotik::NO_JOINT);
-    EXPECT_EQ(robot.robot().getTool(), "tcp");
+    EXPECT_EQ(robot.robot().tool(), "tcp");
 }
 
 // -----------------------------------------------------------------------------
@@ -70,13 +70,13 @@ TEST(RobotRuntime, GripperJointsJoinTheArmInTheScene)
                                 { .urdf = assetFile("robotik.tools.gripper") });
     robotik::RobotScene drawn(world, robot);
     // The fingers hang in the scene, under the flange.
-    EXPECT_TRUE(drawn.getJointLink(
-        robot.robot().getJoints().find("gripper_finger_left_joint")));
-    EXPECT_EQ(robot.robot().getJoints().countJoints(), 8U);
-    EXPECT_TRUE(robot.robot().getJoints().isPrismatic(
-        robot.robot().getJoints().find("gripper_finger_left_joint")));
-    EXPECT_TRUE(robot.robot().getJoints().isPrismatic(
-        robot.robot().getJoints().find("gripper_finger_right_joint")));
+    EXPECT_TRUE(drawn.jointLink(
+        robot.robot().joints().find("gripper_finger_left_joint")));
+    EXPECT_EQ(robot.robot().joints().countJoints(), 8U);
+    EXPECT_TRUE(robot.robot().joints().isPrismatic(
+        robot.robot().joints().find("gripper_finger_left_joint")));
+    EXPECT_TRUE(robot.robot().joints().isPrismatic(
+        robot.robot().joints().find("gripper_finger_right_joint")));
 }
 
 // -----------------------------------------------------------------------------
@@ -93,18 +93,18 @@ TEST(MujocoBackend, AttachesAndDetachesAToolChain)
 
     robotik::RobotRuntime robot(assetFile("robotik.robots.generic.arm6.robot_6axis"));
     robot.connect(std::move(physics));
-    ASSERT_TRUE(robot.getPhysics()->wrench("tcp").has_value());
-    ASSERT_TRUE(robot.getPhysics()->wrench("flange").has_value());
+    ASSERT_TRUE(robot.physics()->wrench("tcp").has_value());
+    ASSERT_TRUE(robot.physics()->wrench("flange").has_value());
 
     backend->detach(arm, "flange", tool, "tool_mount");
     EXPECT_THROW(backend->detach(arm, "flange", tool, "tool_mount"),
                  std::runtime_error);
-    EXPECT_TRUE(robot.getPhysics()->wrench("tcp").has_value());
-    EXPECT_TRUE(robot.getPhysics()->wrench("flange").has_value());
+    EXPECT_TRUE(robot.physics()->wrench("tcp").has_value());
+    EXPECT_TRUE(robot.physics()->wrench("flange").has_value());
     robot.step(robotik::Seconds(0.01));
 
     backend->attach(arm, "joint6", tool, "tool_mount");
-    EXPECT_TRUE(robot.getPhysics()->wrench("tool_mount").has_value());
+    EXPECT_TRUE(robot.physics()->wrench("tool_mount").has_value());
     robot.step(robotik::Seconds(0.01));
 }
 
@@ -139,16 +139,16 @@ TEST(RobotRuntime, MoveJointReachesTheCommand)
 
     robotik::Status status = robotik::Status::RUNNING;
     robotik::Seconds const step(TEST_SIM_STEP_S);
-    robot.activate();
+    robotik::require(robot.activate());
     for (int i = 0; i < 1500 && status == robotik::Status::RUNNING; ++i)
     {
-        context.time = robot.getTime();
+        context.time = robot.time();
         context.dt = step;
         status = skill.tick(context, step);
         robot.step(step);
     }
     EXPECT_EQ(status, robotik::Status::SUCCESS);
-    EXPECT_NEAR(robot.robot().getJoints().getPosition(0), 0.5, 0.05);
+    EXPECT_NEAR(robot.robot().joints().position(0), 0.5, 0.05);
 }
 
 // -----------------------------------------------------------------------------
@@ -158,16 +158,16 @@ TEST(RobotRuntime, FailedActuatorIsDisabled)
         repoFile("tests/data/robots/simple_diff_drive_robot.urdf");
     robotik::RobotRuntime robot(urdf);
     auto& motor = robot.addActuator<robotik::Motor>(
-        "left_motor", robot.robot().getJoints().getName(0));
-    EXPECT_TRUE(robot.getResources().isAvailable("left_motor"));
+        "left_motor", robot.robot().joints().name(0));
+    EXPECT_TRUE(robot.resources().isAvailable("left_motor"));
 
     motor.spin(robotik::AngularVelocity(2.0));
-    EXPECT_EQ(robot.robot().getJoints().getMode(motor.getJoint().id),
+    EXPECT_EQ(robot.robot().joints().mode(motor.joint().id),
               robotik::JointMode::Velocity);
-    robot.getResources().fail("left_motor");
-    robot.activate();
+    robot.resources().fail("left_motor");
+    robotik::require(robot.activate());
     robot.step(robotik::Seconds(0.01));
-    EXPECT_EQ(robot.robot().getJoints().getMode(motor.getJoint().id),
+    EXPECT_EQ(robot.robot().joints().mode(motor.joint().id),
               robotik::JointMode::Disabled);
 }
 
@@ -199,18 +199,18 @@ TEST(RobotRuntime, MoveJointCanCancelAfterAnInvalidNewGoal)
     EXPECT_EQ(skill.tick(context, robotik::Seconds(0.01)),
               robotik::Status::RUNNING);
     // A planned move: the reference leaves 0 toward 0.5, smoothly.
-    EXPECT_EQ(robot.robot().getJoints().getMode(0), robotik::JointMode::Track);
-    EXPECT_GT(robot.robot().getJoints().getTarget(0), 0.0);
-    EXPECT_LT(robot.robot().getJoints().getTarget(0), 0.5);
+    EXPECT_EQ(robot.robot().joints().mode(0), robotik::JointMode::Track);
+    EXPECT_GT(robot.robot().joints().target(0), 0.0);
+    EXPECT_LT(robot.robot().joints().target(0), 0.5);
     skill.setGoal(robotik::Length(0.1));
     EXPECT_EQ(skill.tick(context, robotik::Seconds(0.01)),
               robotik::Status::FAILURE);
     EXPECT_EQ(skill.failure().code, "wrong_unit");
     skill.cancel(context);
-    EXPECT_DOUBLE_EQ(robot.robot().getJoints().getTarget(0),
-                     robot.robot().getJoints().getPosition(0));
+    EXPECT_DOUBLE_EQ(robot.robot().joints().target(0),
+                     robot.robot().joints().position(0));
     skill.setGoal(robotik::Radians(0.25));
     EXPECT_EQ(skill.tick(context, robotik::Seconds(0.01)),
               robotik::Status::RUNNING);
-    EXPECT_EQ(robot.robot().getJoints().getMode(0), robotik::JointMode::Track);
+    EXPECT_EQ(robot.robot().joints().mode(0), robotik::JointMode::Track);
 }

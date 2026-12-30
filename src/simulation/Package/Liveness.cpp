@@ -9,7 +9,7 @@
 
 #include "RobotIK/Autonomy/Grafcet/GrafcetController.hpp"
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Mission/Mission.hpp"
 
 // Only this file and EventGraph.cpp of Package include TimedPetriNetEditor.
 #include "PetriNet/Grafcet.hpp"
@@ -171,7 +171,7 @@ static std::string argumentOf(std::string const& p_name,
 
 // -----------------------------------------------------------------------------
 //! Reads the graphs of the controller and the resources of their skills.
-static Result<void> buildModel(SimulatedMission const& p_mission,
+static Result<void> buildModel(Mission const& p_mission,
                                GrafcetController const& p_grafcet,
                                Model& p_model)
 {
@@ -579,10 +579,10 @@ private:
 };
 
 // -----------------------------------------------------------------------------
-Result<LivenessReport> checkLiveness(SimulatedMission const& p_mission,
+Result<LivenessReport> checkLiveness(Mission const& p_mission,
                                      std::size_t p_limit)
 {
-    GrafcetController const* grafcet = p_mission.getDiagnostics().grafcet;
+    GrafcetController const* grafcet = p_mission.diagnostics().grafcet;
     if (grafcet == nullptr)
     {
         return failure("the scenario has no GRAFCET: nothing to check");
@@ -594,9 +594,9 @@ Result<LivenessReport> checkLiveness(SimulatedMission const& p_mission,
     Explorer explorer(*model);
 
     std::map<std::string, int> inputs;
-    if (p_mission.getSpec().controller.grafcet)
+    if (p_mission.spec().controller.grafcet)
     {
-        inputs = p_mission.getSpec().controller.grafcet->inputs;
+        inputs = p_mission.spec().controller.grafcet->inputs;
     }
 
     LivenessReport report;

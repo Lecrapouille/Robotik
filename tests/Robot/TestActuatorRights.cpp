@@ -51,7 +51,7 @@ protected:
 
     robotik::RobotRuntime runtime{ repoFile(
         "tests/data/robots/simple_diff_drive_robot.urdf") };
-    robotik::ResourceManager& resources = runtime.getResources();
+    robotik::ResourceManager& resources = runtime.resources();
 
     //! A kind of actuator that is not here fails the test CoversEachKind.
     std::map<std::string, std::function<void()>> commands{
@@ -77,7 +77,7 @@ TEST_F(ActuatorRights, CoversEachKind)
 {
     EXPECT_EQ(commands.size(),
               std::variant_size_v<decltype(ActuatorDesc::kind)>);
-    EXPECT_EQ(commands.size(), runtime.robot().getActuators().countDevices());
+    EXPECT_EQ(commands.size(), runtime.robot().actuators().countDevices());
 }
 
 // -----------------------------------------------------------------------------
@@ -87,32 +87,42 @@ TEST_F(ActuatorRights, ASkillCommandsOnlyWhatItHoldsAlone)
     {
         SCOPED_TRACE(name);
         robotik::ResourceRequirement const alone = resources.require(name);
-        robotik::WriterScope const skill(resources, 1U);
-        // Free, and not declared: the bug would show only on the day when
-        // another skill holds it.
-        EXPECT_THAT(command,
-                    ThrowsMessage<std::logic_error>(
-                        AllOf(HasSubstr("skill #1 does not hold"),
-                              HasSubstr("." + name + "'"),
-                              HasSubstr("SkillSpec::resources"))));
         {
-            // Shared: several skills read it, none commands it.
-            auto const lease = resources.acquire(
-                { { alone.id, robotik::Access::Shared } }, 1U);
-            ASSERT_TRUE(lease);
-            EXPECT_THROW(command(), std::logic_error);
-        }
-        {
+            // Free, and not declared: the bug would show only on the day when
+            // another skill holds it.
+            auto const nothing = resources.acquire({}, 1U);
+            robotik::WriterScope const skill(nothing);
+            EXPECT_THAT(command,
+                        ThrowsMessage<std::logic_error>(
+                            AllOf(HasSubstr("skill #1 does not hold"),
+                                  HasSubstr("." + name + "'"),
+                                  HasSubstr("SkillSpec::resources"))));
             auto const lease = resources.acquire({ alone }, 2U);
             ASSERT_TRUE(lease);
             EXPECT_THAT(command,
                         ThrowsMessage<std::logic_error>(
                             HasSubstr("is held by skill #2, so skill #1")));
         }
+        {
+            // Shared: several skills read it, none commands it.
+            auto const lease = resources.acquire(
+                { { alone.id, robotik::Access::Shared } }, 1U);
+            ASSERT_TRUE(lease);
+            robotik::WriterScope const skill(lease);
+            EXPECT_THROW(command(), std::logic_error);
+        }
         auto const lease = resources.acquire({ alone }, 1U);
         ASSERT_TRUE(lease);
+        robotik::WriterScope const skill(lease);
         EXPECT_NO_THROW(command());
     }
+}
+
+// -----------------------------------------------------------------------------
+TEST_F(ActuatorRights, ARefusedLeaseGivesNoRight)
+{
+    robotik::ResourceLease const refused;
+    EXPECT_THROW(robotik::WriterScope{ refused }, std::logic_error);
 }
 
 // -----------------------------------------------------------------------------
@@ -122,16 +132,17 @@ TEST_F(ActuatorRights, TheCodeOutsideTheSkillsCommandsWhatNobodyHolds)
     {
         SCOPED_TRACE(name);
         robotik::ResourceRequirement const alone = resources.require(name);
-        auto const& device = *runtime.robot().getActuators().find(name);
+        auto const& device = *runtime.robot().actuators().find(name);
         EXPECT_NO_THROW(command());
         EXPECT_TRUE(device.isFree());
         {
             auto const lease = resources.acquire({ alone }, 1U);
             EXPECT_THROW(command(), std::logic_error);
             EXPECT_FALSE(device.isFree());
-            // Except to make it safe.
-            robotik::WriterScope const safety(resources, robotik::SAFETY);
-            EXPECT_NO_THROW(command());
+            // Except the robot itself, to make it safe.
+            resources.fail(alone.id, robotik::FaultCause::INJECTED);
+            EXPECT_NO_THROW(runtime.secure());
+            resources.restore(alone.id, robotik::FaultCause::INJECTED);
         }
         auto const lease = resources.acquire({ alone });
         EXPECT_NO_THROW(command());

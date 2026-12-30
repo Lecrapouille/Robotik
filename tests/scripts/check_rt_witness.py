@@ -8,7 +8,7 @@
 """Build the witness program of librobotik-runtime, link it with that library
 alone, and run it.
 
-The witness is a small main: a team (Robot/RobotTeam) of one robot, an IMU,
+The witness is a small main: a team (Robot/RoboticCell) of one robot, an IMU,
 a range scanner, a fake driver (no physics: the joints keep their targets,
 the link can be cut), 1000 steps. It is what a program that drives motors
 needs, and nothing more.
@@ -23,11 +23,11 @@ The script:
    that is not allowed in the real-time core;
 4. lists the includes of forbidden libraries in Common, Hal and Robot;
 5. runs the witness. It counts the allocations of the steps after
-   RobotTeam::activate (it replaces malloc): a robot that plays a planned
+   RoboticCell::activate (it replaces malloc): a robot that plays a planned
    move and searches an inverse kinematics at each step must make none
    (phases P2 and P5), nor a robot with an IMU and a range scanner (phase
    P6), nor a Mecanum base driven by its MobileBase at each step with its
-   odometry and an arm on its deck (RobotTeam::mount, ROADMAP-MOBILITY.md,
+   odometry and an arm on its deck (RoboticCell::mount, ROADMAP-MOBILITY.md,
    P2 and P7), the base and the arm commanded together by a
    MobileManipulator (whole-body control); exit 3 otherwise.
 6. compiles a mission program with the compiler options of robotik-autonomy,
@@ -84,7 +84,7 @@ WITNESS = r'''
 #include "RobotIK/Robot/Motion/MotionPlanning.hpp"
 #include "RobotIK/Robot/Motion/MotionPlayer.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Robot/Sensors/Imu.hpp"
 #include "RobotIK/Robot/Sensors/RangeScanner.hpp"
 #include "RobotIK/Robot/TrajectoryPlayer.hpp"
@@ -138,7 +138,7 @@ public:
     void reset(robotik::RobotIo&) override {}
     void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
     void read(robotik::RobotIo&) noexcept override {}
-    [[nodiscard]] Health getHealth() const noexcept override
+    [[nodiscard]] Health health() const noexcept override
     {
         // Longer than the small buffer of a std::string (15 characters):
         // a reason copied as a string would allocate at each period.
@@ -165,14 +165,24 @@ struct Controller
 static void control(Controller& p_controller)
 {
     robotik::Robot& robot = *p_controller.robot;
-    (void)p_controller.player.update(robot.getJoints(), 0.001_s);
-    robotik::Kinematics const& kinematics = robot.getKinematics();
-    robotik::Pose goal = kinematics.getFramePose(p_controller.frame);
+    (void)p_controller.player.update(robot.joints(), 0.001_s);
+    robotik::Kinematics const& kinematics = robot.kinematics();
+    robotik::Pose goal = kinematics.framePose(p_controller.frame);
     if (kinematics.solveIK(p_controller.frame, goal,
-                           kinematics.getConfiguration(),
+                           kinematics.configuration(),
                            p_controller.solution, robotik::IkGoal::Position))
     {
         ++p_controller.solved;
+    }
+}
+
+//! Starts the drivers; a refusal ends the program, as on a real machine.
+static void start(robotik::RoboticCell& p_team)
+{
+    if (robotik::Result<void> const started = p_team.activate(); !started)
+    {
+        std::fprintf(stderr, "%s\n", started.error().c_str());
+        std::exit(1);
     }
 }
 
@@ -180,10 +190,10 @@ static void control(Controller& p_controller)
 //! 100: the path of a failure runs at each period too.
 //! @param p_controller Run at each step when not null.
 //! @return The allocations made by the steps.
-static std::size_t run(robotik::RobotTeam& p_team, FakeDriver& p_driver,
+static std::size_t run(robotik::RoboticCell& p_team, FakeDriver& p_driver,
                        Controller* p_controller = nullptr)
 {
-    p_team.activate(); // the last place where the team may allocate
+    start(p_team); // the last place where the team may allocate
     g_allocations = 0;
     g_counting = true;
     for (int i = 0; i < 1000; ++i)
@@ -202,19 +212,19 @@ static std::size_t run(robotik::RobotTeam& p_team, FakeDriver& p_driver,
 //! Runs 5000 steps of an active team whose robot replays a trajectory in a
 //! loop: play planned every move, the steps switch from one to the next.
 //! @return The allocations made by the steps.
-static std::size_t replay(robotik::RobotTeam& p_team, robotik::Robot& p_robot,
+static std::size_t replay(robotik::RoboticCell& p_team, robotik::Robot& p_robot,
                           robotik::TrajectoryPlayer& p_player, int& p_switches)
 {
-    p_team.activate();
-    int index = p_player.getTargetIndex();
+    start(p_team);
+    int index = p_player.targetIndex();
     g_allocations = 0;
     g_counting = true;
     for (int i = 0; i < 5000; ++i)
     {
         p_player.update(p_robot, 0.001_s);
-        if (p_player.getTargetIndex() != index)
+        if (p_player.targetIndex() != index)
         {
-            index = p_player.getTargetIndex();
+            index = p_player.targetIndex();
             ++p_switches;
         }
         p_team.step(0.001_s);
@@ -228,19 +238,19 @@ static std::size_t replay(robotik::RobotTeam& p_team, robotik::Robot& p_robot,
 //! as the estimated base that the skills read. The base and the arm on its
 //! deck follow a whole-body command toward a target out of the arm reach.
 //! @return The allocations made by the steps.
-static std::size_t roll(robotik::RobotTeam& p_team,
+static std::size_t roll(robotik::RoboticCell& p_team,
                         robotik::RobotRuntime& p_runtime,
                         robotik::MobileBase& p_base,
                         robotik::RobotRuntime& p_arm,
                         robotik::MobileManipulator& p_body,
                         robotik::Length& p_distance)
 {
-    robotik::JointSet& joints = p_arm.robot().getJoints();
-    std::span<double const> const now = p_arm.robot().getKinematics().getConfiguration();
+    robotik::JointSet& joints = p_arm.robot().joints();
+    std::span<double const> const now = p_arm.robot().kinematics().configuration();
     std::vector<double> q(now.begin(), now.end());
     robotik::Pose const target{ robotik::Vector3(2.0, 1.0, 0.5), robotik::Quaternion{} };
     p_runtime.setLocalization(robotik::LocalizationFidelity::Plugin);
-    p_team.activate();
+    start(p_team);
     robotik::WheelOdometry odometry;
     odometry.reset(robotik::Pose{});
     g_allocations = 0;
@@ -248,7 +258,7 @@ static std::size_t roll(robotik::RobotTeam& p_team,
     for (int i = 0; i < 1000; ++i)
     {
         robotik::MobileManipulator::Command const command =
-            p_body.track(target, p_runtime.robot().getBase().pose, q);
+            p_body.track(target, p_runtime.robot().base().pose, q);
         p_distance = command.distance;
         (void)p_base.drive(command.base);
         for (std::size_t j = 0; j < q.size() && j < joints.countJoints(); ++j)
@@ -256,8 +266,8 @@ static std::size_t roll(robotik::RobotTeam& p_team,
             q[j] += command.joints[j] * 0.001;
             joints.moveTo(static_cast<robotik::JointId>(j), q[j]);
         }
-        odometry.update(p_base.getVelocity(), 0.001_s);
-        p_runtime.estimateBase(odometry.getState());
+        odometry.update(p_base.velocity(), 0.001_s);
+        p_runtime.estimateBase(odometry.state());
         p_team.step(0.001_s);
     }
     g_counting = false;
@@ -272,7 +282,7 @@ int main(int argc, char** argv)
         return 1;
     }
     // A robot with motors only, in a team: its cycle must not allocate.
-    robotik::RobotTeam bare_team; // no world, no scene, no physics engine
+    robotik::RoboticCell bare_team; // no world, no scene, no physics engine
     robotik::RobotRuntime& bare = bare_team.addRobot("bare", argv[1]);
     bare.addActuator<robotik::JointGroup>("arm");
     auto owned = std::make_unique<FakeDriver>();
@@ -281,7 +291,7 @@ int main(int argc, char** argv)
     // Its controller plans before the cycle, then plays and searches in it.
     Controller controller;
     controller.robot = &bare.robot();
-    robotik::JointSet const& joints = bare.robot().getJoints();
+    robotik::JointSet const& joints = bare.robot().joints();
     std::vector<double> const goal(joints.countJoints(), 0.5);
     auto motion = robotik::planJointMove(joints, robotik::restingState(joints),
                                          goal, robotik::limitsOf(joints));
@@ -291,14 +301,14 @@ int main(int argc, char** argv)
         return 1;
     }
     controller.player.start(std::move(motion.value()));
-    controller.frame = bare.robot().getKinematics().getFrameId("arm_link");
-    controller.solution.resize(bare.robot().getKinematics().countQ());
+    controller.frame = bare.robot().kinematics().frameId("arm_link");
+    controller.solution.resize(bare.robot().kinematics().countQ());
     std::size_t const bare_allocations =
         run(bare_team, bare_driver, &controller);
 
     // The same robot with sensors, one late: their readings are reserved
     // at activate (phase P6).
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     robotik::RobotRuntime& runtime = team.addRobot("sensed", argv[1]);
     runtime.addActuator<robotik::JointGroup>("arm");
     robotik::ImuDesc imu;
@@ -314,11 +324,11 @@ int main(int argc, char** argv)
     std::size_t const sensor_allocations = run(team, driver);
 
     // A robot that replays three waypoints in a loop (TrajectoryPlayer).
-    robotik::RobotTeam replay_team;
+    robotik::RoboticCell replay_team;
     robotik::RobotRuntime& replayed = replay_team.addRobot("replayed", argv[1]);
     replayed.addActuator<robotik::JointGroup>("arm");
     replayed.connect(std::make_unique<FakeDriver>());
-    std::string const joint = replayed.robot().getJoints().getName(0);
+    std::string const joint = replayed.robot().joints().name(0);
     robotik::JointTrajectory waypoints;
     for (double const angle : { 0.02, -0.02, 0.0 })
     {
@@ -328,14 +338,14 @@ int main(int argc, char** argv)
     robotik::TrajectoryPlayer player;
     if (!player.play(replayed.robot(), waypoints, true))
     {
-        std::fprintf(stderr, "cannot play the trajectory: %s\n", player.getError().c_str());
+        std::fprintf(stderr, "cannot play the trajectory: %s\n", player.error().c_str());
         return 1;
     }
     int switches = 0;
     std::size_t const replay_allocations = replay(replay_team, replayed.robot(), player, switches);
 
     // A Mecanum base driven at each period through its MobileBase.
-    robotik::RobotTeam base_team;
+    robotik::RoboticCell base_team;
     robotik::RobotRuntime& wheeled = base_team.addRobot("wheeled", argv[2]);
     auto layout = robotik::WheelLayout::mecanum(0.1_m, 0.22_m, 0.25_m);
     if (!layout)
@@ -357,9 +367,9 @@ int main(int argc, char** argv)
     carried.connect(std::make_unique<FakeDriver>());
     base_team.mount(carried, wheeled, "",
                     robotik::Pose{ robotik::Vector3(0.0, 0.0, 0.12), robotik::Quaternion{} });
-    robotik::Kinematics const& arm_model = carried.robot().getKinematics();
+    robotik::Kinematics const& arm_model = carried.robot().kinematics();
     robotik::MobileManipulator body(
-        arm_model, arm_model.getFrameId(arm_model.getLinkFrames().back()),
+        arm_model, arm_model.frameId(arm_model.linkFrames().back()),
         robotik::Pose{ robotik::Vector3(0.0, 0.0, 0.12), robotik::Quaternion{} },
         layout.value().isHolonomic());
     robotik::Length distance{};
@@ -369,8 +379,8 @@ int main(int argc, char** argv)
         std::fprintf(stderr, "the whole-body command went the wrong way\n");
         return 5;
     }
-    if (std::abs(carried.getTrueBase().pose.position.z -
-                 wheeled.getTrueBase().pose.position.z - 0.12) > 1e-9)
+    if (std::abs(carried.trueBase().pose.position.z -
+                 wheeled.trueBase().pose.position.z - 0.12) > 1e-9)
     {
         std::fprintf(stderr, "the carried arm left the deck\n");
         return 5;
@@ -387,7 +397,7 @@ int main(int argc, char** argv)
     {
         return 4;
     }
-    if (!runtime.getHealth().ok || !bare.getHealth().ok)
+    if (!runtime.health().ok || !bare.health().ok)
     {
         return 2;
     }
@@ -403,10 +413,10 @@ CORE_WITNESS = r'''
 // Witness of librobotik-autonomy (generated by tests/scripts/check_rt_witness.py):
 // a mission on a robot without physics, linked without the simulation.
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
-#include "RobotIK/Mission/Mission.hpp"
+#include "RobotIK/Mission/Run.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 
 #include <cstdio>
 #include <memory>
@@ -428,12 +438,12 @@ public:
             if (!p_io.isPrismatic(id))
             {
                 p_io.measureJoint(robotik::Revolute{ id },
-                                  robotik::Radians(p_io.getTarget(id)),
+                                  robotik::Radians(p_io.target(id)),
                                   robotik::AngularVelocity(0.0));
             }
         }
     }
-    [[nodiscard]] Health getHealth() const noexcept override
+    [[nodiscard]] Health health() const noexcept override
     {
         return Health{};
     }
@@ -446,21 +456,26 @@ int main(int argc, char** argv)
         std::fprintf(stderr, "usage: %s robot.urdf\n", argv[0]);
         return 1;
     }
-    robotik::RobotTeam team; // no physics, no ECS world, no story
+    robotik::RoboticCell team; // no physics, no ECS world, no story
     robotik::RobotRuntime& arm = team.addRobot("arm", argv[1]);
     arm.addActuator<robotik::JointGroup>("joints");
     arm.connect(std::make_unique<ServoDriver>());
     robotik::MissionSpec spec;
     spec.id = "witness";
+    if (robotik::Result<void> const started = team.activate(); !started)
+    {
+        std::fprintf(stderr, "%s\n", started.error().c_str());
+        return 1;
+    }
     robotik::Mission mission(team, spec);
     robotik::SkillId const raise =
         mission.skills().add<robotik::MoveJointSkill>(
             { .name = "Raise",
-              .resources = { team.getResources().require("joints") } },
+              .resources = { team.resources().require("joints") } },
             "revolute_joint",
             0.5_rad);
     mission.start();
-    robotik::SkillState const state = mission.run(raise, 5.0_s);
+    robotik::SkillState const state = robotik::run(mission, raise, 5.0_s);
     bool const done = state == robotik::SkillState::Succeeded;
     std::printf("mission on a robot without physics: Raise %s at %.2f s\n",
                 done ? "succeeded" : "did not succeed", team.time().value());
@@ -476,7 +491,7 @@ LEARNING_WITNESS = r'''
 // counted.
 #include "RobotIK/Autonomy/Agents/Agent.hpp"
 #include "RobotIK/Simulation/Learning/SimulationEnvironment.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <cstddef>
 #include <cstdio>
@@ -524,12 +539,12 @@ public:
     {
         return robotik::Space::unnamed("q", m_count);
     }
-    void observe(robotik::SimulatedMission const& p_mission,
+    void observe(robotik::Simulation const& p_simulation,
                  robotik::EpisodeClock const&,
                  std::span<float> p_observation) override
     {
         std::span<double const> const q =
-            p_mission.cell().robot().getJoints().getPositions();
+            p_simulation.cell().robot().joints().positions();
         for (std::size_t i = 0; i < p_observation.size(); ++i)
         {
             p_observation[i] = static_cast<float>(q[i]);
@@ -552,9 +567,9 @@ public:
         return robotik::Space::unnamed("u", m_count);
     }
     void apply(std::span<float const> p_action,
-               robotik::SimulatedMission& p_mission) override
+               robotik::Simulation& p_simulation) override
     {
-        robotik::JointSet& joints = p_mission.cell().robot().getJoints();
+        robotik::JointSet& joints = p_simulation.cell().robot().joints();
         for (robotik::JointId id = 0; id < p_action.size(); ++id)
         {
             joints.moveTo(id, static_cast<double>(p_action[id]));
@@ -572,7 +587,7 @@ class NoReward final: public robotik::RewardEvaluator
 public:
 
     [[nodiscard]] robotik::StepResult
-    evaluate(robotik::SimulatedMission const&) override
+    evaluate(robotik::Simulation const&) override
     {
         return {};
     }
@@ -606,11 +621,10 @@ int main(int argc, char** argv)
     arm.id = "arm";
     arm.type = robotik::EntityDesc::Type::Robot;
     arm.model = argv[1];
-    robotik::CellDesc cell;
-    cell.floor = true;
-    cell.entities = { arm };
-    robotik::SimulatedMissionSpec spec;
-    spec.id = "learning_witness";
+    robotik::Scenario scenario;
+    scenario.cell.floor = true;
+    scenario.cell.entities = { arm };
+    scenario.mission.id = "learning_witness";
     robotik::SimulationEnvironment::Parts parts;
     parts.observation = std::make_unique<JointsObservation>(JOINTS);
     parts.action = std::make_unique<JointTargets>(JOINTS);
@@ -619,8 +633,14 @@ int main(int argc, char** argv)
     timing.physics_step = robotik::Seconds(0.01);
     timing.control_period = robotik::Seconds(0.02);
     timing.max_steps = 1000U;
-    robotik::SimulationEnvironment environment(
-        std::move(cell), std::move(spec), std::move(parts), timing);
+    auto opened = robotik::SimulationEnvironment::open(
+        std::move(scenario), std::move(parts), timing);
+    if (!opened)
+    {
+        std::fprintf(stderr, "%s\\n", opened.error().c_str());
+        return 1;
+    }
+    robotik::SimulationEnvironment& environment = *opened.value();
 
     // Memory of the loop, sized once: the observation and the action.
     robotik::AgentObservation observation;

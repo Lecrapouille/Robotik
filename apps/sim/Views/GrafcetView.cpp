@@ -61,7 +61,7 @@ static bool actionRuns(size_t p_place, size_t p_action, void* p_data)
 //! The buttons of the operator desk: the inputs no skill nor observer gives.
 static void operatorInputs(robotik::GrafcetController& p_grafcet)
 {
-    std::map<std::string, int> const inputs = p_grafcet.getOperatorInputs();
+    std::map<std::string, int> const inputs = p_grafcet.operatorInputs();
     if (inputs.empty())
     {
         return;
@@ -128,14 +128,14 @@ bool grafcetView(App& p_app)
 
     operatorInputs(*grafcet);
     std::string steps;
-    for (std::string const& step : grafcet->getActiveSteps())
+    for (std::string const& step : grafcet->activeSteps())
     {
         steps += (steps.empty() ? "" : "  ") + step;
     }
     ImGui::TextColored(ORANGE, "%s", steps.c_str());
     ImGui::SameLine();
     ImGui::TextDisabled("(%zu firings)", grafcet->countFirings());
-    for (std::string const& warning : grafcet->getWarnings())
+    for (std::string const& warning : grafcet->warnings())
     {
         ImGui::TextColored(RED, "%s", warning.c_str());
     }

@@ -68,7 +68,7 @@ using compages::success; //!< A Result<void> that worked.
 //!
 //! @code
 //! double const vx =
-//!     robotik::require(p_mission.getParameters().number("vx", 0.3));
+//!     robotik::require(p_mission.parameters().number("vx", 0.3));
 //! @endcode
 //! @param p_result A Result met in code that may throw.
 //! @return Its value.
@@ -121,13 +121,13 @@ template <typename T>
 #define ROBOTIK_TRY_ASSIGN(target, expr) COMPAGES_TRY_ASSIGN(target, expr)
 
 //! Declares @p name, a reference to the value of a Result, or returns its
-//! error at once. For a type that is not assigned (@c StandaloneMission,
-//! @c StandaloneRobot, @c StandaloneSimulation): the value stays in the
+//! error at once. For a type that is not assigned (@c std::unique_ptr<Simulation>,
+//! @c std::unique_ptr<RobotScene>, @c std::unique_ptr<Simulation>): the value stays in the
 //! Result, which lives until the end of the enclosing block. Not inside a
 //! single-statement @c if: it declares two names in the enclosing block.
 //! @code
-//! ROBOTIK_TRY_LET(opened, robotik::StandaloneMission::open(std::move(description)));
-//! opened.cell().step(robotik::Seconds(0.01));
+//! ROBOTIK_TRY_LET(opened, robotik::Simulation::openWorld(std::move(description)));
+//! opened->cell().step(robotik::Seconds(0.01));
 //! @endcode
 #define ROBOTIK_TRY_LET(name, expr)                                   \
     auto name##_result_ = (expr);                                     \

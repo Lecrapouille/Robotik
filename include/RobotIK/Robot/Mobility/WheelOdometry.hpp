@@ -11,7 +11,7 @@
 //! the odometry.
 //!
 //! At each period the robot reads the velocity of its base from the wheel
-//! encoders (@ref robotik::MobileBase::getVelocity) and adds the small move
+//! encoders (@ref robotik::MobileBase::velocity) and adds the small move
 //! it makes. The error grows with the distance: a wheel a little smaller
 //! than the robot file, a wheel that slips. A landmark (a tag, a line of a
 //! known floor) gives a fix that replaces the drifted pose.
@@ -20,7 +20,7 @@
 //! - Promises: every method allocates nothing, takes no lock and throws
 //!   nothing: they may run at every control period.
 //! - Expects: the velocity is in the frame of the base (forward, sideways,
-//!   turn), as @ref robotik::MobileBase::getVelocity gives it.
+//!   turn), as @ref robotik::MobileBase::velocity gives it.
 //! - Limits: planar: the height, roll and pitch of the start pose are kept.
 //!   No filter: a fix is taken as it is (the caller weighs it).
 // ****************************************************************************
@@ -38,7 +38,7 @@ namespace robotik
 //! base.
 //!
 //! Why: every mobile robot integrates its wheels the same way, and the
-//! result must be in the form that the skills read (@ref Robot::getBase).
+//! result must be in the form that the skills read (@ref Robot::base).
 //! One class does it once, along an exact arc (@ref robotik::integrate),
 //! and gives a @ref BaseState that the localization writes with
 //! @ref RobotRuntime::estimateBase (scenario @c localization: @c plugin).
@@ -46,7 +46,7 @@ namespace robotik
 //! How: @ref update moves the pose by the velocity during the period;
 //! @ref correct replaces the pose by a fix and keeps the velocity.
 //!
-//! Limits: see the file contract. The velocity of @ref getState is the last
+//! Limits: see the file contract. The velocity of @ref state is the last
 //! one given, in world axes at the middle of the last period.
 //!
 //! @code
@@ -54,8 +54,8 @@ namespace robotik
 //! robotik::WheelOdometry odometry;
 //! odometry.reset(start);
 //! // At each period: the wheels, then what the skills read.
-//! odometry.update(base.getVelocity(), dt);
-//! runtime.estimateBase(odometry.getState());
+//! odometry.update(base.velocity(), dt);
+//! runtime.estimateBase(odometry.state());
 //! // A landmark seen: the drift is gone.
 //! odometry.correct(fix);
 //! @endcode
@@ -83,20 +83,20 @@ public:
 
     //! @return The estimated pose and velocity of the base in the world, in
     //!   the form of @ref RobotRuntime::estimateBase.
-    [[nodiscard]] BaseState const& getState() const noexcept
+    [[nodiscard]] BaseState const& state() const noexcept
     {
         return m_state;
     }
 
     //! @return The estimated pose of the base in the world.
-    [[nodiscard]] Pose const& getPose() const noexcept
+    [[nodiscard]] Pose const& pose() const noexcept
     {
         return m_state.pose;
     }
 
     //! @return The last velocity given to @ref update, in the frame of the
     //!   base.
-    [[nodiscard]] PlanarVelocity const& getVelocity() const noexcept
+    [[nodiscard]] PlanarVelocity const& velocity() const noexcept
     {
         return m_velocity;
     }

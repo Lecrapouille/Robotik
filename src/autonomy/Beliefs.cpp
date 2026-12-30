@@ -201,6 +201,14 @@ double Beliefs::gated(std::size_t p_index,
 }
 
 // -----------------------------------------------------------------------------
+//! True for a sighting that is older than what is known. Two cameras do not
+//! deliver at the same pace: the late one must not bring back the past.
+static bool isOlder(WorldObject const& p_object, Seconds p_stamp)
+{
+    return p_object.observations > 0U && p_stamp < p_object.seen;
+}
+
+// -----------------------------------------------------------------------------
 bool Beliefs::observeTracked(std::size_t p_index,
                              Vector3 const& p_point,
                              double p_variance,
@@ -209,6 +217,10 @@ bool Beliefs::observeTracked(std::size_t p_index,
                              bool p_height)
 {
     WorldObject& object = m_objects[p_index];
+    if (isOlder(object, p_stamp))
+    {
+        return false;
+    }
     Filter& filter = m_filters[p_index];
     bool const rests = object.size.z > 0.0;
     if (gated(p_index, p_point, p_variance, p_stamp) <= 1.0)
@@ -417,6 +429,10 @@ bool Beliefs::observe(std::string_view p_name,
                               p_confidence,
                               p_stamp);
     }
+    if (isOlder(*object, p_stamp))
+    {
+        return false;
+    }
     Vector3 next = p_point;
     if (object->size.z > 0.0)
     {
@@ -609,7 +625,7 @@ void Beliefs::update(Detections const& p_detections)
         {
             // Monocular: the center lies on the top plane of the object.
             Vector3 const ray =
-                camera.rotation * p_detections.intrinsics.getRay(
+                camera.rotation * p_detections.intrinsics.ray(
                                       detection.center[0], detection.center[1]);
             double const height = top(*object).value() - camera.position.z;
             if (std::abs(ray.z) < 1e-9 || height / ray.z <= 0.0)

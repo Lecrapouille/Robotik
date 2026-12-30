@@ -9,8 +9,8 @@
 
 #include "PickPlaceControl.hpp"
 
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -18,7 +18,7 @@
 static constexpr double RL_PAUSE_AFTER_S = 1.2;
 
 // -----------------------------------------------------------------------------
-void RlScenario::reset(robotik::SimulatedMission& p_mission, robotik::Seed p_seed)
+void RlScenario::reset(robotik::Simulation& p_simulation, robotik::Seed p_seed)
 {
     steps = 0;
     episode_return = 0.0F;
@@ -29,9 +29,9 @@ void RlScenario::reset(robotik::SimulatedMission& p_mission, robotik::Seed p_see
     try
     {
         // Every episode starts again from the ready posture.
-        m_action.setup(p_mission);
-        m_observation.setup(p_mission);
-        m_reward.setup(p_mission);
+        m_action.setup(p_simulation);
+        m_observation.setup(p_simulation);
+        m_reward.setup(p_simulation);
         ready = true;
     }
     catch (std::exception const&)
@@ -39,10 +39,11 @@ void RlScenario::reset(robotik::SimulatedMission& p_mission, robotik::Seed p_see
         ready = false;
         return;
     }
-    m_reward.reset(p_mission);
-    p_mission.observe();
-    m_observation.observe(
-        p_mission, { 0U, static_cast<std::uint32_t>(max_steps) }, observation);
+    m_reward.reset(p_simulation);
+    p_simulation.observe();
+    m_observation.observe(p_simulation,
+                          { 0U, static_cast<std::uint32_t>(max_steps) },
+                          observation);
 }
 
 // -----------------------------------------------------------------------------
@@ -61,11 +62,11 @@ RlScenario::status(robotik::RobotContext const& /*p_context*/) const
 }
 
 // -----------------------------------------------------------------------------
-void RlScenario::playPolicy(robotik::SimulatedMission& p_mission, double p_dt)
+void RlScenario::playPolicy(robotik::Simulation& p_simulation, double p_dt)
 {
     if (!ready)
     {
-        p_mission.step(robotik::Seconds(PICK_PLACE_PHYSICS_STEP_S));
+        p_simulation.step(robotik::Seconds(PICK_PLACE_PHYSICS_STEP_S));
         return;
     }
     if (done)
@@ -77,7 +78,7 @@ void RlScenario::playPolicy(robotik::SimulatedMission& p_mission, double p_dt)
         m_pause += p_dt;
         if (m_pause >= RL_PAUSE_AFTER_S)
         {
-            p_mission.reset(robotik::Seed{ p_mission.seed().value + 1U });
+            p_simulation.reset(robotik::Seed{ p_simulation.seed().value + 1U });
         }
         return;
     }
@@ -95,17 +96,17 @@ void RlScenario::playPolicy(robotik::SimulatedMission& p_mission, double p_dt)
             converged = true;
         }
     }
-    m_action.apply(action, p_mission);
+    m_action.apply(action, p_simulation);
     auto const substeps = static_cast<int>(
         std::lround(PICK_PLACE_CONTROL_PERIOD_S / PICK_PLACE_PHYSICS_STEP_S));
     for (int i = 0; i < substeps; ++i)
     {
-        p_mission.step(robotik::Seconds(PICK_PLACE_PHYSICS_STEP_S));
+        p_simulation.step(robotik::Seconds(PICK_PLACE_PHYSICS_STEP_S));
     }
-    p_mission.observe();
+    p_simulation.observe();
     ++steps;
-    robotik::StepResult const result = m_reward.evaluate(p_mission);
-    m_observation.observe(p_mission,
+    robotik::StepResult const result = m_reward.evaluate(p_simulation);
+    m_observation.observe(p_simulation,
                           { steps, static_cast<std::uint32_t>(max_steps) },
                           observation);
     episode_return += result.reward;

@@ -20,7 +20,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../doc/tools/hea
 
 ## 🧭 Rules
 
-A view never changes a run. `perception.fidelity` decides whether cameras are drawn: with `sensed` the feed lists them; with `truth` or `noisy_truth` they are never drawn. A host attaches its view after the open, then calls `SimulatedMission::checkPictures()`.
+A view never changes a run. `perception.fidelity` decides whether cameras are drawn: with `sensed` the feed lists them; with `truth` or `noisy_truth` they are never drawn. A host attaches its view after the open, then calls `Simulation::checkPictures()`.
 
 ## 🔗 See also
 

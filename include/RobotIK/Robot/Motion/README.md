@@ -18,6 +18,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../../doc/tools/
 | [MotionLimits.hpp](MotionLimits.hpp) | the largest speed, acceleration and jerk of each joint, and a speed scale from 0 to 1 |
 | [Motion.hpp](Motion.hpp) | the table of a planned move, and `sample(motion, t)` that reads one `MotionState` |
 | [MotionPlayer.hpp](MotionPlayer.hpp) | plays a `Motion` on the joints, one control step at a time |
+| [Servo.hpp](Servo.hpp) | `servoTool`: the tool to a target that the skill computes at each step; `minimumJerk`: a smooth progress |
 | [MotionMeter.hpp](MotionMeter.hpp) | measures acceleration, jerk and the error to the reference, with their largest values |
 
 ## ⏱ When each part runs

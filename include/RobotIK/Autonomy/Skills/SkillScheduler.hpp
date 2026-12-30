@@ -34,7 +34,6 @@
 
 #pragma once
 
-#include "RobotIK/Autonomy/Skills/CellSkill.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Common/Signal.hpp"
@@ -174,7 +173,7 @@ struct SkillRun
 };
 
 //! Makes a skill for these entities; null when it cannot serve them.
-using SkillMaker = std::function<std::unique_ptr<Skill>(Args)>;
+using SkillMaker = std::function<std::unique_ptr<SkillBase>(Args)>;
 
 // -----------------------------------------------------------------------------
 //! Make a parameterized cell skill that finishes in one tick. Checking
@@ -252,7 +251,7 @@ struct RunEnd
 //! known by its @ref SkillId, found once by name with @ref find.
 //!
 //! @code
-//! robotik::SkillScheduler skills(robot.getResources());
+//! robotik::SkillScheduler skills(robot.resources());
 //! // A skill then says itself what it reserves.
 //! skills.useRobots([&](std::string const&) { return &robot; });
 //! auto const home = skills.add<robotik::HomeSkill>({ .name = "Home" });
@@ -286,11 +285,11 @@ public:
     //!   resource, or more than @ref ResourceLease::CAPACITY resources
     //!   (duplicates are merged first, see @ref normalize).
     // -------------------------------------------------------------------------
-    SkillId add(SkillSpec p_description, std::unique_ptr<Skill> p_skill);
+    SkillId add(SkillSpec p_description, std::unique_ptr<SkillBase> p_skill);
 
     // -------------------------------------------------------------------------
     //! Gives the robots, so that a skill added without resources reserves what
-    //! it says it needs (@ref Skill::getNeeds). @c Mission calls it; a
+    //! it says it needs (@ref Skill::needs). @c Mission calls it; a
     //! scheduler used alone may not, and its skills then write their resources.
     //! @param p_find Gives a robot by its name, and the only robot for an empty
     //!   name; null when there is none. Called by @ref add, not in the cycle.
@@ -307,7 +306,7 @@ public:
     //!   resource, or more than @ref ResourceLease::CAPACITY resources
     //!   (duplicates are merged first, see @ref normalize).
     // -------------------------------------------------------------------------
-    template <std::derived_from<Skill> T, typename... Args>
+    template <std::derived_from<SkillBase> T, typename... Args>
     SkillId add(SkillSpec p_description, Args&&... p_args)
     {
         return add(std::move(p_description),
@@ -363,7 +362,7 @@ public:
     //! @return The skills that serve every object, as they were added:
     //!   @c "PickUp(?cup, ?place)".
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<SkillSpec const> getTemplates() const
+    [[nodiscard]] std::span<SkillSpec const> templates() const
     {
         return m_templates;
     }
@@ -434,7 +433,7 @@ public:
     //! @return The runs that @ref isStopping is about, to wait for these and
     //!   not for those that somebody cancels later. Each one lasts
     //!   @ref SkillSpec::stop_timeout at most while the mission steps.
-    [[nodiscard]] std::vector<RunId> getStopping() const;
+    [[nodiscard]] std::vector<RunId> stopping() const;
 
     //! Cancels every run of every skill at the next @ref update, at once:
     //! the running skills get @ref Skill::cancel but no @c Stopping phase
@@ -563,7 +562,7 @@ public:
     //! @param p_id Skill id.
     //! @return The skill object.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Skill& skill(SkillId p_id) const
+    [[nodiscard]] SkillBase& skill(SkillId p_id) const
     {
         return *m_entries[p_id].skill;
     }
@@ -571,7 +570,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The resources the skills reserve: their names for a message.
     // -------------------------------------------------------------------------
-    [[nodiscard]] ResourceManager const& getResources() const
+    [[nodiscard]] ResourceManager const& resources() const
     {
         return m_resources;
     }
@@ -634,9 +633,7 @@ private:
     //! A skill, its settings and its runs.
     struct Entry
     {
-        std::unique_ptr<Skill> skill;
-        //! The same skill when it is a skill of the cell, else null.
-        CellSkill* cell_skill = nullptr;
+        std::unique_ptr<SkillBase> skill;
         SkillSpec spec;
         Run run{};
         //! Resources held while it runs.
@@ -680,12 +677,8 @@ private:
     [[nodiscard]] CellContext& contextOf(SkillId p_id) const;
     //! Context of the robot skill @p_id drives (during @ref update).
     [[nodiscard]] RobotContext& robotContextOf(SkillId p_id) const;
-    //! Ticks skill @p_id with its context.
-    Status tickSkill(SkillId p_id);
-    //! Calls @ref Skill::cancel of skill @p_id with its context.
-    void cancelSkill(SkillId p_id);
-    //! Calls @ref Skill::stopping of skill @p_id with its context.
-    Status stoppingSkill(SkillId p_id);
+    //! The contexts skill @p_id runs with (during @ref update).
+    [[nodiscard]] SkillBase::Contexts contextsOf(SkillId p_id) const;
     //! Starts a waiting skill whose resources and preconditions are met.
     void admit(SkillId p_id);
     //! Finds in @ref m_victims every holder that blocks @p_by, without
@@ -720,7 +713,7 @@ private:
     ResourceManager& m_resources;
     //! The robots, asked by @ref add for the needs of a skill; may be empty.
     std::function<Robot const*(std::string const&)> m_find_robot;
-    //! See @ref getTemplates.
+    //! See @ref templates.
     std::vector<SkillSpec> m_templates;
     //! How to make the skills of each template.
     std::vector<SkillMaker> m_makers;

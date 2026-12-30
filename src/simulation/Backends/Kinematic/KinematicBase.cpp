@@ -61,12 +61,12 @@ void KinematicBase::attach(RobotIo& p_robot)
 void KinematicBase::reset(RobotIo& p_robot)
 {
     m_speeds.fill(AngularVelocity{});
-    m_state = p_robot.getTrueBase();
+    m_state = p_robot.trueBase();
     m_state.twist = {};
     for (std::size_t i = 0; i < m_names.size(); ++i)
     {
         p_robot.measureJoint(m_joints[i],
-                             Radians(p_robot.getPosition(m_joints[i].id)),
+                             Radians(p_robot.position(m_joints[i].id)),
                              AngularVelocity{});
     }
     p_robot.measureBase(m_state);
@@ -82,7 +82,7 @@ void KinematicBase::write(RobotIo& p_robot, Seconds p_dt) noexcept
     for (std::size_t i = 0; i < count; ++i)
     {
         JointId const id = m_joints[i].id;
-        JointMode const mode = p_robot.getMode(id);
+        JointMode const mode = p_robot.mode(id);
         if (mode == JointMode::Disabled || mode == JointMode::Effort)
         {
             // No torque: the wheel turns as the base rolls (found below).
@@ -91,7 +91,7 @@ void KinematicBase::write(RobotIo& p_robot, Seconds p_dt) noexcept
             continue;
         }
         double const target =
-            mode == JointMode::Velocity ? p_robot.getTarget(id) : 0.0;
+            mode == JointMode::Velocity ? p_robot.target(id) : 0.0;
         m_weights[i] = 1.0;
         m_speeds[i] += AngularVelocity(blend * (target - m_speeds[i].value()));
     }
@@ -114,7 +114,7 @@ void KinematicBase::write(RobotIo& p_robot, Seconds p_dt) noexcept
     for (std::size_t i = 0; i < count; ++i)
     {
         p_robot.measureJoint(m_joints[i],
-                             Radians(p_robot.getPosition(m_joints[i].id)) +
+                             Radians(p_robot.position(m_joints[i].id)) +
                                  m_speeds[i] * p_dt,
                              m_speeds[i]);
     }

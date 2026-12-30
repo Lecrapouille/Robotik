@@ -31,19 +31,19 @@ Result<void> MobileBase::bind(Robot& p_robot)
 {
     if (m_names.size() != m_layout.countWheels())
     {
-        return failure("Mobile base '" + getName() +
+        return failure("Mobile base '" + name() +
                        "': " + std::to_string(m_layout.countWheels()) +
                        " wheels need as many joints, not " +
                        std::to_string(m_names.size()));
     }
-    m_set = &p_robot.getJoints();
+    m_set = &p_robot.joints();
     m_joints.clear();
     for (std::string const& name : m_names)
     {
         JointId const id = m_set->find(name);
         if (id == NO_JOINT || m_set->isPrismatic(id))
         {
-            return failure("Mobile base '" + getName() +
+            return failure("Mobile base '" + this->name() +
                            "': no revolute joint '" + name + "'");
         }
         m_joints.push_back(id);
@@ -111,12 +111,12 @@ void MobileBase::disable(Robot& /*p_robot*/) noexcept
 }
 
 // -----------------------------------------------------------------------------
-PlanarVelocity MobileBase::getVelocity() const
+PlanarVelocity MobileBase::velocity() const
 {
     std::array<AngularVelocity, WheelLayout::MAX_WHEELS> measured{};
     for (std::size_t i = 0; i < m_joints.size(); ++i)
     {
-        measured[i] = AngularVelocity(m_set->getVelocity(m_joints[i]));
+        measured[i] = AngularVelocity(m_set->velocity(m_joints[i]));
     }
     return m_layout.toBaseVelocity(
         std::span<AngularVelocity const>(measured.data(), m_joints.size()));

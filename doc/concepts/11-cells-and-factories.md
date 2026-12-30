@@ -18,7 +18,7 @@ A cell is a [scenario](02-worlds-scenarios-experiments.md): a world file, a cont
 
 Before, the planner of a cell of two arms read the context of the first robot of the world file. A plan then depended on the order of the robots in the file. A belt that belongs to neither arm got the context of an arm too.
 
-Now the cell has its own context, `CellContext`: the beliefs, the time, the robots (read only) and the devices of the cell. It names no robot. The planner, its observers, the conditions of a behavior tree and the skills of the cell read it (`Mission::getCellContext()`). A skill of one robot gets a `RobotContext`, which is the context of the cell plus the robot it drives.
+Now the cell has its own context, `CellContext`: the beliefs, the time, the robots (read only) and the devices of the cell. It names no robot. The planner, its observers, the conditions of a behavior tree and the skills of the cell read it (`Mission::cellContext()`). A skill of one robot gets a `RobotContext`, which is the context of the cell plus the robot it drives.
 
 ```cpp
 // An observer of the planner names the robot that the plan names.
@@ -26,7 +26,7 @@ domain.observe("holding",
                [](robotik::CellContext const& p_context, robotik::Args p_args)
                {
                    robotik::Robot const* arm =
-                       robotik::findTeammate(p_context, p_args[0]);
+                       robotik::findRobot(p_context, p_args[0]);
                    return arm == nullptr ? robotik::Truth::Unknown
                                          : robotik::truth(heldObject(*arm) == p_args[1]);
                });
@@ -40,7 +40,7 @@ A skill that drives no robot derives from `CellSkill`: the belt of `demos/DualAr
 
 A camera fixed above the table belongs to the cell, not to an arm. The world file lists it under `cell:` ([world file](../reference/02-world-file.md#-devices-of-the-cell)). Its resource is `cell.top_camera`, next to `left.wrist_camera` and `right.wrist_camera`: a learned policy of two arms (a VLA) reads the three images.
 
-Inside, the devices of the cell are a robot without joints and without a backend, with the id `cell` (`RoboticCell::getDevices()`). The sensors, the faults, the resources and the noise of a robot then work for the cell with no new code. This robot is not in `RoboticCell::robots()` nor in `CellContext::team`, so no skill drives it as an arm. `CellContext::devices` gives it to the skills. Nothing of the cell moves, so a device of the cell is a camera, a range scanner, a microphone or a speaker, with its pose in the world frame.
+Inside, the devices of the cell are a robot without joints and without a backend, with the id `cell` (`SimulatedCell::devices()`). The sensors, the faults, the resources and the noise of a robot then work for the cell with no new code. This robot is not in `SimulatedCell::robots()` nor in `CellContext::robots`, so no skill drives it as an arm. `CellContext::devices` gives it to the skills. Nothing of the cell moves, so a device of the cell is a camera, a range scanner, a microphone or a speaker, with its pose in the world frame.
 
 ## 🏭 A factory is cells joined by buffers
 

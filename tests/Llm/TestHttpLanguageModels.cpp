@@ -155,7 +155,7 @@ TEST(HttpLanguageModels, AnswersInWordsAndWithTools)
 {
     FakeServer server;
     std::unique_ptr<LanguageModel> model = openFake(server);
-    EXPECT_EQ(model->getName(), "openai:tiny");
+    EXPECT_EQ(model->name(), "openai:tiny");
     EXPECT_FALSE(model->isInstant());
 
     auto reply = waitReply(*model, model->submit(heard("hello")));

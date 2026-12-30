@@ -409,8 +409,8 @@ The `Mission` plays the story of its scenario on its own world. Another program,
 
 | Method of `StoryWorld` | What the story asks |
 |------------------------|---------------------|
-| `getTime` | The time of the world now |
-| `getMetrics` | The values the conditions read at this step |
+| `time` | The time of the world now |
+| `metrics` | The values the conditions read at this step |
 | `requirePose` | Where an actor, a robot or an object is |
 | `placeActor` | Move an actor to a point, with a heading |
 | `animateActor`, `showSpeech`, `setExpression`, `setShown` | Show the clip, the sentence, the face, the presence of an actor. Optional: they do nothing by default |

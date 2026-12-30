@@ -13,7 +13,8 @@
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Planning/Observers.hpp"
 #include "RobotIK/Autonomy/Skills/ObjectSkills.hpp"
-#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
+#include "RobotIK/Mission/Run.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <exception>
 #include <filesystem>
@@ -24,7 +25,7 @@ using namespace robotik::literals;
 
 // -----------------------------------------------------------------------------
 //! Connect the predicates and actions of sorter.domain.pddl to the simulated arm.
-static void configureSorter(robotik::SimulatedMission& p_mission)
+static void configureSorter(robotik::Mission& p_mission)
 {
     robotik::addGripperSkills(p_mission.skills(), p_mission.cell().robot());
     auto& domain = p_mission.planning();
@@ -46,22 +47,23 @@ int main()
     {
         // Reuse the tutorial's table and domain without loading a plugin.
         std::filesystem::path const root = "doc/tutorials/Sorter";
-        robotik::SimulatedMissionSpec spec;
+        robotik::MissionSpec spec;
         spec.knowledge.domain = root / "scenarios/sorter.domain.pddl";
         spec.perception.fidelity = robotik::PerceptionFidelity::Truth;
         spec.knowledge.facts = {
             robotik::require(robotik::parseLiteral("(belongs apple fruit_box)"))
         };
-        auto world = robotik::require(robotik::StandaloneMission::openWorld(
-            root / "worlds/table.world.yaml", std::move(spec), configureSorter));
-        auto& mission = world.mission();
+        auto simulation = robotik::require(
+            robotik::Simulation::openWorld(root / "worlds/table.world.yaml",
+                                           std::move(spec),
+                                           configureSorter));
 
         // First establish that the arm can sort an object with a known destination.
-        robotik::require(mission.run("(sorted apple)", 60.0_s));
+        robotik::require(robotik::run(*simulation, "(sorted apple)", 60.0_s));
         std::cout << "Apple sorted. Trying the pear.\n";
 
         // Seeing the pear does not tell the planner which box it belongs in.
-        auto const attempt = mission.run("(sorted pear)", 60.0_s);
+        auto const attempt = robotik::run(*simulation, "(sorted pear)", 60.0_s);
         if (attempt)
         {
             std::cerr << "Unexpected success before teaching the destination\n";
@@ -70,9 +72,10 @@ int main()
         std::cout << "First attempt failed: " << attempt.error() << '\n';
 
         // Supply one fact, then ask for the same outcome on the same table.
-        mission.learn({ "belongs", { "pear", "fruit_box" }, "operator" });
-        robotik::require(mission.run("(sorted pear)", 60.0_s));
-        if (mission.requireQuery("inside", { "pear", "fruit_box" }) != 1.0)
+        simulation->mission().learn(
+            { "belongs", { "pear", "fruit_box" }, "operator" });
+        robotik::require(robotik::run(*simulation, "(sorted pear)", 60.0_s));
+        if (simulation->requireQuery("inside", { "pear", "fruit_box" }) != 1.0)
         {
             std::cerr << "The simulated pear is outside the fruit box\n";
             return 2;

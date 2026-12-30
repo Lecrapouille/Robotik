@@ -34,8 +34,8 @@ static robotik::Length carriedHalfHeight(Beliefs const& p_beliefs,
                                          VacuumGripper const& p_gripper)
 {
     WorldObject const* held =
-        p_gripper.isHolding() && !p_gripper.getLabel().empty()
-            ? p_beliefs.find(p_gripper.getLabel())
+        p_gripper.isHolding() && !p_gripper.label().empty()
+            ? p_beliefs.find(p_gripper.label())
             : nullptr;
     if (held == nullptr || held->size.z <= 0.0)
     {
@@ -79,7 +79,7 @@ tcpHeightOverOpenBox(ecs::Shape const& p_box,
     robotik::Length const half = carriedHalfHeight(p_beliefs, p_gripper);
     robotik::Length const above = clearanceAboveCavity(p_clearance);
     return robotik::Length(inner->floor_z) + half * 2.0 + above +
-           p_gripper.getLength();
+           p_gripper.length();
 }
 
 // -----------------------------------------------------------------------------
@@ -123,7 +123,7 @@ Status ApproachSkill::tick(RobotContext& p_context, robotik::Seconds p_dt)
         Vector3 at = object->position;
         double const yaw = std::atan2(at.y, at.x);
         robotik::Length height = robotik::Length(top(*object).value()) +
-                                 m_clearance + gripper->getLength();
+                                 m_clearance + gripper->length();
 
         // If the object is a box, calculate the TCP height above the inner
         // floor.
@@ -143,12 +143,12 @@ Status ApproachSkill::tick(RobotContext& p_context, robotik::Seconds p_dt)
         };
 
         // A vertical move is a straight line; a move from far a joint move.
-        Pose const cup = p_context.robot.requireFramePose(gripper->getLink());
+        Pose const cup = p_context.robot.requireFramePose(gripper->link());
         double const dx = cup.position.x - target.position.x;
         double const dy = cup.position.y - target.position.y;
         m_linear = std::hypot(dx, dy) < VERTICAL_TOLERANCE.value();
-        m_move = MoveTCPSkill(gripper->getLink(), target);
-        m_line = MoveLinearSkill(gripper->getLink(), target);
+        m_move = MoveTCPSkill(gripper->link(), target);
+        m_line = MoveLinearSkill(gripper->link(), target);
         // A lift ends without a stop; a descent stops on the object.
         if (target.position.z > cup.position.z)
         {

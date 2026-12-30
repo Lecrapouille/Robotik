@@ -70,59 +70,76 @@ void PluginSession::scan(std::filesystem::path const& p_extra)
 }
 
 // -----------------------------------------------------------------------------
-bool PluginSession::dependenciesMet(PluginPackage const& p_package)
+Result<void>
+PluginSession::checkDependencies(PluginPackage const& p_package) const
 {
     for (PackRequirement const& pack : p_package.packs)
     {
         std::string why;
         if (m_assets.findCompatible(pack.id, pack.version, why) == nullptr)
         {
-            fallback(p_package.id + ": " + why);
-            return false;
+            return failure(p_package.id + ": " + why);
         }
     }
     for (std::string const& plugin : p_package.plugins)
     {
         if (m_catalog.findPackage(plugin) == nullptr)
         {
-            fallback(p_package.id + ": plugin '" + plugin +
-                     "' is not installed");
-            return false;
+            return failure(p_package.id + ": plugin '" + plugin +
+                           "' is not installed");
         }
     }
-    return true;
+    return success();
 }
 
 // -----------------------------------------------------------------------------
-std::string const& PluginSession::error() const
+Result<void> PluginSession::check(RobotIKPluginStatus p_status,
+                                  char const* p_what)
 {
-    if (!m_manager->error().empty())
+    // Read and forgotten here: the error of one call never shows as the error
+    // of the next one.
+    std::string const said = m_host.takeError();
+    if (p_status == ROBOTIK_PLUGIN_OK)
     {
-        return m_manager->error();
+        return success();
     }
-    if (!m_host.error().empty())
+    std::string const& why = said.empty() ? m_manager->error() : said;
+    return failure(why.empty()
+                       ? "plugin " + m_package_id + ": " + p_what + " failed"
+                       : why);
+}
+
+// -----------------------------------------------------------------------------
+Result<void> PluginSession::load(PluginPackage const& p_package)
+{
+    // A plugin compiled into the program (web page) has no file.
+    std::error_code error;
+    if (findBuiltinPlugin(p_package.library.filename().string()) == nullptr &&
+        !std::filesystem::is_regular_file(p_package.library, error))
     {
-        return m_host.error();
+        return failure("plugin library not found: " +
+                       p_package.library.string());
     }
-    return m_fallback;
+    ROBOTIK_TRY(check(m_manager->load(p_package.library.string()), "load"));
+    if (m_manager->id() != p_package.id)
+    {
+        unload();
+        return failure("plugin id does not match plugin.yaml");
+    }
+    return success();
 }
 
 // -----------------------------------------------------------------------------
-void PluginSession::fallback(std::string p_text) const
+Result<void> PluginSession::prepare(std::filesystem::path const& p_scenario)
 {
-    m_fallback = std::move(p_text);
-}
-
-// -----------------------------------------------------------------------------
-PluginPrepare PluginSession::prepare(std::filesystem::path const& p_scenario)
-{
-    m_fallback.clear();
-    m_host.clearError();
+    (void)m_host.takeError();
     m_owns_clock = false;
     if (m_catalog.packages().empty())
     {
         scan();
     }
+
+    // --- The package of the scenario. ----------------------------------------
     PluginMatch matched = m_catalog.matchScenario(p_scenario);
     if (matched.package == nullptr)
     {
@@ -136,115 +153,81 @@ PluginPrepare PluginSession::prepare(std::filesystem::path const& p_scenario)
             matched = m_catalog.matchScenario(p_scenario);
         }
     }
-    PluginPackage const* package = matched.package;
-    if (package == nullptr)
+    if (matched.package == nullptr || matched.scenario == nullptr)
     {
         unload();
         m_package_id.clear();
-        return PluginPrepare::NotPlugin;
+        return failure("scenario is not in a plugin package" +
+                       std::string(matched.package != nullptr
+                                       ? ": plugin.yaml does not list it"
+                                       : ""));
     }
-    PluginScenario const* scenario = matched.scenario;
-    if (scenario == nullptr)
+    PluginPackage const package = *matched.package;
+    PluginScenario const chosen = *matched.scenario;
+
+    // --- What the package needs. ---------------------------------------------
+    if (m_headless && package.graphics)
     {
         unload();
-        return PluginPrepare::Failed;
+        return failure("this plugin requires the simulator");
     }
-    PluginPackage const copy = *package;
-    PluginScenario const chosen = *scenario;
-    if (m_headless && copy.graphics)
+    if (Result<void> met = checkDependencies(package); !met)
     {
         unload();
-        fallback("this plugin requires the simulator");
-        return PluginPrepare::Failed;
+        return met;
     }
-    if (!dependenciesMet(copy))
-    {
-        unload();
-        return PluginPrepare::Failed;
-    }
-    if (m_manager->loaded() && m_manager->id() != copy.id)
+
+    // --- Its library: kept from one scenario of the package to the next. -----
+    if (m_manager->loaded() &&
+        (package.library.empty() || m_manager->id() != package.id))
     {
         unload();
     }
-    if (copy.library.empty())
-    {
-        // A package of scenarios only: no library, no scenario logic.
-        unload();
-        m_host.setScenarioPath(chosen.file.string());
-        m_package_id = copy.id;
-        m_scenario_id = chosen.id;
-        m_scenario_name = chosen.name;
-        m_graphics = copy.graphics;
-        m_owns_clock = false;
-        return PluginPrepare::Ready;
-    }
-    if (!m_manager->loaded())
-    {
-        // A plugin compiled into the program (web page) has no file.
-        std::error_code error;
-        if (findBuiltinPlugin(copy.library.filename().string()) == nullptr &&
-            !std::filesystem::is_regular_file(copy.library, error))
-        {
-            fallback("plugin library not found: " + copy.library.string());
-            return PluginPrepare::Failed;
-        }
-        if (m_manager->load(copy.library.string()) != ROBOTIK_PLUGIN_OK)
-        {
-            return PluginPrepare::Failed;
-        }
-        if (m_manager->id() != copy.id)
-        {
-            unload();
-            fallback("plugin id does not match plugin.yaml");
-            return PluginPrepare::Failed;
-        }
-    }
-    else
+    m_package_id = package.id;
+    if (m_manager->loaded())
     {
         release();
+    }
+    else if (!package.library.empty())
+    {
+        ROBOTIK_TRY(load(package));
     }
     m_host.setScenarioPath(chosen.file.string());
-    m_package_id = copy.id;
     m_scenario_id = chosen.id;
     m_scenario_name = chosen.name;
-    m_graphics = copy.graphics;
+    m_graphics = package.graphics;
+    if (package.library.empty())
+    {
+        return success(); // Scenarios only: no code, no scenario logic.
+    }
+
+    // --- Its scenario logic. -------------------------------------------------
     m_owns_clock = chosen.owns_clock;
-    if (m_manager->create(m_host.api()) != ROBOTIK_PLUGIN_OK)
+    ROBOTIK_TRY(check(m_manager->create(m_host.api()), "create"));
+    if (Result<void> ready =
+            check(m_manager->setup(chosen.id), "scenario setup");
+        !ready)
     {
-        return PluginPrepare::Failed;
-    }
-    if (m_manager->setup(chosen.id) != ROBOTIK_PLUGIN_OK)
-    {
-        if (m_host.error().empty() && m_manager->error().empty())
-        {
-            fallback("scenario setup failed");
-        }
         release();
-        return PluginPrepare::Failed;
+        return ready;
     }
-    return PluginPrepare::Ready;
+    return success();
 }
 
 // -----------------------------------------------------------------------------
-void PluginSession::attach(Simulation* p_simulation)
+void PluginSession::attach(Simulation& p_simulation)
 {
-    m_simulation = p_simulation;
-    m_host.attach(p_simulation);
+    m_simulation = &p_simulation;
+    m_host.attach(&p_simulation);
     m_pending_checks.clear();
     m_pending_skills.clear();
-    if (p_simulation == nullptr)
-    {
-        m_check_link = {};
-        m_skill_link = {};
-        return;
-    }
-    // The events wait for the next afterStep: the plugin sees them after its
+    // The events wait for the next update: the plugin sees them after its
     // own update, as before.
     m_check_link = ScopedConnection<std::size_t, bool>(
-        p_simulation->assertionChanged,
+        p_simulation.assertionChanged,
         [this](std::size_t p_index, bool p_green)
         { m_pending_checks.emplace_back(p_index, p_green); });
-    SkillScheduler& skills = p_simulation->mission().skills();
+    SkillScheduler& skills = p_simulation.mission().skills();
     m_skill_link = ScopedConnection<SkillId, SkillState>(
         skills.changed,
         [this, &skills](SkillId p_id, SkillState p_state)
@@ -269,88 +252,97 @@ void PluginSession::detach()
 }
 
 // -----------------------------------------------------------------------------
-RobotIKPluginStatus PluginSession::start()
+Result<void> PluginSession::start()
 {
     m_checks.clear();
     // A package of scenarios only has no plugin to start.
-    RobotIKPluginStatus const status =
-        m_manager->loaded() ? m_manager->start() : ROBOTIK_PLUGIN_OK;
-    if (status == ROBOTIK_PLUGIN_OK)
+    if (!m_manager->loaded())
     {
-        publishKind(ROBOTIK_EVENT_SCENARIO_STARTED, m_scenario_id, 0);
+        return success();
     }
-    return status;
+    ROBOTIK_TRY(check(m_manager->start(), "start"));
+    return publishKind(ROBOTIK_EVENT_SCENARIO_STARTED, m_scenario_id, 0);
 }
 
 // -----------------------------------------------------------------------------
-void PluginSession::setPaused(bool p_paused)
+Result<void> PluginSession::setPaused(bool p_paused)
 {
-    if (p_paused && m_manager->state() == PluginState::Running)
+    PluginState const from =
+        p_paused ? PluginState::Running : PluginState::Paused;
+    if (m_manager->state() != from)
     {
-        m_manager->pause(true);
+        return success();
     }
-    else if (!p_paused && m_manager->state() == PluginState::Paused)
-    {
-        m_manager->pause(false);
-    }
+    return check(m_manager->pause(p_paused), p_paused ? "pause" : "resume");
 }
 
 // -----------------------------------------------------------------------------
-void PluginSession::afterStep(Seconds p_dt)
+Result<void> PluginSession::update(Seconds p_dt)
 {
+    Result<void> updated = success();
     if (m_manager->state() == PluginState::Running)
     {
-        m_manager->update(p_dt.value());
+        updated = check(m_manager->update(p_dt.value()), "update");
     }
-    emitRuntimeEvents();
+    // Sent even after a failure: they say what the step did.
+    Result<void> sent = emitRuntimeEvents();
+    return updated ? sent : updated;
 }
 
 // -----------------------------------------------------------------------------
-void PluginSession::publishKey(std::int32_t p_code)
+Result<void> PluginSession::publishKey(std::int32_t p_code)
 {
     RobotIKEvent event{};
     event.size = static_cast<std::uint32_t>(sizeof(event));
     event.kind = static_cast<std::uint32_t>(ROBOTIK_EVENT_KEY_PRESSED);
     event.code = p_code;
-    publish(event);
+    return publish(event);
 }
 
 // -----------------------------------------------------------------------------
-void PluginSession::publish(RobotIKEvent const& p_event)
+Result<void> PluginSession::publish(RobotIKEvent const& p_event)
 {
-    if (!m_host.subscribed(p_event.kind))
+    PluginState const state = m_manager->state();
+    if (!m_host.subscribed(p_event.kind) ||
+        (state != PluginState::Setup && state != PluginState::Running &&
+         state != PluginState::Paused))
     {
-        return;
+        return success();
     }
-    if (m_manager->state() != PluginState::Setup &&
-        m_manager->state() != PluginState::Running &&
-        m_manager->state() != PluginState::Paused)
-    {
-        return;
-    }
-    m_manager->onEvent(p_event);
+    return check(m_manager->onEvent(p_event), "event");
 }
 
 // -----------------------------------------------------------------------------
-void PluginSession::publishKind(RobotIKEventKind p_kind,
-                                std::string_view p_name,
-                                std::int32_t p_flag)
+Result<void> PluginSession::publishKind(RobotIKEventKind p_kind,
+                                        std::string_view p_name,
+                                        std::int32_t p_flag)
 {
     RobotIKEvent event{};
     event.size = static_cast<std::uint32_t>(sizeof(event));
     event.kind = static_cast<std::uint32_t>(p_kind);
     event.flag = p_flag;
     copyName(event.name, sizeof(event.name), p_name);
-    publish(event);
+    return publish(event);
 }
 
 // -----------------------------------------------------------------------------
-void PluginSession::emitRuntimeEvents()
+Result<void> PluginSession::emitRuntimeEvents()
 {
     if (m_simulation == nullptr)
     {
-        return;
+        return success();
     }
+    Result<void> first = success();
+    auto const send = [this, &first](RobotIKEventKind p_kind,
+                                     std::string_view p_name,
+                                     std::int32_t p_flag)
+    {
+        Result<void> const sent = publishKind(p_kind, p_name, p_flag);
+        if (!sent && first)
+        {
+            first = sent;
+        }
+    };
     // Assertions first, then skills; one event per assertion and step, only
     // when its color differs from the last one sent.
     std::vector<Check> const& checks = m_simulation->checks();
@@ -376,31 +368,34 @@ void PluginSession::emitRuntimeEvents()
         if (latest[i] != 2U && latest[i] != m_checks[i])
         {
             m_checks[i] = latest[i];
-            publishKind(ROBOTIK_EVENT_ASSERTION_CHANGED,
-                        checks[i].text,
-                        static_cast<std::int32_t>(latest[i]));
+            send(ROBOTIK_EVENT_ASSERTION_CHANGED,
+                 checks[i].text,
+                 static_cast<std::int32_t>(latest[i]));
         }
     }
     for (auto const& [name, state] : m_pending_skills)
     {
-        publishKind(state == SkillState::Succeeded
-                        ? ROBOTIK_EVENT_SKILL_COMPLETED
-                        : ROBOTIK_EVENT_SKILL_FAILED,
-                    name,
-                    0);
+        send(state == SkillState::Succeeded ? ROBOTIK_EVENT_SKILL_COMPLETED
+                                            : ROBOTIK_EVENT_SKILL_FAILED,
+             name,
+             0);
     }
     m_pending_skills.clear();
+    return first;
 }
 
 // -----------------------------------------------------------------------------
-void PluginSession::stop()
+Result<void> PluginSession::stop()
 {
-    if (m_manager->state() == PluginState::Running ||
-        m_manager->state() == PluginState::Paused)
+    if (m_manager->state() != PluginState::Running &&
+        m_manager->state() != PluginState::Paused)
     {
-        publishKind(ROBOTIK_EVENT_SCENARIO_STOPPED, m_scenario_id, 0);
-        m_manager->stop();
+        return success();
     }
+    Result<void> const told =
+        publishKind(ROBOTIK_EVENT_SCENARIO_STOPPED, m_scenario_id, 0);
+    Result<void> const stopped = check(m_manager->stop(), "stop");
+    return stopped ? told : stopped;
 }
 
 // -----------------------------------------------------------------------------

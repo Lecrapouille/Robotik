@@ -70,7 +70,7 @@ public:
                          robotik::Seconds p_dt) override;
     void cancel(robotik::RobotContext& p_context) override;
     [[nodiscard]] bool isWaiting() const;
-    [[nodiscard]] robotik::Seconds getWaitTime() const;
+    [[nodiscard]] robotik::Seconds waitTime() const;
 
 private:
 

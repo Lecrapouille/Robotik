@@ -11,7 +11,7 @@
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 
 #include <memory>
 #include <string>
@@ -22,7 +22,7 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-void addStandardSkills(SkillScheduler& p_skills, RobotTeam& p_team)
+void addStandardSkills(SkillScheduler& p_skills, RoboticCell& p_team)
 {
     auto describe =
         [](std::string p_name, std::vector<ResourceRequirement> p_resources)
@@ -38,25 +38,25 @@ void addStandardSkills(SkillScheduler& p_skills, RobotTeam& p_team)
     auto const& robots = p_team.runtimes();
     for (std::unique_ptr<RobotRuntime> const& robot : robots)
     {
-        ActuatorSet const& actuators = robot->robot().getActuators();
+        ActuatorSet const& actuators = robot->robot().actuators();
         std::string const scope =
-            robots.size() > 1U ? robot->robot().getId() + "." : std::string();
+            robots.size() > 1U ? robot->robot().id() + "." : std::string();
 
         std::vector<ResourceRequirement> arm;
         if (auto const* group = actuators.findFirst<JointGroup>())
         {
-            arm.push_back({ actuators.getResource(*group) });
+            arm.push_back({ actuators.resource(*group) });
         }
         std::vector<ResourceRequirement> everything;
         for (std::size_t i = 0; i < actuators.countDevices(); ++i)
         {
             everything.push_back(
-                { actuators.getResource(i), Access::Exclusive });
+                { actuators.resource(i), Access::Exclusive });
         }
         if (!arm.empty())
         {
             SkillSpec home = describe(scope + "Home", arm);
-            home.robot = robot->robot().getId();
+            home.robot = robot->robot().id();
             home.description = "Go back to the rest pose.";
             p_skills.add<HomeSkill>(std::move(home));
         }
@@ -72,7 +72,7 @@ void addStandardSkills(SkillScheduler& p_skills, RobotTeam& p_team)
             SkillSpec stop = describe(scope + "Stop", everything);
             stop.priority = priority::STOP;
             stop.urgent = true;
-            stop.robot = robot->robot().getId();
+            stop.robot = robot->robot().id();
             // A person who says "stop" never waits for the language model.
             stop.description = "Stop at once.";
             stop.keywords = { "stop", "halt", "arrête", "stoppe" };
@@ -85,7 +85,7 @@ void addStandardSkills(SkillScheduler& p_skills, RobotTeam& p_team)
             emergency.priority = priority::EMERGENCY;
             emergency.urgent = true;
             emergency.emergency = true;
-            emergency.robot = robot->robot().getId();
+            emergency.robot = robot->robot().id();
             p_skills.add<StopSkill>(std::move(emergency));
         }
     }

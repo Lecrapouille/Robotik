@@ -11,7 +11,8 @@
 // ****************************************************************************
 
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
-#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
+#include "RobotIK/Mission/Run.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <cmath>
 #include <exception>
@@ -24,24 +25,25 @@ int main()
 {
     try
     {
-        auto world = robotik::require(robotik::StandaloneMission::openRobot(
+        auto simulation = robotik::require(robotik::Simulation::openRobot(
             "robotik.robots.generic.arm6.arm_6axis"));
-        auto& mission = world.mission();
 
         // The skill reserves the arm by itself: it knows which joint it moves.
         // The scheduler steps the skill until it ends or the deadline expires.
         auto const target = 0.5_rad;
-        auto const raise = mission.skills().add<robotik::MoveJointSkill>(
-            { .name = "Raise" }, "joint2", target);
-        if (mission.run(raise, 10.0_s) != robotik::SkillState::Succeeded)
+        auto const raise =
+            simulation->mission().skills().add<robotik::MoveJointSkill>(
+                { .name = "Raise" }, "joint2", target);
+        if (robotik::run(*simulation, raise, 10.0_s) !=
+            robotik::SkillState::Succeeded)
         {
             std::cerr << "Raise did not succeed within 10 simulated seconds\n";
             return 2;
         }
 
         // Verify the measured angle independently of the skill's return state.
-        auto const& joints = mission.cell().robot().getJoints();
-        auto const angle = joints.getPosition(joints.requireRevolute("joint2"));
+        auto const& joints = simulation->cell().robot().joints();
+        auto const angle = joints.position(joints.requireRevolute("joint2"));
         std::cout << "Raise succeeded at " << angle.value() << " rad\n";
         return std::abs((angle - target).value()) <= 0.02 ? 0 : 2;
     }

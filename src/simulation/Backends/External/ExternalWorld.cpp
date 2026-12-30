@@ -59,13 +59,13 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<Seconds> time() const noexcept override
     {
-        return m_world->getTime();
+        return m_world->time();
     }
 
     // -------------------------------------------------------------------------
-    [[nodiscard]] Health getHealth() const noexcept override
+    [[nodiscard]] Health health() const noexcept override
     {
-        return m_world->getHealth(m_robot);
+        return m_world->health(m_robot);
     }
 
     // -------------------------------------------------------------------------
@@ -128,12 +128,12 @@ private:
         {
             p_robot.measureBase(BaseState{ *base, {} });
         }
-        auto const& received = m_world->getJoints(m_robot);
+        auto const& received = m_world->joints(m_robot);
         for (JointId id = 0; id < p_robot.countJoints(); ++id)
         {
-            auto const found = received.find(p_robot.getJointName(id));
+            auto const found = received.find(p_robot.jointName(id));
             double const position = found == received.end()
-                                        ? p_robot.getPosition(id)
+                                        ? p_robot.position(id)
                                         : found->second;
             double const speed =
                 p_dt.value() > 0.0 ? (position - m_previous[id]) / p_dt.value()
@@ -183,14 +183,14 @@ void ExternalWorld::clear()
 }
 
 // -----------------------------------------------------------------------------
-RobotBackend::Health ExternalWorld::getHealth(std::string_view p_robot) const
+RobotBackend::Health ExternalWorld::health(std::string_view p_robot) const
 {
     auto const found = m_health.find(p_robot);
     return found == m_health.end() ? RobotBackend::Health{} : found->second;
 }
 
 // -----------------------------------------------------------------------------
-double ExternalWorld::getValue(std::string_view p_name) const
+double ExternalWorld::value(std::string_view p_name) const
 {
     auto const found = m_values.find(p_name);
     return found == m_values.end() ? 0.0 : found->second;
@@ -214,7 +214,7 @@ std::optional<Pose> ExternalWorld::findBase(std::string_view p_robot) const
 
 // -----------------------------------------------------------------------------
 std::map<std::string, double, std::less<>> const&
-ExternalWorld::getJoints(std::string_view p_robot) const
+ExternalWorld::joints(std::string_view p_robot) const
 {
     static std::map<std::string, double, std::less<>> const NONE;
     auto const found = m_joints.find(p_robot);

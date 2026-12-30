@@ -17,7 +17,7 @@ classDiagram
         +submit(goal) GoalId
         +cancel(id)
         +evaluate(literal) Truth
-        +getDiagnostics()
+        +diagnostics()
     }
     class Knowledge {
         +evaluate(literal, context) Truth
@@ -75,7 +75,7 @@ classDiagram
 | `Inquiry` | the question worth asking | one, in the supervisor | with the supervisor |
 | `MissionDialog` | ear, language model, voice | one | the mission has a dialog |
 
-The private classes are in `src/autonomy/Mission/`. A program sees `Mission`, and reads the rest through `getDiagnostics()`: the agenda, the tries, the plan, the tree in progress. All of it is read only. So there is one way to give a goal, `submit`, and one way to take it back, `cancel`. The dialog uses the same two.
+The private classes are in `src/autonomy/Mission/`. A program sees `Mission`, and reads the rest through `diagnostics()`: the agenda, the tries, the plan, the tree in progress. All of it is read only. So there is one way to give a goal, `submit`, and one way to take it back, `cancel`. The dialog uses the same two.
 
 ## 🗣 From a sentence to a motion
 
@@ -119,7 +119,7 @@ For "The pear too.", the exchange is shorter. The rule of `sorter.pl` reads that
 
 ## 🔁 One decision
 
-`Mission::step` calls the decision side once per decision period, before the skills move the robots ([One step of a run](03-one-step.md)). With a supervisor, a decision is this, in this order:
+`Mission::update` calls the decision side once per decision period, before the skills move the robots ([One step of a run](03-one-step.md)). With a supervisor, a decision is this, in this order:
 
 1. `keep:` is read for each object. The one that is false and the least work becomes a goal of the agenda.
 2. When the agenda has a goal that passes before the current one, this goal starts.
@@ -184,7 +184,7 @@ None of these changes touches a skill, a scenario or a demo.
 
 - One goal at a time, for the whole team. Two arms work together inside a plan, not on two goals.
 - The supervisor tries the methods in a fixed order: the recipes of the file, then the planner. It does not learn which one works best.
-- `getDiagnostics().planner` holds the searches of the last goal only. The tries of the whole run are in `attempts`.
+- `diagnostics().planner` holds the searches of the last goal only. The tries of the whole run are in `attempts`.
 
 ## 🔗 See also
 

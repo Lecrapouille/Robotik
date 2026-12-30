@@ -8,7 +8,7 @@
 // ****************************************************************************
 //! @file robotik_c.cpp
 //! The C interface of robotik_c.h over the façades of RobotIK:
-//! StandaloneRobot, StandaloneSimulation and EnvironmentPool.
+//! std::unique_ptr<RobotScene>, std::unique_ptr<Simulation> and EnvironmentPool.
 //!
 //! Where errors become codes: the C++ API reports a bad file or a bad input
 //! with a @c Result, and a mistake in the calling code (an unknown joint
@@ -31,7 +31,7 @@
 #include "RobotIK/Simulation/Learning/ScenarioEnvironment.hpp"
 #include "RobotIK/Simulation/Package/Play.hpp"
 #include "RobotIK/Simulation/Package/RunReport.hpp"
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scenario/Assertions.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "RobotIK/Robot/Sensors/ForceTorqueSensor.hpp"
@@ -40,7 +40,7 @@
 #include "RobotIK/Robot/Sensors/RangeScanner.hpp"
 #include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 #include "RobotIK/Simulation/Scene/Components/Robots.hpp"
-#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
+#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include "HttpLanguageModels.hpp"
 #ifdef ROBOTIK_HAS_PROLOG
@@ -91,14 +91,14 @@ struct rk_scene
 // ****************************************************************************
 struct rk_robot
 {
-    robotik::StandaloneRobot standalone;
+    std::unique_ptr<robotik::RobotScene> standalone;
     //! Its scene, made at the first rk_robot_scene.
     std::unique_ptr<rk_scene> scene = nullptr;
 
     // -----------------------------------------------------------------------------
     robotik::Robot& robot()
     {
-        return standalone.robot();
+        return standalone->robot();
     }
 };
 
@@ -107,7 +107,7 @@ struct rk_robot
 // ****************************************************************************
 struct rk_simulation
 {
-    robotik::StandaloneSimulation standalone;
+    std::unique_ptr<robotik::Simulation> standalone;
     //! The last text returned to the caller: it lives until the next call.
     std::string text;
     //! Its scene, made at the first rk_simulation_scene.
@@ -116,13 +116,13 @@ struct rk_simulation
     // -----------------------------------------------------------------------------
     robotik::Simulation& simulation()
     {
-        return standalone.simulation();
+        return *standalone;
     }
 
     // -----------------------------------------------------------------------------
     robotik::Robot& robot()
     {
-        return simulation().mission().team().robot();
+        return simulation().mission().cell().robot();
     }
 };
 
@@ -231,11 +231,11 @@ robotik::JointPosture postureOf(robotik::JointSet const& p_joints,
         }
         if (p_joints.isPrismatic(i))
         {
-            posture.lengths[p_joints.getName(i)] = robotik::Length(p_values[i]);
+            posture.lengths[p_joints.name(i)] = robotik::Length(p_values[i]);
         }
         else
         {
-            posture.angles[p_joints.getName(i)] = robotik::Radians(p_values[i]);
+            posture.angles[p_joints.name(i)] = robotik::Radians(p_values[i]);
         }
     }
     return posture;
@@ -280,7 +280,7 @@ void limitsOf(robotik::JointSet const& p_joints,
 {
     if (p_joints.isPrismatic(p_id))
     {
-        auto const l = p_joints.getLimits(p_joints.requirePrismatic(p_id));
+        auto const l = p_joints.limits(p_joints.requirePrismatic(p_id));
         p_out[0] = l.lower.value();
         p_out[1] = l.upper.value();
         p_out[2] = l.velocity.value();
@@ -288,7 +288,7 @@ void limitsOf(robotik::JointSet const& p_joints,
     }
     else
     {
-        auto const l = p_joints.getLimits(p_joints.requireRevolute(p_id));
+        auto const l = p_joints.limits(p_joints.requireRevolute(p_id));
         p_out[0] = l.lower.value();
         p_out[1] = l.upper.value();
         p_out[2] = l.velocity.value();
@@ -368,9 +368,9 @@ bool watch(rk_view_maker const* p_view, robotik::SceneFeed& p_feed)
 //! Throws when a camera of the scenario waits for pictures that no view
 //! draws (perception: sensed without a view): the error of a load.
 // ----------------------------------------------------------------------------
-void requirePictures(robotik::StandaloneSimulation& p_opened)
+void requirePictures(robotik::Simulation& p_opened)
 {
-    if (robotik::Result<void> seen = p_opened.simulation().mission().checkPictures(); !seen)
+    if (robotik::Result<void> seen = p_opened.checkPictures(); !seen)
     {
         fail(seen.error());
     }
@@ -381,7 +381,7 @@ void requirePictures(robotik::StandaloneSimulation& p_opened)
 //! plugin packages next to the program, which is not RobotIK here (Python):
 //! @p p_plugins names their folder.
 // ----------------------------------------------------------------------------
-robotik::Result<robotik::StandaloneSimulation>
+robotik::Result<std::unique_ptr<robotik::Simulation>>
 openScenario(char const* p_file,
              char const* p_plugins,
              robotik::ScenarioChoices p_choices = {})
@@ -405,7 +405,7 @@ openScenario(char const* p_file,
 // ----------------------------------------------------------------------------
 //! The turn from the world of the simulation (z up, RobotIK) to the world of
 //! Compages (y up): the turn the URDF loader gives the root of a robot, and
-//! the cell its world frame (RobotScene::getUrdfFrame).
+//! the cell its world frame (RobotScene::urdfFrame).
 // ----------------------------------------------------------------------------
 compages::Quatf const& compagesFromRobotik()
 {
@@ -571,6 +571,8 @@ struct rk_pool
     std::vector<std::uint8_t> ends;
     //! Episodes of the pool already read.
     std::size_t seen = 0;
+    //! Name of the robot driven, or empty for the only one.
+    std::string driven;
     //! The last text returned to the caller.
     std::string text;
     //! The scene of each copy, made at its first rk_pool_scene.
@@ -581,15 +583,24 @@ struct rk_pool
 
     // -----------------------------------------------------------------------------
     //! Copy @p p_copy, or throws when the pool has none of this index.
-    robotik::ScenarioEnvironment& copy(int p_copy)
+    robotik::SimulationEnvironment& copy(int p_copy)
     {
         if (p_copy < 0 || static_cast<std::size_t>(p_copy) >= pool->size())
         {
             fail("no copy " + std::to_string(p_copy) + " in a pool of " +
                  std::to_string(pool->size()));
         }
-        return static_cast<robotik::ScenarioEnvironment&>(
+        return static_cast<robotik::SimulationEnvironment&>(
             pool->environment(static_cast<std::size_t>(p_copy)));
+    }
+
+    // -----------------------------------------------------------------------------
+    //! The robot that the actions drive, in copy @p p_copy.
+    robotik::Robot& robot(int p_copy)
+    {
+        robotik::SimulatedCell& cell = copy(p_copy).simulation().cell();
+        robotik::Robot* const named = cell.findRobot(driven);
+        return named != nullptr ? *named : cell.robot();
     }
 
     // -----------------------------------------------------------------------------
@@ -601,7 +612,7 @@ struct rk_pool
         {
             if (watched[i])
             {
-                copy(static_cast<int>(i)).getSimulation().getFeed().renderCameras();
+                copy(static_cast<int>(i)).simulation().feed().renderCameras();
             }
         }
     }
@@ -610,7 +621,7 @@ struct rk_pool
     //! The joints of the first environment: the same in every copy.
     robotik::JointSet const& joints()
     {
-        return copy(0).getRobot().getJoints();
+        return robot(0).joints();
     }
 };
 
@@ -646,7 +657,7 @@ RK_API rk_robot* rk_robot_open(char const* p_model,
         {
             fail("no robot model");
         }
-        robotik::StandaloneRobot::Setup setup;
+        robotik::RobotScene::Setup setup;
         if (p_physics == 0)
         {
             setup.physics = std::nullopt;
@@ -659,8 +670,8 @@ RK_API rk_robot* rk_robot_open(char const* p_model,
             setup.physics = physics;
         }
         auto handle = std::make_unique<rk_robot>(
-            rk_robot{ take(robotik::StandaloneRobot::open(p_model, setup)), nullptr });
-        watch(p_view, handle->standalone.getFeed());
+            rk_robot{ take(robotik::RobotScene::open(p_model, setup)), nullptr });
+        watch(p_view, handle->standalone->feed());
         return handle.release();
     });
 }
@@ -674,14 +685,14 @@ RK_API void rk_robot_close(rk_robot* p_robot)
 // ----------------------------------------------------------------------------
 //! The status of each period is read: a lost link stops the loop and is
 //! returned (RK_UNHEALTHY), a bad period is an error of the caller. Steps
-//! through the StandaloneRobot (not its runtime) so that its scene follows.
+//! through the std::unique_ptr<RobotScene> (not its runtime) so that its scene follows.
 RK_API int rk_robot_step(rk_robot* p_robot, double p_dt, int p_count)
 {
     return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
         rk_robot& handle = need(p_robot);
         for (int i = 0; i < p_count; ++i)
         {
-            switch (handle.standalone.step(robotik::Seconds(p_dt)))
+            switch (handle.standalone->step(robotik::Seconds(p_dt)))
             {
                 case robotik::RobotRuntime::StepStatus::OK:
                     break;
@@ -703,7 +714,7 @@ RK_API int rk_robot_health(rk_robot* p_robot, char const** p_why)
 {
     return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
         robotik::RobotBackend::Health const& health =
-            need(p_robot).standalone.runtime().getHealth();
+            need(p_robot).standalone->runtime().health();
         if (p_why != nullptr)
         {
             *p_why = health.why;
@@ -716,7 +727,7 @@ RK_API int rk_robot_health(rk_robot* p_robot, char const** p_why)
 RK_API double rk_robot_time(rk_robot* p_robot)
 {
     return guarded(std::numeric_limits<double>::quiet_NaN(), [&] {
-        return need(p_robot).standalone.runtime().getTime().value();
+        return need(p_robot).standalone->runtime().time().value();
     });
 }
 
@@ -724,7 +735,7 @@ RK_API double rk_robot_time(rk_robot* p_robot)
 RK_API char const* rk_robot_name(rk_robot* p_robot)
 {
     return guarded<char const*>(nullptr, [&] {
-        return need(p_robot).robot().getName().c_str();
+        return need(p_robot).robot().name().c_str();
     });
 }
 
@@ -732,7 +743,7 @@ RK_API char const* rk_robot_name(rk_robot* p_robot)
 RK_API char const* rk_robot_tool(rk_robot* p_robot)
 {
     return guarded<char const*>(nullptr, [&] {
-        return need(p_robot).robot().getTool().c_str();
+        return need(p_robot).robot().tool().c_str();
     });
 }
 
@@ -744,7 +755,7 @@ RK_API char const* rk_robot_tool(rk_robot* p_robot)
 RK_API int rk_joint_count(void* p_handle, int p_owner)
 {
     return guarded(static_cast<int>(RK_ERROR), [&] {
-        return static_cast<int>(robotOf(p_handle, p_owner).getJoints().countJoints());
+        return static_cast<int>(robotOf(p_handle, p_owner).joints().countJoints());
     });
 }
 
@@ -752,8 +763,8 @@ RK_API int rk_joint_count(void* p_handle, int p_owner)
 RK_API char const* rk_joint_name(void* p_handle, int p_owner, int p_id)
 {
     return guarded<char const*>(nullptr, [&] {
-        robotik::JointSet const& joints = robotOf(p_handle, p_owner).getJoints();
-        return joints.getName(jointOf(joints, p_id)).c_str();
+        robotik::JointSet const& joints = robotOf(p_handle, p_owner).joints();
+        return joints.name(jointOf(joints, p_id)).c_str();
     });
 }
 
@@ -761,7 +772,7 @@ RK_API char const* rk_joint_name(void* p_handle, int p_owner, int p_id)
 RK_API int rk_joint_info(void* p_handle, int p_owner, int p_id, double* p_out)
 {
     return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
-        robotik::JointSet const& joints = robotOf(p_handle, p_owner).getJoints();
+        robotik::JointSet const& joints = robotOf(p_handle, p_owner).joints();
         robotik::JointId const id = jointOf(joints, p_id);
         p_out[0] = joints.isPrismatic(id) ? 1.0 : 0.0;
         limitsOf(joints, id, p_out + 1);
@@ -773,17 +784,17 @@ RK_API int rk_joint_info(void* p_handle, int p_owner, int p_id, double* p_out)
 RK_API int rk_joint_state(void* p_handle, int p_owner, double* p_out)
 {
     return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
-        robotik::JointSet const& joints = robotOf(p_handle, p_owner).getJoints();
+        robotik::JointSet const& joints = robotOf(p_handle, p_owner).joints();
         std::size_t const n = joints.countJoints();
-        auto const p = joints.getPositions();
-        auto const v = joints.getVelocities();
-        auto const e = joints.getEfforts();
+        auto const p = joints.positions();
+        auto const v = joints.velocities();
+        auto const e = joints.efforts();
         for (std::size_t i = 0; i < n; ++i)
         {
             p_out[i] = p[i];
             p_out[n + i] = v[i];
             p_out[2U * n + i] = e[i];
-            p_out[3U * n + i] = joints.getTarget(static_cast<robotik::JointId>(i));
+            p_out[3U * n + i] = joints.target(static_cast<robotik::JointId>(i));
         }
         return RK_OK;
     });
@@ -797,7 +808,7 @@ RK_API int rk_joint_command(void* p_handle,
                             double p_value)
 {
     return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
-        robotik::JointSet& joints = robotOf(p_handle, p_owner).getJoints();
+        robotik::JointSet& joints = robotOf(p_handle, p_owner).joints();
         robotik::JointId const id = jointOf(joints, p_id);
         switch (p_mode)
         {
@@ -819,7 +830,7 @@ RK_API int rk_joint_reached(void* p_handle,
                             double p_tolerance)
 {
     return guarded(static_cast<int>(RK_ERROR), [&] {
-        robotik::JointSet const& joints = robotOf(p_handle, p_owner).getJoints();
+        robotik::JointSet const& joints = robotOf(p_handle, p_owner).joints();
         return joints.hasReached(jointOf(joints, p_id), p_tolerance) ? 1 : 0;
     });
 }
@@ -841,7 +852,7 @@ RK_API int rk_frame_pose(void* p_handle,
         if (p_joints != nullptr)
         {
             writePose(robot.requireFramePose(p_frame,
-                                             postureOf(robot.getJoints(), p_joints)),
+                                             postureOf(robot.joints(), p_joints)),
                       p_out);
         }
         else if (p_world != 0)
@@ -882,7 +893,7 @@ RK_API int rk_inverse_kinematics(void* p_handle,
             p_seed == nullptr
                 ? robot.inverseKinematics(p_frame, readPose(p_target), goal)
                 : robot.inverseKinematics(p_frame, readPose(p_target),
-                                          postureOf(robot.getJoints(), p_seed),
+                                          postureOf(robot.joints(), p_seed),
                                           goal);
         if (!q)
         {
@@ -905,8 +916,8 @@ RK_API rk_simulation* rk_simulation_open(char const* p_file,
     return guarded<rk_simulation*>(nullptr, [&]() -> rk_simulation* {
         auto handle = std::make_unique<rk_simulation>(
             rk_simulation{ take(openScenario(p_file, p_plugins)), {}, nullptr });
-        watch(p_view, handle->standalone.getFeed());
-        requirePictures(handle->standalone);
+        watch(p_view, handle->standalone->feed());
+        requirePictures(*handle->standalone);
         return handle.release();
     });
 }
@@ -951,7 +962,7 @@ RK_API int rk_simulation_step(rk_simulation* p_sim, double p_dt, int p_count)
 RK_API double rk_simulation_time(rk_simulation* p_sim)
 {
     return guarded(std::numeric_limits<double>::quiet_NaN(), [&] {
-        return need(p_sim).standalone.simulation().time().value();
+        return need(p_sim).standalone->time().value();
     });
 }
 
@@ -1006,7 +1017,7 @@ RK_API char const* rk_simulation_evaluate(rk_simulation* p_sim,
         // A condition that does not compile is an error, not a value unknown
         // now.
         auto const compiled = robotik::compileCondition(
-            p_condition, handle.simulation().mission().vocabulary());
+            p_condition, handle.simulation().vocabulary());
         if (!compiled)
         {
             fail(compiled.error());
@@ -1032,7 +1043,7 @@ RK_API int rk_simulation_achieve(rk_simulation* p_sim, char const* p_goals)
             robotik::Mission& mission = need(p_sim).simulation().mission();
             robotik::Goal goal = take(robotik::parseGoal(split(p_goals)));
             if (robotik::PlanExecutor const* const planner =
-                    mission.getDiagnostics().planner;
+                    mission.diagnostics().planner;
                 planner != nullptr && planner->check(goal))
             {
                 mission.cancel(); // This goal replaces the others.
@@ -1074,10 +1085,6 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
         {
             fail("a pool needs at least one environment");
         }
-        if (!(p_control > 0.0) || !(p_physics > 0.0))
-        {
-            fail("the control and physics periods must be positive");
-        }
         if (p_shown < 0 || p_shown > p_count)
         {
             fail("the environments shown are between 0 and the count of the pool");
@@ -1085,8 +1092,9 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
         auto handle = std::make_unique<rk_pool>();
         std::string const file = p_file;
         std::string const plugins = p_plugins == nullptr ? "" : p_plugins;
-        robotik::ScenarioEnvironment::Spec spec;
+        robotik::ScenarioTask spec;
         spec.robot = p_robot == nullptr ? "" : p_robot;
+        handle->driven = spec.robot;
         spec.observations = split(p_observe);
         spec.rewards = split(p_rewards);
         if (!spec.rewards.empty() && p_weights == nullptr)
@@ -1099,9 +1107,10 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
         }
         spec.success = p_success;
         spec.failure = p_failure;
-        spec.control = robotik::Seconds(p_control);
-        spec.physics = robotik::Seconds(p_physics);
-        spec.max_steps = static_cast<std::uint32_t>(std::max(0, p_max_steps));
+        spec.timing.control_period = robotik::Seconds(p_control);
+        spec.timing.physics_step = robotik::Seconds(p_physics);
+        spec.timing.max_steps =
+            static_cast<std::uint32_t>(std::max(0, p_max_steps));
         // The makers live in the caller, at least until this call returns.
         rk_view_maker const* const view = p_view != nullptr && p_view->make != nullptr ? p_view : nullptr;
         rk_view_maker const* const eyes = p_eyes;
@@ -1114,19 +1123,20 @@ RK_API rk_pool* rk_pool_open(char const* p_file,
             static_cast<std::size_t>(p_count),
             [&file, &plugins, &spec, &watched, view, eyes, shown](std::size_t p_index)
             {
-                robotik::StandaloneSimulation opened =
+                auto opened =
                     take(openScenario(file.c_str(), plugins.c_str()));
                 // The workers step the copies where no OpenGL context is
                 // current: the camera pictures wait for rk_pool_step.
-                opened.getFeed().setDeferred(true);
+                opened->feed().setDeferred(true);
                 // A copy shown gets a tile; another one gets eyes only when
                 // a camera waits for pictures: a truth pool uses no GPU.
                 rk_view_maker const* const maker = p_index < shown && view ? view
-                                                   : opened.getFeed().getCameras().empty() ? nullptr
+                                                   : opened->feed().cameras().empty() ? nullptr
                                                                                            : eyes;
-                watched[p_index] = watch(maker, opened.getFeed());
-                requirePictures(opened);
-                return take(robotik::ScenarioEnvironment::open(std::move(opened), spec));
+                watched[p_index] = watch(maker, opened->feed());
+                requirePictures(*opened);
+                return take(
+                    robotik::openScenarioEnvironment(std::move(opened), spec));
             },
             robotik::Seed(p_seed),
             static_cast<std::size_t>(std::max(0, p_threads)));
@@ -1215,7 +1225,7 @@ RK_API char const* rk_pool_joint_names(rk_pool* p_pool)
         handle.text.clear();
         for (robotik::JointId i = 0; i < joints.countJoints(); ++i)
         {
-            handle.text += joints.getName(i);
+            handle.text += joints.name(i);
             handle.text += '\n';
         }
         return handle.text.c_str();
@@ -1255,10 +1265,10 @@ RK_API char const* rk_run(char const* p_file,
         robotik::ScenarioChoices choices;
         choices.inputs = inputsOf(p_inputs);
         choices.llm = p_llm == nullptr ? "" : p_llm;
-        robotik::StandaloneSimulation opened =
+        auto opened =
             take(openScenario(p_file, p_plugins, std::move(choices)));
-        watch(p_view, opened.getFeed());
-        requirePictures(opened);
+        watch(p_view, opened->feed());
+        requirePictures(*opened);
         robotik::RunOptions options;
         if (p_seed >= 0)
         {
@@ -1266,18 +1276,18 @@ RK_API char const* rk_run(char const* p_file,
         }
         options.log = p_trace != 0 ? &std::cout : nullptr;
         rk_scene scene;
-        scene.world = &opened.getWorld();
+        scene.world = &opened->world();
         if (p_stepped != nullptr)
         {
             options.stepped = [p_stepped, p_user, &scene](robotik::Simulation const& p_simulation)
             { return p_stepped(p_simulation.time().value(), &scene, p_user) == 0; };
         }
         robotik::RunReport report;
-        report.experiment = opened.simulation().scenario().mission.id;
-        report.runs.push_back(robotik::playRun(opened, options));
+        report.experiment = opened->scenario().mission.id;
+        report.runs.push_back(robotik::playRun(*opened, options));
         if (p_trace != 0)
         {
-            robotik::writeTrace(opened.simulation(), std::cout);
+            robotik::writeTrace(*opened, std::cout);
             std::cout << std::flush;
         }
         std::ostringstream json;
@@ -1333,11 +1343,11 @@ static char const* sensorType(robotik::Sensor const& p_sensor)
 RK_API char const* rk_sensors(void* p_handle, int p_owner)
 {
     return guarded<char const*>(nullptr, [&] {
-        robotik::SensorSet const& sensors = robotOf(p_handle, p_owner).getSensors();
+        robotik::SensorSet const& sensors = robotOf(p_handle, p_owner).sensors();
         nlohmann::json list = nlohmann::json::array();
         for (std::size_t i = 0; i < sensors.countDevices(); ++i)
         {
-            list.push_back({ { "name", sensors[i].getName() },
+            list.push_back({ { "name", sensors[i].name() },
                              { "type", sensorType(sensors[i]) } });
         }
         std::string& text = p_owner == RK_OWNER_SIMULATION
@@ -1362,7 +1372,7 @@ static int copyFrame(robotik::Robot const& p_robot,
     {
         fail("no camera name or no place for its size");
     }
-    robotik::Sensor const* sensor = p_robot.getSensors().find(p_name);
+    robotik::Sensor const* sensor = p_robot.sensors().find(p_name);
     if (sensor == nullptr)
     {
         fail(std::string("the robot has no sensor '") + p_name + "'");
@@ -1372,22 +1382,22 @@ static int copyFrame(robotik::Robot const& p_robot,
     {
         fail(std::string("the sensor '") + p_name + "' is not a camera");
     }
-    robotik::CameraFrame const& frame = camera->getFrame();
+    robotik::CameraFrame const& frame = camera->frame();
     robotik::Image const& rgb = frame.rgb;
     std::uint32_t const channels =
-        rgb.getFormat() == robotik::PixelFormat::RGB8    ? 3U
-        : rgb.getFormat() == robotik::PixelFormat::Gray8 ? 1U
+        rgb.format() == robotik::PixelFormat::RGB8    ? 3U
+        : rgb.format() == robotik::PixelFormat::Gray8 ? 1U
                                                          : 0U;
     bool const has = frame.valid && !rgb.isEmpty() && channels != 0U;
-    p_info[0] = has ? static_cast<double>(rgb.getWidth()) : 0.0;
-    p_info[1] = has ? static_cast<double>(rgb.getHeight()) : 0.0;
+    p_info[0] = has ? static_cast<double>(rgb.width()) : 0.0;
+    p_info[1] = has ? static_cast<double>(rgb.height()) : 0.0;
     p_info[2] = has ? static_cast<double>(channels) : 0.0;
     p_info[3] = has ? frame.stamp.value() : 0.0;
     if (!has)
     {
         return 0;
     }
-    auto const bytes = rgb.getBytes();
+    auto const bytes = rgb.bytes();
     if (p_out != nullptr && p_capacity >= static_cast<long long>(bytes.size()))
     {
         std::copy(bytes.begin(), bytes.end(), p_out);
@@ -1416,9 +1426,13 @@ RK_API int rk_pool_camera_frame(rk_pool* p_pool,
                                 uint8_t* p_out,
                                 long long p_capacity)
 {
-    return guarded(static_cast<int>(RK_ERROR), [&]() -> int {
-        return copyFrame(need(p_pool).copy(p_copy).getRobot(), p_name, p_info, p_out, p_capacity);
-    });
+    return guarded(
+        static_cast<int>(RK_ERROR),
+        [&]() -> int
+        {
+            return copyFrame(
+                need(p_pool).robot(p_copy), p_name, p_info, p_out, p_capacity);
+        });
 }
 
 // ============================================================================
@@ -1433,7 +1447,7 @@ RK_API rk_scene* rk_robot_scene(rk_robot* p_robot)
         if (!robot.scene)
         {
             robot.scene = std::make_unique<rk_scene>();
-            robot.scene->world = &robot.standalone.getWorld();
+            robot.scene->world = &robot.standalone->world();
         }
         return robot.scene.get();
     });
@@ -1447,7 +1461,7 @@ RK_API rk_scene* rk_simulation_scene(rk_simulation* p_sim)
         if (!sim.scene)
         {
             sim.scene = std::make_unique<rk_scene>();
-            sim.scene->world = &sim.standalone.getWorld();
+            sim.scene->world = &sim.standalone->world();
         }
         return sim.scene.get();
     });
@@ -1468,7 +1482,7 @@ RK_API rk_scene* rk_pool_scene(rk_pool* p_pool, int p_copy)
         if (!scene)
         {
             scene = std::make_unique<rk_scene>();
-            scene->world = &handle.copy(p_copy).getSimulation().getWorld();
+            scene->world = &handle.copy(p_copy).simulation().world();
         }
         return scene.get();
     });

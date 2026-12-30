@@ -28,7 +28,7 @@ static Vector3 robotPoint(CellContext const& p_context)
     {
         return Vector3::ZERO;
     }
-    return onlyRobot(p_context).getBase().pose.position; // Throws: several.
+    return onlyRobot(p_context).base().pose.position; // Throws: several.
 }
 
 // -----------------------------------------------------------------------------
@@ -109,7 +109,7 @@ ConditionVocabulary beliefVocabulary(CellContext const& p_context,
         {
             // No answer when objects are not tracked: no existence.
             WorldObject const* object = context->beliefs.find(p_args[0]);
-            return object != nullptr && context->beliefs.getTracking()
+            return object != nullptr && context->beliefs.tracking()
                        ? Answer(object->existence.confirmed ? 1.0 : 0.0)
                        : std::nullopt;
         });
@@ -137,7 +137,7 @@ ConditionVocabulary beliefVocabulary(CellContext const& p_context,
             }
             double const doubt = limits.located_doubt.value();
             bool const known =
-                context->beliefs.getTracking()
+                context->beliefs.tracking()
                     ? object->existence.confirmed &&
                           object->position_variance <= doubt * doubt
                     : seenWithin(*object, limits.max_age);
@@ -152,11 +152,11 @@ ConditionVocabulary beliefVocabulary(CellContext const& p_context,
             auto const heard = [&p_args](Robot const* p_robot)
             {
                 return std::ranges::any_of(
-                    p_robot->getSensors().each<Microphone>(),
+                    p_robot->sensors().each<Microphone>(),
                     [&p_args](Microphone const& p_ear)
                     { return p_ear.hasHeard(p_args[0], p_args[1]); });
             };
-            return std::ranges::any_of(context->team, heard) ||
+            return std::ranges::any_of(context->robots, heard) ||
                    (context->devices != nullptr && heard(context->devices));
         });
     add("memory",

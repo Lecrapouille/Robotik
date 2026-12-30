@@ -61,7 +61,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="526.6" y="314" class="name" text-anchor="middle">DialogTools</text>
 <path d="M383.6 326H669.6" class="box sep"/>
 <text x="397.6" y="352" class="member">+ bind(name, function, params)</text>
-<text x="397.6" y="372" class="member">+ getSpecs()</text>
+<text x="397.6" y="372" class="member">+ specs()</text>
 <text x="397.6" y="392" class="member">+ call(launch)</text>
 <rect x="725.6" y="290" width="254.4" height="36" rx="4" class="box"/>
 <text x="852.8000000000001" y="314" class="name" text-anchor="middle">ScriptedLanguageModel</text>

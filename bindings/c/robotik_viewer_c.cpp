@@ -40,7 +40,7 @@ struct rkv_view
     //! @return The scenes of the objects opened with the maker.
     robotik::Mosaic& mosaic()
     {
-        return window ? window->getMosaic() : *pictures;
+        return window ? window->mosaic() : *pictures;
     }
 };
 
@@ -248,7 +248,7 @@ RK_API int rkv_picture(rkv_view* p_view, double p_now, int p_width, int p_height
         bool shown = false;
         for (std::size_t i = 0; i < mosaic.countTiles(); ++i)
         {
-            shown = shown || mosaic.getScene(i) != nullptr;
+            shown = shown || mosaic.scene(i) != nullptr;
         }
         if (!shown)
         {
@@ -265,7 +265,7 @@ RK_API int rkv_picture(rkv_view* p_view, double p_now, int p_width, int p_height
         {
             throw std::runtime_error(picture.error());
         }
-        std::span<std::uint8_t const> const bytes = picture.value().getBytes();
+        std::span<std::uint8_t const> const bytes = picture.value().bytes();
         std::memcpy(p_out, bytes.data(), std::size_t(p_width) * p_height * 3U);
         return static_cast<int>(RK_OK);
     });

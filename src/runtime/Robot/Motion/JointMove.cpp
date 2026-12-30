@@ -148,13 +148,13 @@ Result<Motion> planJointMove(JointSet const& p_joints,
         if (!(std::isfinite(v) && v > 0.0 && std::isfinite(a) && a > 0.0 &&
               std::isfinite(j) && j > 0.0))
         {
-            return failure("joint " + p_joints.getName(id) +
+            return failure("joint " + p_joints.name(id) +
                            " has a limit that is not finite and positive");
         }
         velocity[i] = v * scale;
         acceleration[i] = a * scale * scale;
         jerk[i] = j * scale * scale * scale;
-        if (p_joints.getType(id) == JointType::Continuous)
+        if (p_joints.type(id) == JointType::Continuous)
         {
             // A wheel takes the shorter way round, unless asked otherwise.
             if (p_turn == ContinuousTurn::Shorter)
@@ -165,12 +165,12 @@ Result<Motion> planJointMove(JointSet const& p_joints,
             }
             continue;
         }
-        auto const [lower, upper] = p_joints.getRange(id);
+        auto const [lower, upper] = p_joints.range(id);
         std::optional<double> const inside = p_joints.fitToRange(id, goal[i]);
         if (!inside)
         {
             return failure("joint_limit: the goal " + std::to_string(goal[i]) +
-                           " of joint " + p_joints.getName(id) +
+                           " of joint " + p_joints.name(id) +
                            " is outside [" + std::to_string(lower) + ", " +
                            std::to_string(upper) + "]");
         }

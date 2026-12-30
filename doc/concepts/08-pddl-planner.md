@@ -31,7 +31,7 @@ The words of this page:
 | **Plan** | The ordered list of actions Kairos returns, e.g. `(detect red_cube) (pick red_cube) (place red_cube box)`. It is a recipe on paper: it does not run the robot. |
 | **Skill** | C++ code that moves the robot or reads sensors for one step, through `RobotContext` ([05](07-skills-and-behavior-trees.md)). Examples: `Detect`, `Approach`, `Grasp`. |
 | **ScenarioLogic** | The plugin C++ class for a scenario (`PickPlaceScenario`, `PainterScenario`, …): it registers skills, publishes metrics, and ends the run. With a planner, it also registers **observers** and **bindings** on `PlanningDomain` ([04](../tutorials/04-your-first-plugin.md)). |
-| **Ground truth** | The real state of the simulated world (poses, contacts, what is inside what): what `RoboticCell::requirePose` and `RoboticCell::requireQuery` report. Assertions, metrics, and RL read it; the planner and skills do not. |
+| **Ground truth** | The real state of the simulated world (poses, contacts, what is inside what): what `SimulatedCell::requirePose` and `SimulatedCell::requireQuery` report. Assertions, metrics, and RL read it; the planner and skills do not. |
 | **Belief** | What the robot thinks is true: the `Beliefs`, updated by perception. Observers turn belief into PDDL predicates for the planner. |
 
 ## 🗂 What goes where
@@ -199,15 +199,15 @@ auto const fruit = robotik::any<Fruit>("fruit");
 Box const fruit_box{ "fruit_box" };
 Box const brick_box{ "brick_box" };
 
-mission.run(sorted(fruit), 60.0_s);                            // any fruit
-mission.run(now(in(fruit, fruit_box)) && in(fruit, brick_box), 60.0_s);
+robotik::run(mission, sorted(fruit), 60.0_s);                            // any fruit
+robotik::run(mission, now(in(fruit, fruit_box)) && in(fruit, brick_box), 60.0_s);
 mission.evaluate(!in(Fruit{ "apple" }, fruit_box));
 for (robotik::Match const& match : mission.query(in(fruit, fruit_box)).take())
 {
     Fruit const found = match.of(fruit);
 }
 
-mission.run(in(fruit_box, fruit), 60.0_s);                     // does not compile
+robotik::run(mission, in(fruit_box, fruit), 60.0_s);                     // does not compile
 ```
 
 | Mistake | Who finds it | When |
@@ -463,7 +463,7 @@ The sections above explain what the planner does for a scenario. This section ex
 
 ### 🧱 The classes
 
-A mission has one planner for all its goals. The supervisor gives it one goal after the other, and `Mission::step` ticks it before it updates the scheduler ([How a mission decides](../architecture/16-how-a-mission-decides.md)). It lives in `Autonomy/`, so it reads the beliefs and never the truth of the simulator.
+A mission has one planner for all its goals. The supervisor gives it one goal after the other, and `Mission::update` ticks it before it updates the scheduler ([How a mission decides](../architecture/16-how-a-mission-decides.md)). It lives in `Autonomy/`, so it reads the beliefs and never the truth of the simulator.
 
 | Class | Where | What it does |
 |-------|-------|--------------|

@@ -83,11 +83,11 @@ void FlyAction::write(std::span<float> p_values) const
 
 // -----------------------------------------------------------------------------
 FlyScenario FlyScenario::from(robotik::CellDesc const& p_cell,
-                              robotik::SimulatedMissionSpec const& p_spec)
+                              robotik::Scenario const& p_spec)
 {
     FlyScenario scenario;
-    scenario.name = p_spec.id;
-    scenario.seed = p_spec.seed;
+    scenario.name = p_spec.mission.id;
+    scenario.seed = p_spec.mission.seed;
     robotik::ConfigNode const& parameters = p_spec.parameters;
     scenario.horizon =
         robotik::require(parameters.number("horizon", scenario.horizon));

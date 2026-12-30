@@ -69,7 +69,7 @@ firstExisting(std::string_view p_name,
 }
 
 // -----------------------------------------------------------------------------
-std::filesystem::path AssetResolver::getUserFolder()
+std::filesystem::path AssetResolver::userFolder()
 {
     if (char const* data = std::getenv("XDG_DATA_HOME"); data && *data)
     {
@@ -138,7 +138,7 @@ AssetResolver::resolveFile(std::string_view p_name,
     }
     else if (auto const rest = after(p_name, "user://"))
     {
-        candidates.push_back(getUserFolder() / *rest);
+        candidates.push_back(userFolder() / *rest);
     }
     else if (p_name.find("://") != std::string_view::npos)
     {

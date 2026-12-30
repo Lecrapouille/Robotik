@@ -10,7 +10,7 @@
 //! Command one joint and compare the measured angle with the target.
 // ****************************************************************************
 
-#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
+#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include <cmath>
 #include <exception>
@@ -24,21 +24,21 @@ int main()
     try
     {
         // A revolute joint takes an angle. Resolve its typed handle once.
-        auto arm = robotik::require(robotik::StandaloneRobot::open(
+        auto arm = robotik::require(robotik::RobotScene::open(
             "robotik.robots.generic.arm6.robot_6axis"));
-        auto& joints = arm.robot().getJoints();
+        auto& joints = arm->robot().joints();
         auto const joint = joints.requireRevolute("joint2");
         auto const target = 0.3_rad;
         joints.moveTo(joint, target);
 
         // The target stays active while the simulated motor catches up.
-        if (arm.run(4.0_s) != robotik::RobotRuntime::StepStatus::OK)
+        if (arm->run(4.0_s) != robotik::RobotRuntime::StepStatus::OK)
         {
             std::cerr << "The robot stopped before the end\n";
             return 1;
         }
 
-        auto const angle = joints.getPosition(joint);
+        auto const angle = joints.position(joint);
         std::cout << "joint2 measured " << angle.value() << " rad, target "
                   << target.value() << " rad\n";
         return std::abs((angle - target).value()) <= 0.02 ? 0 : 2;

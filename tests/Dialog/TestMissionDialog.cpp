@@ -11,9 +11,7 @@
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 #include "RobotIK/Simulation/Scenario/DialogFile.hpp"
 #include "RobotIK/Simulation/Scenario/Scenario.hpp"
 
@@ -91,7 +89,7 @@ class ChatLogic final: public robotik::ScenarioLogic
 public:
 
     // -----------------------------------------------------------------------------
-    void setup(robotik::SimulatedMission& p_mission) override
+    void setup(robotik::Mission& p_mission) override
     {
         robotik::DialogTools& tools = p_mission.dialog().tools();
         tools.bind(
@@ -115,7 +113,7 @@ public:
 std::string saidBy(robotik::Simulation const& p_simulation)
 {
     std::string text;
-    for (std::string const& line : p_simulation.mission().story()->log())
+    for (std::string const& line : p_simulation.story()->log())
     {
         text += line + '\n';
     }
@@ -338,8 +336,8 @@ TEST(MissionDialog, ARequestStartsASkill)
     ASSERT_TRUE(read) << read.error();
     ChatLogic logic;
     auto opened = robotik::require(
-        robotik::StandaloneSimulation::open(read.value(), &logic));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::Simulation::open(read.value(), &logic));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     while (!simulation.finished() && simulation.time() < robotik::Seconds(10.0))
     {
@@ -381,8 +379,8 @@ TEST(MissionDialog, TheRobotAsksForAMissingArgument)
     ASSERT_TRUE(read) << read.error();
     ChatLogic logic;
     auto opened = robotik::require(
-        robotik::StandaloneSimulation::open(read.value(), &logic));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::Simulation::open(read.value(), &logic));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     while (!simulation.finished() && simulation.time() < robotik::Seconds(10.0))
     {
@@ -411,7 +409,7 @@ TEST(MissionDialog, AWrongDefaultIsALoadError)
         auto read = chat(body);
         ASSERT_TRUE(read) << read.error();
         ChatLogic logic;
-        auto opened = robotik::StandaloneSimulation::open(read.value(), &logic);
+        auto opened = robotik::Simulation::open(read.value(), &logic);
         ASSERT_FALSE(opened) << body;
         EXPECT_NE(opened.error().find(word), std::string::npos)
             << opened.error();
@@ -425,11 +423,11 @@ TEST(MissionDialog, SkillsWithADescriptionAreOffered)
     ASSERT_TRUE(read) << read.error();
     ChatLogic logic;
     auto opened = robotik::require(
-        robotik::StandaloneSimulation::open(read.value(), &logic));
-    robotik::SimulatedMission const& mission = opened.simulation().mission();
+        robotik::Simulation::open(read.value(), &logic));
+    robotik::Mission const& mission = opened->mission();
     std::vector<std::string> names;
     for (robotik::ToolSpec const& tool :
-         mission.findDialog()->getOfferedTools(mission))
+         mission.findDialog()->offeredTools(mission))
     {
         names.push_back(tool.name);
         if (tool.name == "point")
@@ -445,9 +443,9 @@ TEST(MissionDialog, SkillsWithADescriptionAreOffered)
 
 // -----------------------------------------------------------------------------
 //! Runs a scenario until it ends by itself.
-static robotik::Simulation& runToTheEnd(robotik::StandaloneSimulation& p_opened)
+static robotik::Simulation& runToTheEnd(robotik::Simulation& p_opened)
 {
-    robotik::Simulation& simulation = p_opened.simulation();
+    robotik::Simulation& simulation = p_opened;
     simulation.reset(robotik::Seed{ 1U });
     while (!simulation.finished() && simulation.time() < robotik::Seconds(10.0))
     {
@@ -474,8 +472,8 @@ TEST(MissionDialog, UserLinesFollowTheTurnsOfTheRobot)
     ASSERT_TRUE(read) << read.error();
     ChatLogic logic;
     auto opened = robotik::require(
-        robotik::StandaloneSimulation::open(read.value(), &logic));
-    robotik::Simulation& simulation = runToTheEnd(opened);
+        robotik::Simulation::open(read.value(), &logic));
+    robotik::Simulation& simulation = runToTheEnd(*opened);
     EXPECT_EQ(simulation.outcome(), robotik::Simulation::Outcome::DialogDone)
         << saidBy(simulation);
     EXPECT_TRUE(simulation.passed()) << saidBy(simulation);
@@ -504,8 +502,8 @@ TEST(MissionDialog, AKeywordStopsWithoutTheModel)
     ASSERT_TRUE(read) << read.error();
     ChatLogic logic;
     auto opened = robotik::require(
-        robotik::StandaloneSimulation::open(read.value(), &logic));
-    robotik::Simulation& simulation = runToTheEnd(opened);
+        robotik::Simulation::open(read.value(), &logic));
+    robotik::Simulation& simulation = runToTheEnd(*opened);
     robotik::SkillScheduler const& skills = simulation.mission().skills();
     EXPECT_NE(skills.state(skills.find("Stop")), robotik::SkillState::Idle);
     EXPECT_EQ(skills.state(skills.find(robotik::REPLY_SKILL)),
@@ -555,7 +553,7 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    void setup(robotik::SimulatedMission& p_mission) override
+    void setup(robotik::Mission& p_mission) override
     {
         robotik::PlanningDomain& domain = p_mission.planning();
         for (std::string const& goal : m_goals)
@@ -609,10 +607,10 @@ TEST(MissionDialog, TheLogicOffersTheGoals)
     ASSERT_TRUE(read) << read.error();
     GoalLogic logic({ "near" });
     auto opened = robotik::require(
-        robotik::StandaloneSimulation::open(read.value(), &logic));
-    robotik::SimulatedMission const& mission = opened.simulation().mission();
+        robotik::Simulation::open(read.value(), &logic));
+    robotik::Mission const& mission = opened->mission();
     std::vector<robotik::ToolSpec> const tools =
-        mission.findDialog()->getOfferedTools(mission);
+        mission.findDialog()->offeredTools(mission);
     auto const near = std::ranges::find_if(
         tools, [](auto const& p_tool) { return p_tool.name == "achieve_near"; });
     ASSERT_NE(near, tools.end());
@@ -627,7 +625,7 @@ TEST(MissionDialog, TheLogicOffersTheGoals)
     read = planned("");
     ASSERT_TRUE(read) << read.error();
     GoalLogic fly({ "fly" });
-    auto failed = robotik::StandaloneSimulation::open(read.value(), &fly);
+    auto failed = robotik::Simulation::open(read.value(), &fly);
     ASSERT_FALSE(failed);
     EXPECT_NE(failed.error().find("fly"), std::string::npos) << failed.error();
 }
@@ -638,13 +636,12 @@ TEST(MissionDialog, AnOfferedGoalNeedsAPlanner)
     auto read = chat("");
     ASSERT_TRUE(read) << read.error();
     GoalLogic logic({ "near" });
-    auto opened = robotik::StandaloneSimulation::open(read.value(), &logic);
+    auto opened = robotik::Simulation::open(read.value(), &logic);
     ASSERT_TRUE(opened) << opened.error();
     // Without a domain nothing could reach it: the person is not told of it.
-    robotik::SimulatedMission const& mission =
-        opened.value().simulation().mission();
+    robotik::Mission const& mission = opened.value()->mission();
     std::vector<robotik::ToolSpec> const tools =
-        mission.findDialog()->getOfferedTools(mission);
+        mission.findDialog()->offeredTools(mission);
     EXPECT_FALSE(tools.empty());
     EXPECT_TRUE(std::ranges::none_of(
         tools,
@@ -665,7 +662,7 @@ TEST(MissionDialog, AProviderTheProgramDoesNotOfferIsALoadError)
     auto read = chat("", "gemini");
     ASSERT_TRUE(read) << read.error();
     ChatLogic logic;
-    auto opened = robotik::StandaloneSimulation::open(read.value(), &logic);
+    auto opened = robotik::Simulation::open(read.value(), &logic);
     ASSERT_FALSE(opened);
     EXPECT_NE(opened.error().find("gemini"), std::string::npos) << opened.error();
     EXPECT_NE(opened.error().find("robotik-llm-http"), std::string::npos)
@@ -707,12 +704,12 @@ TEST(MissionDialog, TheProgramGivesTheModelNotThePlugin)
     ASSERT_TRUE(read) << read.error();
     ChatLogic logic;
     auto opened = robotik::require(
-        robotik::StandaloneSimulation::open(read.value(), &logic));
+        robotik::Simulation::open(read.value(), &logic));
     robotik::MissionDialog const* const dialog =
-        opened.simulation().mission().findDialog();
+        opened->mission().findDialog();
     ASSERT_NE(dialog, nullptr);
-    ASSERT_NE(dialog->getModel(), nullptr);
-    EXPECT_EQ(dialog->getModel()->getName(), "scripted")
+    ASSERT_NE(dialog->model(), nullptr);
+    EXPECT_EQ(dialog->model()->name(), "scripted")
         << "the model of the provider, made from the x.llm.yaml";
 }
 

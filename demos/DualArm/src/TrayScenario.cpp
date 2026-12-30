@@ -14,7 +14,7 @@
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
 #include "RobotIK/Autonomy/Skills/ObjectSkills.hpp"
 #include "RobotIK/Common/Metrics.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <algorithm>
 #include <memory>
@@ -59,10 +59,10 @@ static void addSkill(robotik::SkillScheduler& p_skills,
                      robotik::ResourceId p_resource,
                      robotik::SkillMaker p_maker)
 {
-    p_skills.add({ .name = p_robot.getId() + "." + p_name,
+    p_skills.add({ .name = p_robot.id() + "." + p_name,
                    .resources = { { p_resource } },
                    .priority = robotik::priority::TASK,
-                   .robot = p_robot.getId() },
+                   .robot = p_robot.id() },
                  std::move(p_maker));
 }
 
@@ -70,15 +70,15 @@ static void addSkill(robotik::SkillScheduler& p_skills,
 //! @return The resource of the joints of an arm.
 static robotik::ResourceId armOf(robotik::Robot const& p_robot)
 {
-    robotik::ActuatorSet const& actuators = p_robot.getActuators();
+    robotik::ActuatorSet const& actuators = p_robot.actuators();
     return actuators.requireFirstResource<robotik::JointGroup>();
 }
 
 // -----------------------------------------------------------------------------
-void TrayScenario::setup(robotik::SimulatedMission& p_mission)
+void TrayScenario::setup(robotik::Simulation& p_simulation)
 {
     for (robotik::EntityDesc const& entity :
-         p_mission.cell().getDesc().entities)
+         p_simulation.cell().desc().entities)
     {
         if (entity.kind == "tray")
         {
@@ -91,25 +91,25 @@ void TrayScenario::setup(robotik::SimulatedMission& p_mission)
     }
     // An arm with a cup carries; an arm without one drills.
     for (std::unique_ptr<robotik::RobotRuntime> const& runtime :
-         p_mission.cell().runtimes())
+         p_simulation.cell().runtimes())
     {
         robotik::Robot& robot = runtime->robot();
-        robotik::JointSet& joints = robot.getJoints();
+        robotik::JointSet& joints = robot.joints();
         for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
         {
-            joints.getGains(id).kp = STIFF_KP;
-            joints.getGains(id).kd = STIFF_KD;
+            joints.gains(id).kp = STIFF_KP;
+            joints.gains(id).kd = STIFF_KD;
         }
         if (robotik::findGripper(robot) != nullptr)
         {
-            addCarrierSkills(p_mission.skills(), robot);
+            addCarrierSkills(p_simulation.mission().skills(), robot);
         }
         else
         {
-            addDrillSkills(p_mission, robot);
+            addDrillSkills(p_simulation, robot);
         }
     }
-    addPlanning(p_mission.planning());
+    addPlanning(p_simulation.mission().planning());
 }
 
 // -----------------------------------------------------------------------------
@@ -121,10 +121,10 @@ void TrayScenario::addCarrierSkills(robotik::SkillScheduler& p_skills,
     using robotik::Seconds;
     using robotik::Vector3;
 
-    robotik::ActuatorSet const& actuators = p_robot.getActuators();
+    robotik::ActuatorSet const& actuators = p_robot.actuators();
     robotik::ResourceId const arm = armOf(p_robot);
     robotik::ResourceId const cup =
-        actuators.getResource(*robotik::findGripper(p_robot));
+        actuators.resource(*robotik::findGripper(p_robot));
 
     // The cup points up: it slides under the tray between the rails, at the
     // height it waits at, then rises to its bottom face.
@@ -167,25 +167,25 @@ void TrayScenario::addCarrierSkills(robotik::SkillScheduler& p_skills,
            std::tuple{ "Lower", -LIFT, LOWER_TIME },
            std::tuple{ "Retreat", -RETREAT, RETREAT_TIME } })
     {
-        p_skills.add<PathSkill>({ .name = p_robot.getId() + "." + name,
+        p_skills.add<PathSkill>({ .name = p_robot.id() + "." + name,
                                   .resources = { { arm } },
                                   .priority = robotik::priority::TASK,
-                                  .robot = p_robot.getId() },
+                                  .robot = p_robot.id() },
                                 Vector3(0.0, 0.0, height),
                                 Seconds(time));
     }
-    p_skills.add<robotik::ReleaseSkill>({ .name = p_robot.getId() + ".Release",
+    p_skills.add<robotik::ReleaseSkill>({ .name = p_robot.id() + ".Release",
                                           .resources = { { cup } },
                                           .priority = robotik::priority::TASK,
-                                          .robot = p_robot.getId() });
+                                          .robot = p_robot.id() });
 }
 
 // -----------------------------------------------------------------------------
-void TrayScenario::addDrillSkills(robotik::SimulatedMission& p_mission,
-                               robotik::Robot const& p_robot)
+void TrayScenario::addDrillSkills(robotik::Simulation& p_simulation,
+                                  robotik::Robot const& p_robot)
 {
     // The path is a trajectory of the scenario, drawn in the frame of the tray.
-    auto const& trajectories = p_mission.getSpec().trajectories;
+    auto const& trajectories = p_simulation.mission().spec().trajectories;
     auto const found = trajectories.find(DRILL_PATH);
     if (found == trajectories.end())
     {
@@ -204,7 +204,7 @@ void TrayScenario::addDrillSkills(robotik::SimulatedMission& p_mission,
     {
         path.push_back(point.pose.position);
     }
-    addSkill(p_mission.skills(),
+    addSkill(p_simulation.mission().skills(),
              p_robot,
              "Trace(?tray)",
              armOf(p_robot),
@@ -266,8 +266,8 @@ void TrayScenario::addPlanning(robotik::PlanningDomain& p_domain)
 }
 
 // -----------------------------------------------------------------------------
-void TrayScenario::reset(robotik::SimulatedMission& /*p_mission*/,
-                      robotik::Seed /*p_seed*/)
+void TrayScenario::reset(robotik::Simulation& /*p_simulation*/,
+                         robotik::Seed /*p_seed*/)
 {
     m_drilled.clear();
     m_overlap = 0.0;
@@ -275,17 +275,17 @@ void TrayScenario::reset(robotik::SimulatedMission& /*p_mission*/,
 }
 
 // -----------------------------------------------------------------------------
-void TrayScenario::observe(robotik::SimulatedMission const& p_mission,
-                        robotik::Seconds p_dt)
+void TrayScenario::observe(robotik::Simulation const& p_simulation,
+                           robotik::Seconds p_dt)
 {
     // A tray is drilled once the drill followed its whole path on it.
-    robotik::SkillScheduler const& skills = p_mission.skills();
+    robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     for (std::string const& tray : m_trays)
     {
-        for (robotik::Robot const* robot : p_mission.cell().robots())
+        for (robotik::Robot const* robot : p_simulation.cell().robots())
         {
             robotik::SkillId const trace =
-                skills.find(robot->getId() + ".Trace(" + tray + ")");
+                skills.find(robot->id() + ".Trace(" + tray + ")");
             if (trace != robotik::NO_SKILL &&
                 skills.state(trace) == robotik::SkillState::Succeeded)
             {
@@ -295,14 +295,14 @@ void TrayScenario::observe(robotik::SimulatedMission const& p_mission,
     }
 
     // A tool on its workpiece: ground truth, for the metric only.
-    if (!p_mission.controllerStopped() &&
-        std::ranges::any_of(
-            m_touches,
-            [&](std::vector<std::string> const& p_pair)
-            {
-                return p_mission.requireQuery("touching", p_pair).value_or(0.0) >
-                       0.5;
-            }))
+    if (!p_simulation.mission().controllerStopped() &&
+        std::ranges::any_of(m_touches,
+                            [&](std::vector<std::string> const& p_pair)
+                            {
+                                return p_simulation
+                                           .requireQuery("touching", p_pair)
+                                           .value_or(0.0) > 0.5;
+                            }))
     {
         m_contact += p_dt.value();
     }
@@ -317,15 +317,15 @@ void TrayScenario::observe(robotik::SimulatedMission const& p_mission,
             busy.insert(skills.description(id).robot);
         }
     }
-    if (busy.size() >= 2U && !p_mission.controllerStopped())
+    if (busy.size() >= 2U && !p_simulation.mission().controllerStopped())
     {
         m_overlap += p_dt.value();
     }
 }
 
 // -----------------------------------------------------------------------------
-void TrayScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
-                        robotik::Metrics& p_metrics) const
+void TrayScenario::measure(robotik::Simulation const& /*p_simulation*/,
+                           robotik::Metrics& p_metrics) const
 {
     p_metrics.set("dual_arm.overlap", m_overlap);
     p_metrics.set("dual_arm.contact", m_contact);

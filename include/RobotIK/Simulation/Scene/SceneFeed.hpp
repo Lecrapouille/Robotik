@@ -31,7 +31,7 @@
 //!   pictures (@ref robotik::SceneFeed::setDeferred) and asks them on the
 //!   thread of the context (@ref robotik::SceneFeed::renderCameras).
 //! - Errors: none; a camera that waits for pictures and has no view gives no
-//!   picture (@c SimulatedMission::checkPictures says so before the run,
+//!   picture (@c Simulation::checkPictures says so before the run,
 //!   and each step of the mission stops on it).
 // ****************************************************************************
 
@@ -96,20 +96,20 @@ struct ViewFraming
 //! Why: the simulation library cannot see the drawing library (it runs on
 //! servers without OpenGL), and a view comes and goes while the simulation
 //! runs. The feed is what both see: plain data and three signals. Each
-//! simulated cell (@c RoboticCell::getFeed) and each robot alone
-//! (@c StandaloneRobot::getFeed) owns one.
+//! simulated cell (@c SimulatedCell::feed) and each robot alone
+//! (@c RobotScene::feed) owns one.
 //!
 //! How: the owner emits @ref stepped after each step and @ref closing in its
 //! destructor. A view connects to the signals when it attaches (@ref
 //! Signal::connect, or a @ref ScopedConnection) and gives a picture source
-//! to each camera of @ref getCameras that has none; it removes them when it
+//! to each camera of @ref cameras that has none; it removes them when it
 //! detaches.
 //!
 //! @code
 //! // librobotik-viewer, RenderedScene::attach (simplified)
 //! m_stepped = robotik::ScopedConnection<robotik::Seconds>(p_feed.stepped,
 //!     [this](robotik::Seconds p_now) { record(p_now); });
-//! for (robotik::SceneFeed::FedCamera const& fed : p_feed.getCameras())
+//! for (robotik::SceneFeed::FedCamera const& fed : p_feed.cameras())
 //!     fed.camera->setSource(makeFrameSource(*fed.camera, fed.link));
 //! @endcode
 //!
@@ -175,14 +175,14 @@ public:
 
     // --- Getters and setters ------------------------------------------------
 
-    [[nodiscard]] compages::world::World& getWorld() const
+    [[nodiscard]] compages::world::World& world() const
     {
         return *m_world;
     }
 
-    //! The world frame (@c RoboticCell::worldFrame): the floor stays there
+    //! The world frame (@c SimulatedCell::worldFrame): the floor stays there
     //! when a robot with a floating base moves.
-    [[nodiscard]] compages::world::Entity getFrame() const
+    [[nodiscard]] compages::world::Entity frame() const
     {
         return m_frame;
     }
@@ -194,7 +194,7 @@ public:
 
     //! Where a view of this simulation looks from: the @c host.view section
     //! of the plugin package (@c framingOf), or the default framing.
-    [[nodiscard]] ViewFraming const& getFraming() const
+    [[nodiscard]] ViewFraming const& framing() const
     {
         return m_framing;
     }
@@ -205,14 +205,14 @@ public:
     }
 
     //! The time of the last step; 0 before the first.
-    [[nodiscard]] Seconds getTime() const
+    [[nodiscard]] Seconds time() const
     {
         return m_now;
     }
 
     //! The cameras that wait for simulated pictures: empty when the scenario
     //! reads none (@c perception: truth).
-    [[nodiscard]] std::span<FedCamera const> getCameras() const
+    [[nodiscard]] std::span<FedCamera const> cameras() const
     {
         return m_cameras;
     }

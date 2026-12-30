@@ -28,7 +28,7 @@
 //!   joints and frames that exist in the URDF.
 //! - Errors: an unknown joint or frame name is a programming error and throws
 //!   @c std::invalid_argument. Opening a robot from a file is done by
-//!   @ref robotik::StandaloneRobot::open, which returns a @c Result.
+//!   @ref robotik::RobotScene::open, which returns a @c Result.
 // ****************************************************************************
 
 #pragma once
@@ -74,7 +74,7 @@ using ActuatorSet = DeviceSet<Actuator>;
 //! replace the physics or read actual simulated positions. Robot stores no
 //! world, motor driver, world object or actual base position. Sensors and
 //! geometry calculations are read-only through this API. Create a @ref
-//! RobotRuntime or use @ref robotik::StandaloneRobot::open. The runtime owns
+//! RobotRuntime or use @ref robotik::RobotScene::open. The runtime owns
 //! this Robot and provides it through @ref RobotRuntime::robot. Skills receive
 //! it through @ref RobotContext.
 //!
@@ -92,11 +92,11 @@ using ActuatorSet = DeviceSet<Actuator>;
 //!
 //! @code
 //! robotik::Robot& robot = p_context.robot;
-//! robotik::Pose const tool = robot.requireFramePose(robot.getTool());     // base frame
-//! robotik::Pose const in_world = robot.requireWorldPose(robot.getTool()); // world frame
-//! if (auto const q = robot.inverseKinematics(robot.getTool(), goal))
+//! robotik::Pose const tool = robot.requireFramePose(robot.tool());     // base frame
+//! robotik::Pose const in_world = robot.requireWorldPose(robot.tool()); // world frame
+//! if (auto const q = robot.inverseKinematics(robot.tool(), goal))
 //!     for (robotik::JointId id = 0; id < q->size(); ++id)
-//!         robot.getJoints().moveTo(id, (*q)[id]);
+//!         robot.joints().moveTo(id, (*q)[id]);
 //! @endcode
 // ****************************************************************************
 class Robot final: private compages::NotCopiable
@@ -122,7 +122,7 @@ public:
     //! stays the same for the whole life of the robot.
     //!
     //! @code
-    //! robotik::Robot::Model const& model = robot.getModel();
+    //! robotik::Robot::Model const& model = robot.model();
     //! std::cout << model.name << " has " << model.joints.size() << " joints\n";
     //! @endcode
     // ************************************************************************
@@ -159,7 +159,7 @@ public:
     //! @throws std::logic_error if @p_link comes from another robot or was
     //!   never found (a mistake in the code, see @ref LinkRef).
     // -------------------------------------------------------------------------
-    [[nodiscard]] Pose getWorldPose(LinkRef const& p_link) const
+    [[nodiscard]] Pose worldPose(LinkRef const& p_link) const
     {
         checkLink(p_link);
         return poseFrom(m_base, p_link);
@@ -174,7 +174,7 @@ public:
     //! @throws std::logic_error if @p_link comes from another robot or was
     //!   never found (a mistake in the code, see @ref LinkRef).
     // -------------------------------------------------------------------------
-    [[nodiscard]] Pose getFramePose(LinkRef const& p_link) const
+    [[nodiscard]] Pose framePose(LinkRef const& p_link) const
     {
         checkLink(p_link);
         return poseFrom(BaseState{}, p_link);
@@ -192,7 +192,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Pose of a link in the world frame (estimated @ref getBase times
+    //! Pose of a link in the world frame (estimated @ref base times
     //! @ref requireFramePose).
     //! @param p_frame Link name; empty for the base itself.
     //! @return The pose.
@@ -236,7 +236,7 @@ public:
         {
             return std::nullopt;
         }
-        return LinkRef{ m_serial, m_kinematics.getFrameId(p_name) };
+        return LinkRef{ m_serial, m_kinematics.frameId(p_name) };
     }
 
 
@@ -251,12 +251,12 @@ public:
     [[nodiscard]] std::vector<JointId>
     requireChainJoints(std::string const& p_frame) const
     {
-        return getChainJoints(m_kinematics.requireFrame(p_frame));
+        return chainJoints(m_kinematics.requireFrame(p_frame));
     }
 
     //! @ref requireChainJoints with a frame index from
-    //! @c Kinematics::getFrameId.
-    [[nodiscard]] std::vector<JointId> getChainJoints(std::size_t p_frame) const;
+    //! @c Kinematics::frameId.
+    [[nodiscard]] std::vector<JointId> chainJoints(std::size_t p_frame) const;
 
     // -------------------------------------------------------------------------
     //! Finds the joint values that put a link at a pose (inverse
@@ -315,21 +315,21 @@ public:
         {
             requireJointOf(name);
         }
-        return m_kinematics.getFramePose(frame, configurationAt(p_posture));
+        return m_kinematics.framePose(frame, configurationAt(p_posture));
     }
 
     // -------------------------------------------------------------------------
     //! @return The joints: state, commands and limits.
     // -------------------------------------------------------------------------
-    [[nodiscard]] JointSet& getJoints()
+    [[nodiscard]] JointSet& joints()
     {
         return m_joints;
     }
 
     // -------------------------------------------------------------------------
-    //! @copydoc getJoints()
+    //! @copydoc joints()
     // -------------------------------------------------------------------------
-    [[nodiscard]] JointSet const& getJoints() const
+    [[nodiscard]] JointSet const& joints() const
     {
         return m_joints;
     }
@@ -425,10 +425,10 @@ public:
     // -------------------------------------------------------------------------
     //! @return The sensors, read only: a skill reads them, it cannot change
     //!   their source, their noise seed nor their reading (the runtime
-    //!   does, @ref RobotRuntime::getSensors). A command to a sensor
+    //!   does, @ref RobotRuntime::sensors). A command to a sensor
     //!   (trigger a capture, pan a camera) is an actuator.
     // -------------------------------------------------------------------------
-    [[nodiscard]] SensorSet const& getSensors() const
+    [[nodiscard]] SensorSet const& sensors() const
     {
         return m_sensors;
     }
@@ -437,15 +437,15 @@ public:
     //! @return The actuators: a skill commands them (to add one: @ref
     //!   RobotRuntime::addActuator).
     // -------------------------------------------------------------------------
-    [[nodiscard]] ActuatorSet& getActuators()
+    [[nodiscard]] ActuatorSet& actuators()
     {
         return m_actuators;
     }
 
     // -------------------------------------------------------------------------
-    //! @copydoc getActuators()
+    //! @copydoc actuators()
     // -------------------------------------------------------------------------
-    [[nodiscard]] ActuatorSet const& getActuators() const
+    [[nodiscard]] ActuatorSet const& actuators() const
     {
         return m_actuators;
     }
@@ -453,9 +453,9 @@ public:
     // -------------------------------------------------------------------------
     //! @return The resources of the robot, read only; shared with the other
     //!   robots of a world. The scheduler reserves them; faults and devices
-    //!   change them through @ref RobotRuntime::getResources.
+    //!   change them through @ref RobotRuntime::resources.
     // -------------------------------------------------------------------------
-    [[nodiscard]] ResourceManager const& getResources() const
+    [[nodiscard]] ResourceManager const& resources() const
     {
         return *m_resources;
     }
@@ -466,7 +466,7 @@ public:
     //!   what the localization of the plugin wrote otherwise. A robot bolted
     //!   to a table keeps its start pose.
     // -------------------------------------------------------------------------
-    [[nodiscard]] BaseState const& getBase() const
+    [[nodiscard]] BaseState const& base() const
     {
         return m_base;
     }
@@ -475,7 +475,7 @@ public:
     //! @return The geometry of the robot (Pinocchio), read only: for the
     //!   joint indexes and the links that the methods above do not give.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Kinematics const& getKinematics() const
+    [[nodiscard]] Kinematics const& kinematics() const
     {
         return m_kinematics;
     }
@@ -484,16 +484,16 @@ public:
     //! @return The fixed robot description: name, model file, work reference
     //! and joint names.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Model const& getModel() const
+    [[nodiscard]] Model const& model() const
     {
         return m_model;
     }
 
     // -------------------------------------------------------------------------
     //! @return The model name. Two copies of the same model share it; see @ref
-    //! getId.
+    //! id.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& getName() const
+    [[nodiscard]] std::string const& name() const
     {
         return m_model.name;
     }
@@ -503,7 +503,7 @@ public:
     //! RobotRuntime::setId, it is the model name. Copies of one model share its
     //! name, but have different world ids.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& getId() const
+    [[nodiscard]] std::string const& id() const
     {
         return m_id;
     }
@@ -512,7 +512,7 @@ public:
     //! @return The work frame: @c tcp when a tool is mounted, otherwise
     //!   @c tool0, @c end_effector, or the last moving link.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& getTool() const
+    [[nodiscard]] std::string const& tool() const
     {
         return m_model.tool;
     }

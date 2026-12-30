@@ -27,9 +27,9 @@ static std::optional<double> believe(Mission const& p_mission,
 {
     Args const args(p_args.begin() + 1, p_args.end());
     Truth value = Truth::Unknown;
-    Knowledge const* const knowledge = p_mission.getKnowledge();
+    Knowledge const* const knowledge = p_mission.knowledge();
     if (knowledge != nullptr &&
-        knowledge->getSchema().predicates.contains(p_args[0]))
+        knowledge->schema().predicates.contains(p_args[0]))
     {
         Literal const literal{ { p_args[0], { args.begin(), args.end() } } };
         if (Result<void> const fits = knowledge->check(literal); !fits)
@@ -37,13 +37,13 @@ static std::optional<double> believe(Mission const& p_mission,
             throw std::invalid_argument("(believed " + toString(literal) +
                                         "): " + fits.error());
         }
-        value = knowledge->evaluate(literal, p_mission.getCellContext());
+        value = knowledge->evaluate(literal, p_mission.cellContext());
     }
     else if (Observer const* const observer =
                  p_mission.planning().observer(p_args[0]))
     {
         value =
-            (*observer)(p_mission.getCellContext(), args); // Without a planner.
+            (*observer)(p_mission.cellContext(), args); // Without a planner.
     }
     else
     {
@@ -97,13 +97,13 @@ std::vector<ConditionQuery> missionQueries(Mission const& p_mission)
                         [&p_mission](QueryArgs const& p_args)
                         { return believe(p_mission, p_args); },
                         true });
-    queries.push_back(inputQuery(p_mission.getSpec().inputs));
+    queries.push_back(inputQuery(p_mission.spec().inputs));
     // What the robot knows of the objects: an assertion may ask it as a
     // tree does.
     BeliefThresholds thresholds;
-    thresholds.max_age = p_mission.getSpec().perception.max_age;
+    thresholds.max_age = p_mission.spec().perception.max_age;
     for (ConditionQuery& query :
-         beliefVocabulary(p_mission.getCellContext(), thresholds).queries)
+         beliefVocabulary(p_mission.cellContext(), thresholds).queries)
     {
         if (query.name == "confirmed" || query.name == "visible" ||
             query.name == "located" || query.name == "memory")

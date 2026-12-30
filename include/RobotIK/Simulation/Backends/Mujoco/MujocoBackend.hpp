@@ -273,8 +273,8 @@ public:
     // -------------------------------------------------------------------------
     //! Loads a robot and the tool mounted on it, the tool with the same
     //! name prefix, its mount link on the flange link of the robot. The one
-    //! way RobotIK puts a robot in MuJoCo: @c StandaloneRobot::open and
-    //! @c RoboticCell both call it, with the same @ref ToolMount as the
+    //! way RobotIK puts a robot in MuJoCo: @c RobotScene::open and
+    //! @c SimulatedCell both call it, with the same @ref ToolMount as the
     //! @ref RobotRuntime of the robot.
     //! @param p_urdf URDF file of the robot.
     //! @param p_tool Tool mounted on it, or none.

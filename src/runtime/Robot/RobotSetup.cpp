@@ -92,8 +92,8 @@ struct Check
     Result<void> operator()(ActuatorDesc::Vacuum const& p_cup) const
     {
         std::string const& link =
-            p_cup.link.empty() ? robot.getTool() : p_cup.link;
-        return robot.getKinematics().hasFrame(link)
+            p_cup.link.empty() ? robot.tool() : p_cup.link;
+        return robot.kinematics().hasFrame(link)
                    ? success()
                    : failure("unknown link '" + link + "'");
     }
@@ -128,12 +128,12 @@ struct Check
 // -----------------------------------------------------------------------------
 Result<void> checkSetup(RobotRuntime const& p_robot, RobotSetup const& p_setup)
 {
-    if (p_robot.getStage() != RobotRuntime::Stage::CONFIGURED)
+    if (p_robot.stage() != RobotRuntime::Stage::CONFIGURED)
     {
         return failure("configure: the robot is already prepared or active");
     }
     Robot const& robot = p_robot.robot();
-    JointSet const& joints = robot.getJoints();
+    JointSet const& joints = robot.joints();
     JointPosture const& home = p_setup.home;
     JointRateLimits const& rates = p_setup.joint_rates;
     ROBOTIK_TRY(checkJoints(joints, home.angles, rates.angles, false));
@@ -143,10 +143,10 @@ Result<void> checkSetup(RobotRuntime const& p_robot, RobotSetup const& p_setup)
     auto const isTaken = [&](std::string const& p_name)
     {
         return p_name.empty() || names.contains(p_name) ||
-               robot.getActuators().find(p_name) != nullptr ||
-               robot.getSensors().find(p_name) != nullptr ||
-               !robot.getResources()
-                    .findAll(resourceName(robot.getId(), p_name))
+               robot.actuators().find(p_name) != nullptr ||
+               robot.sensors().find(p_name) != nullptr ||
+               !robot.resources()
+                    .findAll(resourceName(robot.id(), p_name))
                     .empty();
     };
     for (ActuatorDesc const& actuator : p_setup.actuators)
@@ -175,7 +175,7 @@ Result<void> checkSetup(RobotRuntime const& p_robot, RobotSetup const& p_setup)
         for (std::string const& member : group.members)
         {
             if (!names.contains(member) &&
-                robot.getActuators().find(member) == nullptr)
+                robot.actuators().find(member) == nullptr)
             {
                 return failure(where + ": no actuator nor earlier group '" +
                                member + "'");

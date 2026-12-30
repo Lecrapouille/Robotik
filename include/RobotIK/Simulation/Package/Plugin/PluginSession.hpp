@@ -26,6 +26,9 @@
 //! - Promises: assertion and skill events reach the plugin after the step, in
 //!   order.
 //! - Expects: the tear-down order above.
+//! - Errors: each call that runs code of the plugin returns a
+//!   @ref robotik::Result with the words of the plugin. Nothing is kept to be
+//!   asked later, so nothing is forgotten: the caller has the error in hand.
 // ****************************************************************************
 
 #pragma once
@@ -35,6 +38,7 @@
 #include "RobotIK/Simulation/Assets/AssetResolver.hpp"
 
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
+#include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Common/Signal.hpp"
 
 #include "Compages/Core/NotCopiable.hpp"
@@ -55,47 +59,32 @@ class ScenarioLogic;
 class Simulation;
 
 // ****************************************************************************
-//! Result of @ref PluginSession::prepare.
-// ****************************************************************************
-enum class PluginPrepare : std::uint8_t
-{
-    //! The path is not a scenario of a discovered package.
-    NotPlugin,
-    //! The plugin is set up and its scenario logic can be passed to Simulation.
-    Ready,
-    //! A dependency is missing or the plugin refused: see
-    //! @ref PluginSession::error.
-    Failed,
-};
-
-// ****************************************************************************
 //! One loaded plugin and the scenario currently prepared on it.
 //!
 //! Both command-line and graphical hosts use this loading sequence: find the
 //! scenario package, open its library, check its ids and API version, then
-//! create its logic. Plugin calls surround each simulation update. @ref
-//! StandaloneSimulation::openPlugin owns this session for a program without a
-//! window. The simulator owns a session beside its shared drawing world.
+//! create its logic. @ref Simulation::openPlugin does it all for a program
+//! without a window, and owns the session. The simulator, which shows the menus
+//! and the panels of the plugin, keeps the session beside its shared drawing
+//! world and gives it to the simulation with @ref Simulation::plug.
+//! From there the simulation starts, updates and stops the plugin: no host
+//! writes that loop again.
+//!
 //! Destroy the simulation before @ref release, because release deletes its
-//! scenario logic. Plugin errors are returned as messages through @ref error.
+//! scenario logic.
 //!
 //! @code
 //! robotik::PluginSession session;
 //! session.scan();
-//! if (session.prepare(file) != robotik::PluginPrepare::Ready)
-//!     return fail(session.error());
+//! ROBOTIK_TRY(session.prepare(file));
 //! {
-//!     robotik::Simulation simulation(world, scenario, nullptr,
-//!                                    session.logic());
-//!     session.attach(&simulation);
-//!     session.start();
-//!     while (running) {
-//!         simulation.step(Seconds(dt));
-//!         session.afterStep(dt);
+//!     robotik::Simulation simulation(world, scenario, session.logic());
+//!     ROBOTIK_TRY(simulation.plug(session)); // starts the plugin
+//!     while (!simulation.finished())
+//!     {
+//!         simulation.step(dt);               // updates it
 //!     }
-//!     session.stop();
-//!     session.detach();
-//! }                      // the simulation is destroyed here
+//! }                      // the plugin stops, the simulation is destroyed
 //! session.release();
 //! session.unload();
 //! @endcode
@@ -150,12 +139,6 @@ public:
         return m_host;
     }
 
-    // -------------------------------------------------------------------------
-    //! @return The error of the library, else of the plugin, else of the
-    //!   session (missing dependency...); empty when all is fine.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& error() const;
-
     //! @return Name of the prepared scenario, as in @c plugin.yaml.
     [[nodiscard]] std::string const& scenarioName() const
     {
@@ -178,9 +161,10 @@ public:
     //! owning plugin and runs @c setup. The simulation does not exist yet:
     //! the returned scenario logic is what the host passes to it.
     //! @param p_scenario Scenario file.
-    //! @return Whether the scenario is a plugin one, and ready.
+    //! @return Why the scenario cannot run: it is in no package, a dependency is
+    //!   missing, the library does not load, or the plugin refused.
     // -------------------------------------------------------------------------
-    PluginPrepare prepare(std::filesystem::path const& p_scenario);
+    [[nodiscard]] Result<void> prepare(std::filesystem::path const& p_scenario);
 
     //! @return The scenario logic bound by the plugin in @c setup, or null.
     [[nodiscard]] ScenarioLogic* logic() const
@@ -189,37 +173,21 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Gives the plugin the simulation built with its scenario logic.
-    //! @param p_simulation Simulation; not owned.
+    //! Pauses (true) or resumes (false) the plugin. Does nothing when it is
+    //! already so.
+    //! @return Why the plugin refused; it then keeps its state.
     // -------------------------------------------------------------------------
-    void attach(Simulation* p_simulation);
-
-    //! Forgets the simulation, before it is destroyed.
-    void detach();
-
-    //! Starts the plugin. @return The status of the plugin.
-    RobotIKPluginStatus start();
-
-    //! Pauses (true) or resumes (false) the plugin.
-    void setPaused(bool p_paused);
-
-    // -------------------------------------------------------------------------
-    //! Calls the plugin @c update, then sends the assertion and skill events
-    //! that changed. Call it after each simulation step.
-    //! @param p_dt Duration of the step (s).
-    // -------------------------------------------------------------------------
-    void afterStep(Seconds p_dt);
+    [[nodiscard]] Result<void> setPaused(bool p_paused);
 
     //! Sends a key event (if the plugin subscribed to it).
-    void publishKey(std::int32_t p_code);
+    //! @return Why the plugin failed on it.
+    [[nodiscard]] Result<void> publishKey(std::int32_t p_code);
 
+    // -------------------------------------------------------------------------
     //! Sends an event, if the plugin subscribed to its kind and is set up.
-    void publish(RobotIKEvent const& p_event);
-
+    //! @return Why the plugin failed on it.
     // -------------------------------------------------------------------------
-    //! Calls the plugin @c stop. The simulation may still be alive.
-    // -------------------------------------------------------------------------
-    void stop();
+    [[nodiscard]] Result<void> publish(RobotIKEvent const& p_event);
 
     // -------------------------------------------------------------------------
     //! Drops menus, shuts the plugin down and destroys the instance. The
@@ -234,16 +202,49 @@ public:
 
 private:
 
+    // The simulation that runs the plugin makes the calls below, in one order
+    // (Simulation::plug, step, and its destructor).
+    friend class Simulation;
+
+    // -------------------------------------------------------------------------
+    //! Gives the plugin the simulation built with its scenario logic.
+    //! @param p_simulation Simulation; not owned.
+    // -------------------------------------------------------------------------
+    void attach(Simulation& p_simulation);
+
+    //! Forgets the simulation, before it is destroyed.
+    void detach();
+
+    //! Starts the plugin.
+    [[nodiscard]] Result<void> start();
+
+    // -------------------------------------------------------------------------
+    //! Calls the plugin @c update, then sends the assertion and skill events
+    //! that changed.
+    //! @param p_dt Duration of the step.
+    //! @return The first failure; the events are sent whatever happened.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<void> update(Seconds p_dt);
+
+    //! Calls the plugin @c stop. The simulation is still alive.
+    [[nodiscard]] Result<void> stop();
+
+    //! Loads the library of a package, and checks that it is the right one.
+    [[nodiscard]] Result<void> load(PluginPackage const& p_package);
+    //! Turns the status of a call to the plugin into a message: what the plugin
+    //! said, else what the loader said, else @p p_what.
+    [[nodiscard]] Result<void> check(RobotIKPluginStatus p_status,
+                                     char const* p_what);
     //! Checks the asset packs and the plugins @p_package needs.
-    [[nodiscard]] bool dependenciesMet(PluginPackage const& p_package);
+    [[nodiscard]] Result<void>
+    checkDependencies(PluginPackage const& p_package) const;
     //! Sends an event of @p_kind with a name and a flag.
-    void publishKind(RobotIKEventKind p_kind,
-                     std::string_view p_name,
-                     std::int32_t p_flag);
+    [[nodiscard]] Result<void> publishKind(RobotIKEventKind p_kind,
+                                           std::string_view p_name,
+                                           std::int32_t p_flag);
     //! Sends the assertion and skill events announced since the last call.
-    void emitRuntimeEvents();
-    //! Sets the error of the session itself (see @ref error).
-    void fallback(std::string p_text) const;
+    //! @return The first event on which the plugin failed; all are sent.
+    [[nodiscard]] Result<void> emitRuntimeEvents();
 
     //! Packages found.
     PluginCatalog m_catalog;
@@ -278,8 +279,6 @@ private:
     ScopedConnection<std::size_t, bool> m_check_link;
     //! Listens to the skills of the attached simulation.
     ScopedConnection<SkillId, SkillState> m_skill_link;
-    //! Error of the session itself.
-    mutable std::string m_fallback;
 };
 
 } // namespace robotik

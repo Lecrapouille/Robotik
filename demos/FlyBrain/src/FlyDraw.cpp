@@ -38,7 +38,7 @@ compages::Vector3f flyToView(robotik::Vector3 const& p_z_up)
 // -----------------------------------------------------------------------------
 void poseFlyBody(robotik::RobotRuntime& p_robot, FlySnapshot const& p_snapshot)
 {
-    robotik::JointSet const& joints = p_robot.robot().getJoints();
+    robotik::JointSet const& joints = p_robot.robot().joints();
     for (auto const& [name, angle] : flyJointAngles(p_snapshot.posture))
     {
         // A simpler model without this joint can still be shown.
@@ -116,7 +116,7 @@ compages::world::Entity mountFlyEye(compages::renderer::Scene& p_scene,
                                     std::string_view p_link,
                                     std::string_view p_name)
 {
-    compages::world::Entity const link = p_robot.getLink(p_link);
+    compages::world::Entity const link = p_robot.link(p_link);
     if (!link)
     {
         return {};

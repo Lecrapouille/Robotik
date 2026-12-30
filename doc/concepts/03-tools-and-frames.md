@@ -56,10 +56,10 @@ The actuators of a tool belong to it: when the vacuum cup goes to storage, the a
 
 ### 💻 In C++
 
-A program that opens one robot without a world file gives the tool in the setup of `StandaloneRobot::open`. The `ToolMount` names the URDF of the tool; `flange` and `tool_mount` are its defaults. From `tests/Robot/TestStandaloneRobot.cpp`:
+A program that opens one robot without a world file gives the tool in the setup of `RobotScene::open`. The `ToolMount` names the URDF of the tool; `flange` and `tool_mount` are its defaults. From `tests/Robot/TestOpenRobotScene.cpp`:
 
 ```cpp
-auto arm = robotik::StandaloneRobot::open(
+auto arm = robotik::RobotScene::open(
     "robotik.robots.generic.arm6.robot_6axis",
     { .tool = { .urdf = "data/packs/robotik.tools/tool_gripper.urdf" } });
 // The two fingers are now joints of the robot, and the kinematics work at the tcp.

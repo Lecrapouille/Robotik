@@ -319,7 +319,7 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
 {
     Scenario& scenario = p_scenario;
     ConfigNode const& node = p_node;
-    SimulatedMissionSpec& mission = scenario.mission;
+    MissionSpec& mission = scenario.mission;
 
     // The keys with one value are read here; those in quotes alone are read
     // below, each by its own function.
@@ -361,7 +361,7 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
 
     // Who decides: a controller, or a role that decides by itself.
     mission.seed = static_cast<std::uint64_t>(seed);
-    mission.parameters = node.at("parameters");
+    scenario.parameters = node.at("parameters");
     ROBOTIK_TRY_LET(driven,
                     readController(mission, node.at("controller"), p_root));
     if (node.has("mission"))
@@ -396,8 +396,8 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
         {
             return failure("faults: action must be disable or restore");
         }
-        ROBOTIK_TRY(
-            readFault(fault, "faults", mission.faults, mission.random_faults));
+        ROBOTIK_TRY(readFault(
+            fault, "faults", scenario.faults, scenario.random_faults));
     }
 
     // What is simulated, and how precisely.
@@ -418,7 +418,7 @@ static Result<void> readScenarioSection(Scenario& p_scenario,
     // The people, and what they do.
     ROBOTIK_TRY_LET(imports,
                     storyImports(p_root, node.at("story").at("imports")));
-    ROBOTIK_TRY_ASSIGN(mission.story, readStory(node.at("story"), imports));
+    ROBOTIK_TRY_ASSIGN(scenario.story, readStory(node.at("story"), imports));
     return success();
 }
 
@@ -763,7 +763,7 @@ Result<Scenario> readScenario(ScenarioSource const& p_source,
         ROBOTIK_TRY_LET(trajectory, loadTrajectory(path, scenario.cell));
         scenario.mission.trajectories.emplace(name, std::move(trajectory));
     }
-    ROBOTIK_TRY(within(where, validate(scenario.cell, scenario.mission)));
+    ROBOTIK_TRY(within(where, validate(scenario)));
     return scenario;
 }
 

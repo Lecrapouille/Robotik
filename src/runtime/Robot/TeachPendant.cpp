@@ -27,9 +27,9 @@ static Position jogged(JointSet const& p_joints,
                        JointHandle<Position> p_joint,
                        Position p_delta)
 {
-    Position const from(isPositionMode(p_joints.getMode(p_joint.id))
-                            ? p_joints.getTarget(p_joint.id)
-                            : p_joints.getPosition(p_joint.id));
+    Position const from(isPositionMode(p_joints.mode(p_joint.id))
+                            ? p_joints.target(p_joint.id)
+                            : p_joints.position(p_joint.id));
     return detail::clampJoint(p_joints, p_joint, from + p_delta);
 }
 
@@ -40,7 +40,7 @@ template <class Position>
 static std::string
 jog(Robot& p_robot, JointHandle<Position> p_joint, Position p_delta)
 {
-    JointSet& joints = p_robot.getJoints();
+    JointSet& joints = p_robot.joints();
     if (!p_joint || p_joint.id >= joints.countJoints())
     {
         return "Unknown joint";
@@ -64,16 +64,16 @@ bool TeachPendant::jogJoint(Robot& p_robot, Prismatic p_joint, Length p_delta)
 }
 
 // ----------------------------------------------------------------------------
-std::string const& TeachPendant::getFrame(Robot const& p_robot) const
+std::string const& TeachPendant::frame(Robot const& p_robot) const
 {
-    return m_frame.empty() ? p_robot.getTool() : m_frame;
+    return m_frame.empty() ? p_robot.tool() : m_frame;
 }
 
 // ----------------------------------------------------------------------------
-IkGoal TeachPendant::getJogGoal(Robot const& p_robot, bool p_rotation) const
+IkGoal TeachPendant::jogGoal(Robot const& p_robot, bool p_rotation) const
 {
-    std::string const& moved = getFrame(p_robot);
-    if (moved.empty() || p_robot.getKinematics().requireChainDofs(moved) >= 6U)
+    std::string const& moved = frame(p_robot);
+    if (moved.empty() || p_robot.kinematics().requireChainDofs(moved) >= 6U)
     {
         return IkGoal::Whole;
     }
@@ -81,17 +81,17 @@ IkGoal TeachPendant::getJogGoal(Robot const& p_robot, bool p_rotation) const
 }
 
 // ----------------------------------------------------------------------------
-std::array<bool, 6> TeachPendant::getJogAxes(Robot const& p_robot) const
+std::array<bool, 6> TeachPendant::jogAxes(Robot const& p_robot) const
 {
-    std::string const& moved = getFrame(p_robot);
+    std::string const& moved = frame(p_robot);
     if (moved.empty())
     {
         return {};
     }
     // Position and Orientation give the same flags: each block alone.
-    return p_robot.getKinematics().requireMovableAxes(
+    return p_robot.kinematics().requireMovableAxes(
         moved,
-        getJogGoal(p_robot, false) == IkGoal::Whole ? IkGoal::Whole
+        jogGoal(p_robot, false) == IkGoal::Whole ? IkGoal::Whole
                                                     : IkGoal::Position);
 }
 
@@ -100,7 +100,7 @@ bool TeachPendant::jogTool(Robot& p_robot,
                            Vector3m const& p_translation,
                            Vector3rad const& p_rotation)
 {
-    std::string const& moved = getFrame(p_robot);
+    std::string const& moved = frame(p_robot);
     if (moved.empty())
     {
         m_error = "Robot has no tool frame";
@@ -128,12 +128,12 @@ bool TeachPendant::jogTool(Robot& p_robot,
             target.rotation;
     }
 
-    IkGoal const goal = getJogGoal(p_robot, turn);
+    IkGoal const goal = jogGoal(p_robot, turn);
     if (goal != IkGoal::Whole)
     {
         // Few joints: the move goes to the closest point, so it must be
         // mostly along the asked axes.
-        std::array<bool, 6> const axes = getJogAxes(p_robot);
+        std::array<bool, 6> const axes = jogAxes(p_robot);
         Vector3 const& asked = turn ? angles : shift;
         std::size_t const first = turn ? 3U : 0U;
         if ((asked.x != 0.0 && !axes[first]) ||

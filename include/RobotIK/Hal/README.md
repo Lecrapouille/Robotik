@@ -14,7 +14,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../doc/tools/hea
 
 | File | What it is for |
 |------|----------------|
-| [RobotBackend.hpp](RobotBackend.hpp) | the interface of the motors of one robot: `attach`, `reset`, `write`, `read`, `time`, `getHealth` |
+| [RobotBackend.hpp](RobotBackend.hpp) | the interface of the motors of one robot: `attach`, `reset`, `write`, `read`, `time`, `health` |
 | [RobotIo.hpp](RobotIo.hpp) | the joint commands in and the measures out, as the backend sees them |
 | [PhysicsWorld.hpp](PhysicsWorld.hpp) | what only a simulator does: advance the physics, rays, contacts, body poses, welds |
 | [Clock.hpp](Clock.hpp) | the one time of a mission: `SimulatedClock` follows the physics, `SteadyClock` follows the wall |
@@ -25,7 +25,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../doc/tools/hea
 
 ## ⏱ Real time
 
-The methods of the cycle are `noexcept`: `write`, `read`, `time`, `getHealth`, `PhysicsWorld::advance` and its queries, `Clock::now`. A driver reports a lost link with `getHealth()`, never with an exception. On hardware there is no `PhysicsWorld`: `RobotRuntime::getPhysics` returns null.
+The methods of the cycle are `noexcept`: `write`, `read`, `time`, `health`, `PhysicsWorld::advance` and its queries, `Clock::now`. A driver reports a lost link with `health()`, never with an exception. On hardware there is no `PhysicsWorld`: `RobotRuntime::physics` returns null.
 
 In a simulation, the cell advances the shared `PhysicsWorld` once per period, between the writes and the reads of all robots.
 

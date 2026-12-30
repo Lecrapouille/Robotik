@@ -12,10 +12,11 @@
 
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Package/ExternalSession.hpp"
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 static char const* const DESK = R"(
@@ -80,17 +81,18 @@ static std::string call(std::string const& p_method,
 TEST(ExternalSession, OnlyAScenarioOfAnotherSimulatorHasASession)
 {
     auto opened = robotik::require(
-        robotik::StandaloneSimulation::open(scenarioWith("  timeout: 1\n")));
-    EXPECT_THROW(robotik::ExternalSession session(opened.simulation()),
-                 std::invalid_argument);
+        robotik::Simulation::open(scenarioWith("  timeout: 1\n")));
+    auto const session = robotik::ExternalSession::open(*opened);
+    ASSERT_FALSE(session);
+    EXPECT_NE(session.error().find("backend: external"), std::string::npos);
 }
 
 // -----------------------------------------------------------------------------
 TEST(ExternalSession, TheActorsStartWhereTheOtherSimulatorPutsThem)
 {
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenarioWith(STORY)));
-    robotik::ExternalSession session(opened.simulation());
+        robotik::require(robotik::Simulation::open(scenarioWith(STORY)));
+    auto session = robotik::require(robotik::ExternalSession::open(*opened));
     std::string const answer = session.handle(
         call("reset", R"({"seed": 3, "poses": {
               "visitor": {"position": [0.5, 5.0, 0.0], "rpy": [0, 0, 3.14159]},
@@ -103,16 +105,16 @@ TEST(ExternalSession, TheActorsStartWhereTheOtherSimulatorPutsThem)
     EXPECT_TRUE(has(answer, R"("outcome": "running", "passed": null)"))
         << answer;
     EXPECT_NEAR(
-        opened.simulation().cell().robot().getBase().pose.position.x, 1.0, 1e-9);
-    EXPECT_EQ(opened.simulation().seed().value, 3U);
+        opened->cell().robot().base().pose.position.x, 1.0, 1e-9);
+    EXPECT_EQ(opened->seed().value, 3U);
 }
 
 // -----------------------------------------------------------------------------
 TEST(ExternalSession, TheStoryHearsTheRobotAndReadsTheValues)
 {
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenarioWith(STORY)));
-    robotik::ExternalSession session(opened.simulation());
+        robotik::require(robotik::Simulation::open(scenarioWith(STORY)));
+    auto session = robotik::require(robotik::ExternalSession::open(*opened));
     (void)session.handle(
         call("reset", R"({"poses": {"visitor": {"position": [0.5, 0.0, 0.0]},
               "desk": {"position": [2.0, 0.0, 0.375]}}})"));
@@ -135,7 +137,7 @@ TEST(ExternalSession, TheStoryHearsTheRobotAndReadsTheValues)
         answer = session.handle(call("step", R"({"time": )" +
                                 std::to_string(1.0 + 0.1 * i) + "}"));
     }
-    EXPECT_NEAR(opened.simulation().cell().requirePose("visitor").position.x,
+    EXPECT_NEAR(opened->cell().requirePose("visitor").position.x,
                 1.5,
                 0.15)
         << "the query the other simulator answered starts the walk; " << answer;
@@ -149,9 +151,9 @@ TEST(ExternalSession, TheStoryHearsTheRobotAndReadsTheValues)
 TEST(ExternalSession, ARefusedMessageChangesNothing)
 {
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenarioWith(STORY)));
-    robotik::Simulation& simulation = opened.simulation();
-    robotik::ExternalSession session(simulation);
+        robotik::require(robotik::Simulation::open(scenarioWith(STORY)));
+    robotik::Simulation& simulation = *opened;
+    auto session = robotik::require(robotik::ExternalSession::open(simulation));
     (void)session.handle(
         call("reset", R"({"poses": {"visitor": {"position": [0.5, 0.0, 0.0]}}})"));
     (void)session.handle(call("step", R"({"time": 0.1})"));
@@ -163,7 +165,7 @@ TEST(ExternalSession, ARefusedMessageChangesNothing)
         EXPECT_TRUE(has(answer, R"("error": {"code": -3260)")) << answer;
         EXPECT_TRUE(has(answer, p_why)) << answer;
         EXPECT_NEAR(simulation.time().value(), 0.1, 1e-9) << p_message;
-        EXPECT_DOUBLE_EQ(simulation.cell().external()->getTime().value(), 0.1)
+        EXPECT_DOUBLE_EQ(simulation.cell().external()->time().value(), 0.1)
             << p_message;
     };
     refused(call("step", R"({"time": 0.2, "poses": {"visitor": {"position": [1, 1, 0]}}})"),
@@ -181,7 +183,7 @@ TEST(ExternalSession, ARefusedMessageChangesNothing)
     refused("[1, 2]", "invalid request");
     refused(R"({"method": "step", "id": 1})", "invalid request");
     EXPECT_DOUBLE_EQ(
-        simulation.cell().external()->getValue("visitor_registered"), 0.0);
+        simulation.cell().external()->value("visitor_registered"), 0.0);
 
     std::string const answer = session.handle(
         call("step", R"({"time": 0.2, "values": {"visitor_registered": 1},
@@ -194,8 +196,8 @@ TEST(ExternalSession, ARefusedMessageChangesNothing)
 TEST(ExternalSession, AQuitHasNoAnswer)
 {
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenarioWith(STORY)));
-    robotik::ExternalSession session(opened.simulation());
+        robotik::require(robotik::Simulation::open(scenarioWith(STORY)));
+    auto session = robotik::require(robotik::ExternalSession::open(*opened));
     EXPECT_TRUE(session.running());
     EXPECT_EQ(session.handle(call("quit")), "");
     EXPECT_FALSE(session.running());
@@ -205,8 +207,8 @@ TEST(ExternalSession, AQuitHasNoAnswer)
 TEST(ExternalSession, TheAnswerCarriesTheIdOfTheRequest)
 {
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenarioWith(STORY)));
-    robotik::ExternalSession session(opened.simulation());
+        robotik::require(robotik::Simulation::open(scenarioWith(STORY)));
+    auto session = robotik::require(robotik::ExternalSession::open(*opened));
     std::string const answer = session.handle(
         R"({"jsonrpc": "2.0", "id": "a7", "method": "reset"})");
     EXPECT_TRUE(has(answer, R"({"jsonrpc": "2.0", "id": "a7", "result": {"time": 0)"))
@@ -215,27 +217,54 @@ TEST(ExternalSession, TheAnswerCarriesTheIdOfTheRequest)
                                  "params": {"time": 0.1}})"),
               "")
         << "a notification has no answer";
-    EXPECT_NEAR(opened.simulation().time().value(), 0.1, 1e-9);
+    EXPECT_NEAR(opened->time().value(), 0.1, 1e-9);
     EXPECT_TRUE(has(session.handle("{oops"), R"("id": null, "error": {"code": -32700)"));
 }
 
-// -----------------------------------------------------------------------------
-TEST(ExternalSession, TheHostStepsTheSimulation)
+//! A scenario logic that fails in the middle of a step, once.
+class FailingLogic final: public robotik::ScenarioLogic
 {
-    auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenarioWith(STORY)));
-    std::vector<double> steps;
-    robotik::ExternalSession session(
-        opened.simulation(),
-        [&](robotik::Seconds p_dt)
+public:
+
+    // -----------------------------------------------------------------------------
+    void act(robotik::RobotContext& p_context, robotik::Seconds) override
+    {
+        steps.push_back(p_context.dt.value());
+        if (std::exchange(fails, false))
         {
-            steps.push_back(p_dt.value());
-            opened.step(p_dt);
-        });
+            throw std::runtime_error("the policy gave no number");
+        }
+    }
+
+    bool fails = false;
+    std::vector<double> steps;
+};
+
+// -----------------------------------------------------------------------------
+TEST(ExternalSession, AFailureOfTheRunIsAnAnswerAndAResetStartsAgain)
+{
+    FailingLogic logic;
+    auto opened = robotik::require(
+        robotik::Simulation::open(scenarioWith(STORY), &logic));
+    auto session = robotik::require(robotik::ExternalSession::open(*opened));
     (void)session.handle(call("reset"));
     (void)session.handle(call("step", R"({"time": 0.05})"));
     (void)session.handle(call("step", R"({"time": 0.25})"));
-    ASSERT_EQ(steps.size(), 2U);
-    EXPECT_NEAR(steps[1], 0.2, 1e-12);
-    EXPECT_NEAR(opened.simulation().time().value(), 0.25, 1e-12);
+    ASSERT_EQ(logic.steps.size(), 2U);
+    EXPECT_NEAR(logic.steps[1], 0.2, 1e-12);
+
+    // RobotIK failed on a right message: its own code, and the words.
+    logic.fails = true;
+    std::string answer = session.handle(call("step", R"({"time": 0.3})"));
+    EXPECT_TRUE(has(answer, R"("code": -32603)")) << answer;
+    EXPECT_TRUE(has(answer, "the policy gave no number")) << answer;
+
+    // The world is half moved: no step before a reset.
+    answer = session.handle(call("step", R"({"time": 0.4})"));
+    EXPECT_TRUE(has(answer, R"("code": -32602)")) << answer;
+    EXPECT_TRUE(has(answer, "send a reset")) << answer;
+    answer = session.handle(call("reset"));
+    EXPECT_FALSE(has(answer, "error")) << answer;
+    answer = session.handle(call("step", R"({"time": 0.1})"));
+    EXPECT_TRUE(has(answer, R"("time": 0.1)")) << answer;
 }

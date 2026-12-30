@@ -160,29 +160,26 @@ Result<void> ExternalRuns::open(std::size_t p_index)
     ExternalRun const& run = m_runs[p_index];
     m_next = p_index + 1U;
     m_opened_once[p_index] = true;
-    Result<StandaloneSimulation> opened = run.open();
+    Result<std::unique_ptr<Simulation>> opened = run.open();
     if (!opened)
     {
         keep(unplayed(run, opened.error()), nullptr);
         return failure(opened.error());
     }
-    m_opened.emplace(opened.take());
-    Simulation& simulation = m_opened->simulation();
+    m_opened = opened.take();
+    Simulation& simulation = *m_opened;
     if (run.seed)
     {
         simulation.reset(Seed{ *run.seed });
     }
-    try
-    {
-        m_session = std::make_unique<ExternalSession>(
-            simulation, [this](Seconds p_dt) { m_opened->step(p_dt); });
-    }
-    catch (std::invalid_argument const& p_error)
+    Result<ExternalSession> session = ExternalSession::open(simulation);
+    if (!session)
     {
         m_opened.reset();
-        keep(unplayed(run, p_error.what()), nullptr);
-        return failure(p_error.what());
+        keep(unplayed(run, session.error()), nullptr);
+        return failure(session.error());
     }
+    m_session = std::make_unique<ExternalSession>(session.take());
     m_current = p_index;
     return success();
 }
@@ -190,7 +187,7 @@ Result<void> ExternalRuns::open(std::size_t p_index)
 // -----------------------------------------------------------------------------
 std::string ExternalRuns::announce(std::size_t p_index) const
 {
-    return announceRun(m_opened->simulation(),
+    return announceRun(*m_opened,
                        m_runs[p_index].case_id,
                        p_index,
                        m_runs.size());
@@ -230,7 +227,7 @@ void ExternalRuns::record()
         return;
     }
     m_session.reset();
-    Simulation& simulation = m_opened->simulation();
+    Simulation& simulation = *m_opened;
     simulation.conclude();
     keep(captureRun(simulation, m_runs[m_current].case_id, m_metrics),
          &simulation);

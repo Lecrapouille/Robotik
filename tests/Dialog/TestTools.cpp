@@ -83,7 +83,7 @@ TEST(DialogTools, SchemaComesFromTheSignature)
         robotik::Param{ .name = "place" },
         robotik::Param{ .name = "badge" });
 
-    std::vector<robotik::ToolSpec> const specs = tools.getSpecs(pickObjects());
+    std::vector<robotik::ToolSpec> const specs = tools.specs(pickObjects());
     ASSERT_EQ(specs.size(), 2U);
 
     robotik::ToolSpec const& put = specs[0];

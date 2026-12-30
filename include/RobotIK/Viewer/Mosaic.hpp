@@ -65,7 +65,7 @@ namespace robotik
 //!     return std::make_unique<robotik::SimulationEnvironment>(...); },
 //!     robotik::Seed{ 1 }, 4);
 //! for (std::size_t i = 0; i < 4; ++i)
-//!     mosaic.attach(environment(i).simulation().cell().getFeed());
+//!     mosaic.attach(environment(i).simulation().cell().feed());
 //! pool.reset();
 //! pool.step();                        // 4 threads, no GPU
 //! ROBOTIK_TRY_LET(picture, mosaic.takePicture(now, 640, 480));
@@ -103,7 +103,7 @@ public:
     //! the camera pictures of a simulation still running stays, out of the
     //! grid, as eyes (@ref attachEyes): a tile that goes never makes a run
     //! blind.
-    //! @param p_feed The feed of the simulation (@c RoboticCell::getFeed).
+    //! @param p_feed The feed of the simulation (@c SimulatedCell::feed).
     //! @return The scene of the tile, owned by the mosaic.
     // -------------------------------------------------------------------------
     RenderedScene& attach(SceneFeed& p_feed);
@@ -182,12 +182,12 @@ public:
     }
     //! @return The scene of tile @p_index (reading order), or null when the
     //!   tile is empty or out of the grid.
-    [[nodiscard]] RenderedScene* getScene(std::size_t p_index) const
+    [[nodiscard]] RenderedScene* scene(std::size_t p_index) const
     {
         return p_index < m_scenes.size() ? m_scenes[p_index].get() : nullptr;
     }
     //! @return The grid, as built.
-    [[nodiscard]] Grid getGrid() const
+    [[nodiscard]] Grid grid() const
     {
         return m_grid;
     }

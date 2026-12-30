@@ -10,8 +10,8 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <type_traits>
 #include <utility>
@@ -22,6 +22,28 @@ inline constexpr bool CONST_RESULT =
     std::is_const_v<std::remove_pointer_t<std::remove_reference_t<T>>>;
 
 using Actuators = robotik::ActuatorSet;
+
+// A mission always exposes the runtime interface. Only the simulation
+// can see the same cell with its additional measurement methods.
+static_assert(std::is_final_v<robotik::Mission>);
+static_assert(
+    std::is_same_v<decltype(std::declval<robotik::Simulation&>().mission()),
+                   robotik::Mission&>);
+static_assert(std::is_same_v<
+              decltype(std::declval<robotik::Simulation const&>().mission()),
+              robotik::Mission const&>);
+static_assert(std::is_same_v<decltype(std::declval<robotik::Mission&>().cell()),
+                             robotik::RoboticCell&>);
+static_assert(std::is_same_v<
+              decltype(std::declval<robotik::Mission const&>().cell()),
+              robotik::RoboticCell const&>);
+static_assert(
+    std::is_same_v<decltype(std::declval<robotik::Simulation&>().cell()),
+                   robotik::SimulatedCell&>);
+static_assert(
+    std::is_same_v<decltype(std::declval<robotik::Simulation const&>().cell()),
+                   robotik::SimulatedCell const&>);
+static_assert(CONST_RESULT<decltype(std::declval<robotik::Robot&>().sensors())>);
 
 static_assert(CONST_RESULT<decltype(std::declval<Actuators const&>()[0])>);
 static_assert(
@@ -35,41 +57,41 @@ static_assert(
                                .findFirst<robotik::VacuumGripper>())>);
 static_assert(CONST_RESULT<decltype(robotik::Diagnostics{}.planner)>);
 static_assert(CONST_RESULT<
-              decltype(std::declval<robotik::Robot const&>().getKinematics())>);
+              decltype(std::declval<robotik::Robot const&>().kinematics())>);
 static_assert(CONST_RESULT<decltype(std::declval<robotik::RobotRuntime const&>()
-                                        .getBackend())>);
+                                        .backend())>);
 
 // The Robot of the skills reaches nothing of the simulator: no ECS world,
 // no entity, no backend, no writable kinematics, no base to write. The
 // session (the program that runs the robot) has them. A requires clause is
 // only soft in a template, hence the concept.
 template <typename R>
-concept ReachesSimulator = requires(R& p_robot) { p_robot.getWorld(); } ||
-                           requires(R& p_robot) { p_robot.getRoot(); } ||
-                           requires(R& p_robot) { p_robot.getLink("tcp"); } ||
-                           requires(R& p_robot) { p_robot.getBackend(); } ||
-                           requires(R& p_robot) { p_robot.getUrdfFrame(); } ||
+concept ReachesSimulator = requires(R& p_robot) { p_robot.world(); } ||
+                           requires(R& p_robot) { p_robot.root(); } ||
+                           requires(R& p_robot) { p_robot.link("tcp"); } ||
+                           requires(R& p_robot) { p_robot.backend(); } ||
+                           requires(R& p_robot) { p_robot.urdfFrame(); } ||
                            requires(R& p_robot) { p_robot.measureBase({}); };
 
 static_assert(!ReachesSimulator<robotik::Robot>);
 static_assert(ReachesSimulator<robotik::RobotRuntime>);
 static_assert(
-    CONST_RESULT<decltype(std::declval<robotik::Robot&>().getKinematics())>);
+    CONST_RESULT<decltype(std::declval<robotik::Robot&>().kinematics())>);
 static_assert(!CONST_RESULT<decltype(std::declval<robotik::RobotRuntime&>()
-                                         .getKinematics())>);
+                                         .kinematics())>);
 
 // Only the runtime writes sensor readings and device state. A skill cannot
 // change a measured joint position, vacuum state, fault, device list or robot
 // id.
 template <typename R>
 concept WritesMeasures =
-    requires(R& p_robot) { p_robot.getJoints().measure(0, 0.0, 0.0); } ||
-    requires(R& p_robot) { p_robot.getJoints().place(0, 0.0); } ||
-    requires(R& p_robot) { p_robot.getJoints().setHome(0, 0.0); } ||
-    requires(R& p_robot) { p_robot.getResources().fail("arm"); } ||
-    requires(R& p_robot) { p_robot.getResources().restoreAll(); } ||
+    requires(R& p_robot) { p_robot.joints().measure(0, 0.0, 0.0); } ||
+    requires(R& p_robot) { p_robot.joints().place(0, 0.0); } ||
+    requires(R& p_robot) { p_robot.joints().setHome(0, 0.0); } ||
+    requires(R& p_robot) { p_robot.resources().fail("arm"); } ||
+    requires(R& p_robot) { p_robot.resources().restoreAll(); } ||
     requires(R& p_robot) {
-        p_robot.getActuators().template add<robotik::VacuumGripper>("cup");
+        p_robot.actuators().template add<robotik::VacuumGripper>("cup");
     } || requires(R& p_robot) { p_robot.setId("arm"); };
 
 static_assert(!WritesMeasures<robotik::Robot>);

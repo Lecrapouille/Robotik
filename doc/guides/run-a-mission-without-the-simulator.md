@@ -2,7 +2,7 @@
 
 [⏫ Guides](README.md)
 
-In the simulator, a plugin gets a `SimulatedMission`: a mission with a simulated world, a story and faults around it. On a real robot there is no simulated world. This guide builds the same kind of mission on a **robot team** (the robots that run together, with one clock), with a driver instead of a physics engine. The result links `librobotik-autonomy` and `librobotik-runtime` only: no MuJoCo, no 3D world, no YAML.
+The same `Mission` runs in a simulation and on hardware. Here the application owns a cell, connects a driver, then lends the cell to a mission. A second job can use the same cell without resetting its clock.
 
 You need a built RobotIK ([Getting started](../tutorials/01-getting-started.md)) and a URDF file of your robot. The example uses `tests/data/robots/simple_revolute_robot.urdf`, an arm with one joint named `revolute_joint`.
 
@@ -25,28 +25,28 @@ public:
     {
         for (robotik::JointId id = 0; id < p_io.countJoints(); ++id)
         {
-            if (!p_io.isPrismatic(id) && p_io.getMode(id) != robotik::JointMode::Disabled)
+            if (!p_io.isPrismatic(id) && p_io.mode(id) != robotik::JointMode::Disabled)
             {
                 p_io.measureJoint(robotik::Revolute{ id },
-                                  robotik::Radians(p_io.getTarget(id)),
+                                  robotik::Radians(p_io.target(id)),
                                   robotik::AngularVelocity(0.0));
             }
         }
     }
 
     // A lost link is reported here, never thrown from write or read.
-    [[nodiscard]] Health getHealth() const noexcept override { return Health{}; }
+    [[nodiscard]] Health health() const noexcept override { return Health{}; }
 };
 ```
 
-A real driver sends the targets in `write` and fills the measures in `read`. Both are called at every control period, so they must not allocate memory nor throw ([The real-time core](../architecture/14-the-real-time-core.md)). If the link is lost, `getHealth()` returns `ok = false`: the runtime puts the actuators in their safe state and the skills see a fault. If one motor is in fault, write `p_io.measureFault(id, "too hot")` in `read`: only its actuator stops.
+A real driver sends the targets in `write` and fills the measures in `read`. Both are called at every control period, so they must not allocate memory nor throw ([The real-time core](../architecture/14-the-real-time-core.md)). If the link is lost, `health()` returns `ok = false`: the runtime puts the actuators in their safe state and the skills see a fault. If one motor is in fault, write `p_io.measureFault(id, "too hot")` in `read`: only its actuator stops.
 
 ## 🧱 2. Build the team and its robot
 
-Add the robot to a `RobotTeam`, give it its devices, then its driver. The order matters: the devices and the driver can only be added before the team is activated.
+Add the robot to a `RoboticCell`, give it its devices, then its driver. The order matters: the devices and the driver can only be added before the team is activated.
 
 ```cpp
-robotik::RobotTeam team;                                 // no physics, no 3D world
+robotik::RoboticCell team;                                 // no physics, no 3D world
 robotik::RobotRuntime& arm = team.addRobot("arm", "tests/data/robots/simple_revolute_robot.urdf");
 arm.addActuator<robotik::JointGroup>("joints");          // the joints that the skills may move
 arm.connect(std::make_unique<ServoDriver>());
@@ -61,35 +61,41 @@ A `Mission` takes the team and a `MissionSpec` (what to do: an identifier, and o
 ```cpp
 robotik::MissionSpec spec;
 spec.id = "bench";
+robotik::require(team.activate());
 robotik::Mission mission(team, spec);
 
 robotik::SkillId const raise = mission.skills().add<robotik::MoveJointSkill>(
-    { .name = "Raise", .resources = { team.getResources().require("joints") } },
+    { .name = "Raise", .resources = { team.resources().require("joints") } },
     "revolute_joint", 0.5_rad);                          // move one joint to 0.5 rad
-mission.start();                                         // activates the robots, adds Home and Stop
+mission.start();                                         // adds Home and Stop
 ```
 
 The skill declares the resource `joints`, because it moves a joint of this group. Without this line, the first command throws, even when no other skill runs ([Two guards](../architecture/08-resources.md#-two-guards-who-may-act-who-may-write)).
 
-`start()` activates the team: from now on, the memory of the control loop is reserved and a step allocates nothing. It also adds the skills `Home` and `Stop`, as in a simulation.
+`activate()` starts the drives of every robot, or of none when one refuses: the result says why. From now on, the memory of the control loop is reserved and a step allocates nothing. `start()` adds the skills `Home` and `Stop`, as in a simulation.
 
 ## ▶ 4. Run it
 
-`Mission::run` requests a skill and steps the mission until the skill ends or the time limit passes:
+`robotik::run` in `RobotIK/Mission/Run.hpp` requests a skill and steps the mission until the skill ends or the time limit passes:
 
 ```cpp
-robotik::SkillState const state = mission.run(raise, 5.0_s);
+robotik::SkillState const state = robotik::run(mission, raise, 5.0_s);
 std::printf("Raise %s at %.2f s\n",
             state == robotik::SkillState::Succeeded ? "succeeded" : "did not succeed",
             team.time().value());
 ```
 
-On a real robot, the program calls `mission.step(dt)` once per control period instead, at the pace of the hardware (`Hal/Pacer.hpp`), and reads `mission.status()`:
+On a real robot, the program calls `robotik::stepMission(mission, dt)` once per control period instead, at the pace of the hardware (`Hal/Pacer.hpp`), and reads `mission.status()`:
 
 ```cpp
 while (mission.status() == robotik::Status::RUNNING || mission.status() == robotik::Status::IDLE)
 {
-    mission.step(0.01_s);   // decide, then write, read and sense every robot
+    mission.update(0.01_s);
+    if (team.step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
+    {
+        break;
+    }
+    mission.afterStep();
 }
 ```
 

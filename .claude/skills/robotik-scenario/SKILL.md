@@ -5,6 +5,11 @@ description: Write or fix RobotIK world (worlds/*.world.yaml), scenario (scenari
 
 # RobotIK YAML
 
+Use nouns for RobotIK C++ reads (`robot.joints()`, `robot.sensors()`,
+`mission.cell()`). Do not introduce `getXxx()` aliases. Keep `setXxx`,
+`isXxx`, `hasXxx`, `countXxx`, `findXxx` and `requireXxx`. Keep external
+library names unchanged. See the naming rules in AGENTS.md.
+
 ## Check the required information
 
 Before making changes, check that the request and the available project sources
@@ -121,7 +126,7 @@ cell:
 ```
 
 Resource `cell.top_camera` (faults, `requireSensor` on
-`RoboticCell::getDevices().robot()`); entity id `cell` is reserved.
+`SimulatedCell::devices().robot()`); entity id `cell` is reserved.
 Doc: doc/reference/02-world-file.md#-devices-of-the-cell.
 ## Scenario
 
@@ -249,7 +254,7 @@ Every condition is compiled at load (Common/Condition.hpp): unknown metric,
 query or entity, wrong arity → exit 1 with "did you mean". A metric must be
 published from the first step (`ScenarioLogic::measure`). A value missing during
 the run → the assertion fails with the reason. Plugins add queries with
-`RoboticCell::addQuery` in `ScenarioLogic::setup`; C++ asks `cell.requireQuery("inside", {a, b})`.
+`SimulatedCell::addQuery` in `ScenarioLogic::setup`; C++ asks `cell.requireQuery("inside", {a, b})`.
 
 ## Trajectory file
 

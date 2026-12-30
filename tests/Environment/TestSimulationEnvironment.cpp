@@ -49,7 +49,7 @@ public:
 
     // -----------------------------------------------------------------------------
     void apply(std::span<float const> /*p_action*/,
-               robotik::SimulatedMission& /*p_mission*/) override
+               robotik::Simulation& /*p_simulation*/) override
     {
         if (++m_calls == 3)
         {
@@ -65,8 +65,9 @@ private:
 // -----------------------------------------------------------------------------
 TEST(SimulationEnvironment, SpacesAreNamedBoundedAndHonest)
 {
-    robotik::SimulationEnvironment environment(
-        scenario().cell, scenario().mission, pickPlaceParts(), timing(20));
+    auto const opened = robotik::require(robotik::SimulationEnvironment::open(
+        scenario(), pickPlaceParts(), timing(20)));
+    robotik::SimulationEnvironment& environment = *opened;
     robotik::Space const observation = environment.observationSpace();
     ASSERT_EQ(environment.observationSize(), PICK_PLACE_OBSERVATIONS);
     EXPECT_EQ(environment.actionSize(), PICK_PLACE_ACTIONS);
@@ -85,8 +86,9 @@ TEST(SimulationEnvironment, SpacesAreNamedBoundedAndHonest)
 // -----------------------------------------------------------------------------
 TEST(SimulationEnvironment, ResetReplaysAndSeedsDiffer)
 {
-    robotik::SimulationEnvironment environment(
-        scenario().cell, scenario().mission, pickPlaceParts(), timing(20));
+    auto const opened = robotik::require(robotik::SimulationEnvironment::open(
+        scenario(), pickPlaceParts(), timing(20)));
+    robotik::SimulationEnvironment& environment = *opened;
     std::vector<float> first(environment.observationSize());
     std::vector<float> again(environment.observationSize());
     std::vector<float> other(environment.observationSize());
@@ -103,8 +105,9 @@ TEST(SimulationEnvironment, ResetReplaysAndSeedsDiffer)
 // -----------------------------------------------------------------------------
 TEST(SimulationEnvironment, TimeLimitTruncatesWithoutEndingTheTask)
 {
-    robotik::SimulationEnvironment environment(
-        scenario().cell, scenario().mission, pickPlaceParts(), timing(3));
+    auto const opened = robotik::require(robotik::SimulationEnvironment::open(
+        scenario(), pickPlaceParts(), timing(3)));
+    robotik::SimulationEnvironment& environment = *opened;
     std::vector<float> observation(environment.observationSize());
     std::vector<float> const still(environment.actionSize(), 0.0F);
     environment.reset(robotik::Seed{ 1 }, observation);
@@ -126,8 +129,9 @@ TEST(SimulationEnvironment, ATechnicalErrorAbortsTheEpisode)
 {
     robotik::SimulationEnvironment::Parts parts = pickPlaceParts();
     parts.action = std::make_unique<Fragile>();
-    robotik::SimulationEnvironment environment(
-        scenario().cell, scenario().mission, std::move(parts), timing(20));
+    auto const opened = robotik::require(robotik::SimulationEnvironment::open(
+        scenario(), std::move(parts), timing(20)));
+    robotik::SimulationEnvironment& environment = *opened;
     std::vector<float> observation(environment.observationSize());
     std::vector<float> const action(environment.actionSize(), 0.0F);
     environment.reset(robotik::Seed{ 1 }, observation);
@@ -146,14 +150,16 @@ TEST(SimulationEnvironment, InvalidPartsOrTimingAreRefused)
 {
     robotik::SimulationEnvironment::Parts missing = pickPlaceParts();
     missing.reward.reset();
-    EXPECT_THROW(robotik::SimulationEnvironment(
-                     scenario().cell, scenario().mission, std::move(missing), timing(10)),
-                 std::invalid_argument);
+    auto const incomplete = robotik::SimulationEnvironment::open(
+        scenario(), std::move(missing), timing(10));
+    ASSERT_FALSE(incomplete);
+    EXPECT_NE(incomplete.error().find("a reward"), std::string::npos);
     robotik::EnvironmentTiming odd = timing(10);
     odd.control_period = robotik::Seconds(0.015);
-    EXPECT_THROW(
-        robotik::SimulationEnvironment(scenario().cell, scenario().mission, pickPlaceParts(), odd),
-        std::invalid_argument);
+    auto const uneven =
+        robotik::SimulationEnvironment::open(scenario(), pickPlaceParts(), odd);
+    ASSERT_FALSE(uneven);
+    EXPECT_NE(uneven.error().find("whole number"), std::string::npos);
 }
 
 // -----------------------------------------------------------------------------

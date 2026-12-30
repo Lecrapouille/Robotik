@@ -199,10 +199,4 @@ void PluginHost::clearLogic()
     m_logic = nullptr;
 }
 
-// -----------------------------------------------------------------------------
-void PluginHost::clearError()
-{
-    m_error.clear();
-}
-
 } // namespace robotik

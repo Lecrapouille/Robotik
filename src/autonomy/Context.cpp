@@ -21,15 +21,15 @@ Vector3 toBase(RobotContext const& p_context, Vector3 const& p_belief)
     {
         return p_belief;
     }
-    return p_context.robot.getBase().pose.inverse() * p_belief;
+    return p_context.robot.base().pose.inverse() * p_belief;
 }
 
 // -----------------------------------------------------------------------------
-Robot const* findTeammate(CellContext const& p_context, std::string_view p_id)
+Robot const* findRobot(CellContext const& p_context, std::string_view p_id)
 {
-    for (Robot const* robot : p_context.team)
+    for (Robot const* robot : p_context.robots)
     {
-        if (robot->getId() == p_id)
+        if (robot->id() == p_id)
         {
             return robot;
         }
@@ -38,10 +38,10 @@ Robot const* findTeammate(CellContext const& p_context, std::string_view p_id)
 }
 
 // -----------------------------------------------------------------------------
-Robot const& requireTeammate(CellContext const& p_context,
+Robot const& requireRobot(CellContext const& p_context,
                              std::string_view p_id)
 {
-    if (Robot const* robot = findTeammate(p_context, p_id))
+    if (Robot const* robot = findRobot(p_context, p_id))
     {
         return *robot;
     }
@@ -51,13 +51,13 @@ Robot const& requireTeammate(CellContext const& p_context,
 // -----------------------------------------------------------------------------
 Robot const& onlyRobot(CellContext const& p_context)
 {
-    if (p_context.team.size() != 1U)
+    if (p_context.robots.size() != 1U)
     {
         throw std::logic_error(
-            "The cell has " + std::to_string(p_context.team.size()) +
-            " robots: name one with requireTeammate(context, id)");
+            "The cell has " + std::to_string(p_context.robots.size()) +
+            " robots: name one with requireRobot(context, id)");
     }
-    return *p_context.team.front();
+    return *p_context.robots.front();
 }
 
 } // namespace robotik

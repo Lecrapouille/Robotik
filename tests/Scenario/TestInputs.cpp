@@ -9,7 +9,6 @@
 
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
 #include "RobotIK/Simulation/Scenario/Scenario.hpp"
 
 #include <map>
@@ -119,8 +118,8 @@ TEST(Inputs, TheValuesGoIntoBothFilesAndTheConditions)
         << "the world file reads it too";
 
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(scenario));
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 1U });
     while (simulation.time() < robotik::Seconds(2.5))
     {
@@ -217,8 +216,8 @@ TEST(Inputs, AnAssertionOnAnInputIsCheckedAtLoad)
 {
     robotik::Scenario const scenario =
         scenarioWith("  assertions: [ (input says_first nam) ]\n").take();
-    robotik::Result<robotik::StandaloneSimulation> const opened =
-        robotik::StandaloneSimulation::open(scenario);
+    robotik::Result<std::unique_ptr<robotik::Simulation>> const opened =
+        robotik::Simulation::open(scenario);
     ASSERT_FALSE(opened);
     EXPECT_NE(opened.error().find("input 'says_first' cannot be 'nam'"),
               std::string::npos)
@@ -251,8 +250,8 @@ TEST(Inputs, AnAssertionAppliesToTheRunsItSpeaksOf)
             scenarioWith(body, { { "host_here", host } }).take();
         ASSERT_EQ(scenario.assertions.size(), 5U);
         auto opened =
-            robotik::require(robotik::StandaloneSimulation::open(scenario));
-        robotik::Simulation& simulation = opened.simulation();
+            robotik::require(robotik::Simulation::open(scenario));
+        robotik::Simulation& simulation = *opened;
         simulation.reset(robotik::Seed{ 1U });
         while (simulation.time() < robotik::Seconds(3.0))
         {

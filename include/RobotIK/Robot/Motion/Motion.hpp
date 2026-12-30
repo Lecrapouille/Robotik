@@ -98,7 +98,7 @@ struct MotionState
 //! included.
 //!
 //! @code
-//! robotik::JointSet const& joints = robot.getJoints();
+//! robotik::JointSet const& joints = robot.joints();
 //! auto motion = robotik::planJointMove(joints, robotik::restingState(joints),
 //!                                      goal, robotik::limitsOf(joints));
 //! if (motion)

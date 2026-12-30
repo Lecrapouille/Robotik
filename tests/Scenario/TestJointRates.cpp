@@ -8,10 +8,10 @@
 #include "main.hpp"
 
 #include "RobotIK/Robot/Motion/MotionLimits.hpp"
-#include "RobotIK/Simulation/Cell/StandaloneCell.hpp"
+#include "RobotIK/Simulation/Cell/SimulatedCell.hpp"
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Package/RunReport.hpp"
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scenario/Scenario.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
 
@@ -41,10 +41,10 @@ entities:
         robot.joint_rates.angles.at("joint1").acceleration.value(), 5.0);
     EXPECT_DOUBLE_EQ(robot.joint_rates.angles.at("joint1").jerk.value(), 50.0);
 
-    robotik::StandaloneCell opened =
-        robotik::require(robotik::StandaloneCell::open(std::move(desc).take()));
+    auto opened =
+        robotik::require(robotik::SimulatedCell::open(std::move(desc).take()));
     robotik::JointSet const& joints =
-        opened.cell().requireRobot("robot").getJoints();
+        opened->requireRobot("robot").joints();
     robotik::MotionLimits const limits = robotik::limitsOf(joints);
     robotik::JointId const joint1 = joints.require("joint1");
     robotik::JointId const joint2 = joints.require("joint2");
@@ -120,10 +120,10 @@ TEST(JointRates, RunReportListsTheEstimatedJoints)
         source,
         "world.entities.robot.joints.joint1.jerk",
         robotik::ConfigNode("50.0")));
-    auto opened = robotik::require(robotik::StandaloneSimulation::open(
+    auto opened = robotik::require(robotik::Simulation::open(
         robotik::readScenario(source, testAssets()).take()));
     robotik::RunRecord const record =
-        robotik::captureRun(opened.simulation(), "default", {});
+        robotik::captureRun(*opened, "default", {});
     EXPECT_EQ(record.estimated_limits,
               (std::vector<std::string>{ "robot.joint2",
                                          "robot.joint3",

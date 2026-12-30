@@ -18,7 +18,7 @@
 #include "RobotIK/Simulation/Package/EventGraph.hpp"
 #include "RobotIK/Simulation/Package/Liveness.hpp"
 #include "RobotIK/Simulation/Scenario/FactoryFile.hpp"
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
@@ -51,7 +51,7 @@ static constexpr double FRAME_BUDGET_S = 0.03;
 struct FlowshopState
 {
     //! The copy of the scenario that runs for an estimate, or nothing.
-    std::optional<robotik::StandaloneSimulation> estimate;
+    std::unique_ptr<robotik::Simulation> estimate;
     //! Simulated time the estimate runs.
     double limit = 0.0;
     //! The last measure, and where it comes from.
@@ -147,10 +147,10 @@ static std::filesystem::path packageOf(std::filesystem::path const& p_file)
 //! Opens a copy of the scenario shown, with the same seed.
 static void startEstimate(App& p_app, FlowshopState& p_state)
 {
-    robotik::StandaloneSimulation::PluginSetup setup;
+    robotik::Simulation::PluginSetup setup;
     setup.plugins = packageOf(p_app.scenario_path);
     auto opened =
-        robotik::StandaloneSimulation::openPlugin(p_app.scenario_path,
+        robotik::Simulation::openPlugin(p_app.scenario_path,
                                                   std::move(setup));
     if (!opened)
     {
@@ -158,10 +158,10 @@ static void startEstimate(App& p_app, FlowshopState& p_state)
         p_state.message_error = true;
         return;
     }
-    p_state.estimate.emplace(opened.take());
-    p_state.estimate->simulation().reset(robotik::Seed{ p_app.seed });
+    p_state.estimate = opened.take();
+    p_state.estimate->reset(robotik::Seed{ p_app.seed });
     double const timeout =
-        p_state.estimate->simulation().scenario().timeout.value();
+        p_state.estimate->scenario().timeout.value();
     p_state.limit = timeout > 0.0 ? timeout : ESTIMATE_LIMIT_S;
     p_state.message.clear();
 }
@@ -170,7 +170,7 @@ static void startEstimate(App& p_app, FlowshopState& p_state)
 //! Runs the estimate for one frame; measures it when it ends.
 static void advanceEstimate(FlowshopState& p_state)
 {
-    robotik::Simulation& simulation = p_state.estimate->simulation();
+    robotik::Simulation& simulation = *p_state.estimate;
     auto const start = std::chrono::steady_clock::now();
     while (!simulation.finished() && simulation.time().value() < p_state.limit)
     {
@@ -198,7 +198,7 @@ static void toolbar(App& p_app, FlowshopState& p_state)
     // While the copy runs, only its progress and a way to stop it.
     if (p_state.estimate)
     {
-        robotik::Simulation const& simulation = p_state.estimate->simulation();
+        robotik::Simulation const& simulation = *p_state.estimate;
         float const done = static_cast<float>(
             std::min(1.0, simulation.time().value() / p_state.limit));
         char overlay[64];
@@ -896,7 +896,7 @@ void markCritical(App& p_app)
             {
                 // In the world frame of the cell (z up), drawn through its
                 // entity (the renderer has y up).
-                robotik::Vector3 const at = runtime->getTrueBase().pose.position;
+                robotik::Vector3 const at = runtime->trueBase().pose.position;
                 compages::Vector3f const foot(static_cast<float>(at.x),
                                               static_cast<float>(at.y),
                                               static_cast<float>(at.z));

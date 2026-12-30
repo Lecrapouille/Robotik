@@ -410,7 +410,7 @@ void Conversation::extract(Describer const& p_context,
 
     // Every argument optional: the model gives what it found, the C++ asks
     // for the rest.
-    for (ToolSpec& spec : m_tools.getSpecs(p_objects))
+    for (ToolSpec& spec : m_tools.specs(p_objects))
     {
         if (!isOffered(spec.name))
         {

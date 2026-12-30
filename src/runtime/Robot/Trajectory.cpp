@@ -36,8 +36,8 @@ std::vector<Pose> toPoses(CartesianTrajectory const& p_trajectory)
 // ----------------------------------------------------------------------------
 JointPosture measurePosture(Robot const& p_robot)
 {
-    JointSet const& joints = p_robot.getJoints();
-    return postureOf(joints, joints.getPositions());
+    JointSet const& joints = p_robot.joints();
+    return postureOf(joints, joints.positions());
 }
 
 // ----------------------------------------------------------------------------
@@ -55,14 +55,14 @@ Result<CartesianTrajectory> toCartesian(Robot const& p_robot,
                                         std::string const& p_tool_frame)
 {
     std::string const& link =
-        p_tool_frame.empty() ? p_robot.getTool() : p_tool_frame;
-    if (link.empty() || !p_robot.getKinematics().hasFrame(link))
+        p_tool_frame.empty() ? p_robot.tool() : p_tool_frame;
+    if (link.empty() || !p_robot.kinematics().hasFrame(link))
     {
-        return failure("robot '" + p_robot.getId() + "' has no link '" + link +
+        return failure("robot '" + p_robot.id() + "' has no link '" + link +
                        "'");
     }
     CartesianTrajectory result;
-    result.frame = p_robot.getId();
+    result.frame = p_robot.id();
     result.tool_frame = p_tool_frame;
     // A joint not named keeps its value of the waypoint before.
     JointPosture reached = measurePosture(p_robot);
@@ -92,21 +92,21 @@ Result<CartesianTrajectory> toCartesian(Robot const& p_robot,
 Result<JointTrajectory> toJoint(Robot const& p_robot,
                                 CartesianTrajectory const& p_trajectory)
 {
-    if (p_trajectory.frame != p_robot.getId())
+    if (p_trajectory.frame != p_robot.id())
     {
         return failure("the poses are in the frame '" + p_trajectory.frame +
-                       "', not in the base of robot '" + p_robot.getId() +
+                       "', not in the base of robot '" + p_robot.id() +
                        "': move them there first (Mission::requireTrajectory)");
     }
     std::string const& link = p_trajectory.tool_frame.empty()
-                                  ? p_robot.getTool()
+                                  ? p_robot.tool()
                                   : p_trajectory.tool_frame;
-    if (link.empty() || !p_robot.getKinematics().hasFrame(link))
+    if (link.empty() || !p_robot.kinematics().hasFrame(link))
     {
-        return failure("robot '" + p_robot.getId() + "' has no link '" + link +
+        return failure("robot '" + p_robot.id() + "' has no link '" + link +
                        "'");
     }
-    JointSet const& joints = p_robot.getJoints();
+    JointSet const& joints = p_robot.joints();
     JointTrajectory result;
     JointPosture previous = measurePosture(p_robot);
     for (std::size_t i = 0; i < p_trajectory.waypoints.size(); ++i)

@@ -63,7 +63,7 @@ struct Base
         for (std::size_t i = 0; i < ids.size(); ++i)
         {
             ids[i] = runtime.robot()
-                         .getJoints()
+                         .joints()
                          .requireRevolute(MECANUM_JOINTS[i])
                          .id;
         }
@@ -77,7 +77,7 @@ struct Base
         mecanumLayout().toWheelSpeeds(p_velocity, speeds);
         for (std::size_t i = 0; i < ids.size(); ++i)
         {
-            runtime.robot().getJoints().spin(ids[i], speeds[i].value());
+            runtime.robot().joints().spin(ids[i], speeds[i].value());
         }
     }
 
@@ -95,7 +95,7 @@ struct Base
     //! Measured speed of wheel @p p_wheel.
     double speedOf(std::size_t p_wheel) const
     {
-        return runtime.robot().getJoints().getVelocity(ids[p_wheel]);
+        return runtime.robot().joints().velocity(ids[p_wheel]);
     }
 };
 
@@ -111,18 +111,18 @@ TEST(KinematicBase, IdealBaseFollowsTheTable)
     Base base(0.0_s);
     base.runtime.setStartPose(
         robotik::Pose{ robotik::Vector3(1.0, 2.0, 0.0), {} });
-    base.runtime.activate();
+    robotik::require(base.runtime.activate());
     base.drive(SIDEWAYS);
     base.run(100);
 
-    robotik::BaseState const& truth = base.runtime.getTrueBase();
+    robotik::BaseState const& truth = base.runtime.trueBase();
     EXPECT_NEAR(truth.pose.position.x, 1.0, 1e-9);
     EXPECT_NEAR(truth.pose.position.y, 2.3, 1e-9);
     EXPECT_NEAR(robotik::yaw(truth.pose.rotation).value(), 0.0, 1e-9);
     EXPECT_NEAR(truth.twist.linear.y.value(), 0.3, 1e-9);
     EXPECT_NEAR(base.speedOf(0), -3.0, 1e-9);
     EXPECT_NEAR(base.speedOf(1), 3.0, 1e-9);
-    EXPECT_NEAR(base.backend->getState().pose.position.y, 2.3, 1e-9);
+    EXPECT_NEAR(base.backend->state().pose.position.y, 2.3, 1e-9);
 }
 
 // -----------------------------------------------------------------------------
@@ -131,7 +131,7 @@ TEST(KinematicBase, IdealBaseFollowsTheTable)
 TEST(KinematicBase, WheelsFollowTheirCommandsWithADelay)
 {
     Base base(0.05_s);
-    base.runtime.activate();
+    robotik::require(base.runtime.activate());
     base.drive(SIDEWAYS);
     base.run(1);
     EXPECT_NEAR(base.speedOf(1), 3.0 * (1.0 - std::exp(-0.2)), 1e-9);
@@ -142,7 +142,7 @@ TEST(KinematicBase, WheelsFollowTheirCommandsWithADelay)
     // The base went less far than an ideal one, by about one time constant:
     // step k moves 0.3 (1 - q^k) dt with q = exp(-0.2).
     double const q = std::exp(-0.2);
-    EXPECT_NEAR(base.runtime.getTrueBase().pose.position.y,
+    EXPECT_NEAR(base.runtime.trueBase().pose.position.y,
                 0.3 - 0.3 * DT.value() * q / (1.0 - q),
                 1e-6);
 }
@@ -153,12 +153,12 @@ TEST(KinematicBase, WheelsFollowTheirCommandsWithADelay)
 TEST(KinematicBase, FreeWheelRollsWithTheBase)
 {
     Base base(0.0_s);
-    base.runtime.activate();
+    robotik::require(base.runtime.activate());
     base.drive(SIDEWAYS);
-    base.runtime.robot().getJoints().release(base.ids[0]);
+    base.runtime.robot().joints().release(base.ids[0]);
     base.run(100);
 
-    EXPECT_NEAR(base.runtime.getTrueBase().pose.position.y, 0.3, 1e-3);
+    EXPECT_NEAR(base.runtime.trueBase().pose.position.y, 0.3, 1e-3);
     EXPECT_NEAR(base.speedOf(0), -3.0, 1e-2);
 }
 
@@ -167,15 +167,15 @@ TEST(KinematicBase, FreeWheelRollsWithTheBase)
 TEST(KinematicBase, HeldWheelBrakesTheBase)
 {
     Base base(0.0_s);
-    base.runtime.activate();
+    robotik::require(base.runtime.activate());
     base.drive(SIDEWAYS);
-    base.runtime.robot().getJoints().hold(base.ids[0]);
+    base.runtime.robot().joints().hold(base.ids[0]);
     base.run(10);
 
     EXPECT_NEAR(base.speedOf(0), 0.0, 1e-12);
     EXPECT_NEAR(
-        base.runtime.getTrueBase().twist.linear.y.value(), 0.75 * 0.3, 1e-2);
-    EXPECT_GT(std::abs(base.runtime.getTrueBase().twist.angular.z.value()),
+        base.runtime.trueBase().twist.linear.y.value(), 0.75 * 0.3, 1e-2);
+    EXPECT_GT(std::abs(base.runtime.trueBase().twist.angular.z.value()),
               0.1);
 }
 
@@ -187,7 +187,7 @@ TEST(KinematicBase, LayoutChangesKeepTheNumberOfWheels)
     auto const bigger =
         robotik::require(WheelLayout::mecanum(0.11_m, 0.22_m, 0.25_m));
     base.backend->setLayout(bigger);
-    EXPECT_DOUBLE_EQ(base.backend->getLayout().getWheel(0).radius.value(),
+    EXPECT_DOUBLE_EQ(base.backend->layout().wheel(0).radius.value(),
                      0.11);
 
     auto const kiwi = robotik::require(WheelLayout::kiwi(0.05_m, 0.2_m));

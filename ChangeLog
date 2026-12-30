@@ -1,4 +1,40 @@
 Next version:
+    * Start, one word everywhere: activate() returns a Result on RobotRuntime,
+      RoboticCell and SimulatedCell (which replaces connect()). A cell starts all
+      its robots or none; deactivate() stops them. RobotScene::step no longer
+      starts its robot: what open() returns is active, its devices are added with
+      RobotScene::Setup::devices
+    * Skill and CellSkill are side by side on SkillBase. A CellSkill has no method
+      with a robot any more
+    * The right to command comes from a lease: WriterScope(lease). Only the robot
+      writes the safe states
+    * MissionLogic: the C++ code of each step, on real robots too
+      (Mission::useLogic). ScenarioLogic derives from it. ScenarioHooks, a second
+      name of the same class, is removed
+    * An error of a plugin is never lost: PluginSession returns Results,
+      Simulation::plug starts, updates and stops the plugin, and a plugin that
+      fails ends the run (Outcome::PluginFailed, Simulation::error, the report)
+    * ExternalSession::open returns a Result. An exception of RobotIK during a
+      step is answered with the error -32603; the steps wait for a reset
+    * Several cameras: Mission::perception("left.wrist") for the detectors of one
+      camera, Mission::findDetections(camera). A late picture is placed where the
+      robot was (CameraFrame::base); an older sighting changes nothing. The
+      Cameras panel draws the boxes of every camera
+    * Learning: one cycle for all, SimulationEnvironment::open. ScenarioEnvironment
+      becomes openScenarioEnvironment(simulation, ScenarioTask): its conditions are
+      compiled once, a typo is an error, a technical error aborts the episode
+    * Factory: the order of the cells in the file changes nothing; a cell that
+      fails or leaves the common clock ends the run, which then does not pass; a
+      cell with its own clock is refused at the open
+    * demos/common is gone: the ONNX headers are in extensions/onnx
+      (robotik::onnx), servoTool, minimumJerk and toBaseVelocity in the core
+    * FlyBrain: the window shows the fly moving again
+    * One Mission borrows a RoboticCell. Simulation owns the world, mission,
+      story, faults and verdict. Hardware hosts activate and step the cell.
+      Use robotik::run from RobotIK/Mission/Run.hpp for blocking calls.
+    * C++ API break: RobotTeam becomes RoboticCell, the simulated cell is
+      SimulatedCell. Use mission.cell(), noun accessors and direct factories.
+      Rebuild all plugins. See doc/guides/migrate-cell-api.md.
     * One motor in fault: a driver writes RobotIo::measureFault(joint, "too hot")
       in read(), and only the actuator of this joint fails (FaultCause::MOTOR).
       JointSet::getFault says why, RobotTeam::describeFaults lists all for an

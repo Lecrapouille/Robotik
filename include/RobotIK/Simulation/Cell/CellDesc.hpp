@@ -35,7 +35,7 @@
 #include "RobotIK/Robot/Fidelity.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Robot/RobotSetup.hpp"
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "RobotIK/Robot/Sensors/ForceTorqueSensor.hpp"
 #include "RobotIK/Robot/Sensors/Imu.hpp"
@@ -345,7 +345,7 @@ locomotionOf(PhysicsSpec const& p_physics)
 }
 
 // ****************************************************************************
-//! Everything a @ref RoboticCell is built from.
+//! Everything a @ref SimulatedCell is built from.
 //!
 //! @code
 //! robotik::RoboticCellDescription cell;
@@ -371,7 +371,7 @@ struct CellDesc
     //! camera is in the world frame. Camera, range scanner, microphone.
     std::vector<SensorDesc> sensors;
     //! Actuators fixed to the cell (a speaker); a plugin adds its own in C++
-    //! (@c RoboticCell::getDevices).
+    //! (@c SimulatedCell::devices).
     std::vector<ActuatorDesc> actuators;
     //! Names for several devices of the world, full names (@c cell: @c groups:
     //! @c { both: [left.arm, right.arm] }).

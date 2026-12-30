@@ -41,12 +41,12 @@ public:
 
     ~PollenScenario() override;
 
-    void setup(robotik::SimulatedMission& p_mission) override;
-    void reset(robotik::SimulatedMission& p_mission,
+    void setup(robotik::Simulation& p_simulation) override;
+    void reset(robotik::Simulation& p_simulation,
                robotik::Seed p_seed) override;
-    void observe(robotik::SimulatedMission const& p_mission,
+    void observe(robotik::Simulation const& p_simulation,
                  robotik::Seconds p_dt) override;
-    void measure(robotik::SimulatedMission const& p_mission,
+    void measure(robotik::Simulation const& p_simulation,
                  robotik::Metrics& p_metrics) const override;
 
     //! Reads one body sample, ticks RobotIK, then sends the actuator command.
@@ -57,16 +57,16 @@ public:
                  robotik::Seconds p_dt) override;
     //! Requests zero velocity and releases the sockets.
     void stop() noexcept override;
-    [[nodiscard]] char const* getSource() const override
+    [[nodiscard]] char const* source() const override
     {
         return "Pollen robotd (external backend)";
     }
-    [[nodiscard]] robotik::Length getHeight() const override
+    [[nodiscard]] robotik::Length height() const override
     {
         return m_height;
     }
     //! Displacement in the plane, from the pose at the reset.
-    [[nodiscard]] robotik::Length getDistance() const override
+    [[nodiscard]] robotik::Length distance() const override
     {
         return m_displacement;
     }
@@ -84,7 +84,7 @@ public:
 
 private:
 
-    void receive(robotik::SimulatedMission& p_mission,
+    void receive(robotik::Simulation& p_simulation,
                  PollenLink::Sample const& p_sample);
     void loseLink(robotik::Simulation& p_simulation, std::string p_error);
 

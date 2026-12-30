@@ -112,7 +112,7 @@ How it works: the script writes a small C++ program, the **witness**, into the b
 2. links it with `librobotik-runtime` alone;
 3. lists the libraries that `librobotik-runtime` needs (with `readelf`) and refuses one that is not in `ALLOWED_NEEDED`;
 4. lists the includes of forbidden libraries in `Common/`, `Hal/` and `Robot/` (`FORBIDDEN_INCLUDES`), then refuses an OpenGL library (in the `readelf` list) or a symbol of the Compages GPU and renderer layers (with `nm`) in `librobotik-runtime`, `librobotik-autonomy`, `librobotik-simulation` and `librobotik-c`: only `librobotik-viewer` may draw;
-5. runs the witness. The witness replaces `malloc` with a version that counts its calls, and starts counting after `RobotTeam::activate()`. It also drives a Mecanum base with its odometry and an arm on its deck (`RobotTeam::mount`), both commanded at each period by one whole-body command (`MobileManipulator::track`). It exits with code 3 if a step allocates, and with code 5 if the arm leaves the deck or the whole-body command takes the tool away from its target;
+5. runs the witness. The witness replaces `malloc` with a version that counts its calls, and starts counting after `RoboticCell::activate()`. It also drives a Mecanum base with its odometry and an arm on its deck (`RoboticCell::mount`), both commanded at each period by one whole-body command (`MobileManipulator::track`). It exits with code 3 if a step allocates, and with code 5 if the arm leaves the deck or the whole-body command takes the tool away from its target;
 6. compiles a second program with the options of `robotik-autonomy`, links it with `librobotik-autonomy` and `librobotik-runtime`, and runs a mission on a robot without physics.
 7. compiles a third program with the options of `robotik-simulation`, links it with these two and `librobotik-simulation`, and counts the allocations of 200 steps of a learning environment (`SimulationEnvironment`, one arm in MuJoCo) driven by an `Agent`. It exits with code 3 if a step allocates.
 
@@ -188,7 +188,7 @@ python3 tests/scripts/check_pollen.py build/linux-gcc-debug/bin/robotik-run buil
 The `.cpp` files of RobotIK put a line of 77 dashes before each function, so that the eye finds the functions fast. The script adds the missing lines. It uses Universal Ctags (`universal-ctags` on Debian) to find the functions without compiling, and leaves lambdas and declarations alone. It can run again without adding duplicates.
 
 ```bash
-python3 scripts/add_cpp_separators.py src/runtime/Robot/RobotTeam.cpp
+python3 scripts/add_cpp_separators.py src/runtime/Robot/RoboticCell.cpp
 python3 scripts/add_cpp_separators.py --check src demos tests doc/tutorials   # exit 1 if a line is missing
 ```
 

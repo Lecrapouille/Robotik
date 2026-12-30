@@ -91,7 +91,7 @@ public:
          std::vector<PredicateName> const& p_given) = 0;
 
     //! @return The predicates the rules define, sorted.
-    [[nodiscard]] virtual std::vector<PredicateName> getDefined() const = 0;
+    [[nodiscard]] virtual std::vector<PredicateName> defined() const = 0;
 
     // -------------------------------------------------------------------------
     //! Replaces every fact: what the robot believes now. A false atom is
@@ -103,7 +103,7 @@ public:
 
     // -------------------------------------------------------------------------
     //! Computes a predicate for all the objects at once.
-    //! @param p_predicate A predicate of @ref getDefined.
+    //! @param p_predicate A predicate of @ref defined.
     //! @return The atoms that are true or unknown; the others are false.
     // -------------------------------------------------------------------------
     [[nodiscard]] virtual Result<std::vector<ObservedAtom>>

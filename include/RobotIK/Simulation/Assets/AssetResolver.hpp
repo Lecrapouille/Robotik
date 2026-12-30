@@ -59,7 +59,7 @@ namespace robotik
 //! @code
 //! robotik::AssetResolver assets = robotik::AssetResolver::standard();
 //! assets.addRoot("demos/PickAndPlace/data");
-//! for (std::string const& error : assets.getErrors())
+//! for (std::string const& error : assets.errors())
 //!     std::cerr << error << '\n';
 //! auto urdf = assets.resolve("robotik.robots.abb.irb2400", scenario_folder);
 //! @endcode
@@ -131,7 +131,7 @@ public:
     //!   folder up (a ROS package: @c name/urdf/x.urdf names
     //!   @c name/meshes/y.stl);
     //! @li @c plugin://<path>: from the root of the plugin;
-    //! @li @c user://<path>: from @ref getUserFolder.
+    //! @li @c user://<path>: from @ref userFolder.
     //!
     //! At load, never in the control cycle.
     //! @return The file, which exists; fails with the places tried, or for
@@ -162,11 +162,11 @@ public:
     //!   @c ~/.local/share/robotik. A place to write (taught points, reports);
     //!   a scenario must not need it to run, or it runs on one machine only.
     // -------------------------------------------------------------------------
-    [[nodiscard]] static std::filesystem::path getUserFolder();
+    [[nodiscard]] static std::filesystem::path userFolder();
 
     // -------------------------------------------------------------------------
     //! Loads the pack at a root, or every pack one level below it. A
-    //! manifest that cannot be read is kept in @ref getErrors, not thrown:
+    //! manifest that cannot be read is kept in @ref errors, not thrown:
     //! one bad pack does not stop the others.
     //! @param p_root A pack folder or a folder of packs.
     // -------------------------------------------------------------------------
@@ -195,7 +195,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return Every pack found, in search order: the credits list them.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::vector<AssetPack> const& getPacks() const
+    [[nodiscard]] std::vector<AssetPack> const& packs() const
     {
         return m_packs;
     }
@@ -204,7 +204,7 @@ public:
     //! @return The manifest errors and version conflicts met while scanning:
     //!   a host prints them at start.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::vector<std::string> const& getErrors() const
+    [[nodiscard]] std::vector<std::string> const& errors() const
     {
         return m_errors;
     }
@@ -213,7 +213,7 @@ public:
     //! @return The default roots that exist on this machine, in search
     //!   order.
     // -------------------------------------------------------------------------
-    [[nodiscard]] static std::vector<std::filesystem::path> getStandardRoots();
+    [[nodiscard]] static std::vector<std::filesystem::path> standardRoots();
 
 private:
 

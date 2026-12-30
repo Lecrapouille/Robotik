@@ -19,12 +19,12 @@
 
 #pragma once
 
-#include "../../common/LimxWalk.hpp"
+#include "LimxWalk.hpp"
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Planning/Pddl.hpp"
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
-#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include <string>
 #include <string_view>
@@ -46,7 +46,7 @@
 //! Limits: straight paths, no obstacle, one drop point per surface.
 //!
 //! @code
-//! m_cafe.setup(p_mission, describe, *m_drive);   // WalkScenario::setup
+//! m_cafe.setup(p_simulation, describe, *m_drive);   // WalkScenario::setup
 //! m_cafe.balance(p_context, p_dt);               // WalkScenario::act
 //! m_cafe.simulate(p_cell);                       // WalkScenario::simulate
 //! @endcode
@@ -73,15 +73,15 @@ public:
     //! observers and the bindings. Each cup named in parameters.cup_looks
     //! gets the URDF of that model id as look, hung on its prop.
     // -------------------------------------------------------------------------
-    void setup(robotik::SimulatedMission& p_mission,
+    void setup(robotik::Simulation& p_simulation,
                robotik::SkillSpec p_spec,
                WalkDrive& p_drive);
     //! Keeps the policy running with zero speed when no skill drove it.
     void balance(robotik::RobotContext& p_context, robotik::Seconds p_dt);
     //! Moves the tray with the pelvis, and the cup carried or released.
-    void simulate(robotik::RoboticCell& p_cell);
+    void simulate(robotik::SimulatedCell& p_cell);
     //! Counts the cups that the camera named in each new picture.
-    void observe(robotik::SimulatedMission const& p_mission);
+    void observe(robotik::Simulation const& p_simulation);
     //! Starts a new episode: no visit, empty tray, no fault.
     void reset();
     //! navigation.arrival_error (m), navigation.heading_error (rad): largest
@@ -95,11 +95,12 @@ public:
 
 private:
 
-    void readLayout(robotik::SimulatedMission& p_mission);
-    void addSkills(robotik::SimulatedMission& p_mission, robotik::SkillSpec p_spec);
-    void dressCups(robotik::SimulatedMission& p_mission);
-    void addPlanning(robotik::SimulatedMission& p_mission);
-    void addSearch(robotik::SimulatedMission& p_mission);
+    void readLayout(robotik::Simulation& p_simulation);
+    void addSkills(robotik::Simulation& p_simulation,
+                   robotik::SkillSpec p_spec);
+    void dressCups(robotik::Simulation& p_simulation);
+    void addPlanning(robotik::Simulation& p_simulation);
+    void addSearch(robotik::Simulation& p_simulation);
 
     class WalkTo;
     class Transfer;
@@ -112,7 +113,7 @@ private:
         return m_state != WalkDrive::State::Running;
     }
     [[nodiscard]] robotik::WorldObject const*
-    getCarriedCup(robotik::RobotContext const& p_context) const;
+    carriedCup(robotik::RobotContext const& p_context) const;
     //! The belief about a cup that the planner and the skills may use: an
     //! observed one, or the layout before the first step for a cup that
     //! the camera does not have to find.
@@ -128,10 +129,10 @@ private:
     [[nodiscard]] bool isSensed(std::string_view p_cup) const;
     //! Adds the eyes for the cups seen by the camera: YOLOX finds a cup, its
     //! colour names it, the depth places it.
-    void addEyes(robotik::SimulatedMission& p_mission);
+    void addEyes(robotik::Simulation& p_simulation);
     //! Adds the story action move_cup: a person moves a cup to a surface,
     //! or takes it away.
-    void addMoves(robotik::SimulatedMission& p_mission);
+    void addMoves(robotik::Simulation& p_simulation);
     //! @return The stop, or null: it is not a place where the robot stops.
     [[nodiscard]] Stop* findStop(std::string_view p_name);
     //! @return A stop that may hold a cup: any but the station; or null.

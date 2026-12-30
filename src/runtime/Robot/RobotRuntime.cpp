@@ -19,7 +19,7 @@ namespace robotik
 RobotRuntime::~RobotRuntime() = default;
 
 // -----------------------------------------------------------------------------
-Result<void> RobotRuntime::reserve()
+Result<void> RobotRuntime::prepare()
 {
     if (m_stage != Stage::CONFIGURED)
     {
@@ -42,7 +42,7 @@ void RobotRuntime::deactivate()
     {
         return;
     }
-    WriterScope const safety(*m_robot.m_resources, SAFETY);
+    SafetyScope const safety(*m_robot.m_resources);
     for (std::size_t i = 0; i < m_robot.m_actuators.countDevices(); ++i)
     {
         m_robot.m_actuators[i].disable(m_robot);
@@ -56,19 +56,26 @@ void RobotRuntime::deactivate()
 }
 
 // -----------------------------------------------------------------------------
-void RobotRuntime::startBackend()
+Result<void> RobotRuntime::activate()
 {
-    if (m_stage != Stage::PREPARED)
+    ROBOTIK_TRY(prepare());
+    if (m_stage == Stage::ACTIVE)
     {
-        return;
+        return {};
     }
     if (m_backend && !m_backend->activate(*m_io))
     {
         // Not started: the steps move nothing, the health says why.
-        m_health = m_backend->getHealth();
-        return;
+        m_health = m_backend->health();
+        if (m_health.ok || m_health.why == nullptr || *m_health.why == '\0')
+        {
+            m_health = { false, "its driver refused and gave no reason" };
+        }
+        return failure("robot '" + m_robot.id() +
+                       "' did not start: " + m_health.why);
     }
     m_stage = Stage::ACTIVE;
+    return {};
 }
 
 // -----------------------------------------------------------------------------
@@ -78,7 +85,7 @@ void RobotRuntime::release()
     ActuatorSet const& actuators = m_robot.m_actuators;
     for (std::size_t i = 0; i < actuators.countDevices(); ++i)
     {
-        ResourceId const id = actuators.getResource(i);
+        ResourceId const id = actuators.resource(i);
         m_robot.m_resources->restore(id, FaultCause::LINK);
         m_robot.m_resources->restore(id, FaultCause::MOTOR);
     }
@@ -160,7 +167,7 @@ void RobotRuntime::reset()
     m_true_base = m_robot.m_base;
     for (JointId id = 0; id < m_robot.m_joints.countJoints(); ++id)
     {
-        m_robot.m_joints.place(id, m_robot.m_joints.getHome(id));
+        m_robot.m_joints.place(id, m_robot.m_joints.home(id));
     }
     if (m_backend)
     {
@@ -211,7 +218,7 @@ RobotRuntime::StepStatus RobotRuntime::move(Seconds p_dt)
 void RobotRuntime::secure()
 {
     // A safe state is written whoever holds the actuator.
-    WriterScope const safety(*m_robot.m_resources, SAFETY);
+    SafetyScope const safety(*m_robot.m_resources);
     for (std::size_t i = 0; i < m_robot.m_actuators.countDevices(); ++i)
     {
         if (m_robot.m_actuators.hasFailed(i))
@@ -251,7 +258,7 @@ void RobotRuntime::read(Seconds p_dt)
 // -----------------------------------------------------------------------------
 void RobotRuntime::checkHealth()
 {
-    m_health = m_backend ? m_backend->getHealth() : RobotBackend::Health{};
+    m_health = m_backend ? m_backend->health() : RobotBackend::Health{};
     ResourceManager& resources = *m_robot.m_resources;
     ActuatorSet const& actuators = m_robot.m_actuators;
     if (m_health.ok == !m_link_lost)
@@ -264,7 +271,7 @@ void RobotRuntime::checkHealth()
     m_link_lost = !m_health.ok;
     for (std::size_t i = 0; i < actuators.countDevices(); ++i)
     {
-        ResourceId const id = actuators.getResource(i);
+        ResourceId const id = actuators.resource(i);
         if (m_link_lost)
         {
             resources.fail(id, FaultCause::LINK);
@@ -293,7 +300,7 @@ void RobotRuntime::checkMotors()
     ActuatorSet const& actuators = m_robot.m_actuators;
     for (std::size_t i = 0; i < actuators.countDevices(); ++i)
     {
-        ResourceId const id = actuators.getResource(i);
+        ResourceId const id = actuators.resource(i);
         bool broken = false;
         for (JointId joint = 0; joint < joints.countJoints(); ++joint)
         {

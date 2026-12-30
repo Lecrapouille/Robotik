@@ -21,7 +21,7 @@
 //!   that made it, across resets (the kinematic model is built once).
 //! - Expects: code uses it only on the robot that made it.
 //! - Errors: a handle from another robot, or never found, is a mistake in
-//!   the code: @ref robotik::Robot::getWorldPose throws @c std::logic_error.
+//!   the code: @ref robotik::Robot::worldPose throws @c std::logic_error.
 // ****************************************************************************
 
 #pragma once
@@ -41,11 +41,11 @@ class Robot;
 //! Why: finding a link by its name walks the tree of the robot and compares
 //! strings. That is fine once, too slow for a sensor that reads its link
 //! 1000 times a second. @ref Robot::requireLink does the search once;
-//! @ref Robot::getWorldPose then reads the pose with no search.
+//! @ref Robot::worldPose then reads the pose with no search.
 //!
 //! The handle identifies a robot and one of its reference frames. Callers
 //! cannot read or change its contents. It does not contain a simulated world
-//! object. @ref Robot::getWorldPose checks the robot owner with one integer
+//! object. @ref Robot::worldPose checks the robot owner with one integer
 //! comparison. A default handle or one from another robot throws @c
 //! std::logic_error instead of returning the wrong position.
 //!
@@ -54,7 +54,7 @@ class Robot;
 //!
 //! @code
 //! robotik::LinkRef const wrist = robot.requireLink("link6"); // once
-//! robotik::Pose const pose = robot.getWorldPose(wrist);    // every step
+//! robotik::Pose const pose = robot.worldPose(wrist);    // every step
 //! @endcode
 // ****************************************************************************
 class LinkRef
@@ -65,7 +65,7 @@ class LinkRef
 public:
 
     // -------------------------------------------------------------------------
-    //! Builds a handle that names no link; @ref Robot::getWorldPose refuses
+    //! Builds a handle that names no link; @ref Robot::worldPose refuses
     //! it. Get a real one from @ref Robot::requireLink.
     // -------------------------------------------------------------------------
     LinkRef() = default;

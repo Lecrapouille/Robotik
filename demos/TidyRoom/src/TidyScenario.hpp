@@ -21,7 +21,7 @@
 #pragma once
 
 #include "RobotIK/Autonomy/Planning/PlanningDomain.hpp"
-#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 namespace tidy_room
 {
@@ -30,15 +30,15 @@ namespace tidy_room
 //! The logic of every scenario of this plugin: the skills, and what the
 //! robot sees. What a tidy toy is stands in the domain, not here.
 // ****************************************************************************
-class TidyScenario final: public robotik::ScenarioHooks
+class TidyScenario final: public robotik::ScenarioLogic
 {
 public:
 
-    void setup(robotik::SimulatedMission& p_mission) override;
+    void setup(robotik::Simulation& p_simulation) override;
 
 private:
 
-    void addSkills(robotik::SimulatedMission& p_mission);
+    void addSkills(robotik::Simulation& p_simulation);
     void addPlanning(robotik::PlanningDomain& p_domain);
 };
 

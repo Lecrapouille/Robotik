@@ -45,7 +45,7 @@ public:
             }
             // Keep the orientation of the tool; go 10 cm above the object.
             robotik::Robot& robot = p_context.robot;
-            robotik::Pose target = robot.requireFramePose(robot.getTool());
+            robotik::Pose target = robot.requireFramePose(robot.tool());
             target.position = object->position + robotik::Vector3(0.0, 0.0, 0.10);
             m_move.setGoal(target);
             m_has_goal = true;
@@ -88,22 +88,22 @@ The includes are `RobotIK/Autonomy/Skills/MotionSkills.hpp`, `RobotIK/Autonomy/B
 In the `setup` of your scenario logic, add the skill with the resource that it moves, and the name of the object:
 
 ```cpp
-void setup(robotik::SimulatedMission& p_mission) override
+void setup(robotik::Mission& p_mission) override
 {
     p_mission.skills().add<TouchSkill>(
         { .name = "Touch",
-          .resources = { p_mission.cell().robot().getResources().require("arm") } },
+          .resources = { p_mission.cell().robot().resources().require("arm") } },
         "red_cube");
 }
 ```
 
-The skills of RobotIK that move joints or use a gripper know what they command. When you add one of them without `.resources`, it reserves its actuators itself (`Skill::getNeeds`). `TouchSkill` can do the same: it asks the move that it contains.
+The skills of RobotIK that move joints or use a gripper know what they command. When you add one of them without `.resources`, it reserves its actuators itself (`Skill::needs`). `TouchSkill` can do the same: it asks the move that it contains.
 
 ```cpp
 std::vector<robotik::ResourceRequirement>
-getNeeds(robotik::Robot const& p_robot) const override
+needs(robotik::Robot const& p_robot) const override
 {
-    return m_move.getNeeds(p_robot);
+    return m_move.needs(p_robot);
 }
 ```
 

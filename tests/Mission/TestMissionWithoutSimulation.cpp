@@ -9,21 +9,24 @@
 // world, story nor scenario. The skills run, the beliefs stay empty of
 // truth, and a person talks to the robot through its microphone.
 
+#include "RobotIK/Mission/Run.hpp"
 #include "main.hpp"
 
 #include "RobotIK/Autonomy/Perception/CameraDetector.hpp"
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Mission/MissionDialog.hpp"
+#include "RobotIK/Mission/MissionLogic.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "RobotIK/Robot/Sensors/Microphone.hpp"
 
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace robotik::literals;
@@ -54,17 +57,17 @@ public:
         for (robotik::JointId id = 0; id < p_io.countJoints(); ++id)
         {
             if (!p_io.isPrismatic(id) &&
-                p_io.getMode(id) != robotik::JointMode::Disabled)
+                p_io.mode(id) != robotik::JointMode::Disabled)
             {
                 p_io.measureJoint(robotik::Revolute{ id },
-                                  robotik::Radians(p_io.getTarget(id)),
+                                  robotik::Radians(p_io.target(id)),
                                   robotik::AngularVelocity(0.0));
             }
         }
     }
 
     // -------------------------------------------------------------------------
-    [[nodiscard]] Health getHealth() const noexcept override
+    [[nodiscard]] Health health() const noexcept override
     {
         return link ? Health{} : Health{ false, "link lost" };
     }
@@ -94,7 +97,7 @@ public:
 
 // -----------------------------------------------------------------------------
 //! A team of one arm, with a driver and a joint group.
-static robotik::RobotRuntime& addArm(robotik::RobotTeam& p_team)
+static robotik::RobotRuntime& addArm(robotik::RoboticCell& p_team)
 {
     robotik::RobotRuntime& arm = p_team.addRobot(
         "arm", repoFile("tests/data/robots/simple_revolute_robot.urdf"));
@@ -103,10 +106,37 @@ static robotik::RobotRuntime& addArm(robotik::RobotTeam& p_team)
 }
 
 // -----------------------------------------------------------------------------
+TEST(MissionWithoutSimulation, TwoJobsUseOneCellWithoutRewindingTheDriver)
+{
+    robotik::RoboticCell cell;
+    auto driver = std::make_unique<ServoDriver>();
+    ServoDriver const& servo = *driver;
+    addArm(cell).connect(std::move(driver));
+    robotik::require(cell.activate());
+
+    for (int job = 0; job != 2; ++job)
+    {
+        auto const before = cell.time();
+        int const writes = servo.writes;
+        robotik::Mission mission(cell, {});
+        mission.update(0.01_s);
+        EXPECT_EQ(cell.time(), before);
+        EXPECT_EQ(servo.writes, writes);
+
+        ASSERT_EQ(cell.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
+        mission.afterStep();
+        mission.reset();
+        EXPECT_EQ(cell.time(), before + 0.01_s);
+        EXPECT_EQ(servo.writes, writes + 1);
+    }
+}
+
+// -----------------------------------------------------------------------------
 TEST(MissionWithoutSimulation, AnInstantActionOnlyRunsWhenScheduled)
 {
     std::vector<std::string> visits;
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
+    robotik::require(team.activate());
     robotik::Mission mission(team, {});
     auto& skills = mission.skills();
     skills.add({ .name = "Visit(?place)" },
@@ -124,9 +154,12 @@ TEST(MissionWithoutSimulation, AnInstantActionOnlyRunsWhenScheduled)
     ASSERT_NE(closed, robotik::NO_SKILL);
     EXPECT_TRUE(visits.empty());
 
-    EXPECT_EQ(mission.run(hall, 1.0_s), robotik::SkillState::Succeeded);
-    EXPECT_EQ(mission.run(closed, 1.0_s), robotik::SkillState::Failed);
-    EXPECT_EQ(mission.run(hall, 1.0_s), robotik::SkillState::Succeeded);
+    EXPECT_EQ(robotik::run(mission, hall, 1.0_s),
+              robotik::SkillState::Succeeded);
+    EXPECT_EQ(robotik::run(mission, closed, 1.0_s),
+              robotik::SkillState::Failed);
+    EXPECT_EQ(robotik::run(mission, hall, 1.0_s),
+              robotik::SkillState::Succeeded);
     EXPECT_EQ(visits, (std::vector<std::string>{ "hall", "closed", "hall" }));
     EXPECT_THROW((void)robotik::instantAction({}), std::invalid_argument);
 }
@@ -134,14 +167,15 @@ TEST(MissionWithoutSimulation, AnInstantActionOnlyRunsWhenScheduled)
 // -----------------------------------------------------------------------------
 TEST(MissionWithoutSimulation, AnInstantActionSaysWhyItFailed)
 {
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
+    robotik::require(team.activate());
     robotik::Mission mission(team, {});
     auto const open = mission.skills().add(
         { .name = "Open" },
         robotik::instantAction(
             [](robotik::Args) -> robotik::Result<void>
             { return robotik::failure("the lock is jammed"); })({}));
-    EXPECT_EQ(mission.run(open, 1.0_s), robotik::SkillState::Failed);
+    EXPECT_EQ(robotik::run(mission, open, 1.0_s), robotik::SkillState::Failed);
     EXPECT_EQ(mission.skills().trace().back().failure.why,
               "the lock is jammed");
 }
@@ -149,32 +183,34 @@ TEST(MissionWithoutSimulation, AnInstantActionSaysWhyItFailed)
 // -----------------------------------------------------------------------------
 TEST(MissionWithoutSimulation, ASkillRunsOnARobotWithoutPhysics)
 {
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     robotik::RobotRuntime& arm = addArm(team);
     arm.connect(std::make_unique<ServoDriver>());
-    ASSERT_EQ(arm.getPhysics(), nullptr) << "a driver is not a simulator";
+    ASSERT_EQ(arm.physics(), nullptr) << "a driver is not a simulator";
 
     robotik::MissionSpec spec;
     spec.id = "bench";
+    robotik::require(team.activate());
     robotik::Mission mission(team, spec);
     robotik::SkillId const raise =
         mission.skills().add<robotik::MoveJointSkill>(
             { .name = "Raise",
-              .resources = { team.getResources().require("joints") } },
+              .resources = { team.resources().require("joints") } },
             "revolute_joint",
             0.5_rad);
     mission.start();
 
-    EXPECT_EQ(mission.run(raise, 5.0_s), robotik::SkillState::Succeeded);
+    EXPECT_EQ(robotik::run(mission, raise, 5.0_s),
+              robotik::SkillState::Succeeded);
     robotik::Revolute const joint =
-        arm.robot().getJoints().requireRevolute("revolute_joint");
-    EXPECT_NEAR(arm.robot().getJoints().getPosition(joint).value(), 0.5, 0.02);
+        arm.robot().joints().requireRevolute("revolute_joint");
+    EXPECT_NEAR(arm.robot().joints().position(joint).value(), 0.5, 0.02);
     EXPECT_EQ(mission.requireQuery("skill_succeeded", { "Raise" }), 1.0);
     // Home and Stop are there, as in a simulation.
     EXPECT_NE(mission.skills().find("Home"), robotik::NO_SKILL);
     EXPECT_NE(mission.skills().find("Stop"), robotik::NO_SKILL);
     // Nothing put the truth into the beliefs.
-    EXPECT_TRUE(mission.getBeliefs().objects().empty());
+    EXPECT_TRUE(mission.beliefs().objects().empty());
     EXPECT_THROW((void)mission.requireQuery("inside", { "a", "b" }),
                  std::invalid_argument)
         << "the truth queries belong to the simulated cell";
@@ -185,7 +221,7 @@ TEST(MissionWithoutSimulation, TheRobotsMoveAtEachStepAndDecideAtTheirPeriod)
 {
     for (double const period : { 0.0, 0.05 })
     {
-        robotik::RobotTeam team;
+        robotik::RoboticCell team;
         robotik::RobotRuntime& arm = addArm(team);
         auto driver = std::make_unique<ServoDriver>();
         ServoDriver const& servo = *driver;
@@ -193,6 +229,7 @@ TEST(MissionWithoutSimulation, TheRobotsMoveAtEachStepAndDecideAtTheirPeriod)
         robotik::MissionSpec spec;
         spec.id = "bench";
         spec.controller.decision_period = robotik::Seconds(period);
+        robotik::require(team.activate());
         robotik::Mission mission(team, spec);
         auto skill = std::make_unique<CountTicks>();
         CountTicks const& counter = *skill;
@@ -202,7 +239,8 @@ TEST(MissionWithoutSimulation, TheRobotsMoveAtEachStepAndDecideAtTheirPeriod)
         int const writes_before = servo.writes;
         for (int i = 0; i < 100; ++i)
         {
-            ASSERT_EQ(mission.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
+            ASSERT_EQ(robotik::stepMission(mission, 0.01_s),
+                      robotik::RobotRuntime::StepStatus::OK);
         }
 
         // The commands go to the robot at each step, whatever the period.
@@ -214,7 +252,7 @@ TEST(MissionWithoutSimulation, TheRobotsMoveAtEachStepAndDecideAtTheirPeriod)
     }
 
     // A negative period is a mistake in the code.
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     addArm(team).connect(std::make_unique<ServoDriver>());
     robotik::MissionSpec spec;
     spec.controller.decision_period = robotik::Seconds(-0.1);
@@ -224,20 +262,24 @@ TEST(MissionWithoutSimulation, TheRobotsMoveAtEachStepAndDecideAtTheirPeriod)
 // -----------------------------------------------------------------------------
 TEST(MissionWithoutSimulation, AStepSaysWhenARobotIsLost)
 {
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     robotik::RobotRuntime& arm = addArm(team);
     auto owned = std::make_unique<ServoDriver>();
     ServoDriver& driver = *owned;
     arm.connect(std::move(owned));
     robotik::MissionSpec spec;
     spec.id = "bench";
+    robotik::require(team.activate());
     robotik::Mission mission(team, spec);
 
-    EXPECT_EQ(mission.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
+    EXPECT_EQ(robotik::stepMission(mission, 0.01_s),
+              robotik::RobotRuntime::StepStatus::OK);
     driver.link = false;
-    EXPECT_EQ(mission.step(0.01_s), robotik::RobotRuntime::StepStatus::UNHEALTHY);
+    EXPECT_EQ(robotik::stepMission(mission, 0.01_s),
+              robotik::RobotRuntime::StepStatus::UNHEALTHY);
     driver.link = true;
-    EXPECT_EQ(mission.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
+    EXPECT_EQ(robotik::stepMission(mission, 0.01_s),
+              robotik::RobotRuntime::StepStatus::OK);
 }
 
 // ****************************************************************************
@@ -250,7 +292,7 @@ public:
     // -------------------------------------------------------------------------
     bool capture(robotik::Camera const& p_camera, robotik::CameraFrame& p_frame) noexcept override
     {
-        auto const& intrinsics = p_camera.getIntrinsics();
+        auto const& intrinsics = p_camera.intrinsics();
         p_frame.rgb.resize(intrinsics.width, intrinsics.height, robotik::PixelFormat::RGB8);
         return true;
     }
@@ -280,7 +322,7 @@ private:
 // -----------------------------------------------------------------------------
 TEST(MissionWithoutSimulation, TheDetectorsRunAfterTheStepOfTheRobots)
 {
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     robotik::RobotRuntime& arm = addArm(team);
     robotik::CameraDesc desc;
     desc.frequency = robotik::Frequency(100.0); // a picture at each step
@@ -290,6 +332,7 @@ TEST(MissionWithoutSimulation, TheDetectorsRunAfterTheStepOfTheRobots)
     arm.connect(std::make_unique<ServoDriver>());
     robotik::MissionSpec spec;
     spec.id = "bench";
+    robotik::require(team.activate());
     robotik::Mission mission(team, spec);
     int runs = 0;
     mission.perception().add<CountingDetector>(runs);
@@ -301,17 +344,196 @@ TEST(MissionWithoutSimulation, TheDetectorsRunAfterTheStepOfTheRobots)
     EXPECT_GT(camera.countSamples(), 0U);
     EXPECT_EQ(runs, 0);
 
-    // The step of the mission gives the last picture of the camera to the
-    // detectors, once, after the move.
-    mission.step(0.01_s);
+    // Finish this same cycle without sending another command.
+    mission.afterStep();
     EXPECT_EQ(runs, 1);
-    EXPECT_EQ(mission.getDiagnostics().detection_camera, &camera);
+    EXPECT_EQ(mission.diagnostics().detection_camera, &camera);
+}
+
+// ****************************************************************************
+//! A camera whose pictures come late: each one shows an earlier instant.
+// ****************************************************************************
+class LatePictures final: public robotik::FrameSource
+{
+public:
+
+    // -------------------------------------------------------------------------
+    bool capture(robotik::Camera const& p_camera,
+                 robotik::CameraFrame& p_frame) noexcept override
+    {
+        // The one asked at the previous capture, with what was true then.
+        robotik::CameraFrame const asked = std::exchange(m_asked, p_frame);
+        if (!std::exchange(m_ready, true))
+        {
+            return false;
+        }
+        p_frame.stamp = asked.stamp;
+        p_frame.pose = asked.pose;
+        p_frame.base = asked.base;
+        auto const& intrinsics = p_camera.intrinsics();
+        p_frame.rgb.resize(
+            intrinsics.width, intrinsics.height, robotik::PixelFormat::RGB8);
+        return true;
+    }
+
+private:
+
+    robotik::CameraFrame m_asked;
+    bool m_ready = false;
+};
+
+// ****************************************************************************
+//! Sees one object at a fixed point of the optical frame.
+// ****************************************************************************
+class SeesOne final: public robotik::CameraDetector
+{
+public:
+
+    // -------------------------------------------------------------------------
+    SeesOne(std::string p_label, robotik::Vector3 p_at)
+        : m_label(std::move(p_label)), m_at(p_at)
+    {
+    }
+
+    // -------------------------------------------------------------------------
+    void detect(robotik::CameraFrame const&,
+                robotik::Detections& p_detections) override
+    {
+        robotik::Detection seen;
+        seen.label = m_label;
+        seen.confidence = 1.0F;
+        seen.position = m_at;
+        p_detections.items.push_back(seen);
+    }
+
+private:
+
+    std::string m_label;
+    robotik::Vector3 m_at;
+};
+
+// -----------------------------------------------------------------------------
+TEST(MissionWithoutSimulation, EachCameraHasItsDetectorsAndItsOwnTime)
+{
+    robotik::RoboticCell cell;
+    robotik::RobotRuntime& arm = addArm(cell);
+    robotik::CameraDesc desc;
+    desc.frequency = robotik::Frequency(100.0); // a picture at each step
+    auto& fast = arm.addSensor<robotik::Camera>("fast", desc);
+    auto& late = arm.addSensor<robotik::Camera>("late", desc);
+    GreyPictures now;
+    LatePictures before;
+    fast.setSource(&now);
+    late.setSource(&before);
+    arm.connect(std::make_unique<ServoDriver>());
+    robotik::require(cell.activate());
+
+    robotik::MissionSpec spec;
+    spec.perception.frame = robotik::BeliefFrame::World;
+    robotik::Mission mission(cell, spec);
+    mission.perception().add<SeesOne>("cup", robotik::Vector3(0.0, 0.0, 0.1));
+    mission.perception("arm.late")
+        .add<SeesOne>("bowl", robotik::Vector3(0.0, 0.0, 0.1));
+    mission.start();
+    mission.beliefs().add("cup", {}, {});
+    mission.beliefs().add("bowl", {}, {});
+    EXPECT_EQ(mission.findDetections(fast), nullptr) << "no picture yet";
+
+    // The robot moves by 1 cm between two pictures.
+    robotik::BaseState base;
+    for (int i = 1; i <= 3; ++i)
+    {
+        base.pose.position.x = 0.01 * i;
+        arm.measureBase(base);
+        ASSERT_EQ(robotik::stepMission(mission, 0.01_s),
+                  robotik::RobotRuntime::StepStatus::OK);
+    }
+
+    // What each camera saw, whatever the last one was.
+    robotik::Detections const* const seen_now = mission.findDetections(fast);
+    robotik::Detections const* const seen_late = mission.findDetections(late);
+    ASSERT_NE(seen_now, nullptr);
+    ASSERT_NE(seen_late, nullptr);
+    EXPECT_EQ(seen_now->items.at(0).label, "cup");
+    EXPECT_EQ(seen_late->items.at(0).label, "bowl");
+    EXPECT_EQ(seen_late->camera_name, "late");
+    EXPECT_NEAR((seen_now->stamp - seen_late->stamp).value(), 0.01, 1e-9);
+
+    // The late picture is placed where the robot was, not where it is.
+    EXPECT_NEAR(mission.beliefs().find("cup")->position.x, 0.03, 1e-9);
+    EXPECT_NEAR(mission.beliefs().find("bowl")->position.x, 0.02, 1e-9);
+}
+
+// -----------------------------------------------------------------------------
+TEST(MissionWithoutSimulation, DetectorsOfAnUnknownCameraStopTheStart)
+{
+    robotik::RoboticCell cell;
+    addArm(cell).connect(std::make_unique<ServoDriver>());
+    robotik::require(cell.activate());
+    robotik::Mission mission(cell, {});
+    int runs = 0;
+    mission.perception("arm.nose").add<CountingDetector>(runs);
+    EXPECT_THROW(mission.start(), std::invalid_argument);
+}
+
+// ****************************************************************************
+//! A control law that ends when the joint is at its place.
+// ****************************************************************************
+class RaiseLogic final: public robotik::MissionLogic
+{
+public:
+
+    // -------------------------------------------------------------------------
+    void setup(robotik::Mission&) override
+    {
+        ++setups;
+    }
+
+    // -------------------------------------------------------------------------
+    void reset(robotik::Seed) override
+    {
+        ++resets;
+    }
+
+    // -------------------------------------------------------------------------
+    void act(robotik::RobotContext& p_context, robotik::Seconds) override
+    {
+        p_context.robot.joints().moveTo(0, 0.4);
+    }
+
+    // -------------------------------------------------------------------------
+    [[nodiscard]] robotik::Status
+    status(robotik::RobotContext const& p_context) const override
+    {
+        return p_context.robot.joints().position(0) > 0.3
+                   ? robotik::Status::SUCCESS
+                   : robotik::Status::RUNNING;
+    }
+
+    int setups = 0;
+    int resets = 0;
+};
+
+// -----------------------------------------------------------------------------
+TEST(MissionWithoutSimulation, TheLogicOfAProgramRunsOnTheRobots)
+{
+    robotik::RoboticCell cell;
+    addArm(cell).connect(std::make_unique<ServoDriver>());
+    robotik::require(cell.activate());
+    robotik::Mission mission(cell, {});
+    RaiseLogic logic;
+    mission.useLogic(logic);
+    EXPECT_EQ(logic.setups, 1);
+    EXPECT_THROW(mission.useLogic(logic), std::logic_error) << "one logic";
+    EXPECT_EQ(robotik::run(mission, 1.0_s), robotik::Status::SUCCESS);
+    EXPECT_EQ(logic.resets, 1);
+    EXPECT_NEAR(cell.robot().joints().position(0), 0.4, 1e-9);
 }
 
 // -----------------------------------------------------------------------------
 TEST(MissionWithoutSimulation, APersonTalksThroughTheMicrophone)
 {
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     robotik::RobotRuntime& arm = addArm(team);
     robotik::Microphone& ear =
         arm.addSensor<robotik::Microphone>("ear", robotik::MicrophoneDesc{});
@@ -322,9 +544,10 @@ TEST(MissionWithoutSimulation, APersonTalksThroughTheMicrophone)
     spec.id = "hall";
     spec.dialog = robotik::DialogSpec{};
     spec.dialog->script = { { .heard = "Go home", .call = "home" } };
+    robotik::require(team.activate());
     robotik::Mission mission(team, spec);
     mission.start();
-    EXPECT_EQ(mission.dialog().getRobot(), "arm");
+    EXPECT_EQ(mission.dialog().robot(), "arm");
 
     // A speech recognizer gives the words to the microphone (here, the
     // test); the dialog hears them and launches the skill Home.
@@ -335,12 +558,12 @@ TEST(MissionWithoutSimulation, APersonTalksThroughTheMicrophone)
                                          .to = {},
                                          .tells = {},
                                          .asks = {} });
-    auto* voice = arm.robot().getActuators().findFirst<robotik::Speaker>();
+    auto* voice = arm.robot().actuators().findFirst<robotik::Speaker>();
     ASSERT_NE(voice, nullptr);
     std::vector<std::string> said;
     for (int i = 0; i < 200 && said.empty(); ++i)
     {
-        mission.step(0.01_s);
+        robotik::stepMission(mission, 0.01_s);
         for (robotik::Speaker::Sentence const& sentence : voice->takeSaid())
         {
             said.push_back(sentence.text);
@@ -349,7 +572,7 @@ TEST(MissionWithoutSimulation, APersonTalksThroughTheMicrophone)
     ASSERT_FALSE(said.empty()) << "the robot answered nothing";
     for (int i = 0; i < 10; ++i)
     {
-        mission.step(0.01_s);
+        robotik::stepMission(mission, 0.01_s);
     }
     EXPECT_EQ(mission.requireQuery("skill_started", { "Home" }), 1.0)
         << said.front();
@@ -360,7 +583,7 @@ TEST(MissionWithoutSimulation, APersonTalksThroughTheMicrophone)
 //! stop the mission, nor cut the words.
 TEST(MissionWithoutSimulation, TheAnswerWaitsForTheSkillThatSpeaks)
 {
-    robotik::RobotTeam team;
+    robotik::RoboticCell team;
     robotik::RobotRuntime& arm = addArm(team);
     robotik::Microphone& ear =
         arm.addSensor<robotik::Microphone>("ear", robotik::MicrophoneDesc{});
@@ -371,10 +594,11 @@ TEST(MissionWithoutSimulation, TheAnswerWaitsForTheSkillThatSpeaks)
     spec.id = "hall";
     spec.dialog = robotik::DialogSpec{};
     spec.dialog->script = { { .heard = "Go home", .call = "home" } };
+    robotik::require(team.activate());
     robotik::Mission mission(team, spec);
     mission.start();
-    auto speech = team.getResources().acquire(
-        { team.getResources().require("voice") }, 7U);
+    auto speech = team.resources().acquire(
+        { team.resources().require("voice") }, 7U);
     ASSERT_TRUE(speech);
     ear.hear(robotik::Microphone::Heard{ .time = team.time(),
                                          .speaker = "visitor",
@@ -385,13 +609,13 @@ TEST(MissionWithoutSimulation, TheAnswerWaitsForTheSkillThatSpeaks)
                                          .asks = {} });
     for (int i = 0; i < 200; ++i)
     {
-        ASSERT_NO_THROW(mission.step(0.01_s));
+        ASSERT_NO_THROW(robotik::stepMission(mission, 0.01_s));
     }
     EXPECT_FALSE(voice.hasSaid());
     EXPECT_FALSE(mission.dialog().isIdle(mission));
 
     speech.release();
-    mission.step(0.01_s);
+    robotik::stepMission(mission, 0.01_s);
     auto const said = voice.takeSaid();
     ASSERT_EQ(said.size(), 1U);
     EXPECT_EQ(said[0].id, "acknowledge");

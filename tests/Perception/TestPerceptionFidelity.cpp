@@ -8,13 +8,12 @@
 #include "main.hpp"
 #include "DarkView.hpp"
 
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "PickPlaceScenario.hpp"
 
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Package/RunReport.hpp"
-#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -52,21 +51,23 @@ TEST(PerceptionFidelity, EachObjectSaysWhereItsBeliefComesFrom)
     // pictures (no GPU).
     PickPlaceScenario logic;
     DarkView dark;
-    auto opened = robotik::require(robotik::StandaloneSimulation::open(
+    auto opened = robotik::require(robotik::Simulation::open(
         pickAndPlace(
             "demos/PickAndPlace/scenarios/pick_and_place.scenario.yaml",
             { { "scenario.perception.fidelity", "truth" },
               { "scenario.perception.overrides.box", "sensed" } }),
         &logic));
-    dark.attach(opened.getFeed());
-    robotik::Simulation& simulation = opened.simulation();
-    EXPECT_EQ(robotik::perceptionOf(simulation.mission(), "red_cube"), robotik::PerceptionFidelity::Truth);
-    EXPECT_EQ(robotik::perceptionOf(simulation.mission(), "box"), robotik::PerceptionFidelity::Sensed);
+    dark.attach(opened->feed());
+    robotik::Simulation& simulation = *opened;
+    EXPECT_EQ(robotik::perceptionOf(simulation, "red_cube"),
+              robotik::PerceptionFidelity::Truth);
+    EXPECT_EQ(robotik::perceptionOf(simulation, "box"),
+              robotik::PerceptionFidelity::Sensed);
     simulation.step(robotik::Seconds(0.01));
-    robotik::WorldObject const* cube = simulation.mission().getBeliefs().find("red_cube");
+    robotik::WorldObject const* cube = simulation.mission().beliefs().find("red_cube");
     ASSERT_NE(cube, nullptr);
     EXPECT_EQ(cube->source, robotik::BeliefSource::Truth);
-    EXPECT_EQ(simulation.mission().getBeliefs().find("box")->source, robotik::BeliefSource::Prior);
+    EXPECT_EQ(simulation.mission().beliefs().find("box")->source, robotik::BeliefSource::Prior);
 
     // The report says it: a mocked perception is never hidden.
     runFor(simulation, 1.0);
@@ -80,18 +81,18 @@ TEST(PerceptionFidelity, EachObjectSaysWhereItsBeliefComesFrom)
 TEST(PerceptionFidelity, NoisyTruthCanMissAnObject)
 {
     PickPlaceScenario logic;
-    auto opened = robotik::require(robotik::StandaloneSimulation::open(
+    auto opened = robotik::require(robotik::Simulation::open(
         pickAndPlace(
             "demos/PickAndPlace/scenarios/pick_and_place.scenario.yaml",
             { { "scenario.perception.fidelity", "noisy_truth" },
               { "scenario.perception.noise.dropout", "1.0" } }),
         &logic));
-    robotik::Simulation& simulation = opened.simulation();
+    robotik::Simulation& simulation = *opened;
     for (int i = 0; i < 50; ++i)
     {
         simulation.step(robotik::Seconds(0.01));
     }
-    EXPECT_FALSE(observed(*simulation.mission().getBeliefs().find("red_cube")));
+    EXPECT_FALSE(observed(*simulation.mission().beliefs().find("red_cube")));
 }
 
 // ----------------------------------------------------------------------------
@@ -109,7 +110,7 @@ TEST(PerceptionFidelity, ObservedEffectsNeedAFreshObservation)
                 { { "scenario.controller.planner.verify", "observed" } }),
             &logic);
         ASSERT_TRUE(
-            simulation.mission().getDiagnostics().planner->spec().observed);
+            simulation.mission().diagnostics().planner->spec().observed);
         runFor(simulation, 60.0);
         EXPECT_EQ(simulation.outcome(), robotik::Simulation::Outcome::ControllerSucceeded);
     }
@@ -126,7 +127,7 @@ TEST(PerceptionFidelity, ObservedEffectsNeedAFreshObservation)
                          { { "scenario.controller.planner.verify", "observed" },
                            { "scenario.perception.fidelity", "sensed" } }),
             &logic);
-        dark.attach(simulation.cell().getFeed());
+        dark.attach(simulation.cell().feed());
         runFor(simulation, 60.0);
         EXPECT_NE(simulation.outcome(), robotik::Simulation::Outcome::ControllerSucceeded);
     }
@@ -167,18 +168,18 @@ TEST(PerceptionFidelity, AWorldFrameKeepsTheBeliefsWhereTheThingsAre)
                                testAssets())
                 .take();
         auto opened =
-            robotik::require(robotik::StandaloneSimulation::open(scenario));
-        robotik::Simulation& simulation = opened.simulation();
+            robotik::require(robotik::Simulation::open(scenario));
+        robotik::Simulation& simulation = *opened;
         simulation.step(robotik::Seconds(0.01));
         robotik::RobotContext const& context =
             simulation.mission().requireContext();
-        robotik::Pose const base = context.robot.getBase().pose;
+        robotik::Pose const base = context.robot.base().pose;
         ASSERT_GT(robotik::norm(base.position), 1.0); // the frames differ
         EXPECT_EQ(robotik::isInBaseFrame(context), !world);
         robotik::Vector3 const truth =
             simulation.cell().requirePose("box").position;
         robotik::Vector3 const belief =
-            simulation.mission().getBeliefs().find("box")->position;
+            simulation.mission().beliefs().find("box")->position;
         robotik::Vector3 const expected =
             world ? truth : base.inverse() * truth;
         EXPECT_NEAR(robotik::distance(belief, expected).value(), 0.0, 1e-9)

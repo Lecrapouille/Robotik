@@ -135,7 +135,7 @@ PanelVisibility defaultPanels(Workspace p_workspace)
                    PanelKind::Teach,
                    PanelKind::Plots });
             break;
-        case Workspace::SimulatedMission:
+        case Workspace::Mission:
             // The Planner is added when the scenario plans (drawPanels).
             open({ PanelKind::Graph,
                    PanelKind::Scene,
@@ -281,7 +281,7 @@ static void switchWorkspace(App& p_app, Workspace p_workspace)
         ui.selection.kind == SelectionKind::None &&
         !p_app.simulation->cell().robots().empty())
         ui.selection = { SelectionKind::Robot,
-                         p_app.simulation->cell().robots().front()->getId() };
+                         p_app.simulation->cell().robots().front()->id() };
     ImGui::MarkIniSettingsDirty();
 }
 
@@ -627,7 +627,7 @@ static void layout(Workspace p_workspace,
             front(p_front, "Joints");
             break;
         }
-        case Workspace::SimulatedMission:
+        case Workspace::Mission:
         {
             // Execution and planning share the middle; diagnostics stay
             // beside the small scene, with the Timeline below.
@@ -786,7 +786,7 @@ static void shortcuts(App& p_app)
 // -----------------------------------------------------------------------------
 //! Why a workspace tab is drawn in red, one reason per line; empty
 //! when all is well. Plugin: the scenario did not load, or a package of the
-//! catalog is broken. SimulatedMission: the run failed, the robot is stopped, or a
+//! catalog is broken. Mission: the run failed, the robot is stopped, or a
 //! resource is in fault.
 static std::string alertOf(App const& p_app, Workspace p_workspace)
 {
@@ -807,7 +807,7 @@ static std::string alertOf(App const& p_app, Workspace p_workspace)
             line(error);
         }
     }
-    else if (p_workspace == Workspace::SimulatedMission && p_app.simulation)
+    else if (p_workspace == Workspace::Mission && p_app.simulation)
     {
         robotik::Simulation const& simulation = *p_app.simulation;
         switch (simulation.outcome())
@@ -820,6 +820,9 @@ static std::string alertOf(App const& p_app, Workspace p_workspace)
                 break;
             case robotik::Simulation::Outcome::AssertionFailed:
                 line("An assertion failed.");
+                break;
+            case robotik::Simulation::Outcome::PluginFailed:
+                line("The plugin failed: " + simulation.error());
                 break;
             case robotik::Simulation::Outcome::ControllerSucceeded:
             case robotik::Simulation::Outcome::StopCondition:
@@ -838,13 +841,13 @@ static std::string alertOf(App const& p_app, Workspace p_workspace)
             line("Emergency stop engaged.");
         }
         robotik::ResourceManager const& resources =
-            simulation.cell().getResources();
+            simulation.cell().resources();
         for (std::size_t i = 0; i < resources.countResources(); ++i)
         {
             robotik::ResourceId const id = static_cast<robotik::ResourceId>(i);
             if (!resources.isAvailable(id))
             {
-                line("Resource in fault: " + resources.getName(id));
+                line("Resource in fault: " + resources.name(id));
             }
         }
     }
@@ -1024,6 +1027,8 @@ static Outcome outcomeOf(App const& p_app)
             return { "TIMEOUT", RED };
         case robotik::Simulation::Outcome::AssertionFailed:
             return { "ASSERTION FAILED", RED };
+        case robotik::Simulation::Outcome::PluginFailed:
+            return { "PLUGIN FAILED", RED };
         case robotik::Simulation::Outcome::Interrupted:
             return { "INTERRUPTED", GREY };
     }
@@ -1092,7 +1097,7 @@ static void runStatus(App& p_app)
     ImGui::SetItemTooltip("Show the assertions.");
 
     robotik::ResourceManager const& resources =
-        simulation.cell().getResources();
+        simulation.cell().resources();
     std::size_t faults = 0;
     std::string first;
     for (robotik::ResourceId id = 0; id < resources.countResources(); ++id)
@@ -1100,7 +1105,7 @@ static void runStatus(App& p_app)
         if (!resources.isAvailable(id))
         {
             faults += 1U;
-            first = first.empty() ? resources.getName(id) : first;
+            first = first.empty() ? resources.name(id) : first;
         }
     }
     if (faults > 0U)
@@ -1435,8 +1440,7 @@ static void shortcutsWindow(App& p_app)
               "Expand the focused window; Esc restores the layout" },
             { "F5", "Reload the scenario file" },
             { "Ctrl+O", "Open a scenario file" },
-            { "Ctrl+1 ... Ctrl+4",
-              "Plugin, Robot, SimulatedMission, Autonomy" },
+            { "Ctrl+1 ... Ctrl+4", "Plugin, Robot, Mission, Autonomy" },
             { "H", "Sent to the plugin (Home in most demos)" },
             { "Left drag", "Drag the ground of the 3D view" },
             { "Right or middle drag", "Turn the 3D view" },
@@ -1599,14 +1603,14 @@ void drawPanels(App& p_app)
         (p_app.ui.reset_layout || node == nullptr))
     {
         robotik::Diagnostics const now =
-            p_app.simulation ? p_app.simulation->mission().getDiagnostics()
+            p_app.simulation ? p_app.simulation->mission().diagnostics()
                              : robotik::Diagnostics{};
         bool const graph = now.planner != nullptr || now.grafcet != nullptr ||
                            (now.tree != nullptr && now.tree->hasRoot());
-        // SimulatedMission follows the scenario: the Planner when it plans, the
+        // Mission follows the scenario: the Planner when it plans, the
         // Flowshop when a GRAFCET repeats the work of a cell (the Windows
         // menu opens the others).
-        if (workspace == Workspace::SimulatedMission && p_app.simulation)
+        if (workspace == Workspace::Mission && p_app.simulation)
         {
             if (now.planner != nullptr)
                 p_app.ui.panels[static_cast<std::size_t>(PanelKind::Planner)] =
@@ -1618,7 +1622,7 @@ void drawPanels(App& p_app)
         p_app.ui.front_tabs.clear();
         p_app.ui.front_frames = 0;
         layout(workspace, dock, graph, p_app.ui.front_tabs);
-        if (workspace == Workspace::SimulatedMission && now.planner != nullptr)
+        if (workspace == Workspace::Mission && now.planner != nullptr)
             front(p_app.ui.front_tabs, "Planner");
         // People talk to the robot: what they say comes first.
         if (p_app.simulation && p_app.simulation->mission().findDialog() &&
@@ -1634,7 +1638,7 @@ void drawPanels(App& p_app)
             !p_app.simulation->cell().robots().empty())
             p_app.ui.selection = {
                 SelectionKind::Robot,
-                p_app.simulation->cell().robots().front()->getId()
+                p_app.simulation->cell().robots().front()->id()
             };
         p_app.ui.reset_layout = false;
     }

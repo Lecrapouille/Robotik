@@ -41,7 +41,7 @@ namespace robotik
 //! Always check @ref valid first: a failed sensor keeps its last values.
 //!
 //! @code
-//! robotik::ImuReading const& r = imu.getReading();
+//! robotik::ImuReading const& r = imu.reading();
 //! if (r.valid && r.stamp > last_used)
 //!     use(r);
 //! @endcode
@@ -67,7 +67,7 @@ struct Measurement
 //! @param p_now The robot clock now.
 //! @return The time since the capture.
 // ----------------------------------------------------------------------------
-[[nodiscard]] inline Seconds getAge(Measurement const& p_reading, Seconds p_now)
+[[nodiscard]] inline Seconds age(Measurement const& p_reading, Seconds p_now)
 {
     return p_now - p_reading.stamp;
 }
@@ -77,8 +77,8 @@ struct Measurement
 //! @p p_max_age ago. Each reader chooses its age: a balance loop wants a
 //! few milliseconds, a map of the room accepts a second.
 //! @code
-//! if (robotik::isFresh(imu.getReading(), context.time(), 0.02_s))
-//!     balance(imu.getReading());
+//! if (robotik::isFresh(imu.reading(), context.time(), 0.02_s))
+//!     balance(imu.reading());
 //! @endcode
 //! @param p_reading A sensor reading.
 //! @param p_now The robot clock now.
@@ -88,14 +88,14 @@ struct Measurement
 [[nodiscard]] inline bool
 isFresh(Measurement const& p_reading, Seconds p_now, Seconds p_max_age)
 {
-    return p_reading.valid && getAge(p_reading, p_now) <= p_max_age;
+    return p_reading.valid && age(p_reading, p_now) <= p_max_age;
 }
 
 // ****************************************************************************
 //! Velocity of a frame.
 //!
 //! @code
-//! robotik::Twist const& v = robot.getBase().twist;
+//! robotik::Twist const& v = robot.base().twist;
 //! robotik::LinearVelocity const speed = robotik::norm(v.linear);
 //! @endcode
 // ****************************************************************************
@@ -111,7 +111,7 @@ struct Twist
 //! Force and torque applied at the origin of a frame.
 //!
 //! @code
-//! robotik::Wrench const& w = ft.getReading().wrench;
+//! robotik::Wrench const& w = ft.reading().wrench;
 //! bool const contact = robotik::norm(w.force) > robotik::Force(2.0);
 //! @endcode
 // ****************************************************************************
@@ -130,7 +130,7 @@ struct Wrench
 //! mobile robot does not know it: it estimates it (odometry, localization).
 //!
 //! @code
-//! robotik::BaseState const& base = robot.getBase();
+//! robotik::BaseState const& base = robot.base();
 //! double const heading = robotik::yaw(base.pose.rotation).value();
 //! @endcode
 // ****************************************************************************
@@ -144,7 +144,7 @@ struct BaseState
 //! One inertial measurement, in the sensor frame.
 //!
 //! @code
-//! robotik::ImuReading const& r = imu.getReading();
+//! robotik::ImuReading const& r = imu.reading();
 //! robotik::AngularVelocity const spin = r.angular_velocity.z; // sensor Z
 //! @endcode
 // ****************************************************************************
@@ -165,7 +165,7 @@ struct ImuReading: Measurement
 //! Beam @c i points at @c angle_min + @c i * @c increment.
 //!
 //! @code
-//! robotik::RangeScanReading const& s = lidar.getReading();
+//! robotik::RangeScanReading const& s = lidar.reading();
 //! for (std::size_t i = 0; i < s.ranges.size(); ++i)
 //!     if (s.ranges[i] < Lengthf(0.3F))
 //!         std::cout << "obstacle at " << (s.angle_min + double(i) *
@@ -188,7 +188,7 @@ struct RangeScanReading: Measurement
 //! Wrench a link receives from its parent link.
 //!
 //! @code
-//! double const fz = ft.getReading().wrench.force.z;
+//! double const fz = ft.reading().wrench.force.z;
 //! @endcode
 // ****************************************************************************
 struct ForceTorqueReading: Measurement

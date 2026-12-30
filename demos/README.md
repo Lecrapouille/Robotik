@@ -25,5 +25,5 @@ The paths below start at the repository root after a [build](../doc/tutorials/01
    can be the expected outcome of a test, as in the lost visitor exercise.
 
 For the coordinate frames, motion profiles and camera math, see
-[shared calculations](common/README.md). To start your own package, follow
+[neural networks](../extensions/onnx/README.md). To start your own package, follow
 [Your first plugin](../doc/tutorials/04-your-first-plugin.md).

@@ -31,8 +31,8 @@ namespace robotik
 {
 class JointGroup;
 class VacuumGripper;
-class RoboticCell;
-class SimulatedMission;
+class SimulatedCell;
+class Simulation;
 } // namespace robotik
 
 inline constexpr std::size_t PICK_PLACE_OBSERVATIONS = 16;
@@ -53,7 +53,7 @@ void readyPosture(robotik::RobotRuntime& p_robot,
                   robotik::Vector3 const& p_tip = PICK_PLACE_READY);
 
 //! The cube rests in the box and the cup let it go (ground truth).
-[[nodiscard]] bool cubeInBox(robotik::RoboticCell const& p_cell,
+[[nodiscard]] bool cubeInBox(robotik::SimulatedCell const& p_cell,
                              robotik::VacuumGripper const& p_gripper);
 
 // ****************************************************************************
@@ -66,10 +66,10 @@ class PickPlaceObservation final: public robotik::ObservationBuilder
 public:
 
     [[nodiscard]] robotik::Space space() const override;
-    void setup(robotik::SimulatedMission& p_mission) override;
+    void setup(robotik::Simulation& p_simulation) override;
     //! The episode starts with one look at the scene (runs with a perception mock).
-    void reset(robotik::SimulatedMission& p_mission) override;
-    void observe(robotik::SimulatedMission const& p_mission,
+    void reset(robotik::Simulation& p_simulation) override;
+    void observe(robotik::Simulation const& p_simulation,
                  robotik::EpisodeClock const& p_clock,
                  std::span<float> p_observation) override;
 
@@ -88,9 +88,9 @@ public:
 
     [[nodiscard]] robotik::Space space() const override;
     //! Finds the arm and the cup, and makes the ready posture the home.
-    void setup(robotik::SimulatedMission& p_mission) override;
+    void setup(robotik::Simulation& p_simulation) override;
     void apply(std::span<float const> p_action,
-               robotik::SimulatedMission& p_mission) override;
+               robotik::Simulation& p_simulation) override;
 
 private:
 
@@ -106,10 +106,10 @@ class PickPlaceReward final: public robotik::RewardEvaluator
 {
 public:
 
-    void setup(robotik::SimulatedMission const& p_mission) override;
-    void reset(robotik::SimulatedMission const& p_mission) override;
+    void setup(robotik::Simulation const& p_simulation) override;
+    void reset(robotik::Simulation const& p_simulation) override;
     [[nodiscard]] robotik::StepResult
-    evaluate(robotik::SimulatedMission const& p_mission) override;
+    evaluate(robotik::Simulation const& p_simulation) override;
 
 private:
 

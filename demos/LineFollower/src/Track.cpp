@@ -22,7 +22,7 @@ static Track::Point point(double p_x, double p_y, double p_heading, double p_s)
 // -----------------------------------------------------------------------------
 Track::Point Track::at(robotik::Length p_s) const
 {
-    double const period = getPerimeter().value();
+    double const period = perimeter().value();
     double s = std::fmod(p_s.value(), period);
     if (s < 0.0)
     {

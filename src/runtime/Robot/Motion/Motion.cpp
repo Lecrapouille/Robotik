@@ -27,14 +27,14 @@ static void readLimits(JointSet const& p_joints,
 {
     if (p_joints.isPrismatic(p_id))
     {
-        auto const l = p_joints.getLimits(p_joints.requirePrismatic(p_id));
+        auto const l = p_joints.limits(p_joints.requirePrismatic(p_id));
         p_velocity = l.velocity.value();
         p_acceleration = l.acceleration.value();
         p_jerk = l.jerk.value();
     }
     else
     {
-        auto const l = p_joints.getLimits(p_joints.requireRevolute(p_id));
+        auto const l = p_joints.limits(p_joints.requireRevolute(p_id));
         p_velocity = l.velocity.value();
         p_acceleration = l.acceleration.value();
         p_jerk = l.jerk.value();
@@ -101,9 +101,9 @@ MotionState restingState(JointSet const& p_joints)
     state.acceleration.assign(count, 0.0);
     for (JointId id = 0; id < count; ++id)
     {
-        state.position[id] = isPositionMode(p_joints.getMode(id))
-                                 ? p_joints.getTarget(id)
-                                 : p_joints.getPosition(id);
+        state.position[id] = isPositionMode(p_joints.mode(id))
+                                 ? p_joints.target(id)
+                                 : p_joints.position(id);
     }
     return state;
 }
@@ -119,9 +119,9 @@ MotionState restingState(JointSet const& p_joints,
     for (std::size_t i = 0; i < p_ids.size(); ++i)
     {
         JointId const id = p_ids[i];
-        state.position[i] = isPositionMode(p_joints.getMode(id))
-                                ? p_joints.getTarget(id)
-                                : p_joints.getPosition(id);
+        state.position[i] = isPositionMode(p_joints.mode(id))
+                                ? p_joints.target(id)
+                                : p_joints.position(id);
     }
     return state;
 }
@@ -133,8 +133,8 @@ MotionState commandedState(JointSet const& p_joints,
     MotionState state = restingState(p_joints, p_ids);
     for (std::size_t i = 0; i < p_ids.size(); ++i)
     {
-        state.velocity[i] = p_joints.getReferenceVelocity(p_ids[i]);
-        state.acceleration[i] = p_joints.getReferenceAcceleration(p_ids[i]);
+        state.velocity[i] = p_joints.referenceVelocity(p_ids[i]);
+        state.acceleration[i] = p_joints.referenceAcceleration(p_ids[i]);
     }
     return state;
 }

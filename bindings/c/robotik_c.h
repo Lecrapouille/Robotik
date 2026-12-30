@@ -113,9 +113,9 @@ enum rk_ik_goal
     RK_IK_ORIENTATION = 2, //!< Orientation only.
 };
 
-//! A robot opened alone (C++: StandaloneRobot).
+//! A robot opened alone (C++: std::unique_ptr<RobotScene>).
 typedef struct rk_robot rk_robot;
-//! A scenario played in this process (C++: StandaloneSimulation).
+//! A scenario played in this process (C++: std::unique_ptr<Simulation>).
 typedef struct rk_simulation rk_simulation;
 //! Copies of a scenario as learning environments (C++: EnvironmentPool).
 typedef struct rk_pool rk_pool;

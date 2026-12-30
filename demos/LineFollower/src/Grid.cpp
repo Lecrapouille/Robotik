@@ -5,7 +5,6 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "../../common/PlanarMotion.hpp"
 #include "Grid.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Common/Random.hpp"
@@ -13,7 +12,7 @@
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "RobotIK/Simulation/Backends/Kinematic/KinematicBase.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scene/Components/Objects.hpp"
 
 #include <algorithm>
@@ -59,7 +58,7 @@ static Image makeGridImage()
     Image image(SIDE, SIDE, PixelFormat::RGB8);
     for (unsigned row = 0; row < SIDE; ++row)
     {
-        auto* pixel = image.getRow<std::uint8_t>(row);
+        auto* pixel = image.row<std::uint8_t>(row);
         double y = WIDTH * (0.5 - (row + 0.5) / SIDE);
         for (unsigned col = 0; col < SIDE; ++col, pixel += 3)
         {
@@ -113,7 +112,7 @@ struct LineFit
 
     // -----------------------------------------------------------------------------
     //! @return The mean error across the line, m.
-    [[nodiscard]] double getOffset() const
+    [[nodiscard]] double offset() const
     {
         return sum / count;
     }
@@ -121,7 +120,7 @@ struct LineFit
     // -----------------------------------------------------------------------------
     //! @return The slope of the line in the picture against the map, or
     //!   nothing when the dark pixels are too short to give a direction.
-    [[nodiscard]] std::optional<double> getSlope() const
+    [[nodiscard]] std::optional<double> slope() const
     {
         double const n = count;
         double const spread = along2 / n - (along / n) * (along / n);
@@ -163,7 +162,7 @@ static std::optional<Pose> lineFix(CameraFrame const& p_frame,
     LineFit row;    // the line y = whole metre
     for (unsigned v = 0; v < p_frame.intrinsics.height; ++v)
     {
-        auto const* pixels = p_frame.rgb.getRow<Rgb8>(v);
+        auto const* pixels = p_frame.rgb.row<Rgb8>(v);
         for (unsigned u = 0; u < p_frame.intrinsics.width; ++u)
         {
             if (pixels[u].red >= 100)
@@ -200,9 +199,9 @@ static std::optional<Pose> lineFix(CameraFrame const& p_frame,
     unsigned turns = 0;
     if (use_x)
     {
-        fixed.position.x -= FIX_GAIN * column.getOffset();
+        fixed.position.x -= FIX_GAIN * column.offset();
         // A heading too large by e turns a column by -tan(e) in the map.
-        if (auto const slope = column.getSlope())
+        if (auto const slope = column.slope())
         {
             turn += std::atan(*slope);
             ++turns;
@@ -210,9 +209,9 @@ static std::optional<Pose> lineFix(CameraFrame const& p_frame,
     }
     if (use_y)
     {
-        fixed.position.y -= FIX_GAIN * row.getOffset();
+        fixed.position.y -= FIX_GAIN * row.offset();
         // A heading too large by e turns a row by tan(e) in the map.
-        if (auto const slope = row.getSlope())
+        if (auto const slope = row.slope())
         {
             turn -= std::atan(*slope);
             ++turns;
@@ -286,28 +285,28 @@ public:
     bool capture(Camera const&, CameraFrame& p_frame) noexcept override
     {
         auto const& k = p_frame.intrinsics;
-        auto const& pose = m_base.getTrueBase().pose;
+        auto const& pose = m_base.trueBase().pose;
         auto const rotation = pose.rotation * p_frame.pose.rotation;
         if (p_frame.rgb.isEmpty())
         {
             p_frame.rgb = std::move(m_buffer);
         }
-        if (p_frame.rgb.getWidth() != k.width ||
-            p_frame.rgb.getHeight() != k.height)
+        if (p_frame.rgb.width() != k.width ||
+            p_frame.rgb.height() != k.height)
         {
             return false;
         }
         for (unsigned v = 0; v < k.height; ++v)
         {
-            auto* row = p_frame.rgb.getRow<Rgb8>(v);
+            auto* row = p_frame.rgb.row<Rgb8>(v);
             for (unsigned u = 0; u < k.width; ++u)
             {
                 auto p = pose.position + floorOffset(p_frame, rotation, u, v);
-                double x = (0.5 + p.x / WIDTH) * m_map.getWidth();
-                double y = (0.5 - p.y / WIDTH) * m_map.getHeight();
-                row[u] = x >= 0 && x < m_map.getWidth() && y >= 0 &&
-                                 y < m_map.getHeight()
-                             ? m_map.getRow<Rgb8>(static_cast<unsigned>(
+                double x = (0.5 + p.x / WIDTH) * m_map.width();
+                double y = (0.5 - p.y / WIDTH) * m_map.height();
+                row[u] = x >= 0 && x < m_map.width() && y >= 0 &&
+                                 y < m_map.height()
+                             ? m_map.row<Rgb8>(static_cast<unsigned>(
                                    y))[static_cast<unsigned>(x)]
                              : Rgb8{ 215, 215, 215 };
             }
@@ -338,11 +337,11 @@ void GridScenario::aim(GridGoal p_goal)
 }
 
 // -----------------------------------------------------------------------------
-void GridScenario::setup(SimulatedMission& p_mission)
+void GridScenario::setup(Simulation& p_simulation)
 {
-    m_goal = require(readGoal(p_mission.getParameters()));
+    m_goal = require(readGoal(p_simulation.parameters()));
     m_next.reset();
-    auto& cell = p_mission.cell();
+    auto& cell = p_simulation.cell();
     m_base = &cell.requireRuntime("base");
     auto& robot = m_base->robot();
     // The robot file says which wheels: the logic is the same for all.
@@ -350,18 +349,18 @@ void GridScenario::setup(SimulatedMission& p_mission)
     // The cell moves the base (physics.locomotion): with ideal or kinematic
     // wheels the logic only changes their true size at each run; MuJoCo
     // (dynamic) has its own errors, slip and contacts.
-    m_backend = dynamic_cast<KinematicBase*>(m_base->getBackend());
+    m_backend = dynamic_cast<KinematicBase*>(m_base->backend());
     // The world fixes the arm on the deck (attach): the cell moves it.
     m_arm = cell.findRuntime("arm");
     auto image = makeGridImage();
     cell.paintGround(image, Length(WIDTH), Length(WIDTH));
-    m_camera = m_base->getSensors().find<Camera>("floor_camera");
+    m_camera = m_base->sensors().find<Camera>("floor_camera");
     if (!m_camera)
     {
         throw std::runtime_error("Grid requires floor_camera under the base");
     }
     m_source = std::make_unique<GridCamera>(
-        *m_base, std::move(image), m_camera->getIntrinsics());
+        *m_base, std::move(image), m_camera->intrinsics());
     m_camera->setSource(m_source.get());
     m_marks = { cell.decorate(mark("grid_goal_south", MARK, 0.03)),
                 cell.decorate(mark("grid_goal_north", MARK, 0.03)),
@@ -372,7 +371,7 @@ void GridScenario::setup(SimulatedMission& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void GridScenario::reset(SimulatedMission&, Seed p_seed)
+void GridScenario::reset(Simulation&, Seed p_seed)
 {
     // The real wheels are not the size of the robot file: each radius
     // within 2 %. The robot commands and estimates with the robot file, so
@@ -380,11 +379,11 @@ void GridScenario::reset(SimulatedMission&, Seed p_seed)
     if (m_backend != nullptr)
     {
         Random calibration(p_seed.derive("odometry"));
-        WheelLayout const& nominal = m_drive->getLayout();
+        WheelLayout const& nominal = m_drive->layout();
         std::vector<WheelLayout::Wheel> wheels;
         for (std::size_t i = 0; i < nominal.countWheels(); ++i)
         {
-            WheelLayout::Wheel wheel = nominal.getWheel(i);
+            WheelLayout::Wheel wheel = nominal.wheel(i);
             wheel.radius /=
                 1.0 + calibration.uniform(-RADIUS_ERROR, RADIUS_ERROR);
             wheels.push_back(wheel);
@@ -392,8 +391,8 @@ void GridScenario::reset(SimulatedMission&, Seed p_seed)
         m_backend->setLayout(require(WheelLayout::create(wheels)));
     }
     // The robot knows where it starts (the cell has just placed it).
-    m_odometry.reset(m_base->getTrueBase().pose);
-    m_base->estimateBase(m_odometry.getState());
+    m_odometry.reset(m_base->trueBase().pose);
+    m_base->estimateBase(m_odometry.state());
     m_settled = 0;
     m_estimate_error = 0;
     if (m_next)
@@ -428,19 +427,19 @@ void GridScenario::takeNextGoal(Pose const& p_pose)
 void GridScenario::localize(Seconds p_dt)
 {
     // Localization: the wheels, then the lines that the camera sees.
-    m_odometry.update(m_drive->getVelocity(), p_dt);
-    auto const& frame = m_camera->getFrame();
+    m_odometry.update(m_drive->velocity(), p_dt);
+    auto const& frame = m_camera->frame();
     if (frame.sequence != m_frame)
     {
         m_frame = frame.sequence;
-        if (auto const fixed = lineFix(frame, m_odometry.getPose()))
+        if (auto const fixed = lineFix(frame, m_odometry.pose()))
         {
             m_odometry.correct(*fixed);
             ++m_fixes;
         }
     }
     // What the controller reads below (scenario localization: plugin).
-    m_base->estimateBase(m_odometry.getState());
+    m_base->estimateBase(m_odometry.state());
 }
 
 // -----------------------------------------------------------------------------
@@ -464,7 +463,7 @@ void GridScenario::updatePhase(Pose const& p_pose, double p_angle)
     if (m_phase == Phase::AlongColumn)
     {
         // Arrived: on the goal and slow, for several periods.
-        PlanarVelocity const& v = m_odometry.getVelocity();
+        PlanarVelocity const& v = m_odometry.velocity();
         bool const still =
             std::hypot(dx, dy) < REACHED &&
             std::hypot(v.forward.value(), v.lateral.value()) < STOPPED;
@@ -506,7 +505,10 @@ void GridScenario::driveToGoal(Pose const& p_pose, Radians p_yaw)
     double const vx = std::clamp(3 * tx, -0.55, 0.55);
     double const vy = std::clamp(3 * ty, -0.55, 0.55);
     double const turn = std::clamp(3 * heading, -1.2, 1.2);
-    m_drive->drive(demo_motion::inBase(p_yaw, vx, vy, turn));
+    m_drive->drive(robotik::toBaseVelocity(p_yaw,
+                                           robotik::LinearVelocity(vx),
+                                           robotik::LinearVelocity(vy),
+                                           robotik::AngularVelocity(turn)));
 }
 
 // -----------------------------------------------------------------------------
@@ -517,7 +519,7 @@ void GridScenario::act(RobotContext& p_context, Seconds p_dt)
         return;
     }
     localize(p_dt);
-    auto const& pose = p_context.robot.getBase().pose;
+    auto const& pose = p_context.robot.base().pose;
     auto const heading = yaw(pose.rotation);
 
     // A crossing can change the goal within this tick.
@@ -531,7 +533,7 @@ void GridScenario::act(RobotContext& p_context, Seconds p_dt)
 }
 
 // -----------------------------------------------------------------------------
-void GridScenario::simulate(RoboticCell&, Seconds)
+void GridScenario::simulate(SimulatedCell&, Seconds)
 {
     if (m_drawn && m_drawn->column == m_goal.column &&
         m_drawn->row == m_goal.row &&
@@ -555,9 +557,9 @@ void GridScenario::simulate(RoboticCell&, Seconds)
 }
 
 // -----------------------------------------------------------------------------
-void GridScenario::observe(SimulatedMission const&, Seconds)
+void GridScenario::observe(Simulation const&, Seconds)
 {
-    auto const& pose = m_base->getTrueBase().pose;
+    auto const& pose = m_base->trueBase().pose;
     auto const& p = pose.position;
     // Distance to the line the base follows now: its row, then the column
     // of the goal.
@@ -570,12 +572,12 @@ void GridScenario::observe(SimulatedMission const&, Seconds)
         m_cross = std::max(m_cross, std::abs(p.x - m_goal.column));
     }
     // The localization of the logic, under both levels of localization.
-    auto const& estimate = m_odometry.getPose().position;
+    auto const& estimate = m_odometry.pose().position;
     m_estimate_error = std::max(m_estimate_error,
                                 std::hypot(estimate.x - p.x, estimate.y - p.y));
     if (m_arm)
     {
-        auto const& arm = m_arm->getTrueBase().pose;
+        auto const& arm = m_arm->trueBase().pose;
         m_mount_yaw =
             std::max(m_mount_yaw,
                      std::abs(std::remainder(yaw(arm.rotation).value() -
@@ -590,9 +592,9 @@ void GridScenario::observe(SimulatedMission const&, Seconds)
 }
 
 // -----------------------------------------------------------------------------
-void GridScenario::measure(SimulatedMission const&, Metrics& p_metrics) const
+void GridScenario::measure(Simulation const&, Metrics& p_metrics) const
 {
-    auto const& pose = m_base->getTrueBase().pose;
+    auto const& pose = m_base->trueBase().pose;
     p_metrics.set("grid.distance",
                   std::hypot(m_goal.column - pose.position.x,
                              m_goal.row - pose.position.y));
@@ -618,7 +620,7 @@ Status GridScenario::status(RobotContext const&) const
 }
 
 // -----------------------------------------------------------------------------
-std::unique_ptr<robotik::ScenarioHooks> makeGrid()
+std::unique_ptr<robotik::ScenarioLogic> makeGrid()
 {
     return std::make_unique<GridScenario>();
 }

@@ -18,7 +18,7 @@
 //!
 //! @par Contract
 //! - Promises: @ref robotik::MobileBase::drive, @ref robotik::MobileBase::stop
-//!   and @ref robotik::MobileBase::getVelocity allocate nothing and take no
+//!   and @ref robotik::MobileBase::velocity allocate nothing and take no
 //!   lock: they may run at every control period. The actuator owns all its
 //!   wheel joints: no other actuator can drive one of them.
 //! - Expects: one joint per wheel of the table, in the order of the table.
@@ -55,7 +55,7 @@ namespace robotik
 //! it into one speed per wheel and spins the wheel joints. A velocity that
 //! the base cannot make, such as a side speed for a differential drive, is
 //! not refused in silence: @ref drive returns the velocity that the wheels
-//! will really give, and the caller compares. @ref getVelocity reads the
+//! will really give, and the caller compares. @ref velocity reads the
 //! measured wheel speeds back into a velocity of the base: it is what the
 //! odometry integrates.
 //!
@@ -72,7 +72,7 @@ namespace robotik
 //! // 0.3 m/s forward and 0.2 m/s to the left, no turn.
 //! base.drive({ 0.3_mps, 0.2_mps, 0.0_rad_per_s });
 //! // What the encoders say the base does now.
-//! robotik::PlanarVelocity const measured = base.getVelocity();
+//! robotik::PlanarVelocity const measured = base.velocity();
 //! base.stop();
 //! @endcode
 // ****************************************************************************
@@ -146,31 +146,31 @@ public:
     //! @return The velocity of the base that the measured wheel speeds give,
     //!   in the frame of the base (the input of the odometry).
     // -------------------------------------------------------------------------
-    [[nodiscard]] PlanarVelocity getVelocity() const;
+    [[nodiscard]] PlanarVelocity velocity() const;
 
     //! @return The velocity of the last @ref drive, after the limits; zero
     //!   after @ref stop.
-    [[nodiscard]] PlanarVelocity const& getCommand() const
+    [[nodiscard]] PlanarVelocity const& command() const
     {
         return m_command;
     }
 
     //! @return The wheels and their equations, for a simulated base or an
     //!   odometry that must use the same table.
-    [[nodiscard]] WheelLayout const& getLayout() const
+    [[nodiscard]] WheelLayout const& layout() const
     {
         return m_layout;
     }
 
     //! @return The wheel joints, in the order of the table (empty before
     //!   @ref bind).
-    [[nodiscard]] std::span<JointId const> getJoints() const
+    [[nodiscard]] std::span<JointId const> joints() const
     {
         return m_joints;
     }
 
     //! @return The limits given at construction.
-    [[nodiscard]] Limits const& getLimits() const
+    [[nodiscard]] Limits const& limits() const
     {
         return m_limits;
     }

@@ -9,21 +9,21 @@
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Simulation/Package/Factory.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <algorithm>
 
 // -----------------------------------------------------------------------------
-void StationScenario::reset(robotik::SimulatedMission& p_mission,
-                         robotik::Seed /*p_seed*/)
+void StationScenario::reset(robotik::Simulation& p_simulation,
+                            robotik::Seed /*p_seed*/)
 {
     // The same plugin loads both stations. Only their timing and arc differ.
-    robotik::ConfigNode const& parameters = p_mission.getParameters();
+    robotik::ConfigNode const& parameters = p_simulation.parameters();
     m_work = robotik::require(parameters.quantity("work", m_work));
     m_swing = robotik::require(parameters.quantity("swing", m_swing));
 
     // Resolve the joint once per run and restart the part counters.
-    m_base = p_mission.cell().robot().getJoints().requireRevolute("joint1");
+    m_base = p_simulation.cell().robot().joints().requireRevolute("joint1");
     m_phase = Phase::Idle;
     m_since = robotik::Seconds{};
     m_parts_in = 0.0;
@@ -34,8 +34,8 @@ void StationScenario::reset(robotik::SimulatedMission& p_mission,
 //! Sweep from input to output and hold the final target under back pressure.
 void StationScenario::advancePart(robotik::RobotContext& p_context)
 {
-    auto& joints = p_context.robot.getJoints();
-    auto const home = joints.getHome(m_base);
+    auto& joints = p_context.robot.joints();
+    auto const home = joints.home(m_base);
     // Progress from 0 to 1 maps to an offset from +swing to -swing.
     double const done = std::clamp(
         (p_context.time - m_since).value() / m_work.value(), 0.0, 1.0);
@@ -55,8 +55,8 @@ void StationScenario::act(robotik::RobotContext& p_context, robotik::Seconds /*p
         // Consume a part exactly once, when the upstream station has one.
         case Phase::Idle:
         {
-            auto& joints = p_context.robot.getJoints();
-            joints.moveTo(m_base, joints.getHome(m_base) + m_swing);
+            auto& joints = p_context.robot.joints();
+            joints.moveTo(m_base, joints.home(m_base) + m_swing);
             if (robotik::Factory::hasPart(beliefs))
             {
                 m_phase = Phase::Working;
@@ -80,8 +80,8 @@ void StationScenario::act(robotik::RobotContext& p_context, robotik::Seconds /*p
 }
 
 // -----------------------------------------------------------------------------
-void StationScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
-                           robotik::Metrics& p_metrics) const
+void StationScenario::measure(robotik::Simulation const& /*p_simulation*/,
+                              robotik::Metrics& p_metrics) const
 {
     // The factory transfers only the increments since the previous tick.
     p_metrics.set(robotik::Factory::PARTS_IN, m_parts_in);

@@ -19,7 +19,7 @@
 //! @par Contract
 //! - Promises: plain data, and free functions that apply it.
 //! - Expects: the names of the joints are those of the model. A program calls
-//!   @ref robotik::configure before @c RobotTeam::activate.
+//!   @ref robotik::configure before @c RoboticCell::activate.
 //! - Errors: a description that does not fit the robot is a @ref Result, and
 //!   the robot is unchanged: everything is checked before the first change.
 //! - Not real time: it allocates. The control cycle comes after it.
@@ -180,7 +180,7 @@ struct RobotSetup
 
     // Without a posture too: a joint that nobody holds has no torque.
     p_robot.hold(p_setup.home);
-    JointSet& joints = p_robot.robot().getJoints();
+    JointSet& joints = p_robot.robot().joints();
     for (auto const& [name, rates] : p_setup.joint_rates.angles)
     {
         joints.setRateLimits(
@@ -225,7 +225,7 @@ struct RobotSetup
     {
         std::visit(Add{ p_robot, actuator.name }, actuator.kind);
     }
-    std::string const& id = p_robot.robot().getId();
+    std::string const& id = p_robot.robot().id();
     for (ResourceGroup const& group : p_setup.groups)
     {
         ResourceGroup full{ resourceName(id, group.name), {} };
@@ -233,7 +233,7 @@ struct RobotSetup
         {
             full.members.push_back(resourceName(id, member));
         }
-        ROBOTIK_TRY(p_robot.getResources().addGroup(full));
+        ROBOTIK_TRY(p_robot.resources().addGroup(full));
     }
     return success();
 }

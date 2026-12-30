@@ -52,14 +52,14 @@ void RigidGrasp::update(RobotRuntime& p_robot,
                         compages::world::World& p_world,
                         HeldObjects& p_held)
 {
-    PhysicsWorld* physics = p_robot.getPhysics();
+    PhysicsWorld* physics = p_robot.physics();
     if (physics == nullptr || m_objects.empty())
     {
         return;
     }
     compages::world::World& world = p_world;
     for (VacuumGripper& gripper :
-         p_robot.robot().getActuators().each<VacuumGripper>())
+         p_robot.robot().actuators().each<VacuumGripper>())
     {
         // The object held, if it is one of ours.
         Graspable const* held = nullptr;
@@ -81,8 +81,8 @@ void RigidGrasp::update(RobotRuntime& p_robot,
         if (!gripper.isSuctionOn() && held != nullptr)
         {
             // Release: the weld goes, the object falls.
-            (void)physics->weld(weldName(resourceName(p_robot.robot().getId(),
-                                                      gripper.getName()),
+            (void)physics->weld(weldName(resourceName(p_robot.robot().id(),
+                                                      gripper.name()),
                                          held->id),
                                 false);
             p_held.drop(p_robot, gripper);
@@ -90,7 +90,7 @@ void RigidGrasp::update(RobotRuntime& p_robot,
         else if (gripper.isSuctionOn() && !held_id.valid())
         {
             Vector3 const tip =
-                p_robot.getTrueBase().pose * gripper.getTip(p_robot.robot());
+                p_robot.trueBase().pose * gripper.tip(p_robot.robot());
             Graspable const* best = nullptr;
             double best_gap = CONTACT_DISTANCE_M;
             compages::world::EntityId best_id{};
@@ -119,8 +119,8 @@ void RigidGrasp::update(RobotRuntime& p_robot,
                 }
             }
             if (best != nullptr &&
-                physics->weld(weldName(resourceName(p_robot.robot().getId(),
-                                                    gripper.getName()),
+                physics->weld(weldName(resourceName(p_robot.robot().id(),
+                                                    gripper.name()),
                                        best->id),
                               true))
             {

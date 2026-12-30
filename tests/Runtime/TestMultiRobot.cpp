@@ -8,11 +8,11 @@
 #include "main.hpp"
 
 #include "RobotIK/Autonomy/Context.hpp"
+#include "RobotIK/Autonomy/Skills/CellSkill.hpp"
 
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
-#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -137,8 +137,10 @@ TEST(Simulation, TwoCopiesOfAModelBodyShareThePhysics)
 TEST(Simulation, TwoRobotsShareOnePhysics)
 {
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(twoArms()));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(twoArms()));
+    robotik::Simulation& simulation = *opened;
+    robotik::Mission& mission = simulation.mission();
+    EXPECT_EQ(&mission.cell(), &simulation.cell());
     ASSERT_EQ(simulation.cell().robots().size(), 2U);
     robotik::RobotRuntime* left = simulation.cell().findRuntime("left");
     robotik::RobotRuntime* right = simulation.cell().findRuntime("right");
@@ -151,7 +153,7 @@ TEST(Simulation, TwoRobotsShareOnePhysics)
                  std::invalid_argument);
     EXPECT_EQ(&simulation.mission().requireContext("right").robot,
               &right->robot());
-    EXPECT_EQ(simulation.mission().requireContext("right").team.size(), 2U);
+    EXPECT_EQ(simulation.mission().requireContext("right").robots.size(), 2U);
     // Several robots: robot(), runtime() and requireContext() name none.
     EXPECT_THROW((void)simulation.cell().robot(), std::logic_error);
     EXPECT_THROW((void)simulation.cell().runtime(), std::logic_error);
@@ -162,19 +164,19 @@ TEST(Simulation, TwoRobotsShareOnePhysics)
     // the world frame into its own base frame.
     robotik::RobotContext const& context =
         simulation.mission().requireContext("right");
-    EXPECT_EQ(robotik::findTeammate(context, "left"), &left->robot());
-    EXPECT_EQ(robotik::findTeammate(context, "right"), &right->robot());
-    EXPECT_EQ(robotik::findTeammate(context, "nobody"), nullptr);
+    EXPECT_EQ(robotik::findRobot(context, "left"), &left->robot());
+    EXPECT_EQ(robotik::findRobot(context, "right"), &right->robot());
+    EXPECT_EQ(robotik::findRobot(context, "nobody"), nullptr);
     robotik::Vector3 const belief(0.4, 0.1, 0.2);
     robotik::Vector3 const in_base = robotik::toBase(context, belief);
-    robotik::Vector3 const back = right->robot().getBase().pose * in_base;
+    robotik::Vector3 const back = right->robot().base().pose * in_base;
     EXPECT_NEAR(robotik::distance(back, belief).value(), 0.0, 1e-12);
     EXPECT_DOUBLE_EQ(
         robotik::norm(robotik::beliefFrame(simulation.mission()).position), 0.0);
 
     // Each robot keeps its own joint names and its own skills.
-    EXPECT_NE(left->robot().getJoints().find("joint1"), robotik::NO_JOINT);
-    EXPECT_NE(right->robot().getJoints().find("joint1"), robotik::NO_JOINT);
+    EXPECT_NE(left->robot().joints().find("joint1"), robotik::NO_JOINT);
+    EXPECT_NE(right->robot().joints().find("joint1"), robotik::NO_JOINT);
     EXPECT_NE(simulation.mission().skills().find("left.Home"), robotik::NO_SKILL);
     EXPECT_NE(simulation.mission().skills().find("right.Stop"), robotik::NO_SKILL);
     EXPECT_EQ(simulation.mission().skills().find("Home"), robotik::NO_SKILL);
@@ -184,21 +186,21 @@ TEST(Simulation, TwoRobotsShareOnePhysics)
     EXPECT_NEAR(simulation.cell().requirePose("right").position.y, 0.6, 1e-9);
 
     // Moving the right arm leaves the left one where it is.
-    robotik::JointId const joint = right->robot().getJoints().find("joint1");
-    double const left_before = left->robot().getJoints().getPosition(joint);
-    right->robot().getJoints().moveTo(joint, 0.5);
+    robotik::JointId const joint = right->robot().joints().find("joint1");
+    double const left_before = left->robot().joints().position(joint);
+    right->robot().joints().moveTo(joint, 0.5);
     for (int i = 0; i < 200; ++i)
     {
         simulation.step(robotik::Seconds(0.01));
     }
-    EXPECT_NEAR(right->robot().getJoints().getPosition(joint), 0.5, 0.02);
+    EXPECT_NEAR(right->robot().joints().position(joint), 0.5, 0.02);
     EXPECT_NEAR(
-        left->robot().getJoints().getPosition(joint), left_before, 1e-3);
-    EXPECT_NEAR(left->getTime().value(),
-                right->getTime().value(),
+        left->robot().joints().position(joint), left_before, 1e-3);
+    EXPECT_NEAR(left->time().value(),
+                right->time().value(),
                 1e-12);
     // The shared physics advanced once per step, not once per robot.
-    EXPECT_NEAR(left->getTime().value(), 2.0, 1e-9);
+    EXPECT_NEAR(left->time().value(), 2.0, 1e-9);
     EXPECT_DOUBLE_EQ(
         query(simulation, "(collision_count left)").value(), 0.0);
     EXPECT_DOUBLE_EQ(
@@ -216,7 +218,7 @@ public:
     robotik::Status tick(robotik::CellContext& p_context,
                          robotik::Seconds) override
     {
-        robots = p_context.team.size();
+        robots = p_context.robots.size();
         last = p_context.time;
         return ++ticks < 3 ? robotik::Status::RUNNING
                            : robotik::Status::SUCCESS;
@@ -245,8 +247,8 @@ TEST(Simulation, EveryRobotHasItsEmergencyStop)
     // The red button of the simulator requests each emergency skill: with two
     // robots, no skill is named "Stop".
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(twoArms()));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::require(robotik::Simulation::open(twoArms()));
+    robotik::Simulation& simulation = *opened;
     robotik::SkillScheduler& skills = simulation.mission().skills();
     EXPECT_EQ(skills.find("Stop"), robotik::NO_SKILL);
     std::vector<robotik::SkillId> stops;
@@ -284,17 +286,17 @@ TEST(Simulation, EveryRobotHasItsEmergencyStop)
 TEST(Simulation, CellContextNamesNoRobot)
 {
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(twoArms()));
-    robotik::Simulation& simulation = opened.simulation();
-    robotik::SimulatedMission& mission = simulation.mission();
+        robotik::require(robotik::Simulation::open(twoArms()));
+    robotik::Simulation& simulation = *opened;
+    robotik::Mission& mission = simulation.mission();
 
     // The context of the cell: every robot, read only, none chosen.
-    robotik::CellContext const& cell = mission.getCellContext();
-    ASSERT_EQ(cell.team.size(), 2U);
-    EXPECT_EQ(cell.id, simulation.cell().getDesc().id);
-    EXPECT_EQ(&robotik::requireTeammate(cell, "left"),
+    robotik::CellContext const& cell = mission.cellContext();
+    ASSERT_EQ(cell.robots.size(), 2U);
+    EXPECT_EQ(cell.id, simulation.cell().desc().id);
+    EXPECT_EQ(&robotik::requireRobot(cell, "left"),
               &simulation.cell().requireRobot("left"));
-    EXPECT_THROW((void)robotik::requireTeammate(cell, "nobody"),
+    EXPECT_THROW((void)robotik::requireRobot(cell, "nobody"),
                  std::logic_error);
     EXPECT_THROW((void)robotik::onlyRobot(cell), std::logic_error);
 
@@ -391,14 +393,14 @@ TEST(Simulation, DevicesOfTheCellAreNotARobot)
     // Not a test of the camera: it draws no picture.
     scenario.mission.perception.fidelity = robotik::PerceptionFidelity::Truth;
     auto opened =
-        robotik::require(robotik::StandaloneSimulation::open(scenario));
-    robotik::Simulation& simulation = opened.simulation();
-    robotik::RoboticCell& cell = simulation.cell();
+        robotik::require(robotik::Simulation::open(scenario));
+    robotik::Simulation& simulation = *opened;
+    robotik::SimulatedCell& cell = simulation.cell();
 
     // A robot without joints, named cell, outside the robots.
-    robotik::Robot const& devices = cell.getDevices().robot();
-    EXPECT_EQ(devices.getId(), "cell");
-    EXPECT_EQ(devices.getJoints().countJoints(), 0U);
+    robotik::Robot const& devices = cell.devices().robot();
+    EXPECT_EQ(devices.id(), "cell");
+    EXPECT_EQ(devices.joints().countJoints(), 0U);
     EXPECT_EQ(cell.robots().size(), 2U);
     EXPECT_EQ(cell.findRobot("cell"), nullptr);
     robotik::Camera const& top =
@@ -407,14 +409,14 @@ TEST(Simulation, DevicesOfTheCellAreNotARobot)
 
     // Its resources: cell.<device>, faults included.
     robotik::ResourceManager const& resources =
-        std::as_const(cell).getResources();
+        std::as_const(cell).resources();
     robotik::ResourceId const id = resources.find("cell.top_camera");
     ASSERT_NE(id, robotik::NO_RESOURCE);
-    EXPECT_EQ(devices.getSensors().getResource(top), id);
+    EXPECT_EQ(devices.sensors().resource(top), id);
     EXPECT_EQ(resources.find("top_camera"), id);
 
     // The skills of the cell read them.
-    EXPECT_EQ(simulation.mission().getCellContext().devices, &devices);
+    EXPECT_EQ(simulation.mission().cellContext().devices, &devices);
     EXPECT_EQ(simulation.mission().requireContext("left").devices, &devices);
 
     // The camera is placed in the world frame and counts the time.
@@ -422,7 +424,7 @@ TEST(Simulation, DevicesOfTheCellAreNotARobot)
     {
         simulation.step(robotik::Seconds(0.01));
     }
-    EXPECT_NEAR(cell.getDevices().getTime().value(),
-                cell.requireRuntime("left").getTime().value(),
+    EXPECT_NEAR(cell.devices().time().value(),
+                cell.requireRuntime("left").time().value(),
                 1e-9);
 }

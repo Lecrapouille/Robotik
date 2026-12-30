@@ -309,7 +309,7 @@ private:
                  !why.empty())
         {
             // A query without check throws for an unknown name (it is also
-            // RoboticCell::requireQuery).
+            // SimulatedCell::requireQuery).
             return fail(p_node, why);
         }
         ConditionNode& node = m_out.nodes[p_index];

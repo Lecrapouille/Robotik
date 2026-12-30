@@ -296,7 +296,7 @@ TEST(WheelLayout, WrongNumberOfSpeedsThrows)
     std::array<AngularVelocity, 4> four{};
     EXPECT_THROW(layout.toWheelSpeeds({}, four), std::invalid_argument);
     EXPECT_THROW((void)layout.toBaseVelocity(four), std::invalid_argument);
-    EXPECT_THROW((void)layout.getWheel(3), std::out_of_range);
+    EXPECT_THROW((void)layout.wheel(3), std::out_of_range);
 }
 
 // -----------------------------------------------------------------------------

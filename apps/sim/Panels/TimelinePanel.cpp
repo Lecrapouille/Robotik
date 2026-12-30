@@ -117,7 +117,7 @@ static std::string formatTime(double p_t, double p_step)
 
 // -----------------------------------------------------------------------------
 //! Robot a skill drives: its description, else the first robot.
-static std::string const& robotOf(robotik::SimulatedMission const& p_mission,
+static std::string const& robotOf(robotik::Mission const& p_mission,
                                   robotik::SkillId p_id)
 {
     static std::string const none;
@@ -126,7 +126,7 @@ static std::string const& robotOf(robotik::SimulatedMission const& p_mission,
     {
         return robot.empty() ? none : robot;
     }
-    return p_mission.cell().robots().front()->getId();
+    return p_mission.cell().robots().front()->id();
 }
 
 // -----------------------------------------------------------------------------
@@ -166,7 +166,7 @@ static std::string phaseText(robotik::SkillScheduler const& p_skills,
             }
             if (p_run.blocker != robotik::NO_RESOURCE)
             {
-                return "waits: " + p_resources.getName(p_run.blocker);
+                return "waits: " + p_resources.name(p_run.blocker);
             }
             return "waits";
         case robotik::SkillState::Failed:
@@ -232,7 +232,7 @@ static std::string phaseSentence(robotik::Simulation const& p_simulation,
 {
     robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     robotik::ResourceManager const& resources =
-        p_simulation.cell().getResources();
+        p_simulation.cell().resources();
     robotik::SkillRun const& run = skills.trace()[p_index];
     std::string text = skills.name(run.skill);
     text += " · ";
@@ -270,7 +270,7 @@ static std::string momentSentence(robotik::Simulation const& p_simulation,
 {
     robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     robotik::ResourceManager const& resources =
-        p_simulation.cell().getResources();
+        p_simulation.cell().resources();
     std::string running;
     std::string waiting;
     double const eps = 1e-6;
@@ -291,7 +291,7 @@ static std::string momentSentence(robotik::Simulation const& p_simulation,
             waiting += skills.name(run.skill);
             if (run.blocker != robotik::NO_RESOURCE)
             {
-                waiting += " (" + resources.getName(run.blocker) + ")";
+                waiting += " (" + resources.name(run.blocker) + ")";
             }
         }
         else
@@ -342,9 +342,9 @@ static void timeWindow(TimelineView const& p_view,
 //! Rows to draw, from the skills, the robots and the resources.
 static std::vector<Row> rowsOf(App const& p_app)
 {
-    robotik::SimulatedMission const& mission = p_app.simulation->mission();
+    robotik::Mission const& mission = p_app.simulation->mission();
     robotik::SkillScheduler const& skills = mission.skills();
-    robotik::ResourceManager const& resources = mission.cell().getResources();
+    robotik::ResourceManager const& resources = mission.cell().resources();
     TimelineView const& view = p_app.ui.timeline;
     std::vector<Row> rows;
     std::vector<TreeFailure> const& failures =
@@ -398,7 +398,7 @@ static std::vector<Row> rowsOf(App const& p_app)
                  ++id)
             {
                 rows.push_back(
-                    { RowKind::Resource, id, resources.getName(id), {} });
+                    { RowKind::Resource, id, resources.name(id), {} });
             }
         }
     }
@@ -494,9 +494,9 @@ static std::string holdersLine(robotik::SkillScheduler const& p_skills,
         {
             who = "FAULT";
         }
-        else if (p_resources.getOwner(id) != robotik::NO_OWNER)
+        else if (p_resources.owner(id) != robotik::NO_OWNER)
         {
-            who = skillOwnerName(p_skills, p_resources.getOwner(id));
+            who = skillOwnerName(p_skills, p_resources.owner(id));
         }
         else if (p_resources.countUsers(id) > 0U)
         {
@@ -507,7 +507,7 @@ static std::string holdersLine(robotik::SkillScheduler const& p_skills,
             continue;
         }
         text += text.empty() ? "" : " · ";
-        text += p_resources.getName(id) + ": " + who;
+        text += p_resources.name(id) + ": " + who;
     }
     return text.empty() ? std::string("all free") : text;
 }
@@ -733,7 +733,7 @@ void sampleTimeline(App& p_app)
 
     // Resource faults: the manager knows only the present.
     robotik::ResourceManager const& resources =
-        simulation.cell().getResources();
+        simulation.cell().resources();
     for (robotik::ResourceId id = 0; id < resources.countResources(); ++id)
     {
         auto open = std::ranges::find_if(
@@ -760,7 +760,7 @@ void sampleTimeline(App& p_app)
 
     // Steps of the plan: the executor keeps their state, not their time.
     if (robotik::PlanExecutor const* executor =
-            simulation.mission().getDiagnostics().planner)
+            simulation.mission().diagnostics().planner)
     {
         std::vector<robotik::StepStatus> const& status = executor->steps();
         std::vector<robotik::GroundAction> const& plan = executor->plan();
@@ -795,7 +795,7 @@ void sampleTimeline(App& p_app)
     }
 
     // Tree failures: the first time a control node is seen failed.
-    bt::Tree const* tree = simulation.mission().getDiagnostics().tree;
+    bt::Tree const* tree = simulation.mission().diagnostics().tree;
     if (tree != memory.tree)
     {
         memory.tree_failures.clear();
@@ -901,7 +901,7 @@ struct Rows
     void navigate();
 
     App& app;
-    robotik::SimulatedMission const& mission;
+    robotik::Mission const& mission;
     robotik::SkillScheduler const& skills;
     robotik::ResourceManager const& resources;
     std::span<robotik::SkillRun const> trace;
@@ -1321,7 +1321,7 @@ void Rows::drawFaults() const
             mouse.x <= x1)
         {
             ImGui::SetTooltip("%s in fault from %.2f s%s",
-                              resources.getName(span.resource).c_str(),
+                              resources.name(span.resource).c_str(),
                               span.start,
                               span.open ? " (still)" : "");
         }
@@ -1431,7 +1431,7 @@ void timelineView(App& p_app)
         return;
     }
     robotik::Simulation const& simulation = *p_app.simulation;
-    robotik::SimulatedMission const& mission = simulation.mission();
+    robotik::Mission const& mission = simulation.mission();
     TimelineView& view = p_app.ui.timeline;
     TimelineMemory& memory = p_app.ui.timeline_memory;
     double const now = simulation.time().value();
@@ -1486,7 +1486,7 @@ void timelineView(App& p_app)
         Rows lanes{ .app = p_app,
                     .mission = mission,
                     .skills = mission.skills(),
-                    .resources = mission.cell().getResources(),
+                    .resources = mission.cell().resources(),
                     .trace = mission.skills().trace(),
                     .view = view,
                     .memory = memory,

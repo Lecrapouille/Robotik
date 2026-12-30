@@ -35,7 +35,7 @@ static std::filesystem::path builtPlugins()
 // -----------------------------------------------------------------------------
 TEST(Play, PlaysAScenarioToItsEndWithTheSeedAsked)
 {
-    robotik::Result<robotik::StandaloneSimulation> opened =
+    robotik::Result<std::unique_ptr<robotik::Simulation>> opened =
         robotik::openScenario(deskWalk());
     ASSERT_TRUE(opened) << opened.error();
     std::size_t steps = 0U;
@@ -45,7 +45,7 @@ TEST(Play, PlaysAScenarioToItsEndWithTheSeedAsked)
         ++steps;
         return true;
     };
-    robotik::RunRecord const record = robotik::playRun(opened.value(), options);
+    robotik::RunRecord const record = robotik::playRun(*opened.value(), options);
 
     EXPECT_TRUE(record.error.empty()) << record.error;
     EXPECT_TRUE(record.passed);
@@ -53,18 +53,18 @@ TEST(Play, PlaysAScenarioToItsEndWithTheSeedAsked)
     EXPECT_EQ(record.case_id, "default");
     EXPECT_EQ(record.scenario, "desk_walk");
     EXPECT_GT(steps, 0U);
-    EXPECT_TRUE(opened.value().simulation().finished());
+    EXPECT_TRUE(opened.value()->finished());
 
     // The trace tells the story of the run that is still open.
     std::ostringstream trace;
-    robotik::writeTrace(opened.value().simulation(), trace);
+    robotik::writeTrace(*opened.value(), trace);
     EXPECT_NE(trace.str().find("story"), std::string::npos) << trace.str();
 }
 
 // -----------------------------------------------------------------------------
 TEST(Play, AnInputTheScenarioDoesNotHaveIsAMessage)
 {
-    robotik::Result<robotik::StandaloneSimulation> const opened =
+    robotik::Result<std::unique_ptr<robotik::Simulation>> const opened =
         robotik::openScenario(deskWalk(), { .inputs = { { "nope", "1" } } });
     ASSERT_FALSE(opened);
     EXPECT_NE(opened.error().find("nope"), std::string::npos) << opened.error();

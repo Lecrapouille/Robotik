@@ -8,7 +8,7 @@ Read [Joint and linear moves](../concepts/06-joint-and-linear-moves.md) first: i
 
 ## 📐 The metrics
 
-After each step, the runtime of each robot measures its joints (`MotionMeter`, `RobotRuntime::getMotionMeter`). It reads the measured speed of each joint, never the command. The acceleration is the change of the speed per second, and the jerk the change of the acceleration per second. Two differences make the noise of each contact larger, so a low-pass filter of 20 ms smooths both values. The tracking error is the distance between the planned position and the measured position. It counts only the joints in track mode: a `moveTo` is a jump of the target, not a planned move.
+After each step, the runtime of each robot measures its joints (`MotionMeter`, `RobotRuntime::motionMeter`). It reads the measured speed of each joint, never the command. The acceleration is the change of the speed per second, and the jerk the change of the acceleration per second. Two differences make the noise of each contact larger, so a low-pass filter of 20 ms smooths both values. The tracking error is the distance between the planned position and the measured position. It counts only the joints in track mode: a `moveTo` is a jump of the target, not a planned move.
 
 The mission publishes the largest values since the start of the run:
 

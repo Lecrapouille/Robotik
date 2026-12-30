@@ -56,7 +56,7 @@ inline constexpr OwnerId NO_OWNER = 0xFFFFFFFFU;
 //! commands, such as scenario logic, a teach pendant or a test.
 inline constexpr OwnerId ANONYMOUS = 0xFFFFFFFEU;
 //! Writer of the safe states (a failed actuator, a reset): it may write to
-//! any resource.
+//! any resource. Only the robot writes in this name (@ref SafetyScope).
 inline constexpr OwnerId SAFETY = 0xFFFFFFFDU;
 
 //! Why a resource is unavailable. Several causes may hold at once, and each
@@ -111,7 +111,7 @@ struct ResourceRequirement
 //!
 //! @code
 //! if (robotik::Conflict const c = resources.findConflict(needs))
-//!     std::cout << resources.getName(c.resource)
+//!     std::cout << resources.name(c.resource)
 //!               << (c.unavailable ? " failed" : " is busy") << '\n';
 //! @endcode
 // ****************************************************************************
@@ -198,6 +198,8 @@ class ResourceLease: private compages::NotCopiable
 {
     // The manager creates and clears the reservation.
     friend class ResourceManager;
+    // Finds the manager whose writer changes.
+    friend class WriterScope;
 
 public:
 
@@ -230,7 +232,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The skill allowed to command the reserved resources.
     // -------------------------------------------------------------------------
-    [[nodiscard]] OwnerId getOwner() const
+    [[nodiscard]] OwnerId owner() const
     {
         return m_owner;
     }
@@ -238,7 +240,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The resources held, with their access mode, sorted by id.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<ResourceRequirement const> getResources() const
+    [[nodiscard]] std::span<ResourceRequirement const> resources() const
     {
         return { m_items.data(), m_count };
     }
@@ -390,7 +392,7 @@ public:
                  Faults p_faults = Faults::Refuse) const;
 
     // -------------------------------------------------------------------------
-    //! Checks that the current @ref getWriter may command a part of the robot.
+    //! Checks that the current @ref writer may command a part of the robot.
     //! An actuator calls it before each command (@ref Actuator::checkWriter).
     //!
     //! | Writer | May command |
@@ -565,7 +567,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The skill that holds @p_id alone, or @ref NO_OWNER.
     // -------------------------------------------------------------------------
-    [[nodiscard]] OwnerId getOwner(ResourceId p_id) const
+    [[nodiscard]] OwnerId owner(ResourceId p_id) const
     {
         return m_owners[p_id];
     }
@@ -574,7 +576,7 @@ public:
     //! @return The resources that share a part with @p_id (@ref overlap),
     //!   without itself.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<ResourceId const> getOverlaps(ResourceId p_id) const
+    [[nodiscard]] std::span<ResourceId const> overlaps(ResourceId p_id) const
     {
         return m_overlaps[p_id];
     }
@@ -591,7 +593,7 @@ public:
     //! @return Who sends the commands now: the skill ticked by the
     //!   scheduler, else @ref ANONYMOUS (see @ref WriterScope).
     // -------------------------------------------------------------------------
-    [[nodiscard]] OwnerId getWriter() const
+    [[nodiscard]] OwnerId writer() const
     {
         return m_writer;
     }
@@ -599,7 +601,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The name of resource @p_id, for messages.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& getName(ResourceId p_id) const
+    [[nodiscard]] std::string const& name(ResourceId p_id) const
     {
         return m_names[p_id];
     }
@@ -676,15 +678,23 @@ private:
 //! Says who sends the commands during a scope, then restores the previous
 //! writer.
 //!
-//! The scheduler opens one around each call of a skill, with the skill id:
-//! the actuators then refuse a command to a resource that another skill
-//! holds (@ref ResourceManager::checkWrite). The robot opens one with
-//! @ref SAFETY when it puts a failed actuator in its safe state. A skill
-//! cannot open one: it gets the resources read only.
+//! The rights come from one place, the reservation: a scope is made from a
+//! @ref ResourceLease, so nobody commands in the name of somebody else. The
+//! scheduler opens one around each call of a skill, with the lease of its run:
+//! the actuators then refuse a command to a resource that this lease does not
+//! hold alone (@ref ResourceManager::checkWrite).
+//!
+//! Three writers, and no other:
+//! - the holder of a lease: this class;
+//! - the robot itself, for a safe state: @ref SafetyScope, private to
+//!   @ref RobotRuntime;
+//! - @ref ANONYMOUS, everything else (a teach pendant, the logic of a mission,
+//!   a test): no scope is open, and only what nobody holds may move.
 //!
 //! @code
+//! auto const lease = resources.acquire({ resources.require("arm") }, skill_id);
 //! {
-//!     robotik::WriterScope const scope(resources, skill_id);
+//!     robotik::WriterScope const scope(lease);
 //!     skill.tick(context, dt); // its commands are checked against its lease
 //! }
 //! @endcode
@@ -694,13 +704,13 @@ class WriterScope: private compages::NotCopiable
 public:
 
     // -------------------------------------------------------------------------
-    //! @param p_resources Manager of the resources written.
-    //! @param p_writer Who writes during the scope.
+    //! @param p_lease What the writer holds. It must be valid and outlive the
+    //!   scope; it may hold no resource (a skill that commands none).
+    //! @throws std::logic_error for a lease that was refused or released.
     // -------------------------------------------------------------------------
-    WriterScope(ResourceManager& p_resources, OwnerId p_writer)
-        : m_resources(p_resources), m_previous(p_resources.m_writer)
+    explicit WriterScope(ResourceLease const& p_lease)
+        : WriterScope(managerOf(p_lease), p_lease.owner())
     {
-        p_resources.m_writer = p_writer;
     }
 
     // -------------------------------------------------------------------------
@@ -713,10 +723,51 @@ public:
 
 private:
 
+    // A safe state has no lease: it is written whoever holds the actuator.
+    friend class SafetyScope;
+
+    //! Opens the scope of a writer.
+    WriterScope(ResourceManager& p_resources, OwnerId p_writer)
+        : m_resources(p_resources), m_previous(p_resources.m_writer)
+    {
+        p_resources.m_writer = p_writer;
+    }
+
+    //! The manager of a valid lease.
+    [[nodiscard]] static ResourceManager&
+    managerOf(ResourceLease const& p_lease)
+    {
+        if (!p_lease)
+        {
+            raise<std::logic_error>("WriterScope: the lease holds nothing, so "
+                                    "it gives no right to command");
+        }
+        return *p_lease.m_manager;
+    }
+
     //! Manager whose writer is set.
     ResourceManager& m_resources;
     //! Writer before the scope.
     OwnerId m_previous;
+};
+
+// ****************************************************************************
+//! The right to put any actuator in its safe state, whoever holds it. Only the
+//! robot opens one (a failed device, a stop of the drives).
+// ****************************************************************************
+class SafetyScope: private compages::NotCopiable
+{
+    // The robot alone makes itself safe: a skill or a program asks for it with
+    // RobotRuntime::deactivate, or with a fault.
+    friend class RobotRuntime;
+
+    explicit SafetyScope(ResourceManager& p_resources)
+        : m_scope(p_resources, SAFETY)
+    {
+    }
+
+    //! The scope, in the name of @ref SAFETY.
+    WriterScope m_scope;
 };
 
 } // namespace robotik

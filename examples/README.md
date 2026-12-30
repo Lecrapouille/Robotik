@@ -9,26 +9,25 @@ opening a window or writing a plugin.
 ## Start an application
 
 For a single simulated robot, these statements are the working part of
-[RunSkill.cpp](RunSkill.cpp). Keep the world alive while using its mission.
+[RunSkill.cpp](RunSkill.cpp). The simulation owns the cell and the mission.
 
 ```cpp
 using namespace robotik::literals;
-auto world = robotik::require(robotik::StandaloneMission::openRobot(
+auto simulation = robotik::require(robotik::Simulation::openRobot(
     "robotik.robots.generic.arm6.arm_6axis"));
-auto& mission = world.mission();
-auto raise = mission.skills().add<robotik::MoveJointSkill>(
+auto raise = simulation->mission().skills().add<robotik::MoveJointSkill>(
     { .name = "Raise" }, "joint2", 0.5_rad);
-auto result = mission.run(raise, 10.0_s);
+auto result = robotik::run(*simulation, raise, 10.0_s);
 ```
 
 `openRobot` takes a robot of an asset pack (`arm_6axis`: a home posture
 and an actuator named `arm`) or a model alone (`robot_6axis`: its joints
 become one group). Both can be stopped, and two skills never move the same
 joint together. `MoveJointSkill` reserves the arm by itself. A skill that
-you write says it in `getNeeds`, or you give `.resources` when you add it.
+you write says it in `needs`, or you give `.resources` when you add it.
 
 To put objects beside the robot, write the world as a text, as
-[DropCube.cpp](DropCube.cpp) does, and give it to `StandaloneMission::open`:
+[DropCube.cpp](DropCube.cpp) does, and give it to `Simulation::openWorld`:
 
 ```cpp
 auto cell = robotik::require(robotik::parseWorld(R"(
@@ -39,13 +38,13 @@ entities:
     shape: { type: box, size: [0.04, 0.04, 0.04] }
     pose: { position: [0.4, 0.2, 0.02] }
 )"));
-auto world = robotik::require(robotik::StandaloneMission::open(std::move(cell)));
+auto simulation = robotik::require(robotik::Simulation::openWorld(std::move(cell)));
 ```
 
 Use [openWorld](LearnFact.cpp) for an existing world file. These shortcuts
 use the standard asset packs. For a custom resolver, call `readWorld` or `loadWorld`.
 
-[PlanAndReplan](PlanAndReplan.cpp) uses `Mission` directly. An empty team
+[PlanAndReplan](PlanAndReplan.cpp) uses `Mission` directly. An empty cell
 provides a clock for symbolic actions without loading a simulated robot.
 Use `instantAction` for an operation that is done when the call returns: write
 a fact, light a lamp. Return a `Result<void>` to say why it failed. A gripper
@@ -101,7 +100,7 @@ relative to the repository root. Run the remaining examples from the same direct
 | 5. [LearnFact](LearnFact.cpp) | A goal, a missing fact and the same goal again | The first attempt on the pear fails. After the retry the pear is inside the fruit box. |
 
 Compare the first and third programs. In the first, your program chooses how
-long to drive the joint. In the third, `mission.run` steps the skill and
+long to drive the joint. In the third, `robotik::run` steps the skill and
 returns when it ends or the deadline expires. Both programs read the
 measured angle separately.
 
@@ -164,7 +163,7 @@ To choose the other cube, run the command below and type `blue_cube`.
 ## 🔌 From commands to feedback
 
 14. [CustomBackend](CustomBackend.cpp) connects an ideal servo to a robot
-    team using only `robotik-runtime`. A single cycle copies a 0.3 rad target
+    cell using only `robotik-runtime`. A single cycle copies a 0.3 rad target
     into the measurement. Compare this with lesson 1, where the simulated
     motor takes time to respond. A real driver must read its own encoder.
 

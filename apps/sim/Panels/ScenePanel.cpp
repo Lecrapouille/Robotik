@@ -33,12 +33,12 @@ static Selection ownerOf(App& p_app, compages::world::EntityId p_id)
         {
             return { SelectionKind::Object, shape->name };
         }
-        robotik::RoboticCell& cell = p_app.simulation->cell();
+        robotik::SimulatedCell& cell = p_app.simulation->cell();
         for (auto const& robot : cell.runtimes())
         {
-            if (cell.getScene(*robot).getRoot().id() == entity.id())
+            if (cell.scene(*robot).root().id() == entity.id())
             {
-                return { SelectionKind::Robot, robot->robot().getId() };
+                return { SelectionKind::Robot, robot->robot().id() };
             }
         }
         entity = entity.parent();
@@ -79,7 +79,7 @@ static void markSelection(App& p_app)
     {
         return;
     }
-    robotik::SimulatedMission const& mission = p_app.simulation->mission();
+    robotik::Mission const& mission = p_app.simulation->mission();
     compages::renderer::DebugDraw& debug = p_app.scene->debug();
     compages::Vector3f half(0.02F, 0.02F, 0.02F);
     p_app.world->each<robotik::ecs::Shape>(
@@ -100,7 +100,7 @@ static void markSelection(App& p_app)
                       p_entity.worldMatrix(),
                       compages::Vector3f(0.92F, 0.93F, 0.95F));
         });
-    robotik::WorldObject const* belief = mission.getBeliefs().find(chosen.name);
+    robotik::WorldObject const* belief = mission.beliefs().find(chosen.name);
     if (belief == nullptr)
     {
         return;
@@ -168,6 +168,7 @@ bool runColor(App const& p_app, ImVec4& p_color)
         case robotik::Simulation::Outcome::ControllerFailed:
         case robotik::Simulation::Outcome::Timeout:
         case robotik::Simulation::Outcome::AssertionFailed:
+        case robotik::Simulation::Outcome::PluginFailed:
             p_color = RED;
             return true;
         case robotik::Simulation::Outcome::Interrupted:

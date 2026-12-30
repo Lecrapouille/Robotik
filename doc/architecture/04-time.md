@@ -22,13 +22,13 @@ A robot reads its time in one place in both cases: `RobotBackend::time()`, after
 
 ## 🕰 One clock per team
 
-A team shares one clock across all its robots and decisions ([Clock.hpp](../../include/RobotIK/Hal/Clock.hpp)). By default, a `SimulatedClock` follows the time reported by the team after each step. A program can supply a `SteadyClock` through `RobotTeam::useClock` to measure elapsed time on the computer.
+A team shares one clock across all its robots and decisions ([Clock.hpp](../../include/RobotIK/Hal/Clock.hpp)). By default, a `SimulatedClock` follows the time reported by the team after each step. A program can supply a `SteadyClock` through `RoboticCell::useClock` to measure elapsed time on the computer.
 
 The clock is different from the pace. The host only chooses how fast the steps follow each other (`Hal/Pacer.hpp`): as fast as possible in CI, real time in the simulator window, the rhythm of the bus on hardware. A faster pace does not change what happens in the run.
 
 ## ⏩ What the decisions receive
 
-`Mission::step` gives the decision side (tree, plan, scheduler, skills) the time measured since its last turn, in `RobotContext::dt`. In a simulation it is the asked `dt`. On hardware, a late step shows as a longer `dt`. When the clock did not move, the decision side does not run, and `getDiagnostics().stalled_steps` counts it.
+`Mission::update` gives the decision side (tree, plan, scheduler, skills) the time measured since its last turn, in `RobotContext::dt`. In a simulation it is the asked `dt`. On hardware, a late step shows as a longer `dt`. When the clock did not move, the decision side does not run, and `diagnostics().stalled_steps` counts it.
 
 The trees read the same clock: `Timeout`, `Delay`, `Wait` and `Cooldown` use the clock that `Mission` gives them. A `PlanExecutor` without a clock reads the time of the last context it received, never the wall clock.
 

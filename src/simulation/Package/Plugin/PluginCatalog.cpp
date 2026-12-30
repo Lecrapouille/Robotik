@@ -78,7 +78,7 @@ static std::filesystem::path resolveLibrary(std::filesystem::path const& p_root,
     {
         return beside;
     }
-    if (std::filesystem::path const exe = os::getExecutableDirectory();
+    if (std::filesystem::path const exe = os::executableDirectory();
         !exe.empty())
     {
         std::filesystem::path const candidate = exe / p_name;
@@ -412,7 +412,7 @@ static Result<PluginPackage> readPackage(ConfigNode const& p_node,
             return failure("library.entrypoint must be a file name ending in "
                            ".so");
         }
-        package.library = resolveLibrary(p_folder, os::getLibraryName(library));
+        package.library = resolveLibrary(p_folder, os::libraryName(library));
     }
     ROBOTIK_TRY(readResources(p_node.at("resources"), package));
     ROBOTIK_TRY(p_node.at("dependencies")
@@ -459,7 +459,7 @@ void PluginCatalog::scan(std::filesystem::path const& p_extra)
     }
     // Build tree (build/robotik-run, build/plugins) and install prefix
     // (bin/, lib/robotik/plugins).
-    if (std::filesystem::path const exe = os::getExecutableDirectory();
+    if (std::filesystem::path const exe = os::executableDirectory();
         !exe.empty())
     {
         roots.push_back(exe / "plugins");

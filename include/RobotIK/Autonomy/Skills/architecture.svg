@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 952" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 1140" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">Autonomy/Skills: who does, and who allows</title>
-<desc id="desc">UML class diagram. A Skill is an abstract class with tick, cancel, stopping and reset, described by a SkillSpec that lists its resources, priority and preconditions. CellSkill derives from Skill for a device of the cell. MotionSkills such as HomeSkill and ObjectSkills such as GraspSkill derive from Skill. The SkillScheduler owns the skills, keeps one SkillRun per request, checks the ResourceManager and ticks each running skill with a RobotContext. SkillNodes makes behavior tree nodes that request skills.</desc>
+<desc id="desc">UML class diagram. A Skill is an abstract class with tick, cancel, stopping and reset, described by a SkillSpec that lists its resources, priority and preconditions. Skill drives one robot and CellSkill drives none, a device of the cell; both are a SkillBase, the only thing that the scheduler sees. MotionSkills such as HomeSkill and ObjectSkills such as GraspSkill derive from Skill. The SkillScheduler owns the skills, keeps one SkillRun per request, checks the ResourceManager and ticks each running skill with a RobotContext. SkillNodes makes behavior tree nodes that request skills.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
 <marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
 <marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
@@ -31,7 +31,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 .member {font-family: 'DejaVu Sans Mono', monospace; font-size: 14px;}
 .lbl {font-size: 14px; fill: #52657a; paint-order: stroke; stroke: #f5f8fc; stroke-width: 5px; stroke-linejoin: round;}
 </style>
-<rect width="1040" height="952" rx="16" fill="#f5f8fc"/>
+<rect width="1040" height="1140" rx="16" fill="#f5f8fc"/>
 <text x="32" y="40" class="heading">Autonomy/Skills: who does, and who allows</text>
 <rect x="253.20000000000005" y="78" width="337.59999999999997" height="104" rx="4" class="box"/>
 <text x="422.0" y="98" class="small" text-anchor="middle">«free functions»</text>
@@ -55,71 +55,79 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="682.4" y="290" class="name" text-anchor="middle">ResourceManager</text>
 <path d="M586.4 302H778.4" class="box sep"/>
 <text x="600.4" y="328" class="member">Robot/Resources.hpp</text>
-<rect x="176.89999999999998" y="518" width="157.0" height="104" rx="4" class="box"/>
-<text x="255.39999999999998" y="538" class="small" text-anchor="middle">«struct»</text>
-<text x="255.39999999999998" y="558" class="name" text-anchor="middle">SkillRun</text>
-<path d="M176.89999999999998 570H333.9" class="box sep"/>
-<text x="190.89999999999998" y="596" class="member">skill, state</text>
-<text x="190.89999999999998" y="616" class="member">reason, blocker</text>
-<rect x="389.9" y="518" width="225.79999999999998" height="144" rx="4" class="box"/>
-<text x="502.79999999999995" y="538" class="small" text-anchor="middle">«abstract»</text>
-<text x="502.79999999999995" y="558" class="abstract" text-anchor="middle">Skill</text>
-<path d="M389.9 570H615.6999999999999" class="box sep"/>
-<text x="403.9" y="596" class="member">+ tick(context): Status</text>
-<text x="403.9" y="616" class="member">+ cancel()</text>
-<text x="403.9" y="636" class="member">+ stopping(): Status</text>
-<text x="403.9" y="656" class="member">+ reset()</text>
-<rect x="671.6999999999999" y="518" width="191.4" height="124" rx="4" class="box"/>
-<text x="767.4" y="538" class="small" text-anchor="middle">«struct»</text>
-<text x="767.4" y="558" class="name" text-anchor="middle">SkillSpec</text>
-<path d="M671.6999999999999 570H863.0999999999999" class="box sep"/>
-<text x="685.6999999999999" y="596" class="member">name, robot</text>
-<text x="685.6999999999999" y="616" class="member">resources, priority</text>
-<text x="685.6999999999999" y="636" class="member">preconditions</text>
-<rect x="31.69999999999999" y="746" width="200.0" height="84" rx="4" class="box"/>
-<text x="131.7" y="766" class="small" text-anchor="middle">«abstract»</text>
-<text x="131.7" y="786" class="abstract" text-anchor="middle">CellSkill</text>
-<path d="M31.69999999999999 798H231.7" class="box sep"/>
-<text x="45.69999999999999" y="824" class="member">+ tick(CellContext&amp;)</text>
-<rect x="287.7" y="746" width="251.6" height="88" rx="4" class="box"/>
-<text x="413.5" y="770" class="name" text-anchor="middle">MoveJointsSkill</text>
-<path d="M287.7 782H539.3" class="box sep"/>
-<text x="301.7" y="808" class="member">HomeSkill, GraspSkill...</text>
-<text x="301.7" y="828" class="member">MotionSkills, ObjectSkills</text>
-<rect x="595.3" y="746" width="157.0" height="68" rx="4" class="yours"/>
-<text x="673.8" y="770" class="name" text-anchor="middle">YourSkill</text>
-<path d="M595.3 782H752.3" class="yours sep"/>
-<text x="609.3" y="808" class="member">+ tick(context)</text>
-<rect x="808.3" y="746" width="200.0" height="68" rx="4" class="box"/>
-<text x="908.3" y="770" class="name" text-anchor="middle">RobotContext</text>
-<path d="M808.3 782H1008.3" class="box sep"/>
-<text x="822.3" y="808" class="member">Autonomy/Context.hpp</text>
+<rect x="225.0" y="518" width="157.0" height="104" rx="4" class="box"/>
+<text x="303.5" y="538" class="small" text-anchor="middle">«struct»</text>
+<text x="303.5" y="558" class="name" text-anchor="middle">SkillRun</text>
+<path d="M225.0 570H382.0" class="box sep"/>
+<text x="239.0" y="596" class="member">skill, state</text>
+<text x="239.0" y="616" class="member">reason, blocker</text>
+<rect x="438.0" y="518" width="129.60000000000002" height="104" rx="4" class="box"/>
+<text x="502.8" y="538" class="small" text-anchor="middle">«abstract»</text>
+<text x="502.8" y="558" class="abstract" text-anchor="middle">SkillBase</text>
+<path d="M438.0 570H567.6" class="box sep"/>
+<text x="452.0" y="596" class="member">+ reset()</text>
+<text x="452.0" y="616" class="member">+ failure()</text>
+<rect x="623.6" y="518" width="191.4" height="124" rx="4" class="box"/>
+<text x="719.3000000000001" y="538" class="small" text-anchor="middle">«struct»</text>
+<text x="719.3000000000001" y="558" class="name" text-anchor="middle">SkillSpec</text>
+<path d="M623.6 570H815.0" class="box sep"/>
+<text x="637.6" y="596" class="member">name, robot</text>
+<text x="637.6" y="616" class="member">resources, priority</text>
+<text x="637.6" y="636" class="member">preconditions</text>
+<rect x="146.8" y="726" width="217.2" height="104" rx="4" class="box"/>
+<text x="255.4" y="746" class="small" text-anchor="middle">«abstract»</text>
+<text x="255.4" y="766" class="abstract" text-anchor="middle">CellSkill</text>
+<path d="M146.8 778H364.0" class="box sep"/>
+<text x="160.8" y="804" class="member">+ tick(CellContext&amp;)</text>
+<text x="160.8" y="824" class="member">+ cancel(), stopping()</text>
+<rect x="420.0" y="726" width="217.2" height="124" rx="4" class="box"/>
+<text x="528.6" y="746" class="small" text-anchor="middle">«abstract»</text>
+<text x="528.6" y="766" class="abstract" text-anchor="middle">Skill</text>
+<path d="M420.0 778H637.2" class="box sep"/>
+<text x="434.0" y="804" class="member">+ tick(RobotContext&amp;)</text>
+<text x="434.0" y="824" class="member">+ cancel(), stopping()</text>
+<text x="434.0" y="844" class="member">+ needs(robot)</text>
+<rect x="693.2" y="726" width="200.0" height="68" rx="4" class="box"/>
+<text x="793.2" y="750" class="name" text-anchor="middle">RobotContext</text>
+<path d="M693.2 762H893.2" class="box sep"/>
+<text x="707.2" y="788" class="member">Autonomy/Context.hpp</text>
+<rect x="287.7" y="934" width="251.6" height="88" rx="4" class="box"/>
+<text x="413.5" y="958" class="name" text-anchor="middle">MoveJointsSkill</text>
+<path d="M287.7 970H539.3" class="box sep"/>
+<text x="301.7" y="996" class="member">HomeSkill, GraspSkill...</text>
+<text x="301.7" y="1016" class="member">MotionSkills, ObjectSkills</text>
+<rect x="595.3" y="934" width="157.0" height="68" rx="4" class="yours"/>
+<text x="673.8" y="958" class="name" text-anchor="middle">YourSkill</text>
+<path d="M595.3 970H752.3" class="yours sep"/>
+<text x="609.3" y="996" class="member">+ tick(context)</text>
 <path d="M396.0 182.0L396.0 266.0" class="umld" marker-end="url(#open)"/>
 <path d="M590.8 96.0L646.8 96.0" class="umld" marker-end="url(#open)"/>
-<path d="M460.1 434.0L460.1 518.0" class="uml" marker-start="url(#diam)"/>
-<path d="M297.8 434.0L297.8 518.0" class="uml" marker-start="url(#diam)"/>
+<path d="M484.2 434.0L484.2 518.0" class="uml" marker-start="url(#diam)"/>
+<path d="M321.8 434.0L321.8 518.0" class="uml" marker-start="url(#diam)"/>
 <path d="M530.4 284.0L586.4 284.0" class="uml" marker-end="url(#open)"/>
-<path d="M615.7 536.0L671.7 536.0" class="uml" marker-start="url(#diam)"/>
-<path d="M215.7 746.0L215.7 688.0L405.9 688.0L405.9 662.0" class="uml" marker-end="url(#tri)"/>
-<path d="M464.6 746.0L464.6 662.0" class="uml" marker-end="url(#tri)"/>
-<path d="M622.5 746.0L622.5 701.0L554.1 701.0L554.1 662.0" class="uml" marker-end="url(#tri)"/>
-<path d="M752.3 764.0L808.3 764.0" class="umld" marker-end="url(#open)"/>
+<path d="M493.0 434.0L493.0 460.0L639.6 460.0L639.6 518.0" class="uml" marker-start="url(#diam)"/>
+<path d="M502.8 726.0L502.8 622.0" class="uml" marker-end="url(#tri)"/>
+<path d="M329.6 726.0L329.6 668.0L454.0 668.0L454.0 622.0" class="uml" marker-end="url(#tri)"/>
+<path d="M479.6 934.0L479.6 850.0" class="uml" marker-end="url(#tri)"/>
+<path d="M616.2 934.0L616.2 850.0" class="uml" marker-end="url(#tri)"/>
+<path d="M637.2 744.0L693.2 744.0" class="umld" marker-end="url(#open)"/>
 <text x="404.0" y="224.0" class="lbl">request</text>
-<text x="468.1" y="476.0" class="lbl">*</text>
-<text x="305.8" y="476.0" class="lbl">*</text>
-<path d="M32 878H76" class="umld" marker-end="url(#open)"/>
-<text x="86" y="883" class="small">uses (dependency)</text>
-<path d="M256.0 878H300.0" class="uml" marker-start="url(#diam)"/>
-<text x="310.0" y="883" class="small">owns, same lifetime (composition)</text>
-<path d="M608.0 878H652.0" class="uml" marker-end="url(#open)"/>
-<text x="662.0" y="883" class="small">knows, calls (association)</text>
-<path d="M32 906H76" class="uml" marker-end="url(#tri)"/>
-<text x="86" y="911" class="small">derives from (generalization)</text>
+<text x="492.2" y="476.0" class="lbl">*</text>
+<text x="329.8" y="476.0" class="lbl">*</text>
+<text x="646.6" y="494.0" class="lbl">*</text>
+<path d="M32 1066H76" class="umld" marker-end="url(#open)"/>
+<text x="86" y="1071" class="small">uses (dependency)</text>
+<path d="M256.0 1066H300.0" class="uml" marker-start="url(#diam)"/>
+<text x="310.0" y="1071" class="small">owns, same lifetime (composition)</text>
+<path d="M608.0 1066H652.0" class="uml" marker-end="url(#open)"/>
+<text x="662.0" y="1071" class="small">knows, calls (association)</text>
+<path d="M32 1094H76" class="uml" marker-end="url(#tri)"/>
+<text x="86" y="1099" class="small">derives from (generalization)</text>
 <rect x="621.0" y="24" width="18" height="18" rx="3" class="yours"/>
 <text x="647.0" y="39" class="small">your code</text>
 <rect x="730.8" y="24" width="18" height="18" rx="3" class="box"/>
 <text x="756.8" y="39" class="small">RobotIK</text>
 <rect x="824.1999999999999" y="24" width="18" height="18" rx="3" class="lib"/>
 <text x="850.1999999999999" y="39" class="small">third-party library</text>
-<text x="1020" y="940" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
+<text x="1020" y="1128" text-anchor="end" style="font-family: 'DejaVu Sans', sans-serif; font-size: 14px; fill: #52657a;">Colours and arrows: doc/README.md, Read the diagrams</text>
 </svg>

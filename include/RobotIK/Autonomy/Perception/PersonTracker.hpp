@@ -136,7 +136,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The tracks, confirmed or not.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<Track const> getTracks() const
+    [[nodiscard]] std::span<Track const> tracks() const
     {
         return m_tracks;
     }

@@ -17,7 +17,7 @@
 
 #include "robots/MecanumBase.hpp"
 
-#include "RobotIK/Robot/RobotTeam.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 
 #include <array>
 #include <cstdio>
@@ -46,8 +46,8 @@ public:
 // -----------------------------------------------------------------------------
 int main()
 {
-    robotik::RobotTeam team;
-    robotik::RobotRuntime& robot = team.addRobot(
+    robotik::RoboticCell cell;
+    robotik::RobotRuntime& robot = cell.addRobot(
         robots::base::ID, robotik::Urdf{ robots::base::URDF });
     if (auto const done = robots::base::configure(robot); !done)
     {
@@ -55,14 +55,14 @@ int main()
         return 1;
     }
     robot.connect(std::make_unique<NoMotor>());
-    team.activate();
+    robotik::require(cell.activate());
 
     auto& drive = robot.robot().requireActuator<robotik::MobileBase>("drive");
     (void)drive.drive({ 0.3_mps, 0.1_mps, 0.0_rad_per_s });
-    team.step(0.001_s);
+    cell.step(0.001_s);
 
     std::array<robotik::AngularVelocity, 4> speeds{};
-    drive.getLayout().toWheelSpeeds(drive.getCommand(), speeds);
+    drive.layout().toWheelSpeeds(drive.command(), speeds);
     for (robotik::AngularVelocity const speed : speeds)
     {
         std::printf("%.2f rad/s\n", speed.value());

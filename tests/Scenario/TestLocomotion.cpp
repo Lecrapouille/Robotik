@@ -12,7 +12,7 @@
 
 #include "RobotIK/Robot/Mobility/MobileBase.hpp"
 #include "RobotIK/Simulation/Backends/Kinematic/KinematicBase.hpp"
-#include "RobotIK/Simulation/Cell/RoboticCell.hpp"
+#include "RobotIK/Simulation/Cell/SimulatedCell.hpp"
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
@@ -87,21 +87,21 @@ Drive driveDynamic(std::string const& p_world,
     robotik::RobotRuntime& runtime = simulation.cell().requireRuntime("base");
     auto& base = runtime.robot().requireActuator<robotik::MobileBase>("drive");
     Drive drive;
-    drive.start = runtime.getTrueBase().pose;
-    drive.joints = runtime.robot().getJoints().countJoints();
+    drive.start = runtime.trueBase().pose;
+    drive.joints = runtime.robot().joints().countJoints();
     int const steps = static_cast<int>(p_time / 0.01);
     for (int step = 0; step < steps; ++step)
     {
         if (step == steps - 50)
         {
-            drive.late = runtime.getTrueBase().pose;
+            drive.late = runtime.trueBase().pose;
         }
         (void)base.drive(p_velocity);
         simulation.step(0.01_s);
     }
-    drive.end = runtime.getTrueBase().pose;
-    drive.wheels = base.getVelocity().forward.value();
-    drive.forward = runtime.getTrueBase().twist.linear.x.value();
+    drive.end = runtime.trueBase().pose;
+    drive.wheels = base.velocity().forward.value();
+    drive.forward = runtime.trueBase().twist.linear.x.value();
     return drive;
 }
 } // namespace
@@ -171,14 +171,14 @@ TEST(Locomotion, CellMovesTheBaseAtTheDeclaredLevel)
                 load(BASE, std::string("{ locomotion: ") + level + " }")));
         robotik::RobotRuntime& runtime =
             simulation.cell().requireRuntime("base");
-        ASSERT_NE(dynamic_cast<robotik::KinematicBase*>(runtime.getBackend()),
+        ASSERT_NE(dynamic_cast<robotik::KinematicBase*>(runtime.backend()),
                   nullptr)
             << level;
         auto& base =
             runtime.robot().requireActuator<robotik::MobileBase>("drive");
         (void)base.drive({ 0.0_mps, 0.3_mps, 0.0_rad_per_s });
         simulation.step(0.01_s);
-        double const lateral = base.getVelocity().lateral.value();
+        double const lateral = base.velocity().lateral.value();
         if (std::string(level) == "ideal")
         {
             EXPECT_NEAR(lateral, 0.3, 1e-9);
@@ -383,7 +383,7 @@ world:
 //! Where the deck of @p p_base holds the arm.
 robotik::Vector3 deckOf(robotik::RobotRuntime const& p_base)
 {
-    robotik::Pose const& pose = p_base.getTrueBase().pose;
+    robotik::Pose const& pose = p_base.trueBase().pose;
     return pose.position + pose.rotation * robotik::Vector3(0.0, 0.0, 0.12);
 }
 } // namespace
@@ -419,7 +419,7 @@ TEST(Locomotion, KinematicBaseCarriesAnArm)
     robotik::RobotRuntime& arm = simulation.cell().requireRuntime("arm");
     EXPECT_EQ(simulation.cell().findCarrier(arm), &base);
     auto& drive = base.robot().requireActuator<robotik::MobileBase>("drive");
-    robotik::JointSet& joints = arm.robot().getJoints();
+    robotik::JointSet& joints = arm.robot().joints();
     robotik::JointId const shoulder = joints.find("joint1");
     for (int step = 0; step < 100; ++step)
     {
@@ -427,10 +427,10 @@ TEST(Locomotion, KinematicBaseCarriesAnArm)
         joints.spin(shoulder, 0.5);
         simulation.step(0.01_s);
     }
-    EXPECT_GT(base.getTrueBase().pose.position.x, 0.2);
-    EXPECT_LT(robotik::norm(arm.getTrueBase().pose.position - deckOf(base)),
+    EXPECT_GT(base.trueBase().pose.position.x, 0.2);
+    EXPECT_LT(robotik::norm(arm.trueBase().pose.position - deckOf(base)),
               1e-9);
-    EXPECT_NEAR(joints.getPosition(shoulder), 0.5, 1e-6);
+    EXPECT_NEAR(joints.position(shoulder), 0.5, 1e-6);
 }
 
 // -----------------------------------------------------------------------------
@@ -445,7 +445,7 @@ TEST(Locomotion, DynamicBaseCarriesAnArmInOneModel)
     robotik::RobotRuntime& base = simulation.cell().requireRuntime("base");
     robotik::RobotRuntime& arm = simulation.cell().requireRuntime("arm");
     auto& drive = base.robot().requireActuator<robotik::MobileBase>("drive");
-    robotik::JointSet& joints = arm.robot().getJoints();
+    robotik::JointSet& joints = arm.robot().joints();
     robotik::JointId const shoulder = joints.find("joint1");
     for (int step = 0; step < 100; ++step)
     {
@@ -453,18 +453,18 @@ TEST(Locomotion, DynamicBaseCarriesAnArmInOneModel)
         joints.spin(shoulder, 0.5);
         simulation.step(0.01_s);
     }
-    EXPECT_GT(base.getTrueBase().pose.position.y, 0.15);
+    EXPECT_GT(base.trueBase().pose.position.y, 0.15);
     std::optional<robotik::Pose> const body =
-        base.getPhysics()->bodyPose("arm/base_link");
+        base.physics()->bodyPose("arm/base_link");
     ASSERT_TRUE(body);
     // MuJoCo computes the body poses before it integrates a sub-step: they
     // lag the free joint of the base by one sub-step (0.3 m/s x 1 ms).
-    EXPECT_LT(robotik::norm(body->position - arm.getTrueBase().pose.position),
+    EXPECT_LT(robotik::norm(body->position - arm.trueBase().pose.position),
               1e-3);
-    EXPECT_LT(robotik::norm(arm.getTrueBase().pose.position - deckOf(base)),
+    EXPECT_LT(robotik::norm(arm.trueBase().pose.position - deckOf(base)),
               1e-9);
     // The motor drives the inertia of the whole arm with a proportional
     // speed loop: it turns, slower than its command.
-    EXPECT_GT(joints.getPosition(shoulder), 0.1);
-    EXPECT_LT(joints.getPosition(shoulder), 0.5);
+    EXPECT_GT(joints.position(shoulder), 0.1);
+    EXPECT_LT(joints.position(shoulder), 0.5);
 }

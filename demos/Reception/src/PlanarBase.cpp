@@ -43,7 +43,7 @@ void PlanarBackend::attach(robotik::RobotIo& /*p_robot*/) {}
 void PlanarBackend::reset(robotik::RobotIo& p_robot)
 {
     m_base.stop();
-    auto base = p_robot.getTrueBase();
+    auto base = p_robot.trueBase();
     base.twist = {};
     p_robot.measureBase(base);
 }
@@ -52,8 +52,8 @@ void PlanarBackend::write(robotik::RobotIo& p_robot, robotik::Seconds p_dt) noex
 {
     // Only the simulated plant advances ground truth. The skill reads
     // the estimate, which can differ when localization errors are enabled.
-    auto base = p_robot.getTrueBase();
-    base.twist.linear = m_base.getVelocity();
+    auto base = p_robot.trueBase();
+    base.twist.linear = m_base.velocity();
     base.pose.position += robotik::displacement(base.twist.linear, p_dt);
     p_robot.measureBase(base);
     p_robot.followPositionTargets();

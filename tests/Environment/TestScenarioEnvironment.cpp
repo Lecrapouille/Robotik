@@ -31,20 +31,22 @@ TEST(ScenarioEnvironment, MovesTheJointsAndRewardsTheConditions)
 {
     // Opens the scenario, then makes the environment of its only robot,
     // rewarded when the cube is in the box.
-    robotik::StandaloneSimulation opened = robotik::require(
-        robotik::StandaloneSimulation::open(pickAndPlace("pick_and_place.rl.yaml")));
-    robotik::ScenarioEnvironment::Spec spec;
+    auto opened = robotik::require(
+        robotik::Simulation::open(pickAndPlace("pick_and_place.rl.yaml")));
+    robotik::ScenarioTask spec;
     spec.observations = { "(inside red_cube box)" };
     spec.rewards = { "(inside red_cube box)" };
     spec.weights = { 1.0 };
-    spec.max_steps = 3;
-    std::unique_ptr<robotik::ScenarioEnvironment> environment =
-        robotik::require(robotik::ScenarioEnvironment::open(std::move(opened), spec));
+    spec.timing.max_steps = 3;
+    std::unique_ptr<robotik::SimulationEnvironment> environment =
+        robotik::require(
+            robotik::openScenarioEnvironment(std::move(opened), spec));
     std::vector<float> observation(environment->observationSize());
     environment->reset(robotik::Seed(1), observation);
 
     // The joints, their speeds, then the condition.
-    std::size_t const joints = environment->getRobot().getJoints().countJoints();
+    std::size_t const joints =
+        environment->simulation().cell().robot().joints().countJoints();
     ASSERT_GT(joints, 0U);
     EXPECT_EQ(environment->actionSize(), joints);
     EXPECT_EQ(environment->observationSize(), 2U * joints + 1U);
@@ -67,27 +69,50 @@ TEST(ScenarioEnvironment, MovesTheJointsAndRewardsTheConditions)
 // -----------------------------------------------------------------------------
 TEST(ScenarioEnvironment, RefusesWhatDoesNotFit)
 {
-    robotik::ScenarioEnvironment::Spec spec;
+    robotik::ScenarioTask spec;
     spec.rewards = { "(inside red_cube box)" };
-    auto weightless = robotik::ScenarioEnvironment::open(
-        robotik::require(robotik::StandaloneSimulation::open(pickAndPlace("pick_and_place.rl.yaml"))),
+    auto weightless = robotik::openScenarioEnvironment(
+        robotik::require(
+            robotik::Simulation::open(pickAndPlace("pick_and_place.rl.yaml"))),
         spec);
     ASSERT_FALSE(weightless);
     EXPECT_NE(weightless.error().find("one weight per reward"), std::string::npos);
 
     spec = {};
     spec.robot = "nobody";
-    auto unknown = robotik::ScenarioEnvironment::open(
-        robotik::require(robotik::StandaloneSimulation::open(pickAndPlace("pick_and_place.rl.yaml"))),
+    auto unknown = robotik::openScenarioEnvironment(
+        robotik::require(
+            robotik::Simulation::open(pickAndPlace("pick_and_place.rl.yaml"))),
         spec);
     ASSERT_FALSE(unknown);
     EXPECT_NE(unknown.error().find("'nobody'"), std::string::npos);
 
+    // A typo stops the open: it is not a reward of zero for ever.
+    spec = {};
+    spec.rewards = { "(insid red_cube box)" };
+    spec.weights = { 1.0 };
+    auto typo = robotik::openScenarioEnvironment(
+        robotik::require(
+            robotik::Simulation::open(pickAndPlace("pick_and_place.rl.yaml"))),
+        spec);
+    ASSERT_FALSE(typo);
+    EXPECT_NE(typo.error().find("reward"), std::string::npos) << typo.error();
+
+    // The same rule for the periods as every environment.
+    spec = {};
+    spec.timing.control_period = robotik::Seconds(0.015);
+    auto odd = robotik::openScenarioEnvironment(
+        robotik::require(
+            robotik::Simulation::open(pickAndPlace("pick_and_place.rl.yaml"))),
+        spec);
+    ASSERT_FALSE(odd);
+    EXPECT_NE(odd.error().find("whole number"), std::string::npos);
+
     // The behavior tree runs skills that reserve the arm: the actions would
     // be refused, so the scenario is.
     PickPlaceScenario logic;
-    auto held = robotik::ScenarioEnvironment::open(
-        robotik::require(robotik::StandaloneSimulation::open(
+    auto held = robotik::openScenarioEnvironment(
+        robotik::require(robotik::Simulation::open(
             pickAndPlace("pick_and_place.scenario.yaml"), &logic)),
         {});
     ASSERT_FALSE(held);

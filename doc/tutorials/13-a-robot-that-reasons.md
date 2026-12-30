@@ -90,7 +90,7 @@ class SorterLogic final: public robotik::ScenarioLogic
 {
 public:
 
-    void setup(robotik::SimulatedMission& p_mission) override
+    void setup(robotik::Mission& p_mission) override
     {
         // What it can do: Hover(?object), Reach(?object), Grasp(?object) and
         // Release, for every object of the world.
@@ -273,26 +273,26 @@ A plugin lets the simulator and `robotik-run` find your robot. A C++ program can
 ```cpp
 robotik::CellDesc cell = robotik::loadWorld("worlds/table.world.yaml", assets).take();
 
-robotik::SimulatedMissionSpec spec;
+robotik::MissionSpec spec;
 spec.knowledge.domain = "scenarios/sorter.domain.pddl";
 spec.knowledge.facts = { robotik::parseLiteral("(belongs apple fruit_box)").take() };
 spec.perception.fidelity = robotik::PerceptionFidelity::Truth;
 
-robotik::StandaloneMission opened = robotik::require(
-    robotik::StandaloneMission::open(std::move(cell), std::move(spec), sorter));
-robotik::SimulatedMission& mission = opened.mission();
+auto opened = robotik::require(
+    robotik::Simulation::openWorld(std::move(cell), std::move(spec), sorter));
+robotik::Mission& mission = opened->mission();
 
-if (auto const done = mission.run("(sorted apple)", 60.0_s); !done)
+if (auto const done = robotik::run(*opened, "(sorted apple)", 60.0_s); !done)
 {
     std::cerr << done.error() << '\n';   // why it is not reached
 }
 mission.learn({ "belongs", { "pear", "fruit_box" }, "me" });
-mission.run("(sorted pear)", 60.0_s);
+robotik::run(*opened, "(sorted pear)", 60.0_s);
 ```
 
-A goal may also be written without a string, `mission.run(sorted(any<Fruit>("fruit")), 60.0_s)`: the compiler then refuses a wrong word ([Goals that the compiler checks](../concepts/08-pddl-planner.md#-goals-that-the-compiler-checks)). `run` gives one goal and waits. A program that does something else meanwhile calls `submit`, then `step` at each control period, and reads `getGoalState`.
+A goal may also be written without a string, `robotik::run(*opened, sorted(any<Fruit>("fruit")), 60.0_s)`: the compiler then refuses a wrong word ([Goals that the compiler checks](../concepts/08-pddl-planner.md#-goals-that-the-compiler-checks)). `run` gives one goal and waits. A program that does something else meanwhile calls `submit`, then `step` at each control period, and reads `goalState`.
 
-`sorter` is the body of `setup` of step 3. On a real robot, a `Mission` on a `RobotTeam` takes the place of the `StandaloneMission`, with the same skills, observers, domain and rules ([Run a mission without the simulator](../guides/run-a-mission-without-the-simulator.md)).
+`sorter` is the body of `setup` of step 3. On a real robot, a `Mission` borrows the hardware cell, with the same skills, observers, domain and rules ([Run a mission without the simulator](../guides/run-a-mission-without-the-simulator.md)).
 
 ## 🔗 Next
 

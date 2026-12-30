@@ -149,7 +149,7 @@ bool UsbCamera::capture(robotik::Camera const& /*p_camera*/,
     p_frame.rgb.resize(k.width, k.height, robotik::PixelFormat::RGB8);
     // Write straight into the image of the frame (its rows are contiguous).
     cv::Mat rgb(
-        int(k.height), int(k.width), CV_8UC3, p_frame.rgb.getBytes().data());
+        int(k.height), int(k.width), CV_8UC3, p_frame.rgb.bytes().data());
     cv::cvtColor(sized, rgb, cv::COLOR_BGR2RGB);
     return true;
 }

@@ -18,6 +18,8 @@
 #include <fstream>
 #include <memory>
 #include <sstream>
+#include <string_view>
+#include <utility>
 
 using namespace robotik::literals;
 
@@ -52,7 +54,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    void measure(robotik::SimulatedMission const&,
+    void measure(robotik::Simulation const&,
                  robotik::Metrics& p_metrics) const override
     {
         p_metrics.set(robotik::Factory::PARTS_IN, m_in);
@@ -187,11 +189,11 @@ TEST(Factory, MovesThePartsAlongTheLine)
 {
     WorkerLogic load(0.5_s);
     WorkerLogic weld(1.0_s);
-    std::vector<robotik::StandaloneSimulation> cells;
+    std::vector<std::unique_ptr<robotik::Simulation>> cells;
     cells.push_back(robotik::require(
-        robotik::StandaloneSimulation::open(cellScenario(), &load)));
+        robotik::Simulation::open(cellScenario(), &load)));
     cells.push_back(robotik::require(
-        robotik::StandaloneSimulation::open(cellScenario(), &weld)));
+        robotik::Simulation::open(cellScenario(), &weld)));
     robotik::FactoryDesc desc = line();
     desc.assertions.push_back(
         robotik::readAssertion(robotik::ConfigNode("(== factory.produced 3)"))
@@ -208,7 +210,7 @@ TEST(Factory, MovesThePartsAlongTheLine)
     // The cells see the job and the room of the belt in their beliefs.
     factory.step(0.01_s);
     robotik::Beliefs const& beliefs =
-        factory.requireCell("weld").simulation().mission().getBeliefs();
+        factory.requireCell("weld").mission().beliefs();
     EXPECT_EQ(beliefs.recall(robotik::Factory::ROOM).value_or(-1.0),
               robotik::Factory::UNLIMITED);
 
@@ -216,9 +218,9 @@ TEST(Factory, MovesThePartsAlongTheLine)
     {
         factory.step(0.01_s);
     }
-    EXPECT_EQ(factory.getOutcome(), "job done");
+    EXPECT_EQ(factory.outcome(), "job done");
     EXPECT_TRUE(factory.isPassed());
-    robotik::Metrics const metrics = factory.getMetrics();
+    robotik::Metrics const metrics = factory.metrics();
     EXPECT_EQ(metrics.get("factory.produced"), 3.0);
     EXPECT_EQ(metrics.get("factory.started"), 3.0);
     EXPECT_EQ(metrics.get("factory.errors"), 0.0);
@@ -226,11 +228,11 @@ TEST(Factory, MovesThePartsAlongTheLine)
     EXPECT_EQ(metrics.get("factory.cycle"), 1.0);
     // The welding cell sets the pace: about one part a second after the
     // first one reached it.
-    EXPECT_GT(factory.getTime().value(), 3.8);
-    EXPECT_LT(factory.getTime().value(), 5.0);
+    EXPECT_GT(factory.time().value(), 3.8);
+    EXPECT_LT(factory.time().value(), 5.0);
     // One clock: every cell is at the time of the factory.
-    EXPECT_NEAR(factory.requireCell("load").simulation().time().value(),
-                factory.getTime().value(),
+    EXPECT_NEAR(factory.requireCell("load").time().value(),
+                factory.time().value(),
                 1e-9);
     EXPECT_THROW((void)factory.requireCell("paint"), std::invalid_argument);
 }
@@ -277,4 +279,95 @@ factory:
     ASSERT_FALSE(bad);
     EXPECT_NE(bad.error().find("scenaro"), std::string::npos) << bad.error();
     std::filesystem::remove_all(root);
+}
+
+//! Takes or puts out one part at its first step, whatever the factory says.
+class HastyLogic final: public robotik::ScenarioLogic
+{
+public:
+
+    // -------------------------------------------------------------------------
+    //! @param p_name The counter it raises at its first step.
+    explicit HastyLogic(std::string_view p_name) : m_name(p_name) {}
+
+    // -------------------------------------------------------------------------
+    void act(robotik::RobotContext&, robotik::Seconds) override
+    {
+        m_done = 1.0;
+    }
+
+    // -------------------------------------------------------------------------
+    void measure(robotik::Simulation const&,
+                 robotik::Metrics& p_metrics) const override
+    {
+        p_metrics.set(robotik::Factory::PARTS_IN,
+                      m_name == robotik::Factory::PARTS_IN ? m_done : 0.0);
+        p_metrics.set(robotik::Factory::PARTS_OUT,
+                      m_name == robotik::Factory::PARTS_OUT ? m_done : 0.0);
+    }
+
+private:
+
+    std::string_view m_name;
+    double m_done = 0.0;
+};
+
+// -----------------------------------------------------------------------------
+TEST(Factory, TheOrderOfTheCellsInTheFileChangesNothing)
+{
+    // In the same step, one cell puts a part on an empty belt without transit
+    // and the other one takes a part that it was not told about.
+    for (bool const upstream_first : { true, false })
+    {
+        SCOPED_TRACE(upstream_first);
+        HastyLogic giver(robotik::Factory::PARTS_OUT);
+        HastyLogic taker(robotik::Factory::PARTS_IN);
+        auto load =
+            robotik::require(robotik::Simulation::open(cellScenario(), &giver));
+        auto weld =
+            robotik::require(robotik::Simulation::open(cellScenario(), &taker));
+        robotik::FactoryDesc desc = line();
+        desc.buffers.front().transit = robotik::Seconds{};
+        std::vector<std::unique_ptr<robotik::Simulation>> cells;
+        cells.push_back(std::move(load));
+        cells.push_back(std::move(weld));
+        if (!upstream_first)
+        {
+            std::swap(cells[0], cells[1]);
+            std::swap(desc.cells[0], desc.cells[1]);
+        }
+        robotik::Factory factory = robotik::require(
+            robotik::Factory::open(std::move(desc), std::move(cells)));
+        factory.step(0.01_s);
+        EXPECT_EQ(factory.metrics().get("belt.level"), 1.0);
+        EXPECT_EQ(factory.metrics().get("factory.errors"), 1.0);
+    }
+}
+
+// -----------------------------------------------------------------------------
+TEST(Factory, ACellThatLeavesTheClockEndsTheFactory)
+{
+    WorkerLogic load(0.5_s);
+    WorkerLogic weld(1.0_s);
+    std::vector<std::unique_ptr<robotik::Simulation>> cells;
+    cells.push_back(
+        robotik::require(robotik::Simulation::open(cellScenario(), &load)));
+    cells.push_back(
+        robotik::require(robotik::Simulation::open(cellScenario(), &weld)));
+    robotik::Factory factory =
+        robotik::require(robotik::Factory::open(line(), std::move(cells)));
+    for (int i = 0; i < 10; ++i)
+    {
+        factory.step(0.01_s);
+    }
+    EXPECT_FALSE(factory.isFinished());
+
+    // Somebody resets one cell alone: its time is not the one of the line.
+    factory.requireCell("weld").reset();
+    factory.step(0.01_s);
+    EXPECT_TRUE(factory.isFinished());
+    EXPECT_FALSE(factory.isPassed());
+    EXPECT_NE(factory.outcome().find("cell 'weld' left the clock"),
+              std::string::npos)
+        << factory.outcome();
 }

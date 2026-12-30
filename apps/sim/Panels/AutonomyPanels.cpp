@@ -17,7 +17,7 @@
 //! Says whether beliefs are filled from the ground truth.
 static void perceptionLine(robotik::Simulation const& p_simulation)
 {
-    if (robotik::hasPerceptionMock(p_simulation.mission()))
+    if (robotik::hasPerceptionMock(p_simulation))
     {
         badge("MOCK", ORANGE);
         ImGui::SameLine();
@@ -56,14 +56,14 @@ void beliefsPanel(App& p_app)
         "distance "
         "between both; 'prior' means the robot has not seen the object yet.");
 
-    robotik::Beliefs const& beliefs = simulation.mission().getBeliefs();
+    robotik::Beliefs const& beliefs = simulation.mission().beliefs();
     std::unordered_set<std::string> shown;
     ImGuiTableFlags const flags =
         ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
         ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY;
     // With a planner, the symbolic beliefs share the panel with the objects.
     bool const symbolic =
-        simulation.mission().getDiagnostics().planner != nullptr;
+        simulation.mission().diagnostics().planner != nullptr;
     float const objects_height = symbolic
                                      ? ImGui::GetContentRegionAvail().y * 0.5F
                                      : -ImGui::GetFrameHeightWithSpacing();
@@ -210,7 +210,7 @@ void perceptionPanel(App& p_app)
 
     // The camera that feeds the detector, once it has taken a picture.
     robotik::Camera const* camera =
-        simulation.mission().getDiagnostics().detection_camera;
+        simulation.mission().diagnostics().detection_camera;
     if (camera == nullptr)
     {
         emptyState(robotCameras(p_app).empty()
@@ -222,13 +222,13 @@ void perceptionPanel(App& p_app)
 
     // Which picture is shown, and whether its camera still works.
     robotik::ResourceManager const& resources =
-        std::as_const(simulation.cell()).getResources();
+        std::as_const(simulation.cell()).resources();
     robotik::ResourceId const resource = cameraResource(p_app, *camera);
     ImGui::TextDisabled(
         "Detections of %s, frame #%llu",
-        resource == robotik::NO_RESOURCE ? camera->getName().c_str()
-                                         : resources.getName(resource).c_str(),
-        static_cast<unsigned long long>(camera->getFrame().sequence));
+        resource == robotik::NO_RESOURCE ? camera->name().c_str()
+                                         : resources.name(resource).c_str(),
+        static_cast<unsigned long long>(camera->frame().sequence));
     if (!resources.isAvailable(resource))
     {
         ImGui::SameLine();
@@ -236,9 +236,9 @@ void perceptionPanel(App& p_app)
         ImGui::TextDisabled(
             "The mission may go on with what the beliefs already knows.");
     }
-    robotik::Detections const& detections =
-        simulation.mission().perception().detections();
-    if (detections.items.empty())
+    robotik::Detections const* const seen =
+        simulation.mission().findDetections(*camera);
+    if (seen == nullptr || seen->items.empty())
     {
         ImGui::TextDisabled("Nothing detected in the last frame.");
         ImGui::End();
@@ -258,7 +258,7 @@ void perceptionPanel(App& p_app)
         ImGui::TableSetupColumn("Box (px)");
         ImGui::TableSetupColumn("3D (optical, m)");
         ImGui::TableHeadersRow();
-        for (robotik::Detection const& item : detections.items)
+        for (robotik::Detection const& item : seen->items)
         {
             ImGui::TableNextRow();
             ImGui::TableNextColumn();

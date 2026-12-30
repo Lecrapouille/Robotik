@@ -28,15 +28,24 @@
 
 #pragma once
 
+#include "RobotIK/Common/Result.hpp"
+#include "RobotIK/Hal/Clock.hpp"
 #include "RobotIK/Hal/ToolMount.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
+#include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
+#include "RobotIK/Simulation/Scene/SceneFeed.hpp"
 
 #include "Compages/Core/NotCopiable.hpp"
 #include "Compages/World/Entity.hpp"
 
 #include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <optional>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace compages::world
@@ -61,15 +70,16 @@ namespace robotik
 //! robotik::RobotRuntime runtime(urdf);
 //! compages::world::World world;
 //! robotik::RobotScene scene(world, runtime);
+//! robotik::require(runtime.activate());
 //! scene.step(0.01_s);
-//! compages::world::Entity link = scene.getJointLink(robotik::JointId{ 0 });
+//! compages::world::Entity link = scene.jointLink(robotik::JointId{ 0 });
 //! @endcode
 //!
 //! Why the scene is not told by the runtime: the runtime has no pointer to
 //! its scene, so a runtime on hardware carries no drawing code and no
 //! hook. The price is that whoever moves the robot outside a step (a
 //! @c RobotRuntime::hold, @c reset or @c setStartPose) also refreshes the
-//! scene: @ref followRobot then @c World::update. @ref RoboticCell does it
+//! scene: @ref followRobot then @c World::update. @ref SimulatedCell does it
 //! after its own resets.
 //!
 //! Limits: one scene per runtime. The objects of a cell (props, bodies) are
@@ -79,6 +89,90 @@ namespace robotik
 class RobotScene final: private compages::NotCopiable
 {
 public:
+
+    // ************************************************************************
+    //! How @ref open builds the robot. Every field has a default: an
+    //! empty setup gives a bolted robot, without tool, simulated by MuJoCo.
+    // ************************************************************************
+    struct Setup
+    {
+        //! Tool model file and mounting links. No tool is mounted by default,
+        //! as for a hexapod or a mobile base.
+        ToolMount tool{};
+        //! Position held at the start and at each reset; the joints not
+        //! named stay at zero.
+        JointPosture home{};
+        //! The MuJoCo physics (free base, floor, friction, time step...);
+        //! @c std::nullopt for none: the joints then move only when the
+        //! code places them (kinematics, tests of sensors).
+        std::optional<MujocoOptions> physics = MujocoOptions{};
+        //! Creates an alternative to MuJoCo, such as a motor driver or a
+        //! simpler movement model. It receives the robot model file and tool
+        //! settings. When provided, @ref physics is ignored. Empty by default.
+        std::function<std::unique_ptr<RobotBackend>(
+            std::filesystem::path const& p_urdf, ToolMount const& p_tool)>
+            backend{};
+        //! Adds the sensors and the actuators. It is called before the physics
+        //! or the driver is connected, because these read the devices. No
+        //! device can be added after @ref open: the robot is then active.
+        std::function<void(RobotRuntime& p_robot)> devices{};
+    };
+
+    // -------------------------------------------------------------------------
+    //! Load a robot, mount its tool and connect its physics or driver. Send
+    //! commands that hold its home position, then start it. The robot returned
+    //! is active: call @ref step, nothing else.
+    //!
+    //! From examples/ReadSensor.cpp:
+    //! @code
+    //! auto arm = robotik::require(robotik::RobotScene::open(
+    //!     "robotik.robots.generic.arm6.robot_6axis",
+    //!     { .devices = [&](robotik::RobotRuntime& p_robot)
+    //!       { p_robot.addSensor<robotik::Imu>("imu", config); } }));
+    //! auto& imu = arm->robot().requireSensor<robotik::Imu>("imu");
+    //! @endcode
+    //! @param p_model URDF file, or a model name of an asset pack
+    //!   (@c robotik.robots.generic.arm6.robot_6axis, see @ref AssetResolver).
+    //! @param p_setup Tool, home position and physics.
+    //! @return The robot, or why it could not be loaded.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static Result<std::unique_ptr<RobotScene>>
+    open(std::string const& p_model, Setup const& p_setup);
+
+    // -------------------------------------------------------------------------
+    //! @copydoc open(std::string const&, Setup const&)
+    //! With the default @ref Setup: a bolted robot, no tool, MuJoCo.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static Result<std::unique_ptr<RobotScene>>
+    open(std::string const& p_model);
+
+    //! Run the scene for a duration, stopping on the first driver error.
+    RobotRuntime::StepStatus run(Seconds p_duration,
+                                 Seconds p_dt = Seconds(0.01))
+    {
+        for (std::size_t left = countSteps(p_duration, p_dt); left > 0U; --left)
+        {
+            if (auto const status = step(p_dt);
+                status != RobotRuntime::StepStatus::OK)
+            {
+                return status;
+            }
+        }
+        return RobotRuntime::StepStatus::OK;
+    }
+
+    //! The robot and driver bound to this scene.
+    [[nodiscard]] Robot& robot() { return m_runtime.robot(); }
+    [[nodiscard]] Robot const& robot() const { return std::as_const(m_runtime).robot(); }
+    [[nodiscard]] RobotRuntime& runtime() { return m_runtime; }
+    [[nodiscard]] RobotRuntime const& runtime() const { return m_runtime; }
+
+    // -------------------------------------------------------------------------
+    //! What a view attaches to, for a scene made by @ref open. A robot of a
+    //! cell is drawn with its cell: use the feed of the cell.
+    //! @throws std::logic_error for a robot of a cell.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] SceneFeed& feed();
 
     // -------------------------------------------------------------------------
     //! Loads the robot of @p p_runtime (and its tool) into the world.
@@ -96,8 +190,10 @@ public:
     //! @c RobotRuntime::sense, @ref publishReadings. The sensors then see the
     //! world of this step. Use the cell's step instead when several robots
     //! share the world: each robot must move before the world is updated.
-    //! @return The status of the runtime; the scene is not changed when the
-    //!   period is invalid.
+    //! It never starts the robot: @ref open did it, and a scene built on a
+    //! runtime leaves @c RobotRuntime::activate to the owner of that runtime.
+    //! @return The status of the runtime. With @c NOT_ACTIVE or
+    //!   @c INVALID_PERIOD, the scene did not change.
     // -------------------------------------------------------------------------
     RobotRuntime::StepStatus step(Seconds p_dt);
 
@@ -131,12 +227,12 @@ public:
     //!   marker, a camera); an empty handle when there is no such link.
     // -------------------------------------------------------------------------
     [[nodiscard]] compages::world::Entity
-    getLink(std::string_view p_name) const;
+    link(std::string_view p_name) const;
 
     // -------------------------------------------------------------------------
     //! @return The world of entities that draws the robot and its objects.
     // -------------------------------------------------------------------------
-    [[nodiscard]] compages::world::World& getWorld() const
+    [[nodiscard]] compages::world::World& world() const
     {
         return m_world;
     }
@@ -145,7 +241,7 @@ public:
     //! @return The entity of the robot base: the links hang under it, and
     //!   it follows the true base.
     // -------------------------------------------------------------------------
-    [[nodiscard]] compages::world::Entity getRoot() const
+    [[nodiscard]] compages::world::Entity root() const
     {
         return m_root;
     }
@@ -153,7 +249,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The drawn link entity that carries joint @p_joint.
     // -------------------------------------------------------------------------
-    [[nodiscard]] compages::world::Entity getJointLink(JointId p_joint) const
+    [[nodiscard]] compages::world::Entity jointLink(JointId p_joint) const
     {
         return m_links[p_joint];
     }
@@ -162,7 +258,7 @@ public:
     //! @return Rotation from the URDF frame (Z-up, the world frame of
     //!   RobotIK) to the Compages frame (Y-up) the entities are drawn in.
     // -------------------------------------------------------------------------
-    [[nodiscard]] compages::Quatf const& getUrdfFrame() const
+    [[nodiscard]] compages::Quatf const& urdfFrame() const
     {
         return m_world_from_urdf;
     }
@@ -193,6 +289,12 @@ private:
     compages::world::Entity holderOf(Holder& p_holder,
                                      std::string const& p_link) const;
 
+    //! World of a scene made by @ref open; null in a cell, which lends its own.
+    std::unique_ptr<compages::world::World> m_owned_world;
+    //! Robot of a scene made by @ref open; null in a cell.
+    std::unique_ptr<RobotRuntime> m_owned_runtime;
+    //! What a view attaches to; null in a cell, which has one feed for all.
+    std::unique_ptr<SceneFeed> m_feed;
     //! ECS world holding the entities.
     compages::world::World& m_world;
     //! The robot drawn.

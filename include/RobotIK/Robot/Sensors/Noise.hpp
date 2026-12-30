@@ -186,7 +186,7 @@ template <class Quantity>
 //! robotik::ImuReading& slot = buffer.acquire(now);
 //! slot.stamp = now;                          // captured now
 //! if (buffer.advance(now + Seconds(0.02)))
-//!     use(buffer.getCurrent());              // delivered 20 ms later
+//!     use(buffer.current());              // delivered 20 ms later
 //! @endcode
 //!
 //! @tparam Sample Reading type, derived from @ref Measurement.
@@ -271,7 +271,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Moves the samples due at @p_now to @ref getCurrent. A nanosecond of
+    //! Moves the samples due at @p_now to @ref current. A nanosecond of
     //! slack absorbs the rounding of clocks summed step by step.
     //! @param p_now Current time.
     //! @return True when a sample was delivered.
@@ -291,7 +291,7 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Drops the samples waiting and makes @ref getCurrent invalid (a new
+    //! Drops the samples waiting and makes @ref current invalid (a new
     //! run). The memory stays: no allocation at the next samples.
     // -------------------------------------------------------------------------
     void clear()
@@ -308,15 +308,15 @@ public:
     //! @return The last delivered sample: the reading of the sensor
     //!   (invalid before the first one).
     // -------------------------------------------------------------------------
-    [[nodiscard]] Sample const& getCurrent() const
+    [[nodiscard]] Sample const& current() const
     {
         return m_current;
     }
 
     // -------------------------------------------------------------------------
-    //! @copydoc getCurrent() const
+    //! @copydoc current() const
     // -------------------------------------------------------------------------
-    [[nodiscard]] Sample& getCurrent()
+    [[nodiscard]] Sample& current()
     {
         return m_current;
     }
@@ -334,7 +334,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The delay between a capture and its delivery.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Seconds getLatency() const
+    [[nodiscard]] Seconds latency() const
     {
         return m_latency;
     }

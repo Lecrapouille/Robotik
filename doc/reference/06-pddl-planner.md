@@ -110,7 +110,7 @@ Three values: a rule that depends on an unknown fact gives unknown, also through
 | `the domain has 1 argument(s)` | The number of arguments is not the one of the domain |
 | `no rule defines a predicate of the domain` | Every rule is internal to the file |
 
-One predicate may take two million steps of Prolog. Then it is unknown, and `Knowledge::getRuleError()` gives the reason. The limit counts steps and not time, so two computers give the same run.
+One predicate may take two million steps of Prolog. Then it is unknown, and `Knowledge::ruleError()` gives the reason. The limit counts steps and not time, so two computers give the same run.
 
 ## 📊 Metrics
 
@@ -135,11 +135,11 @@ Use them in assertions: `(== planner.replans 0)` says "the first plan was the ri
 | `Entity<"cup", Item>`, `Predicate<Item, Place>`, `any<Cup>("c")`, `now(...)`, `&&`, `!` (`RobotIK/Autonomy/Planning/Words.hpp`) | The words of the domain for the compiler: a goal in C++, without a text ([Goals that the compiler checks](../concepts/08-pddl-planner.md#-goals-that-the-compiler-checks)). `PlanningDomain::expect(on, clean)` compares them with the file at the start |
 | `Knowledge` (`RobotIK/Autonomy/Planning/Knowledge.hpp`) | What the robot believes, as facts of the domain: `evaluate(literal, context)`, `evaluate(goal, context)`, `query(pattern, context)` (every atom that fits), `query(goal, context)` (every choice of objects that fits all the literals, a `Match` each), `check(literal)`. The planner, the recipes, `keep`, the assertions and the dialog all ask it |
 | `InferenceEngine` (`RobotIK/Autonomy/Planning/InferenceEngine.hpp`) | A rule language: `addInferenceEngine(".pl", maker)`. Prolog is in `extensions/prolog/` |
-| `PlanExecutor` (`RobotIK/Autonomy/Planning/PlanExecutor.hpp`) | Reaches one goal at a time: `start(goal, seed)`, `tick(context)`, `stop()`. To read it: `getGoal()`, `plan()`, `done()` (steps finished), `running(step)`, `order()` (what each step waits for), `history()`, `problem(context)` |
+| `PlanExecutor` (`RobotIK/Autonomy/Planning/PlanExecutor.hpp`) | Reaches one goal at a time: `start(goal, seed)`, `tick(context)`, `stop()`. To read it: `goal()`, `plan()`, `done()` (steps finished), `running(step)`, `order()` (what each step waits for), `history()`, `problem(context)` |
 | `StepOrder`, `PlanEvent`, `PlanningResult`, `PlanningOptions`, `BackchainTree` (`RobotIK/Autonomy/Planning/PlanTypes.hpp`) | What the planner gives back: the answer of a search, the partial order of a plan, the tree of PA-BT |
 | `PlanningEngine`, `orderSteps`, `StepFootprint`, `achievers`, `groundPreconditions` (`src/autonomy/Planning/`) | Private to the core and its tests: the planner interface (`makeKairosPlanner()`) and the algorithms. No Kairos type leaves `src/autonomy/Planning/Kairos/` |
 
-A program does not make these classes: the `Mission` has one `Knowledge` and one `PlanExecutor`. It fills `Mission::planning()`, gives goals with `Mission::submit`, reads a fact with `Mission::evaluate("(tidy red_brick)")`, and shows the plan with `Mission::getDiagnostics().planner` ([Goals and facts](api/robotic-cell.md#-goals-and-facts)). A scenario logic reaches them through its `SimulatedMission`.
+A program does not make these classes: the `Mission` has one `Knowledge` and one `PlanExecutor`. It fills `Mission::planning()`, gives goals with `Mission::submit`, reads a fact with `Mission::evaluate("(tidy red_brick)")`, and shows the plan with `Mission::diagnostics().planner` ([Goals and facts](api/robotic-cell.md#-goals-and-facts)). A scenario logic reaches them through its `Simulation`.
 
 ## 🐞 Debugging
 

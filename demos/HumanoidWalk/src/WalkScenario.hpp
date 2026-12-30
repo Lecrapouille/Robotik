@@ -8,10 +8,10 @@
 #pragma once
 
 #include "Cafe.hpp"
-#include "../../common/LimxWalk.hpp"
+#include "LimxWalk.hpp"
 
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
-#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 #include <array>
 #include <memory>
@@ -41,18 +41,18 @@
 //! @li humanoid.commanded_radius: requested radius, vx / yaw_rate, in metres.
 //! @li navigation.*: see Cafe::measure (with a planner, instead of the radii).
 // ****************************************************************************
-class WalkScenario final: public robotik::ScenarioHooks
+class WalkScenario final: public robotik::ScenarioLogic
 {
 public:
 
-    void setup(robotik::SimulatedMission& p_mission) override;
-    void reset(robotik::SimulatedMission& p_mission,
+    void setup(robotik::Simulation& p_simulation) override;
+    void reset(robotik::Simulation& p_simulation,
                robotik::Seed p_seed) override;
     void act(robotik::RobotContext& p_context, robotik::Seconds p_dt) override;
-    void simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt) override;
-    void observe(robotik::SimulatedMission const& p_mission,
+    void simulate(robotik::SimulatedCell& p_cell, robotik::Seconds p_dt) override;
+    void observe(robotik::Simulation const& p_simulation,
                  robotik::Seconds p_dt) override;
-    void measure(robotik::SimulatedMission const& p_mission,
+    void measure(robotik::Simulation const& p_simulation,
                  robotik::Metrics& p_metrics) const override;
 
     //! Command of the Walk skill: forward (m/s), lateral (m/s), yaw
@@ -94,7 +94,7 @@ private:
     bool m_planned = false;
     //! Ground truth reference of the base link: "<robot id>.base_link".
     std::string m_base;
-    void paintGround(robotik::RoboticCell& p_cell);
+    void paintGround(robotik::SimulatedCell& p_cell);
 
     robotik::SkillId m_walk = robotik::NO_SKILL;
     robotik::PlanarVelocity m_command{};

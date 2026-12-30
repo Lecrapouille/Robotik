@@ -17,7 +17,7 @@ namespace robotik
 // -----------------------------------------------------------------------------
 std::string const& robotIdOf(Robot const& p_robot)
 {
-    return p_robot.getId();
+    return p_robot.id();
 }
 
 // -----------------------------------------------------------------------------
@@ -48,7 +48,7 @@ Pose Robot::poseFrom(BaseState const& p_base, LinkRef const& p_link) const
 {
     return p_link.m_frame == LinkRef::BASE
                ? p_base.pose
-               : p_base.pose * m_kinematics.getFramePose(p_link.m_frame);
+               : p_base.pose * m_kinematics.framePose(p_link.m_frame);
 }
 
 // -----------------------------------------------------------------------------
@@ -59,7 +59,7 @@ std::vector<double> Robot::jointsOf(std::span<double const> p_q) const
     {
         int const index = m_model.q_indices[id];
         targets[id] = index >= 0 ? p_q[static_cast<std::size_t>(index)]
-                                 : m_joints.getPosition(id);
+                                 : m_joints.position(id);
     }
     return targets;
 }
@@ -67,7 +67,7 @@ std::vector<double> Robot::jointsOf(std::span<double const> p_q) const
 // -----------------------------------------------------------------------------
 std::vector<double> Robot::configurationAt(JointPosture const& p_posture) const
 {
-    std::span<double const> const measured = m_kinematics.getConfiguration();
+    std::span<double const> const measured = m_kinematics.configuration();
     std::vector<double> q(measured.begin(), measured.end());
     auto set = [&](std::string const& p_name, double p_value)
     {
@@ -93,9 +93,9 @@ std::vector<double> Robot::configurationAt(JointPosture const& p_posture) const
 }
 
 // -----------------------------------------------------------------------------
-std::vector<JointId> Robot::getChainJoints(std::size_t p_frame) const
+std::vector<JointId> Robot::chainJoints(std::size_t p_frame) const
 {
-    std::vector<int> const axes = m_kinematics.getChainAxes(p_frame);
+    std::vector<int> const axes = m_kinematics.chainAxes(p_frame);
     std::vector<JointId> joints;
     for (JointId id = 0; id < m_joints.countJoints(); ++id)
     {
@@ -115,7 +115,7 @@ Robot::inverseKinematics(std::string const& p_frame,
                          IkGoal p_goal) const
 {
     auto solution = m_kinematics.solveIK(
-        p_frame, p_target, m_kinematics.getConfiguration(), p_goal);
+        p_frame, p_target, m_kinematics.configuration(), p_goal);
     if (!solution)
     {
         return std::nullopt;
@@ -142,17 +142,17 @@ Robot::inverseKinematics(std::string const& p_frame,
 // -----------------------------------------------------------------------------
 void Robot::updateKinematics()
 {
-    std::span<double> q = m_kinematics.getConfiguration();
-    std::span<double> v = m_kinematics.getVelocity();
+    std::span<double> q = m_kinematics.configuration();
+    std::span<double> v = m_kinematics.velocity();
     for (JointId id = 0; id < m_joints.countJoints(); ++id)
     {
         if (int const index = m_model.q_indices[id]; index >= 0)
         {
-            q[static_cast<std::size_t>(index)] = m_joints.getPosition(id);
+            q[static_cast<std::size_t>(index)] = m_joints.position(id);
         }
         if (int const index = m_model.v_indices[id]; index >= 0)
         {
-            v[static_cast<std::size_t>(index)] = m_joints.getVelocity(id);
+            v[static_cast<std::size_t>(index)] = m_joints.velocity(id);
         }
     }
     m_kinematics.updateKinematics();

@@ -18,7 +18,7 @@ std::vector<std::string> SceneFeed::findUnseen() const
     std::vector<std::string> unseen;
     for (FedCamera const& fed : m_cameras)
     {
-        if (fed.camera->getSource() == nullptr)
+        if (fed.camera->source() == nullptr)
         {
             unseen.push_back(fed.name);
         }

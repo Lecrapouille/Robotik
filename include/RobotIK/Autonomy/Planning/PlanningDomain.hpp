@@ -15,7 +15,7 @@
 //! scenario logic only links names:
 //!
 //! @code
-//! void setup(robotik::SimulatedMission& p_mission) override
+//! void setup(robotik::Simulation& p_mission) override
 //! {
 //!     robotik::PlanningDomain& domain = p_mission.planning();
 //!     // State: computed on the beliefs, never on the ground truth.
@@ -85,7 +85,7 @@ using Estimate = std::function<std::optional<double>(CellContext const&, Args)>;
 //!
 //! @code
 //! robotik::Truth const known = facts.is("inside", { "ball", "bin" });
-//! for (std::string const& toy : facts.getObjects("toy"))
+//! for (std::string const& toy : facts.objects("toy"))
 //!     count += facts.is("tidy", { toy }) == robotik::Truth::True ? 1 : 0;
 //! @endcode
 // ****************************************************************************
@@ -116,22 +116,22 @@ public:
 
     //! @return The entity ids of the objects of a PDDL type.
     [[nodiscard]] std::vector<std::string>
-    getObjects(std::string_view p_type) const
+    objects(std::string_view p_type) const
     {
         return m_lister(p_type);
     }
 
     //! @return Beliefs and time, for what no predicate says.
-    [[nodiscard]] CellContext const& getContext() const
+    [[nodiscard]] CellContext const& context() const
     {
         return m_context;
     }
 
 private:
 
-    CellContext const& m_context; //!< See @ref getContext.
+    CellContext const& m_context; //!< See @ref context.
     Reader m_reader;              //!< See @ref is.
-    Lister m_lister;              //!< See @ref getObjects.
+    Lister m_lister;              //!< See @ref objects.
 };
 
 //! Value of a predicate from other predicates, in C++.
@@ -278,7 +278,7 @@ public:
     //! @code
     //! p_domain.derive("full", [](robotik::Facts const& f, robotik::Args a)
     //! {
-    //!     auto const toys = f.getObjects("toy");
+    //!     auto const toys = f.objects("toy");
     //!     return std::ranges::count_if(toys, [&](auto& t)
     //!         { return f.is("inside", { t, a[0] }) == robotik::Truth::True;
     //!         }) >= 4;
@@ -308,7 +308,7 @@ public:
     //! @return Every C++ rule, by predicate name.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::map<std::string, Derivation, std::less<>> const&
-    getDerivations() const
+    derivations() const
     {
         return m_derivations;
     }
@@ -348,7 +348,7 @@ public:
     template <typename... PREDICATES>
     void expect(PREDICATES const&... p_predicates)
     {
-        (m_expected.push_back(p_predicates.getSchema()), ...);
+        (m_expected.push_back(p_predicates.schema()), ...);
     }
 
     // -------------------------------------------------------------------------
@@ -448,7 +448,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The PDDL of the actions written in C++, by name.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::map<std::string, std::string> const& getActions() const
+    [[nodiscard]] std::map<std::string, std::string> const& actions() const
     {
         return m_actions;
     }
@@ -456,13 +456,13 @@ public:
     // -------------------------------------------------------------------------
     //! @return The predicates offered to a person, in the order offered.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::vector<std::string> const& getOffered() const
+    [[nodiscard]] std::vector<std::string> const& offered() const
     {
         return m_offered;
     }
 
     //! @return The predicates that C++ names, in the order declared.
-    [[nodiscard]] std::vector<ExpectedPredicate> const& getExpected() const
+    [[nodiscard]] std::vector<ExpectedPredicate> const& expected() const
     {
         return m_expected;
     }
@@ -470,13 +470,13 @@ public:
     // -------------------------------------------------------------------------
     //! @return What a person may tell the robot, in the order declared.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::vector<AskRule> const& getAsked() const
+    [[nodiscard]] std::vector<AskRule> const& asked() const
     {
         return m_asked;
     }
 
     //! @return How the robot finds facts by itself, in the order declared.
-    [[nodiscard]] std::vector<LookRule> const& getLooks() const
+    [[nodiscard]] std::vector<LookRule> const& looks() const
     {
         return m_looks;
     }

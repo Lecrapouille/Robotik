@@ -57,7 +57,7 @@ Result<void> Imu::prepare(RobotRuntime const& p_robot)
         p_robot.robot().findLink(m_config.parent);
     if (!link)
     {
-        return failure("IMU '" + getName() + "': unknown link '" +
+        return failure("IMU '" + name() + "': unknown link '" +
                        m_config.parent + "'");
     }
     m_link = *link;
@@ -68,7 +68,7 @@ Result<void> Imu::prepare(RobotRuntime const& p_robot)
 bool Imu::simulate(RobotRuntime const& p_robot, ImuReading& p_reading) noexcept
 {
     Seconds const now = p_reading.stamp;
-    Pose const pose = p_robot.getTrueWorldPose(m_link) * m_config.mount;
+    Pose const pose = p_robot.trueWorldPose(m_link) * m_config.mount;
     Vector3 velocity = Vector3::ZERO;
     Vector3 acceleration = Vector3::ZERO;
     Vector3 angular_velocity = Vector3::ZERO;

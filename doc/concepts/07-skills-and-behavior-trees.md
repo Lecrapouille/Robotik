@@ -44,7 +44,7 @@ struct CellContext                             // what every skill of the cell s
     Beliefs& beliefs;                          // what the robot believes about the objects
     Seconds time{};                            // clock of the cell at the start of the tick
     Seconds dt{};                              // duration of the tick
-    std::span<Robot const* const> team{};      // every robot of the cell, read only
+    std::span<Robot const* const> robots{};      // every robot of the cell, read only
     Robot* devices = nullptr;                  // the devices fixed to the cell, if any
     std::string_view id{};                     // id of the cell (world file)
     Seconds time_of_day{};                     // the hour, for a story or a dialog
@@ -79,8 +79,8 @@ There is **no simulator in there**. A skill cannot tell MuJoCo from a real robot
 A skill is added to the scheduler with a description:
 
 ```cpp
-// in ScenarioLogic::setup(robotik::SimulatedMission& p_mission, ...)
-robotik::ResourceManager const& resources = p_mission.cell().robot().getResources();
+// in ScenarioLogic::setup(robotik::Simulation& p_mission, ...)
+robotik::ResourceManager const& resources = p_mission.cell().robot().resources();
 
 robotik::SkillSpec grasp;
 grasp.name = "Grasp(red_cube)";                       // unique; also the BT action name
@@ -161,17 +161,17 @@ In a world of several robots ([Several robots](../reference/02-world-file.md#-se
 
 ```cpp
 // left.Hover(?object), left.Reach(?object), left.Grasp(?object), left.Release
-robotik::addGripperSkills(skills, robot, { .prefix = robot.getId() + "." });
+robotik::addGripperSkills(skills, robot, { .prefix = robot.id() + "." });
 ```
 
 - The resources are shared by the robots: a skill may hold an arm of each (a move of both arms at once).
-- `p_context.team` lists every robot: a skill reads what the others measure of themselves (joints, tool pose), as a real cell shares it on its network. The drill of the DualArm tray follows the tool of the carrying arm this way. Command another robot only with its resources held.
+- `p_context.robots` lists every robot: a skill reads what the others measure of themselves (joints, tool pose), as a real cell shares it on its network. The drill of the DualArm tray follows the tool of the carrying arm this way. Command another robot only with its resources held.
 - The beliefs are in the world frame: bring them into the base of your robot with `toBase(p_context, belief)`.
 - A skill that names no robot runs on the only robot of the cell; with several robots, the scheduler throws. No robot is implicit.
 
 ### 🏭 Skills of the cell
 
-A belt that carries a part between two arms belongs to neither of them. Such a skill derives from `CellSkill` and gets the `CellContext`: the beliefs, the time, the robots (read only) and the devices of the cell, with no robot. It leaves `robot` empty and has no precondition. From `demos/DualArm/src/Conveyor.hpp`:
+A belt that carries a part between two arms belongs to neither of them. Such a skill derives from `CellSkill` and gets the `CellContext`: the beliefs, the time, the robots (read only) and the devices of the cell, with no robot. `CellSkill` stands beside `Skill`, not below it, so a method with a robot does not exist there. It leaves `robot` empty and has no precondition. From `demos/DualArm/src/Conveyor.hpp`:
 
 ```cpp
 class ConveySkill final: public robotik::CellSkill
@@ -183,7 +183,7 @@ public:
 };
 ```
 
-The planner, its observers and the conditions of a tree read the same context (`Mission::getCellContext()`). Why: [Cells and factories](11-cells-and-factories.md).
+The planner, its observers and the conditions of a tree read the same context (`Mission::cellContext()`). Why: [Cells and factories](11-cells-and-factories.md).
 
 ## 🔒 Resources
 
@@ -352,16 +352,16 @@ There is no global state such as "greeting" or "walking". Two behaviors that use
 
 The sections above say what each part does. This section says in which order the code calls them in one step, and why. It is useful when you debug a tree that seems one step late, or when you write a new kind of controller.
 
-`Mission::step` decides first and moves after. The tree does not call the skills: it only asks the scheduler, and the scheduler calls the skills. So one class alone gives and takes the resources.
+`Mission::update` decides first and moves after. The tree does not call the skills: it only asks the scheduler, and the scheduler calls the skills. So one class alone gives and takes the resources.
 
 ```mermaid
 sequenceDiagram
-    participant M as Mission::step
+    participant M as Mission::update
     participant T as Tree (BlackThorn)
     participant A as Action node (SkillNodes)
     participant S as SkillScheduler
     participant K as Skill
-    participant R as RobotTeam
+    participant R as RoboticCell
     M->>M: update the beliefs (detections), set the time of the contexts
     M->>T: tick()
     T->>A: tick()
@@ -394,7 +394,7 @@ The scheduler numbers the skills when you add them (`SkillId`) and keeps one arr
 
 ### 🚧 Limits of the tick
 
-- `Mission::step` with a clock that did not move skips the decision part: the tree is not ticked, the team still steps.
+- `Mission::update` with a clock that did not move skips the decision part: the tree is not ticked, the team still steps.
 - The real-time witness (`make rt-witness`) counts the allocations of the robot step only. The tree, the scheduler and the skills are not counted yet. A skill should still not allocate on its success path ([Real-time design](../architecture/14-the-real-time-core.md)).
 - The planner is a controller like the tree, but it can search for a long time inside one step ([The PDDL planner](08-pddl-planner.md#-how-robotik-implements-the-planner)).
 

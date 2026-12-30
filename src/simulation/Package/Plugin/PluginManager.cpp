@@ -175,6 +175,7 @@ RobotIKPluginStatus PluginManager::load(std::string const& p_path)
 // -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::create(RobotIKHostAPI const* p_host)
 {
+    m_error.clear();
     if (m_state != PluginState::Loaded || m_create == nullptr)
     {
         return fail(ROBOTIK_PLUGIN_ERR_STATE, "plugin is not loaded");
@@ -192,6 +193,7 @@ RobotIKPluginStatus PluginManager::create(RobotIKHostAPI const* p_host)
 // -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::setup(std::string const& p_scenario_id)
 {
+    m_error.clear();
     if ((m_state != PluginState::Created && m_state != PluginState::Stopped &&
          m_state != PluginState::Shutdown) ||
         m_instance == nullptr || m_api.setup == nullptr)
@@ -212,6 +214,7 @@ RobotIKPluginStatus PluginManager::setup(std::string const& p_scenario_id)
 // -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::start()
 {
+    m_error.clear();
     if ((m_state != PluginState::Setup && m_state != PluginState::Stopped) ||
         m_instance == nullptr)
     {
@@ -230,6 +233,7 @@ RobotIKPluginStatus PluginManager::start()
 // -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::update(double p_dt)
 {
+    m_error.clear();
     if (m_state != PluginState::Running || m_instance == nullptr)
     {
         return fail(ROBOTIK_PLUGIN_ERR_STATE, "plugin is not running");
@@ -245,6 +249,7 @@ RobotIKPluginStatus PluginManager::update(double p_dt)
 // -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::onEvent(RobotIKEvent const& p_event)
 {
+    m_error.clear();
     if (m_instance == nullptr ||
         (m_state != PluginState::Setup && m_state != PluginState::Running &&
          m_state != PluginState::Paused))
@@ -261,6 +266,7 @@ RobotIKPluginStatus PluginManager::onEvent(RobotIKEvent const& p_event)
 // -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::pause(bool p_paused)
 {
+    m_error.clear();
     if (p_paused)
     {
         if (m_state != PluginState::Running)
@@ -289,6 +295,7 @@ RobotIKPluginStatus PluginManager::pause(bool p_paused)
 // -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::stop()
 {
+    m_error.clear();
     if (m_state != PluginState::Running && m_state != PluginState::Paused)
     {
         return ROBOTIK_PLUGIN_OK;
@@ -307,6 +314,7 @@ RobotIKPluginStatus PluginManager::stop()
 // -----------------------------------------------------------------------------
 RobotIKPluginStatus PluginManager::shutdown()
 {
+    m_error.clear();
     if (m_state == PluginState::Unloaded || m_state == PluginState::Loaded ||
         m_state == PluginState::Shutdown || m_instance == nullptr)
     {

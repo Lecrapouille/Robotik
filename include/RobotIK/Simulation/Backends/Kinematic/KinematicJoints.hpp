@@ -13,7 +13,7 @@
 //! The cell plugs it on a robot carried by a mobile base that moves outside
 //! MuJoCo (@c physics.locomotion @c ideal or @c kinematic): an arm on a
 //! base. The base of the robot is not its business: the team puts it on
-//! its carrier (@c RobotTeam::mount).
+//! its carrier (@c RoboticCell::mount).
 //!
 //! @par Contract
 //! - Promises: @c write and @c read allocate nothing, take no lock and
@@ -45,7 +45,7 @@ namespace robotik
 //! Guarantees: the same commands give the same joints on every machine.
 //!
 //! @code
-//! // RoboticCell does it for a robot carried by a kinematic base.
+//! // SimulatedCell does it for a robot carried by a kinematic base.
 //! runtime.connect(std::make_unique<robotik::KinematicJoints>());
 //! @endcode
 // ****************************************************************************

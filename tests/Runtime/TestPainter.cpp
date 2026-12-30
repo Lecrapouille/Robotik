@@ -7,12 +7,11 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "PainterScenario.hpp"
 #include "PainterScene.hpp"
 
-#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <cmath>
 
@@ -37,8 +36,8 @@ TEST(Painter, StrokesAreDrawnInTheFrameOfTheEasel)
 {
     PainterScenario logic;
     auto opened = robotik::require(
-        robotik::StandaloneSimulation::open(painterScenario(), &logic));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::Simulation::open(painterScenario(), &logic));
+    robotik::Simulation& simulation = *opened;
 
     // The easel stands where the world file puts it, its canvas on the mount.
     EXPECT_LT(gap(simulation.cell().requirePose("easel"),
@@ -56,7 +55,7 @@ TEST(Painter, StrokesAreDrawnInTheFrameOfTheEasel)
     // half.
     std::vector<robotik::Pose> const red =
         robotik::toPoses(std::get<robotik::CartesianTrajectory>(
-            simulation.mission().requireTrajectory("red")));
+            simulation.requireTrajectory("red")));
     ASSERT_EQ(red.size(), 5U);
     robotik::Vector3 const local =
         simulation.cell().requirePose("canvas").inverse() * red[2].position;
@@ -69,7 +68,7 @@ TEST(Painter, StrokesAreDrawnInTheFrameOfTheEasel)
         simulation.cell().requirePose("canvas").rotation *
         robotik::Vector3(-1.0, 0.0, 0.0);
     EXPECT_NEAR(robotik::norm(axis - into), 0.0, 1e-6);
-    EXPECT_THROW((void)simulation.mission().requireTrajectory("purple"),
+    EXPECT_THROW((void)simulation.requireTrajectory("purple"),
                  std::invalid_argument);
 }
 
@@ -78,8 +77,8 @@ TEST(Painter, CanvasRestsOnTheEasel)
 {
     PainterScenario logic;
     auto opened = robotik::require(
-        robotik::StandaloneSimulation::open(painterScenario(), &logic));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::Simulation::open(painterScenario(), &logic));
+    robotik::Simulation& simulation = *opened;
 
     // The mission is suspended: nothing pushes. The canvas may settle 1 mm.
     simulation.mission().suspend(true);
@@ -99,8 +98,8 @@ TEST(Painter, PortraitDipsAndMarks)
 {
     PainterScenario logic;
     auto opened = robotik::require(
-        robotik::StandaloneSimulation::open(painterScenario(), &logic));
-    robotik::Simulation& simulation = opened.simulation();
+        robotik::Simulation::open(painterScenario(), &logic));
+    robotik::Simulation& simulation = *opened;
 
     for (int i = 0; i < 20000 && !simulation.finished(); ++i)
     {

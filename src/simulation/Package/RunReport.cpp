@@ -70,11 +70,12 @@ RunRecord captureRun(Simulation const& p_simulation,
     record.outcome = toString(p_simulation.outcome());
     record.time = p_simulation.time();
     record.passed = p_simulation.passed();
+    record.error = p_simulation.error();
 
     // What was simulated, and what was given: a pass with true positions
     // proves less than a pass with a camera.
-    record.perception_mock = robotik::hasPerceptionMock(p_simulation.mission());
-    record.perception = robotik::perceptionSummary(p_simulation.mission());
+    record.perception_mock = robotik::hasPerceptionMock(p_simulation);
+    record.perception = robotik::perceptionSummary(p_simulation);
     record.localization =
         toString(p_simulation.scenario().mission.localization);
     record.hearing = toString(p_simulation.scenario().mission.hearing);
@@ -93,17 +94,17 @@ RunRecord captureRun(Simulation const& p_simulation,
     // The limits that no file gives, so that RobotIK chose.
     for (RobotRuntime const* runtime : p_simulation.cell().runtimes())
     {
-        JointSet const& joints = runtime->robot().getJoints();
+        JointSet const& joints = runtime->robot().joints();
         for (JointId const id : limitsOf(joints).estimated)
         {
-            record.estimated_limits.push_back(runtime->robot().getId() + "." +
-                                              joints.getName(id));
+            record.estimated_limits.push_back(runtime->robot().id() + "." +
+                                              joints.name(id));
         }
     }
     record.checks = p_simulation.checks();
 
     // What the robot decided: its plans, then the goals it tried.
-    Diagnostics const now = p_simulation.mission().getDiagnostics();
+    Diagnostics const now = p_simulation.mission().diagnostics();
     if (PlanExecutor const* planner = now.planner)
     {
         PlannerSummary& summary = record.planner;
@@ -130,7 +131,7 @@ RunRecord captureRun(Simulation const& p_simulation,
     {
         record.goals.push_back(toString(attempt));
     }
-    if (Story const* story = p_simulation.mission().story())
+    if (Story const* story = p_simulation.story())
     {
         record.story = story->log();
     }

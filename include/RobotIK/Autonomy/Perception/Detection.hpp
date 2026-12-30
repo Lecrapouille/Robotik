@@ -84,7 +84,7 @@ struct Detection
 //!
 //! @code
 //! robotik::Detections frame;
-//! detector.detect(camera.getFrame(), frame);
+//! detector.detect(camera.frame(), frame);
 //! if (robotik::Detection const* cube = frame.find("red_cube"))
 //!     std::cout << "cube at pixel " << cube->center[0] << '\n';
 //! beliefs.update(frame);
@@ -96,6 +96,8 @@ struct Detections
     std::vector<Detection> items;
     //! Optical frame in the robot base frame at capture time.
     Pose camera;
+    //! Name of the camera that took the picture (@c Measurement::frame).
+    std::string camera_name;
     //! Lens model, to turn a pixel into a ray.
     CameraIntrinsics intrinsics;
     //! Capture time of the image.

@@ -86,7 +86,7 @@ enum class PerceptionFidelity : std::uint8_t
 [[nodiscard]] char const* toString(PerceptionFidelity p_fidelity);
 
 // ****************************************************************************
-//! Where the base pose a skill reads comes from (@ref Robot::getBase).
+//! Where the base pose a skill reads comes from (@ref Robot::base).
 //!
 //! The true pose of a mobile base is known in simulation only. A real robot
 //! estimates it (odometry, landmarks, a calibration). As for the perception

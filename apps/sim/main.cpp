@@ -99,10 +99,10 @@ static std::optional<int> runWithoutWindow(int argc, char** argv)
     bool tried = false;
     robotik::Watcher offscreen =
         [&gpu, &tried](
-            robotik::StandaloneSimulation& p_opened) -> std::shared_ptr<void>
+            robotik::Simulation& p_opened) -> std::shared_ptr<void>
     {
         // A scenario that reads no picture needs no OpenGL.
-        if (p_opened.getFeed().getCameras().empty())
+        if (p_opened.feed().cameras().empty())
         {
             return nullptr;
         }
@@ -124,8 +124,8 @@ static std::optional<int> runWithoutWindow(int argc, char** argv)
             return nullptr;
         }
         auto view =
-            std::make_shared<robotik::RenderedScene>(p_opened.getWorld());
-        view->attach(p_opened.getFeed());
+            std::make_shared<robotik::RenderedScene>(p_opened.world());
+        view->attach(p_opened.feed());
         return view;
     };
     return robotik::host::runHeadless(static_cast<int>(arguments.size()),
@@ -187,11 +187,10 @@ readCommandLine(int argc, char** argv, App& p_app, PanelRequest& p_request)
         else if (argument == "--workspace" && valued)
         {
             std::string const name = argv[++i];
-            p_request.preset = name == "plugin"  ? Workspace::Plugin
-                               : name == "robot" ? Workspace::Robot
-                               : name == "autonomy"
-                                   ? Workspace::Autonomy
-                                   : Workspace::SimulatedMission;
+            p_request.preset = name == "plugin"     ? Workspace::Plugin
+                               : name == "robot"    ? Workspace::Robot
+                               : name == "autonomy" ? Workspace::Autonomy
+                                                    : Workspace::Mission;
             // Before the load: it selects the robot in the Robot workspace.
             p_app.ui.workspace = *p_request.preset;
         }

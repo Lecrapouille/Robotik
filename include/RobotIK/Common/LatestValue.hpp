@@ -39,7 +39,7 @@ namespace robotik
 //!
 //! @code
 //! robotik::LatestValue<double> speed;
-//! speed.getDraft() = 0.2;   // thread A
+//! speed.draft() = 0.2;   // thread A
 //! speed.publish();
 //! if (speed.take())         // thread B
 //!     drive(speed.get());
@@ -63,12 +63,12 @@ public:
     }
 
     //! @return The copy of the writer. It holds an old value: write all of it.
-    [[nodiscard]] T& getDraft() noexcept
+    [[nodiscard]] T& draft() noexcept
     {
         return m_copies[m_draft];
     }
 
-    //! The writer gives its copy; @ref getDraft is another one after that.
+    //! The writer gives its copy; @ref draft is another one after that.
     void publish() noexcept
     {
         m_draft = m_table.exchange(static_cast<std::uint8_t>(m_draft | FRESH),

@@ -7,11 +7,10 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "PickPlaceScenario.hpp"
 
-#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -89,8 +88,8 @@ TEST(Scenario, LoadsWorldEntitiesFaultsAndAssertions)
     EXPECT_EQ(robotik::findEntity(world, "box")->shape->type,
               robotik::ShapeDesc::Type::Container);
 
-    ASSERT_EQ(scenario.mission.faults.size(), 3U);
-    EXPECT_FALSE(scenario.mission.faults[1].disable);
+    ASSERT_EQ(scenario.faults.size(), 3U);
+    EXPECT_FALSE(scenario.faults[1].disable);
     ASSERT_EQ(scenario.assertions.size(), 5U);
     EXPECT_EQ(scenario.assertions[3].phase, robotik::AssertionPhase::Always);
 }
@@ -151,7 +150,7 @@ TEST(Simulation, AnotherToolBringsItsOwnActuators)
     PickPlaceScenario logic;
     compages::world::World world;
     robotik::Simulation simulation(world, std::move(scenario), &logic);
-    EXPECT_EQ(simulation.cell().robot().getActuators().find("gripper"),
+    EXPECT_EQ(simulation.cell().robot().actuators().find("gripper"),
               nullptr);
     EXPECT_EQ(query(simulation, "(tool_is_attached fingers robot.flange)"),
               1.0);
@@ -165,14 +164,14 @@ TEST(Simulation, AnotherToolBringsItsOwnActuators)
 TEST(Simulation, PickAndPlaceSucceedsAndReplays)
 {
     PickPlaceScenario logic;
-    auto opened = robotik::require(robotik::StandaloneSimulation::open(
+    auto opened = robotik::require(robotik::Simulation::open(
         robotik::loadScenario(
             repoFile(
                 "demos/PickAndPlace/scenarios/pick_and_place.scenario.yaml"),
             testAssets())
             .take(),
         &logic));
-    robotik::Simulation& simulation = opened.simulation();
+    robotik::Simulation& simulation = *opened;
 
     Outcome const first = run(simulation, robotik::Seed{ 11 });
     EXPECT_TRUE(first.passed);
@@ -187,13 +186,13 @@ TEST(Simulation, PickAndPlaceSucceedsAndReplays)
 TEST(Simulation, DetectWaitsUntilCameraIsRestored)
 {
     PickPlaceScenario logic;
-    auto opened = robotik::require(robotik::StandaloneSimulation::open(
+    auto opened = robotik::require(robotik::Simulation::open(
         robotik::loadScenario(repoFile("demos/PickAndPlace/scenarios/"
                                        "pick_and_place_faults.scenario.yaml"),
                               testAssets())
             .take(),
         &logic));
-    robotik::Simulation& simulation = opened.simulation();
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 7 });
     robotik::SkillId const detect =
         simulation.mission().skills().find("Detect(red_cube)");
@@ -216,31 +215,31 @@ TEST(Simulation, DetectWaitsUntilCameraIsRestored)
 TEST(Simulation, SurvivesACameraFailure)
 {
     PickPlaceScenario logic;
-    auto opened = robotik::require(robotik::StandaloneSimulation::open(
+    auto opened = robotik::require(robotik::Simulation::open(
         robotik::loadScenario(repoFile("demos/PickAndPlace/scenarios/"
                                        "pick_and_place_faults.scenario.yaml"),
                               testAssets())
             .take(),
         &logic));
-    robotik::Simulation& simulation = opened.simulation();
+    robotik::Simulation& simulation = *opened;
     Outcome const outcome = run(simulation, robotik::Seed{ 7 });
     EXPECT_TRUE(outcome.passed);
     EXPECT_FALSE(
-        simulation.cell().getResources().isAvailable("wrist_camera"));
+        simulation.cell().resources().isAvailable("wrist_camera"));
 }
 
 // -----------------------------------------------------------------------------
 TEST(Simulation, FailedAssertionDoesNotStopTheRun)
 {
     PickPlaceScenario logic;
-    auto opened = robotik::require(robotik::StandaloneSimulation::open(
+    auto opened = robotik::require(robotik::Simulation::open(
         robotik::loadScenario(
             repoFile(
                 "demos/PickAndPlace/scenarios/pick_and_place.scenario.yaml"),
             testAssets())
             .take(),
         &logic));
-    robotik::Simulation& simulation = opened.simulation();
+    robotik::Simulation& simulation = *opened;
     simulation.reset(robotik::Seed{ 11 });
     simulation.step(robotik::Seconds(0.01));
     bool failed = false;
@@ -258,14 +257,14 @@ TEST(Simulation, FailedAssertionDoesNotStopTheRun)
 TEST(Simulation, EmergencyStopPreemptsTheArm)
 {
     PickPlaceScenario logic;
-    auto opened = robotik::require(robotik::StandaloneSimulation::open(
+    auto opened = robotik::require(robotik::Simulation::open(
         robotik::loadScenario(
             repoFile(
                 "demos/PickAndPlace/scenarios/pick_and_place.scenario.yaml"),
             testAssets())
             .take(),
         &logic));
-    robotik::Simulation& simulation = opened.simulation();
+    robotik::Simulation& simulation = *opened;
     robotik::SkillScheduler& skills = simulation.mission().skills();
     robotik::SkillId const stop = skills.find("Stop");
     ASSERT_NE(stop, robotik::NO_SKILL);

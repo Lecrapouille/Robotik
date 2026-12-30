@@ -42,7 +42,7 @@ Result<void> FaultInjector::check(ResourceManager const& p_resources) const
     for (std::size_t i = 0; i < p_resources.countResources(); ++i)
     {
         std::string_view const full =
-            p_resources.getName(static_cast<ResourceId>(i));
+            p_resources.name(static_cast<ResourceId>(i));
         known.push_back(full);
         known.push_back(full.substr(full.find('.') + 1U));
     }

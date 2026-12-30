@@ -271,7 +271,7 @@ public:
     //!   whom it asks a question. Another person who speaks meanwhile does
     //!   not change it.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& getSpeaker() const
+    [[nodiscard]] std::string const& speaker() const
     {
         return m_speaker;
     }
@@ -279,7 +279,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The tool being filled, or empty.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& getTool() const
+    [[nodiscard]] std::string const& tool() const
     {
         return m_tool;
     }
@@ -287,7 +287,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The exchange, oldest first (user and assistant messages).
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::vector<LanguageModel::Message> const& getMessages() const
+    [[nodiscard]] std::vector<LanguageModel::Message> const& messages() const
     {
         return m_messages;
     }

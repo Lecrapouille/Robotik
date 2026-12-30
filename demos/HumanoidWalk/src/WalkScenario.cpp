@@ -11,7 +11,7 @@
 #include "RobotIK/Robot/Sensors/Image.hpp"
 #include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <cmath>
 #include <limits>
@@ -37,9 +37,9 @@ robotik::Seconds WalkScenario::physicsStep()
 }
 
 // ----------------------------------------------------------------------------
-void WalkScenario::setup(robotik::SimulatedMission& p_mission)
+void WalkScenario::setup(robotik::Simulation& p_simulation)
 {
-    robotik::CellDesc const& cell = p_mission.cell().getDesc();
+    robotik::CellDesc const& cell = p_simulation.cell().desc();
     m_base = robotik::onlyRobot(cell).id + "." + BASE_LINK;
     std::filesystem::path const& urdf = robotik::onlyRobot(cell).model;
     // The policy is beside the model in the pack, not beside its copy.
@@ -60,17 +60,17 @@ void WalkScenario::setup(robotik::SimulatedMission& p_mission)
     }
     auto physics = std::make_unique<robotik::MujocoBackend>(std::move(options));
     (void)physics->load(urdf);
-    robotik::RobotRuntime& robot = p_mission.cell().runtime();
+    robotik::RobotRuntime& robot = p_simulation.cell().runtime();
     robot.connect(std::move(physics));
 
     // Use the motor gains of the learned controller. Apply its smooth targets
     // directly, without another target speed limit.
     WalkBody body{ {}, robot.robot().findSensor<robotik::Imu>(IMU_NAME) };
-    robotik::JointSet& joints = robot.robot().getJoints();
+    robotik::JointSet& joints = robot.robot().joints();
     for (std::size_t i = 0; i < contract.joints.size(); ++i)
     {
         robotik::JointId const id = joints.require(contract.joints[i]);
-        robotik::JointGains& gains = joints.getGains(id);
+        robotik::JointGains& gains = joints.gains(id);
         gains.kp = contract.kp[i];
         gains.kd = contract.kd[i];
         gains.speed_ratio = std::numeric_limits<double>::infinity();
@@ -79,7 +79,7 @@ void WalkScenario::setup(robotik::SimulatedMission& p_mission)
         body.joints.push_back(id);
     }
 
-    robotik::ConfigNode const& parameters = p_mission.getParameters();
+    robotik::ConfigNode const& parameters = p_simulation.parameters();
     m_command = { robotik::require(
                       parameters.quantity("vx", robotik::LinearVelocity(0.3))),
                   robotik::require(
@@ -98,46 +98,46 @@ void WalkScenario::setup(robotik::SimulatedMission& p_mission)
 
     robotik::SkillSpec describe;
     describe.priority = robotik::priority::TASK;
-    describe.resources = { robot.getResources().require("body") };
+    describe.resources = { robot.resources().require("body") };
     m_drive = std::make_unique<WalkDrive>(body, *m_policy, period);
     describe.name = "Stand";
-    p_mission.skills().add<StandSkill>(
+    p_simulation.mission().skills().add<robotik::onnx::StandSkill>(
         describe, body.joints, posture, stand, &m_cafe.ready);
-    m_planned = robotik::hasGoals(p_mission.getSpec());
+    m_planned = robotik::hasGoals(p_simulation.mission().spec());
     if (m_planned)
     {
-        m_cafe.setup(p_mission, describe, *m_drive);
+        m_cafe.setup(p_simulation, describe, *m_drive);
     }
     else
     {
         describe.name = "Walk";
-        m_walk = p_mission.skills().add<WalkSkill>(
+        m_walk = p_simulation.mission().skills().add<WalkSkill>(
             describe, *m_drive, m_command, walk);
     }
 
     // The room of the house brings its own floor.
     if (robotik::require(parameters.flag("tiled_ground", true)))
     {
-        paintGround(p_mission.cell());
+        paintGround(p_simulation.cell());
     }
 }
 
 // ----------------------------------------------------------------------------
-void WalkScenario::paintGround(robotik::RoboticCell& p_cell)
+void WalkScenario::paintGround(robotik::SimulatedCell& p_cell)
 {
     // Grey tiles of one metre: the circle of one metre is easy to read.
     constexpr std::uint32_t TILES = GROUND_SIZE_M / GROUND_TILE_M;
     constexpr std::uint32_t PIXELS = 8U;
     robotik::Image ground(
         TILES * PIXELS, TILES * PIXELS, robotik::PixelFormat::RGB8);
-    std::span<std::uint8_t> bytes = ground.getBytes();
-    for (std::uint32_t row = 0; row < ground.getHeight(); ++row)
+    std::span<std::uint8_t> bytes = ground.bytes();
+    for (std::uint32_t row = 0; row < ground.height(); ++row)
     {
-        for (std::uint32_t column = 0; column < ground.getWidth(); ++column)
+        for (std::uint32_t column = 0; column < ground.width(); ++column)
         {
             bool const dark = ((row / PIXELS) + (column / PIXELS)) % 2U == 0U;
             std::uint8_t const level = dark ? 96U : 140U;
-            std::size_t const at = 3U * (row * ground.getWidth() + column);
+            std::size_t const at = 3U * (row * ground.width() + column);
             bytes[at] = level;
             bytes[at + 1U] = level;
             bytes[at + 2U] = static_cast<std::uint8_t>(level + 8U);
@@ -149,13 +149,13 @@ void WalkScenario::paintGround(robotik::RoboticCell& p_cell)
 }
 
 // ----------------------------------------------------------------------------
-void WalkScenario::reset(robotik::SimulatedMission& p_mission,
-                      robotik::Seed /*p_seed*/)
+void WalkScenario::reset(robotik::Simulation& p_simulation,
+                         robotik::Seed /*p_seed*/)
 {
     m_drive->reset();
     m_cafe.reset();
     m_next_sample = 0.0;
-    robotik::Pose const base = p_mission.cell().requirePose(m_base);
+    robotik::Pose const base = p_simulation.cell().requirePose(m_base);
     m_height = base.position.z;
     m_height_min = base.position.z;
     m_distance = 0.0;
@@ -177,7 +177,7 @@ void WalkScenario::act(robotik::RobotContext& p_context, robotik::Seconds p_dt)
 }
 
 // ----------------------------------------------------------------------------
-void WalkScenario::simulate(robotik::RoboticCell& p_cell, robotik::Seconds /*p_dt*/)
+void WalkScenario::simulate(robotik::SimulatedCell& p_cell, robotik::Seconds /*p_dt*/)
 {
     if (m_planned)
     {
@@ -187,19 +187,20 @@ void WalkScenario::simulate(robotik::RoboticCell& p_cell, robotik::Seconds /*p_d
 }
 
 // ----------------------------------------------------------------------------
-void WalkScenario::observe(robotik::SimulatedMission const& p_mission,
-                        robotik::Seconds /*p_dt*/)
+void WalkScenario::observe(robotik::Simulation const& p_simulation,
+                           robotik::Seconds /*p_dt*/)
 {
     if (m_planned)
     {
-        m_cafe.observe(p_mission);
+        m_cafe.observe(p_simulation);
     }
-    robotik::Pose const base = p_mission.cell().requirePose(m_base);
+    robotik::Pose const base = p_simulation.cell().requirePose(m_base);
     m_height = base.position.z;
     m_height_min = std::min(m_height_min, base.position.z);
 
-    bool const walking = m_planned || p_mission.skills().state(m_walk) ==
-                                          robotik::SkillState::Running;
+    bool const walking =
+        m_planned || p_simulation.mission().skills().state(m_walk) ==
+                         robotik::SkillState::Running;
     double const yaw = robotik::yaw(base.rotation).value();
     double const x = base.position.x;
     double const y = base.position.y;
@@ -208,7 +209,7 @@ void WalkScenario::observe(robotik::SimulatedMission const& p_mission,
         m_distance += std::hypot(x - m_last_x, y - m_last_y);
         m_yaw_turned +=
             std::remainder(yaw - m_last_yaw, 2.0 * std::numbers::pi);
-        double const now = p_mission.cell().time().value();
+        double const now = p_simulation.cell().time().value();
         if (!m_planned && (m_path.empty() || now >= m_next_sample))
         {
             m_path.push_back({ x, y });
@@ -261,8 +262,8 @@ double WalkScenario::commandedRadius() const
 }
 
 // ----------------------------------------------------------------------------
-void WalkScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
-                        robotik::Metrics& p_metrics) const
+void WalkScenario::measure(robotik::Simulation const& /*p_simulation*/,
+                           robotik::Metrics& p_metrics) const
 {
     p_metrics.set("humanoid.height_min", m_height_min);
     p_metrics.set("humanoid.distance", m_distance);

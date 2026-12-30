@@ -23,7 +23,7 @@
 //! - Promises: each sentence heard once, in the order said; never the
 //!   sentences of the robot itself.
 //! - Expects: written by the mission only (a skill sees the sensor read
-//!   only, through @ref Robot::getSensors).
+//!   only, through @ref Robot::sensors).
 //! - Limits: no noise, no missed word, no overlap of voices.
 // ****************************************************************************
 
@@ -58,11 +58,11 @@ struct MicrophoneDesc
 //! a robot that talks with people (`type: microphone` in the world file).
 //! How: the mission gives it the sentences of the story at each step
 //! (@ref hear); a condition reads them with @c (heard speaker id), a skill
-//! with @ref getHeard.
+//! with @ref heard.
 //!
 //! @code
-//! auto const* ear = robot.getSensors().findFirst<robotik::Microphone>();
-//! for (robotik::Microphone::Heard const& sentence : ear->getHeard())
+//! auto const* ear = robot.sensors().findFirst<robotik::Microphone>();
+//! for (robotik::Microphone::Heard const& sentence : ear->heard())
 //!     if (sentence.id == "question")
 //!         answer(sentence.speaker);
 //! @endcode
@@ -136,7 +136,7 @@ public:
     //! @return Every sentence heard since the reset, in the order said: a
     //!   skill reads the words and the speaker from it.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<Heard const> getHeard() const
+    [[nodiscard]] std::span<Heard const> heard() const
     {
         return m_heard;
     }
@@ -144,7 +144,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return The configuration given at construction (how far it hears).
     // -------------------------------------------------------------------------
-    [[nodiscard]] MicrophoneDesc const& getConfig() const
+    [[nodiscard]] MicrophoneDesc const& config() const
     {
         return m_config;
     }

@@ -9,12 +9,13 @@
 // the program of doc/tutorials/13-a-robot-that-reasons.md. And the pieces it
 // is made of: the skills for every object, the observers ready to use.
 
+#include "RobotIK/Mission/Run.hpp"
 #include "main.hpp"
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Planning/Observers.hpp"
 #include "RobotIK/Autonomy/Skills/ObjectSkills.hpp"
-#include "RobotIK/Simulation/Package/StandaloneMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
 
 #include <array>
@@ -27,7 +28,7 @@ using robotik::Truth;
 
 // -----------------------------------------------------------------------------
 //! What the arm of the tutorial can do and see.
-static void sorter(robotik::SimulatedMission& p_mission)
+static void sorter(robotik::Mission& p_mission)
 {
     robotik::addGripperSkills(p_mission.skills(), p_mission.cell().robot());
     robotik::PlanningDomain& domain = p_mission.planning();
@@ -43,16 +44,16 @@ static void sorter(robotik::SimulatedMission& p_mission)
 //! The table of the tutorial, its robot and what it knows.
 //! @param p_domain Its domain; empty: the one of the tutorial.
 //! @param p_setup What the arm can do and see.
-static robotik::StandaloneMission
+static std::unique_ptr<robotik::Simulation>
 table(std::filesystem::path const& p_domain = {},
-      void (*p_setup)(robotik::SimulatedMission&) = sorter)
+      void (*p_setup)(robotik::Mission&) = sorter)
 {
     robotik::CellDesc cell =
         robotik::loadWorld(
             repoFile("doc/tutorials/Sorter/worlds/table.world.yaml"),
             testAssets())
             .take();
-    robotik::SimulatedMissionSpec spec;
+    robotik::MissionSpec spec;
     spec.knowledge.domain =
         p_domain.empty()
             ? std::filesystem::path(
@@ -62,32 +63,34 @@ table(std::filesystem::path const& p_domain = {},
         robotik::parseLiteral("(belongs apple fruit_box)").take()
     };
     spec.perception.fidelity = robotik::PerceptionFidelity::Truth;
-    return robotik::require(robotik::StandaloneMission::open(
+    return robotik::require(robotik::Simulation::openWorld(
         std::move(cell), std::move(spec), p_setup));
 }
 
 // -----------------------------------------------------------------------------
 TEST(ReasoningRobot, AProgramGivesAGoalAndThePlannerFindsTheSteps)
 {
-    robotik::StandaloneMission opened = table();
-    robotik::SimulatedMission& mission = opened.mission();
-    robotik::Result<void> const apple = mission.run("(sorted apple)", 60.0_s);
+    auto opened = table();
+    robotik::Simulation& simulation = *opened;
+    robotik::Result<void> const apple =
+        robotik::run(simulation, "(sorted apple)", 60.0_s);
     EXPECT_TRUE(apple) << apple.error();
-    EXPECT_EQ(mission.requireQuery("inside", { "apple", "fruit_box" }), 1.0)
+    EXPECT_EQ(simulation.requireQuery("inside", { "apple", "fruit_box" }), 1.0)
         << "the truth agrees";
 
     // Nobody said where the pear goes, and there is nobody to ask.
-    EXPECT_FALSE(mission.run("(sorted pear)", 60.0_s));
+    EXPECT_FALSE(robotik::run(simulation, "(sorted pear)", 60.0_s));
 
     // Told, it knows.
-    mission.learn({ "belongs", { "pear", "fruit_box" }, "me" });
-    robotik::Result<void> const pear = mission.run("(sorted pear)", 60.0_s);
+    simulation.mission().learn({ "belongs", { "pear", "fruit_box" }, "me" });
+    robotik::Result<void> const pear =
+        robotik::run(simulation, "(sorted pear)", 60.0_s);
     EXPECT_TRUE(pear) << pear.error();
 }
 
 // -----------------------------------------------------------------------------
 //! The same robot, its actions written with their skills.
-static void sorterWithActions(robotik::SimulatedMission& p_mission)
+static void sorterWithActions(robotik::Mission& p_mission)
 {
     robotik::addGripperSkills(p_mission.skills(), p_mission.cell().robot());
     robotik::PlanningDomain& domain = p_mission.planning();
@@ -122,13 +125,13 @@ TEST(ReasoningRobot, AnActionMayBeWrittenWithItsSkills)
         std::filesystem::path(testing::TempDir()) / "words.domain.pddl";
     std::ofstream(domain) << words << ")\n";
 
-    robotik::StandaloneMission opened = table(domain, sorterWithActions);
-    robotik::SimulatedMission& mission = opened.mission();
+    auto opened = table(domain, sorterWithActions);
+    robotik::Simulation& simulation = *opened;
     // Any fruit: only the apple has a known place.
     robotik::Result<void> const done =
-        mission.run("(exists (?f - fruit) (sorted ?f))", 60.0_s);
+        robotik::run(simulation, "(exists (?f - fruit) (sorted ?f))", 60.0_s);
     EXPECT_TRUE(done) << done.error();
-    EXPECT_EQ(mission.requireQuery("inside", { "apple", "fruit_box" }), 1.0);
+    EXPECT_EQ(simulation.requireQuery("inside", { "apple", "fruit_box" }), 1.0);
 }
 
 //! The words of sorter.domain.pddl that a program uses.
@@ -143,7 +146,7 @@ inline constexpr robotik::Predicate<Thing> sorted{ "sorted" };
 
 // -----------------------------------------------------------------------------
 //! The skills of the tutorial, and the words above.
-static void sorterWithWords(robotik::SimulatedMission& p_mission)
+static void sorterWithWords(robotik::Mission& p_mission)
 {
     sorter(p_mission);
     p_mission.planning().expect(sorting::in, sorting::sorted);
@@ -153,42 +156,44 @@ static void sorterWithWords(robotik::SimulatedMission& p_mission)
 TEST(ReasoningRobot, AProgramMayWriteItsGoalsWithTypes)
 {
     using namespace sorting;
-    robotik::StandaloneMission opened = table({}, sorterWithWords);
-    robotik::SimulatedMission& mission = opened.mission();
+    auto opened = table({}, sorterWithWords);
+    robotik::Simulation& simulation = *opened;
 
     // Any fruit: only the apple has a known place.
     auto const fruit = robotik::any<Fruit>("fruit");
-    robotik::Result<void> done = mission.run(sorted(fruit), 60.0_s);
+    robotik::Result<void> done =
+        robotik::run(simulation, sorted(fruit), 60.0_s);
     ASSERT_TRUE(done) << done.error();
 
     // Which one was it?
     Box const fruit_box{ "fruit_box" };
     std::vector<std::string> found;
     for (robotik::Match const& match :
-         mission.query(in(fruit, fruit_box)).take())
+         simulation.mission().query(in(fruit, fruit_box)).take())
     {
         found.push_back(match.of(fruit).id);
     }
     EXPECT_EQ(found, (std::vector<std::string>{ "apple" }));
-    EXPECT_EQ(mission.evaluate(!in(Fruit{ "apple" }, fruit_box)).take(),
-              robotik::Truth::False);
+    EXPECT_EQ(
+        simulation.mission().evaluate(!in(Fruit{ "apple" }, fruit_box)).take(),
+        robotik::Truth::False);
 
     // The fruit of this box, in the other one: it is chosen by where it is
     // now, and it is no longer there at the end.
     Box const brick_box{ "brick_box" };
-    done =
-        mission.run(now(in(fruit, fruit_box)) && in(fruit, brick_box), 60.0_s);
+    done = robotik::run(
+        simulation, now(in(fruit, fruit_box)) && in(fruit, brick_box), 60.0_s);
     EXPECT_TRUE(done) << done.error();
-    EXPECT_EQ(mission.requireQuery("inside", { "apple", "brick_box" }), 1.0);
+    EXPECT_EQ(simulation.requireQuery("inside", { "apple", "brick_box" }), 1.0);
 }
 
 // -----------------------------------------------------------------------------
 TEST(Observers, ReadWhatIsHeldAndWhereThingsAre)
 {
     namespace see = robotik::observers;
-    robotik::StandaloneMission opened = table();
-    robotik::SimulatedMission& mission = opened.mission();
-    robotik::CellContext const& now = mission.getCellContext();
+    auto opened = table();
+    robotik::Simulation& simulation = *opened;
+    robotik::CellContext const& now = simulation.mission().cellContext();
     std::array<std::string, 2> const apple_in{ "apple", "fruit_box" };
     std::array<std::string, 2> const robot_holds{ "robot", "apple" };
     std::array<std::string, 2> const nobody_holds{ "nobody", "apple" };
@@ -202,11 +207,11 @@ TEST(Observers, ReadWhatIsHeldAndWhereThingsAre)
     EXPECT_EQ(see::isInside(now, nobody_holds), Truth::Unknown)
         << "no belief about it";
 
-    robotik::SkillScheduler& skills = mission.skills();
+    robotik::SkillScheduler& skills = simulation.mission().skills();
     for (char const* const name :
          { "Hover(apple)", "Reach(apple)", "Grasp(apple)", "Hover(fruit_box)" })
     {
-        ASSERT_EQ(mission.run(skills.obtain(name), 10.0_s),
+        ASSERT_EQ(robotik::run(simulation, skills.obtain(name), 10.0_s),
                   robotik::SkillState::Succeeded)
             << name;
     }
@@ -218,9 +223,9 @@ TEST(Observers, ReadWhatIsHeldAndWhereThingsAre)
     EXPECT_EQ(see::isInside(now, apple_in), Truth::False)
         << "above the box, but held";
 
-    ASSERT_EQ(mission.run(skills.obtain("Release"), 10.0_s),
+    ASSERT_EQ(robotik::run(simulation, skills.obtain("Release"), 10.0_s),
               robotik::SkillState::Succeeded);
-    (void)mission.run(1.0_s);
+    (void)robotik::run(simulation, 1.0_s);
     EXPECT_EQ(see::isInside(now, apple_in), Truth::True);
     EXPECT_EQ(see::isHandEmpty(now, {}), Truth::True);
 }
@@ -228,8 +233,8 @@ TEST(Observers, ReadWhatIsHeldAndWhereThingsAre)
 // -----------------------------------------------------------------------------
 TEST(SkillTemplates, OneSkillServesEveryObject)
 {
-    robotik::StandaloneMission opened = table();
-    robotik::SkillScheduler& skills = opened.mission().skills();
+    auto opened = table();
+    robotik::SkillScheduler& skills = opened->mission().skills();
     std::size_t const before = skills.size();
     EXPECT_EQ(skills.find("Grasp(pear)"), robotik::NO_SKILL)
         << "nothing is made until somebody asks";

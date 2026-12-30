@@ -47,9 +47,9 @@ robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
 {
     robotik::Robot& robot = p_context.robot;
     auto const* imu = robot.findSensor<robotik::Imu>(m_body.imu);
-    if (imu == nullptr || !imu->getReading().valid)
+    if (imu == nullptr || !imu->reading().valid)
     {
-        policy_support::damp(robot.getJoints(), m_body.joints);
+        robotik::onnx::damp(robot.joints(), m_body.joints);
         return fail("no_imu_reading", "the IMU gives no valid reading");
     }
 
@@ -57,20 +57,19 @@ robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
     if (m_wait.value() <= 1e-9)
     {
         m_wait = m_wait + m_period;
-        robotik::JointSet& joints = robot.getJoints();
+        robotik::JointSet& joints = robot.joints();
         for (std::size_t i = 0; i < m_body.joints.size(); ++i)
         {
-            m_positions[i] = joints.getPosition(m_body.joints[i]);
-            m_velocities[i] = joints.getVelocity(m_body.joints[i]);
+            m_positions[i] = joints.position(m_body.joints[i]);
+            m_velocities[i] = joints.velocity(m_body.joints[i]);
         }
-        DuckInput const input{
-            imu->getReading().orientation,
-            robotik::plain(imu->getReading().angular_velocity),
-            policy_support::clamped(m_command, m_policy.contract().max_command),
-            m_head,
-            m_positions,
-            m_velocities
-        };
+        DuckInput const input{ imu->reading().orientation,
+                               robotik::plain(imu->reading().angular_velocity),
+                               robotik::onnx::clamped(
+                                   m_command, m_policy.contract().max_command),
+                               m_head,
+                               m_positions,
+                               m_velocities };
         std::span<double const> const targets = m_policy.act(input);
         for (std::size_t i = 0; i < m_body.joints.size(); ++i)
         {
@@ -86,5 +85,5 @@ robotik::Status WalkSkill::tick(robotik::RobotContext& p_context,
 // -----------------------------------------------------------------------------
 void WalkSkill::cancel(robotik::RobotContext& p_context)
 {
-    p_context.robot.getJoints().hold();
+    p_context.robot.joints().hold();
 }

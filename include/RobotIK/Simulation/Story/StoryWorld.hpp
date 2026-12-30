@@ -10,9 +10,9 @@
 //! Connects a story to the world where it runs. It gives the story the time,
 //! positions and commands needed to move or show its actors.
 //!
-//! The @ref SimulatedMission gives its own world to its story. Another program (a
+//! The @ref Simulation gives its own world to its story. Another program (a
 //! bridge to another simulator, a test bench) implements this interface to
-//! play the same story file without a @ref SimulatedMission nor a @ref RoboticCell.
+//! play the same story file without a @ref Simulation nor a @ref SimulatedCell.
 //!
 //! @par Contract
 //! - Promises: the story calls this interface only from @ref Story::reset
@@ -22,7 +22,7 @@
 //!   @ref placeActor is where @ref requirePose finds it at once.
 //! - Errors: @ref requirePose throws @c std::invalid_argument for an
 //!   unknown entity (a mistake in the story, refused at load by a
-//!   @ref SimulatedMission).
+//!   @ref Simulation).
 // ****************************************************************************
 
 #pragma once
@@ -42,7 +42,7 @@ namespace robotik
 //! Why: the events, actions and queries of a story do not depend on the
 //! engine that holds the people. A story file written for a RobotIK
 //! scenario can then move the people of another simulator. When: implement
-//! it to play a story outside a @ref SimulatedMission. How: the pure methods are the
+//! it to play a story outside a @ref Simulation. How: the pure methods are the
 //! truth (time, values, poses) and the move of an actor; the presentation
 //! methods (clip, speech bubble, face, visibility) do nothing by default, so
 //! a headless world writes only the pure ones.
@@ -52,8 +52,8 @@ namespace robotik
 //! class Points final: public robotik::StoryWorld
 //! {
 //! public:
-//!     robotik::Seconds getTime() const override { return time; }
-//!     robotik::Metrics getMetrics() const override { return {}; }
+//!     robotik::Seconds time() const override { return time; }
+//!     robotik::Metrics metrics() const override { return {}; }
 //!     robotik::Pose requirePose(std::string_view p_id) const override
 //!     { return robotik::Pose{ positions.at(std::string(p_id)), {} }; }
 //!     void placeActor(std::string_view p_id, robotik::Vector3 const& p_at,
@@ -68,7 +68,7 @@ namespace robotik
 //! Guarantees: the story never asks the world for a skill, a belief nor a
 //! robot command; it reads what is true and moves its actors only. Limits:
 //! the conditions of the story are compiled by the caller of the
-//! @ref Story constructor; @ref getMetrics gives the values they read.
+//! @ref Story constructor; @ref metrics gives the values they read.
 // ****************************************************************************
 class StoryWorld
 {
@@ -79,12 +79,12 @@ public:
     // ------------------------------------------------------------------------
     //! @return Time of the world now (simulated, or the clock of the robot).
     // ------------------------------------------------------------------------
-    [[nodiscard]] virtual Seconds getTime() const = 0;
+    [[nodiscard]] virtual Seconds time() const = 0;
 
     // ------------------------------------------------------------------------
     //! @return The values the conditions of the story read at this step.
     // ------------------------------------------------------------------------
-    [[nodiscard]] virtual Metrics getMetrics() const = 0;
+    [[nodiscard]] virtual Metrics metrics() const = 0;
 
     // ------------------------------------------------------------------------
     //! Where an entity is now, in the world frame.

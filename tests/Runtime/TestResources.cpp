@@ -24,7 +24,7 @@ TEST(ResourceManager, ExclusiveLeaseBlocksOthers)
     robotik::ResourceLease lease =
         resources.acquire({ resources.require("arm") }, 1U);
     ASSERT_TRUE(lease);
-    EXPECT_EQ(resources.getOwner(arm), 1U);
+    EXPECT_EQ(resources.owner(arm), 1U);
 
     robotik::Conflict const conflict =
         resources.findConflict(std::vector{ resources.require("arm") });
@@ -34,7 +34,7 @@ TEST(ResourceManager, ExclusiveLeaseBlocksOthers)
     EXPECT_FALSE(resources.acquire({ resources.require("arm") }, 2U));
 
     lease.release();
-    EXPECT_EQ(resources.getOwner(arm), robotik::NO_OWNER);
+    EXPECT_EQ(resources.owner(arm), robotik::NO_OWNER);
     EXPECT_TRUE(resources.acquire({ resources.require("arm") }, 2U));
 }
 
@@ -72,7 +72,7 @@ TEST(ResourceManager, InvalidIdIsAConflict)
         EXPECT_TRUE(conflict.invalid);
         EXPECT_FALSE(resources.acquire(needs, 1U));
     }
-    EXPECT_EQ(resources.getOwner(arm), robotik::NO_OWNER);
+    EXPECT_EQ(resources.owner(arm), robotik::NO_OWNER);
 }
 
 // -----------------------------------------------------------------------------
@@ -93,12 +93,12 @@ TEST(ResourceManager, DuplicatedRequirementIsMerged)
 
     robotik::ResourceLease lease = resources.acquire(needs, 1U);
     ASSERT_TRUE(lease);
-    EXPECT_EQ(lease.getResources().size(), 2U);
-    EXPECT_EQ(resources.getOwner(camera), 1U);
+    EXPECT_EQ(lease.resources().size(), 2U);
+    EXPECT_EQ(resources.owner(camera), 1U);
     EXPECT_EQ(resources.countUsers(camera), 0U);
     lease.release();
-    EXPECT_EQ(resources.getOwner(camera), robotik::NO_OWNER);
-    EXPECT_EQ(resources.getOwner(arm), robotik::NO_OWNER);
+    EXPECT_EQ(resources.owner(camera), robotik::NO_OWNER);
+    EXPECT_EQ(resources.owner(arm), robotik::NO_OWNER);
 }
 
 // -----------------------------------------------------------------------------
@@ -141,7 +141,7 @@ protected:
 // -----------------------------------------------------------------------------
 TEST_F(Overlap, APartAndItsWholeAreNotHeldTogether)
 {
-    EXPECT_EQ(resources.getOverlaps(body.id).size(), 2U);
+    EXPECT_EQ(resources.overlaps(body.id).size(), 2U);
     {
         auto const lease = resources.acquire({ head }, 1U);
         ASSERT_TRUE(lease);
@@ -208,9 +208,9 @@ TEST(ResourceManager, AGroupIsAShortWayToWriteItsMembers)
     auto const lease =
         resources.acquire(resources.requireAll({ "arms", "left_arm" }), 1U);
     ASSERT_TRUE(lease);
-    EXPECT_EQ(lease.getResources().size(), 2U);
-    EXPECT_EQ(resources.getOwner(right), 1U);
-    EXPECT_EQ(resources.getOwner(voice), robotik::NO_OWNER);
+    EXPECT_EQ(lease.resources().size(), 2U);
+    EXPECT_EQ(resources.owner(right), 1U);
+    EXPECT_EQ(resources.owner(voice), robotik::NO_OWNER);
     // A fault may name it too.
     resources.fail("arms");
     EXPECT_FALSE(resources.isAvailable(left));

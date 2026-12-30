@@ -24,13 +24,13 @@ namespace robotik
 // ----------------------------------------------------------------------------
 std::vector<double> TrajectoryPlayer::command(Robot const& p_robot) const
 {
-    JointSet const& joints = p_robot.getJoints();
+    JointSet const& joints = p_robot.joints();
     std::vector<double> values(joints.countJoints());
     for (JointId id = 0; id < joints.countJoints(); ++id)
     {
-        values[id] = isPositionMode(joints.getMode(id))
-                         ? joints.getTarget(id)
-                         : joints.getPosition(id);
+        values[id] = isPositionMode(joints.mode(id))
+                         ? joints.target(id)
+                         : joints.position(id);
     }
     return values;
 }
@@ -41,9 +41,9 @@ bool TrajectoryPlayer::solve(Robot const& p_robot,
                              std::vector<double> const& p_from,
                              std::vector<double>& p_result) const
 {
-    Robot::Model const& model = p_robot.getModel();
+    Robot::Model const& model = p_robot.model();
     std::span<double const> const measured =
-        p_robot.getKinematics().getConfiguration();
+        p_robot.kinematics().configuration();
     std::vector<double> q(measured.begin(), measured.end());
     for (std::size_t id = 0; id < p_from.size() && id < model.q_indices.size();
          ++id)
@@ -54,7 +54,7 @@ bool TrajectoryPlayer::solve(Robot const& p_robot,
         }
     }
     std::optional<std::vector<double>> const solution =
-        p_robot.getKinematics().solveIK(m_link, p_pose, q);
+        p_robot.kinematics().solveIK(m_link, p_pose, q);
     if (!solution)
     {
         return false;
@@ -94,16 +94,16 @@ Result<void> TrajectoryPlayer::prepare(Robot const& p_robot,
     else
     {
         auto const& path = std::get<CartesianTrajectory>(p_trajectory);
-        if (path.frame != p_robot.getId())
+        if (path.frame != p_robot.id())
         {
             return failure("The poses are in the frame '" + path.frame +
-                           "', not in the base of robot '" + p_robot.getId() +
+                           "', not in the base of robot '" + p_robot.id() +
                            "'");
         }
-        m_link = path.tool_frame.empty() ? p_robot.getTool() : path.tool_frame;
-        if (m_link.empty() || !p_robot.getKinematics().hasFrame(m_link))
+        m_link = path.tool_frame.empty() ? p_robot.tool() : path.tool_frame;
+        if (m_link.empty() || !p_robot.kinematics().hasFrame(m_link))
         {
-            return failure("Robot '" + p_robot.getId() + "' has no link '" +
+            return failure("Robot '" + p_robot.id() + "' has no link '" +
                            m_link + "'");
         }
         for (CartesianWaypoint const& waypoint : path.waypoints)
@@ -137,7 +137,7 @@ Result<Motion> TrajectoryPlayer::plan(Robot const& p_robot,
                                       std::size_t p_index,
                                       std::vector<double>& p_from) const
 {
-    JointSet const& joints = p_robot.getJoints();
+    JointSet const& joints = p_robot.joints();
     MotionState from;
     from.position = p_from;
     from.velocity.assign(p_from.size(), 0.0);
@@ -291,7 +291,7 @@ void TrajectoryPlayer::stop(Robot& p_robot)
 {
     m_playing = false;
     m_cursor = -1;
-    p_robot.getJoints().hold();
+    p_robot.joints().hold();
 }
 
 // ----------------------------------------------------------------------------
@@ -302,8 +302,8 @@ void TrajectoryPlayer::update(Robot& p_robot, Seconds p_dt)
         return;
     }
     m_time += p_dt;
-    m_player.update(p_robot.getJoints(), p_dt);
-    if (m_time + Seconds(1e-12) < m_player.getMotion().duration)
+    m_player.update(p_robot.joints(), p_dt);
+    if (m_time + Seconds(1e-12) < m_player.motion().duration)
     {
         return;
     }

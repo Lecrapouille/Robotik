@@ -70,19 +70,19 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="649.5" y="478" class="small">GroundPicture { image, width, height }</text>
 <text x="649.5" y="498" class="small">Canvas { width, height, dots }</text>
 </g>
-<rect x="259.5" y="594" width="275.20000000000005" height="68" rx="4" class="box"/>
-<text x="397.1" y="618" class="name" text-anchor="middle">RoboticCell, RobotScene</text>
-<path d="M259.5 630H534.7" class="box sep"/>
-<text x="273.5" y="656" class="member">write</text>
-<rect x="654.7" y="594" width="264.8" height="68" rx="4" class="box"/>
-<text x="787.1" y="618" class="name" text-anchor="middle">RenderedScene, metrics</text>
-<path d="M654.7 630H919.5" class="box sep"/>
-<text x="668.7" y="656" class="member">read</text>
+<rect x="249.10000000000002" y="594" width="296.0" height="68" rx="4" class="box"/>
+<text x="397.1" y="618" class="name" text-anchor="middle">SimulatedCell, RobotScene</text>
+<path d="M249.10000000000002 630H545.1" class="box sep"/>
+<text x="263.1" y="656" class="member">write</text>
+<rect x="665.1" y="594" width="264.8" height="68" rx="4" class="box"/>
+<text x="797.5" y="618" class="name" text-anchor="middle">RenderedScene, metrics</text>
+<path d="M665.1 630H929.9000000000001" class="box sep"/>
+<text x="679.1" y="656" class="member">read</text>
 <path d="M486.4 242.0L486.4 326.0" class="uml" marker-start="url(#odiam)"/>
 <path d="M676.5 242.0L676.5 326.0" class="uml" marker-start="url(#odiam)"/>
-<path d="M386.5 594.0L386.5 430.0" class="umld" marker-end="url(#open)"/>
+<path d="M381.3 594.0L381.3 430.0" class="umld" marker-end="url(#open)"/>
 <path d="M518.4 594.0L518.4 536.0L680.2 536.0L680.2 510.0" class="umld" marker-end="url(#open)"/>
-<path d="M787.1 594.0L787.1 510.0" class="umld" marker-end="url(#open)"/>
+<path d="M797.5 594.0L797.5 510.0" class="umld" marker-end="url(#open)"/>
 <text x="494.4" y="284.0" class="lbl">0..* components</text>
 <text x="684.5" y="284.0" class="lbl">0..* components</text>
 <path d="M32 706H76" class="uml" marker-start="url(#odiam)"/>

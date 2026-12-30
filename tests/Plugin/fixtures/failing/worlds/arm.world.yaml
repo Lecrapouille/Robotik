@@ -1,0 +1,4 @@
+world:
+  id: arm
+  entities:
+    - { id: robot, type: robot, model: robotik.robots.generic.arm6.robot_6axis }

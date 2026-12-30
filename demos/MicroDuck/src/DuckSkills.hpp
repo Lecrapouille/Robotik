@@ -7,8 +7,8 @@
 
 #pragma once
 
-#include "../../common/PolicySkills.hpp"
 #include "DuckPolicy.hpp"
+#include "onnx/PolicySkills.hpp"
 
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Robot/Joints.hpp"

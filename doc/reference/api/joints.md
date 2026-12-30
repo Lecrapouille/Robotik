@@ -2,7 +2,7 @@
 
 [⏫ API reference](README.md)
 
-Header: `RobotIK/Robot/Joints.hpp`. The joints of one robot, one array per quantity, indexed by `JointId`. A skill gets them with `robot.getJoints()`.
+Header: `RobotIK/Robot/Joints.hpp`. The joints of one robot, one array per quantity, indexed by `JointId`. A skill gets them with `robot.joints()`.
 
 Two ways to name a joint:
 
@@ -23,12 +23,12 @@ robotik::Prismatic const k = joints.requirePrismatic("rail");  // typed handle, 
 | `release(j)` | Stop commanding (no effort) |
 | `requireRevolute(name or id)`, `requirePrismatic(name or id)` | Typed handle; throws if absent or of the other kind |
 | `find(name)` / `require(name)` | Id, or `NO_JOINT` / throws |
-| `getPosition(j)`, `getVelocity(j)`, `getEffort(j)` | Measured state |
-| `getHome(j)` | Home position (written by `RobotRuntime::hold`) |
-| `getLimits(handle)` | `lower`, `upper`, `velocity`, `effort`; `isBounded(limits)` |
-| `getName(id)`, `getType(id)`, `isPrismatic(id)` | Name and kind of joint (`JointType`: `Revolute`, `Continuous`, `Prismatic`) |
-| `getTarget(id)`, `getMode(id)` | Current command |
-| `getGains(id)` | Tuning of the loop of the joint, writable |
+| `position(j)`, `velocity(j)`, `effort(j)` | Measured state |
+| `home(j)` | Home position (written by `RobotRuntime::hold`) |
+| `limits(handle)` | `lower`, `upper`, `velocity`, `effort`; `isBounded(limits)` |
+| `name(id)`, `type(id)`, `isPrismatic(id)` | Name and kind of joint (`JointType`: `Revolute`, `Continuous`, `Prismatic`) |
+| `target(id)`, `mode(id)` | Current command |
+| `gains(id)` | Tuning of the loop of the joint, writable |
 | `countJoints()` | Number of joints; ids are `0 … countJoints()-1` |
 
 A skill writes commands only. The measures are written by the runtime (`RobotRuntime::measureJoint`).
@@ -43,4 +43,4 @@ home.angles["joint2"] = 0.3_rad;    // a joint that turns
 home.lengths["finger"] = 0.02_m;    // a joint that slides
 ```
 
-A value of `angles` is always `Radians`, a value of `lengths` always `Length`. That a name is in the right table is checked when the robot is known: `RobotRuntime::hold` throws, `MoveJointsSkill` fails with `wrong_unit`, and the world file reader classes each number of `home:` by the kind of its joint in the URDF (`readJointTypes(urdf)`, a `Result`). `isEmpty(posture)` tells if it names no joint. `postureOf(joints, positions)` names a list of positions in `JointId` order (an answer of the inverse kinematics, `getPositions()`): an angle for a joint that turns, a length for a joint that slides.
+A value of `angles` is always `Radians`, a value of `lengths` always `Length`. That a name is in the right table is checked when the robot is known: `RobotRuntime::hold` throws, `MoveJointsSkill` fails with `wrong_unit`, and the world file reader classes each number of `home:` by the kind of its joint in the URDF (`readJointTypes(urdf)`, a `Result`). `isEmpty(posture)` tells if it names no joint. `postureOf(joints, positions)` names a list of positions in `JointId` order (an answer of the inverse kinematics, `positions()`): an angle for a joint that turns, a length for a joint that slides.

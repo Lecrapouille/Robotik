@@ -36,14 +36,14 @@ TEST(RobotScene, TheRobotRunsWithoutAScene)
 
     // The runtime reads the limits from the URDF itself, as the loader of
     // Compages did: position and speed from <limit>, no effort limit.
-    robotik::JointSet const& joints = runtime.robot().getJoints();
+    robotik::JointSet const& joints = runtime.robot().joints();
     robotik::RevoluteLimits const limits =
-        joints.getLimits(joints.requireRevolute("revolute_joint"));
+        joints.limits(joints.requireRevolute("revolute_joint"));
     EXPECT_DOUBLE_EQ(limits.lower.value(), -3.14159);
     EXPECT_DOUBLE_EQ(limits.upper.value(), 3.14159);
     EXPECT_DOUBLE_EQ(limits.velocity.value(), 1.0);
     EXPECT_TRUE(std::isinf(limits.effort.value()));
-    EXPECT_EQ(runtime.robot().getModel().links,
+    EXPECT_EQ(runtime.robot().model().links,
               std::vector<std::string>{ "arm_link" });
 }
 
@@ -54,19 +54,25 @@ TEST(RobotScene, LinksFollowTheJointsAndTheTrueBase)
     compages::world::World world;
     robotik::RobotScene scene(world, runtime);
 
-    robotik::JointSet& joints = runtime.robot().getJoints();
+    // A scene does not start its robot: nothing moves before activate.
+    EXPECT_EQ(scene.step(0.01_s),
+              robotik::RobotRuntime::StepStatus::NOT_ACTIVE);
+    EXPECT_EQ(runtime.stage(), robotik::RobotRuntime::Stage::CONFIGURED);
+    robotik::require(runtime.activate());
+
+    robotik::JointSet& joints = runtime.robot().joints();
     runtime.placeJoint(joints.requireRevolute("revolute_joint"), 0.4_rad);
     runtime.setStartPose(robotik::Pose{ robotik::Vector3(1.0, 2.0, 0.0), {} });
     scene.step(0.01_s);
 
-    auto const* joint = scene.getJointLink(robotik::JointId{ 0 })
+    auto const* joint = scene.jointLink(robotik::JointId{ 0 })
                             .find<compages::world::RevoluteJoint>();
     ASSERT_NE(joint, nullptr);
     EXPECT_NEAR(joint->state.position.value.value(), 0.4, 1e-6);
     // The root is drawn at the true base, turned into the Y-up of Compages.
-    compages::Vector3f const at = scene.getRoot().position();
+    compages::Vector3f const at = scene.root().position();
     compages::Vector3f const expected =
-        scene.getUrdfFrame() * compages::Vector3f(1.0F, 2.0F, 0.0F);
+        scene.urdfFrame() * compages::Vector3f(1.0F, 2.0F, 0.0F);
     EXPECT_NEAR(at.x, expected.x, 1e-5);
     EXPECT_NEAR(at.y, expected.y, 1e-5);
     EXPECT_NEAR(at.z, expected.z, 1e-5);
@@ -76,6 +82,7 @@ TEST(RobotScene, LinksFollowTheJointsAndTheTrueBase)
 TEST(RobotScene, LeavesTheRuntimeWhenItIsDestroyed)
 {
     robotik::RobotRuntime runtime(urdf());
+    robotik::require(runtime.activate());
     {
         compages::world::World world;
         robotik::RobotScene scene(world, runtime);
@@ -92,10 +99,11 @@ TEST(RobotScene, ReadingsGoOnTheEntityOfTheSensorLink)
     imu.parent = "arm_link";
     imu.frequency = robotik::Frequency(0.0); // every step
     (void)runtime.addSensor<robotik::Imu>("imu", imu);
+    robotik::require(runtime.activate());
     compages::world::World world;
     robotik::RobotScene scene(world, runtime);
 
-    compages::world::Entity const link = scene.getLink("arm_link");
+    compages::world::Entity const link = scene.link("arm_link");
     ASSERT_TRUE(link);
     EXPECT_EQ(link.find<robotik::ImuReading>(), nullptr);
     scene.step(0.01_s);
@@ -105,7 +113,7 @@ TEST(RobotScene, ReadingsGoOnTheEntityOfTheSensorLink)
     EXPECT_EQ(reading->sequence,
               runtime.robot()
                   .requireSensor<robotik::Imu>("imu")
-                  .getReading()
+                  .reading()
                   .sequence);
 }
 
@@ -127,24 +135,24 @@ TEST(RobotScene, ARangeScannerSeesABoxOfTheScene)
         runtime.addSensor<robotik::RangeScanner>("range", range);
 
     // Without a scene there is nothing to hit.
-    runtime.activate();
+    robotik::require(runtime.activate());
     runtime.step(0.01_s);
-    ASSERT_TRUE(scanner.getReading().valid);
-    EXPECT_FLOAT_EQ(scanner.getReading().ranges.at(0).value(), 5.0F);
+    ASSERT_TRUE(scanner.reading().valid);
+    EXPECT_FLOAT_EQ(scanner.reading().ranges.at(0).value(), 5.0F);
 
     // A box 2 m ahead, placed as a cell places its props: under a Z-up frame.
     compages::world::World world;
     {
         robotik::RobotScene scene(world, runtime);
         compages::world::Entity frame =
-            world.entity("frame").rotation(scene.getUrdfFrame());
+            world.entity("frame").rotation(scene.urdfFrame());
         robotik::ecs::Shape box;
         box.size = { 0.2_m, 0.2_m, 0.2_m };
         world.entity("box").parent(frame).position(0.0F, 2.0F, 0.0F).set(box);
         scene.step(0.01_s);
-        EXPECT_NEAR(scanner.getReading().ranges.at(0).value(), 1.9F, 1e-4F);
+        EXPECT_NEAR(scanner.reading().ranges.at(0).value(), 1.9F, 1e-4F);
     }
     // The scanner must not retain a query into the destroyed scene.
     runtime.step(0.01_s);
-    EXPECT_FLOAT_EQ(scanner.getReading().ranges.at(0).value(), 5.0F);
+    EXPECT_FLOAT_EQ(scanner.reading().ranges.at(0).value(), 5.0F);
 }

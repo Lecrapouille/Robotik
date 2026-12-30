@@ -7,8 +7,8 @@
 
 #include "PickPlaceControl.hpp"
 
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <algorithm>
 #include <array>
@@ -44,9 +44,9 @@ void readyPosture(robotik::RobotRuntime& p_robot,
                   robotik::Vector3 const& p_tip)
 {
     robotik::Pose const start =
-        p_robot.robot().requireFramePose(p_robot.robot().getTool());
+        p_robot.robot().requireFramePose(p_robot.robot().tool());
     robotik::Pose const goal{
-        p_tip + robotik::Vector3{ 0.0, 0.0, p_gripper.getLength().value() },
+        p_tip + robotik::Vector3{ 0.0, 0.0, p_gripper.length().value() },
         PICK_PLACE_DOWN
     };
     robotik::Quaternion end = goal.rotation;
@@ -67,19 +67,19 @@ void readyPosture(robotik::RobotRuntime& p_robot,
             start.position * (1.0 - t) + goal.position * t, q.normalized()
         };
         auto solution =
-            p_robot.robot().inverseKinematics(p_robot.robot().getTool(), pose);
+            p_robot.robot().inverseKinematics(p_robot.robot().tool(), pose);
         if (!solution)
         {
             throw std::runtime_error("No IK solution toward the ready posture");
         }
-        p_robot.hold(robotik::postureOf(p_robot.robot().getJoints(), *solution));
+        p_robot.hold(robotik::postureOf(p_robot.robot().joints(), *solution));
     }
 }
 
 // --- Observation ----------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-bool cubeInBox(robotik::RoboticCell const& p_cell,
+bool cubeInBox(robotik::SimulatedCell const& p_cell,
                robotik::VacuumGripper const& p_gripper)
 {
     if (p_gripper.isHolding())
@@ -92,10 +92,10 @@ bool cubeInBox(robotik::RoboticCell const& p_cell,
 }
 
 // -----------------------------------------------------------------------------
-static robotik::VacuumGripper* findGripper(robotik::RoboticCell& p_cell)
+static robotik::VacuumGripper* findGripper(robotik::SimulatedCell& p_cell)
 {
     robotik::VacuumGripper* gripper =
-        p_cell.robot().getActuators().findFirst<robotik::VacuumGripper>();
+        p_cell.robot().actuators().findFirst<robotik::VacuumGripper>();
     if (gripper == nullptr)
     {
         throw std::runtime_error(
@@ -105,10 +105,11 @@ static robotik::VacuumGripper* findGripper(robotik::RoboticCell& p_cell)
 }
 
 // -----------------------------------------------------------------------------
-static robotik::Vector3 believed(robotik::SimulatedMission const& p_mission,
+static robotik::Vector3 believed(robotik::Simulation const& p_simulation,
                                  char const* p_name)
 {
-    robotik::WorldObject const* object = p_mission.getBeliefs().find(p_name);
+    robotik::WorldObject const* object =
+        p_simulation.mission().beliefs().find(p_name);
     if (object == nullptr)
     {
         throw std::runtime_error(std::string("The world has no prop '") +
@@ -133,28 +134,28 @@ robotik::Space PickPlaceObservation::space() const
 }
 
 // -----------------------------------------------------------------------------
-void PickPlaceObservation::setup(robotik::SimulatedMission& p_mission)
+void PickPlaceObservation::setup(robotik::Simulation& p_simulation)
 {
-    m_gripper = findGripper(p_mission.cell());
+    m_gripper = findGripper(p_simulation.cell());
 }
 
 // -----------------------------------------------------------------------------
-void PickPlaceObservation::reset(robotik::SimulatedMission& p_mission)
+void PickPlaceObservation::reset(robotik::Simulation& p_simulation)
 {
-    if (robotik::hasPerceptionMock(p_mission))
+    if (robotik::hasPerceptionMock(p_simulation))
     {
-        p_mission.observe();
+        p_simulation.observe();
     }
 }
 
 // -----------------------------------------------------------------------------
-void PickPlaceObservation::observe(robotik::SimulatedMission const& p_mission,
+void PickPlaceObservation::observe(robotik::Simulation const& p_simulation,
                                    robotik::EpisodeClock const& p_clock,
                                    std::span<float> p_observation)
 {
-    robotik::Vector3 const tip = m_gripper->getTip(p_mission.cell().robot());
-    robotik::Vector3 const cube = believed(p_mission, PICK_PLACE_CUBE);
-    robotik::Vector3 const box = believed(p_mission, PICK_PLACE_BOX);
+    robotik::Vector3 const tip = m_gripper->tip(p_simulation.cell().robot());
+    robotik::Vector3 const cube = believed(p_simulation, PICK_PLACE_CUBE);
+    robotik::Vector3 const box = believed(p_simulation, PICK_PLACE_BOX);
     robotik::Vector3 const relative = cube - tip;
     float* out = p_observation.data();
     for (robotik::Vector3 const& v : { tip, cube, box, relative })
@@ -168,7 +169,7 @@ void PickPlaceObservation::observe(robotik::SimulatedMission const& p_mission,
     *out++ = p_clock.max_steps > 0U ? static_cast<float>(p_clock.steps) /
                                           static_cast<float>(p_clock.max_steps)
                                     : 0.0F;
-    *out = cubeInBox(p_mission.cell(), *m_gripper) ? 1.0F : 0.0F;
+    *out = cubeInBox(p_simulation.cell(), *m_gripper) ? 1.0F : 0.0F;
 }
 
 // --- Action ---------------------------------------------------------------
@@ -186,44 +187,45 @@ robotik::Space PickPlaceAction::space() const
 }
 
 // -----------------------------------------------------------------------------
-void PickPlaceAction::setup(robotik::SimulatedMission& p_mission)
+void PickPlaceAction::setup(robotik::Simulation& p_simulation)
 {
-    m_arm = p_mission.cell().robot().findActuator<robotik::JointGroup>("arm");
+    m_arm =
+        p_simulation.cell().robot().findActuator<robotik::JointGroup>("arm");
     if (m_arm == nullptr)
     {
         throw std::runtime_error(
             "Pick and place learning needs an 'arm' joint group");
     }
-    m_gripper = findGripper(p_mission.cell());
+    m_gripper = findGripper(p_simulation.cell());
     // hold() makes the posture the home: every reset starts from it.
-    readyPosture(p_mission.cell().runtime(), *m_gripper);
+    readyPosture(p_simulation.cell().runtime(), *m_gripper);
 }
 
 // -----------------------------------------------------------------------------
 void PickPlaceAction::apply(std::span<float const> p_action,
-                            robotik::SimulatedMission& p_mission)
+                            robotik::Simulation& p_simulation)
 {
-    robotik::RobotRuntime& robot = p_mission.cell().runtime();
+    robotik::RobotRuntime& robot = p_simulation.cell().runtime();
     auto axis = [&](std::size_t p_index)
     {
         return STEP_M *
                std::clamp(static_cast<double>(p_action[p_index]), -1.0, 1.0);
     };
     robotik::Vector3 const target =
-        clampWorkspace(m_gripper->getTip(robot.robot()) +
+        clampWorkspace(m_gripper->tip(robot.robot()) +
                        robotik::Vector3{ axis(0), axis(1), axis(2) });
     m_gripper->setSuction(p_action[3] > 0.0F);
 
     robotik::Pose const flange{
-        target + robotik::Vector3{ 0.0, 0.0, m_gripper->getLength().value() },
+        target + robotik::Vector3{ 0.0, 0.0, m_gripper->length().value() },
         PICK_PLACE_DOWN
     };
     if (auto solution =
-            robot.robot().inverseKinematics(robot.robot().getTool(), flange))
+            robot.robot().inverseKinematics(robot.robot().tool(), flange))
     {
         std::vector<double> targets;
-        targets.reserve(m_arm->getJoints().size());
-        for (robotik::JointId id : m_arm->getJoints())
+        targets.reserve(m_arm->joints().size());
+        for (robotik::JointId id : m_arm->joints())
         {
             targets.push_back((*solution)[id]);
         }
@@ -234,11 +236,11 @@ void PickPlaceAction::apply(std::span<float const> p_action,
 // --- Reward ---------------------------------------------------------------
 
 // -----------------------------------------------------------------------------
-void PickPlaceReward::setup(robotik::SimulatedMission const& p_mission)
+void PickPlaceReward::setup(robotik::Simulation const& p_simulation)
 {
-    m_gripper = p_mission.cell()
+    m_gripper = p_simulation.cell()
                     .robot()
-                    .getActuators()
+                    .actuators()
                     .findFirst<robotik::VacuumGripper>();
     if (m_gripper == nullptr)
     {
@@ -248,18 +250,18 @@ void PickPlaceReward::setup(robotik::SimulatedMission const& p_mission)
 }
 
 // -----------------------------------------------------------------------------
-void PickPlaceReward::reset(robotik::SimulatedMission const& /*p_mission*/)
+void PickPlaceReward::reset(robotik::Simulation const& /*p_simulation*/)
 {
     m_grasped = false;
 }
 
 // -----------------------------------------------------------------------------
 robotik::StepResult
-PickPlaceReward::evaluate(robotik::SimulatedMission const& p_mission)
+PickPlaceReward::evaluate(robotik::Simulation const& p_simulation)
 {
-    robotik::Vector3 const cube = believed(p_mission, PICK_PLACE_CUBE);
-    robotik::Vector3 const box = believed(p_mission, PICK_PLACE_BOX);
-    robotik::Vector3 const tip = m_gripper->getTip(p_mission.cell().robot());
+    robotik::Vector3 const cube = believed(p_simulation, PICK_PLACE_CUBE);
+    robotik::Vector3 const box = believed(p_simulation, PICK_PLACE_BOX);
+    robotik::Vector3 const tip = m_gripper->tip(p_simulation.cell().robot());
 
     robotik::StepResult result;
     if (m_gripper->isHolding())
@@ -277,7 +279,7 @@ PickPlaceReward::evaluate(robotik::SimulatedMission const& p_mission)
         robotik::Vector3 const top{ cube.x, cube.y, cube.z + 0.02 };
         result.reward = -static_cast<float>(robotik::norm(tip - top));
     }
-    if (cubeInBox(p_mission.cell(), *m_gripper))
+    if (cubeInBox(p_simulation.cell(), *m_gripper))
     {
         result.reward += REWARD_SUCCESS;
         result.end = robotik::EpisodeEnd::Success;

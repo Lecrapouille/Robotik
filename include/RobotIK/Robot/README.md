@@ -2,11 +2,11 @@
 
 [⏫ RobotIK public headers](../README.md)
 
-This layer describes the robots as they exist on hardware: joints, sensors, actuators, kinematics and the resources that skills reserve. It knows no physics engine, no 3D world and no ground truth. The simulated cell adds those on top of `RobotTeam`.
+This layer describes the robots as they exist on hardware: joints, sensors, actuators, kinematics and the resources that skills reserve. It knows no physics engine, no 3D world and no ground truth. The simulated cell adds those on top of `RoboticCell`.
 
-Two classes share one robot, on purpose. A skill gets a `Robot`: it reads the measures and sends commands, nothing more. The program that runs the robot owns a `RobotRuntime`, which owns that `Robot` and alone holds what a skill must not touch: the backend, the true base, and the values that only the sensors write. A `RobotTeam` runs several robots together with one clock and one shared `ResourceManager`.
+Two classes share one robot, on purpose. A skill gets a `Robot`: it reads the measures and sends commands, nothing more. The program that runs the robot owns a `RobotRuntime`, which owns that `Robot` and alone holds what a skill must not touch: the backend, the true base, and the values that only the sensors write. A `RoboticCell` runs several robots together with one clock and one shared `ResourceManager`.
 
-![UML class diagram of Robot: RobotTeam owns RobotRuntime objects and shares a ResourceManager and a Clock; RobotRuntime owns a Robot, a RobotBackend and knows a PhysicsWorld; Robot owns a JointSet, a Kinematics, a SensorSet and an ActuatorSet; TeachPendant and TrajectoryPlayer use a Robot.](architecture.svg)
+![UML class diagram of Robot: RoboticCell owns RobotRuntime objects and shares a ResourceManager and a Clock; RobotRuntime owns a Robot, a RobotBackend and knows a PhysicsWorld; Robot owns a JointSet, a Kinematics, a SensorSet and an ActuatorSet; TeachPendant and TrajectoryPlayer use a Robot.](architecture.svg)
 
 The figure is a UML diagram drawn by [header_diagrams.py](../../../doc/tools/header_diagrams.py); the colours are explained in [Read the diagrams](../../../doc/README.md#-read-the-diagrams).
 
@@ -14,7 +14,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../doc/tools/hea
 
 | File | What it is for |
 |------|----------------|
-| [RobotTeam.hpp](RobotTeam.hpp) | the robots of one work area: resources, devices fixed to the area, one clock, the order of a step |
+| [RoboticCell.hpp](RoboticCell.hpp) | the robots of one work area: resources, devices fixed to the area, one clock, the order of a step |
 | [RobotRuntime.hpp](RobotRuntime.hpp) | runs one robot: backend, true base, writable sensors, life cycle `CONFIGURED` then `ACTIVE` |
 | [Robot.hpp](Robot.hpp) | what a skill sees of one robot: joints, base estimate, sensors, actuators, frame poses |
 | [Joints.hpp](Joints.hpp) | `JointSet`: one array per quantity (position, target, effort), indexed by `JointId` |
@@ -33,7 +33,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../doc/tools/hea
 
 ## 🧭 Rules
 
-Devices and the backend are added while the runtime is `CONFIGURED`. After `activate`, adding one throws `std::logic_error`, and a step of a robot without sensors allocates nothing (`make rt-witness`). `Robot::getBase()` is the estimated base; the sensors and the truth queries use `RobotRuntime::getTrueBase()`.
+Devices and the backend are added while the runtime is `CONFIGURED`. After `activate`, adding one throws `std::logic_error`, and a step of a robot without sensors allocates nothing (`make rt-witness`). `Robot::base()` is the estimated base; the sensors and the truth queries use `RobotRuntime::trueBase()`.
 
 A lookup by a name written in C++ starts with `require` and throws when the name is wrong (`robot.requireSensor<Camera>("wrist")`). A lookup by a name read from a file starts with `find` and returns null. A hot loop keeps the handle (`JointId`, `LinkRef`, `ResourceId`) and never searches by name.
 

@@ -21,7 +21,7 @@
 
 namespace robotik
 {
-class RoboticCell;
+class SimulatedCell;
 }
 
 namespace dual_arm
@@ -70,7 +70,7 @@ public:
     //! Moves the carried part by @p_dt, unless the resource failed or the
     //! belt is jammed.
     // -------------------------------------------------------------------------
-    void simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt);
+    void simulate(robotik::SimulatedCell& p_cell, robotik::Seconds p_dt);
 
 private:
 

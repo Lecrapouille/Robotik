@@ -139,8 +139,8 @@ Three things must not be mixed:
 
 | | What it is | Who can read it |
 |--|------------|-----------------|
-| **Ground truth** | The real state of the simulated world: `RoboticCell::requirePose`, `RoboticCell::requireQuery` | Assertions, reports, the RL reward |
-| **Description** | The world as the file describes it at the start: `RoboticCell::requireDescribedPose`, `Mission::requireTrajectory` | The scenario logic, to plan (like a map given to a real robot) |
+| **Ground truth** | The real state of the simulated world: `SimulatedCell::requirePose`, `SimulatedCell::requireQuery` | Assertions, reports, the RL reward |
+| **Description** | The world as the file describes it at the start: `SimulatedCell::requireDescribedPose`, `Mission::requireTrajectory` | The scenario logic, to plan (like a map given to a real robot) |
 | **Belief** | What the robot thinks: the `Beliefs`, filled by perception | The skills, through `RobotContext` |
 
 Skills see only the `RobotContext`: **they cannot cheat**. The ground truth goes into the belief only when the scenario asks for it, with a **perception fidelity**, as the physics has its own fidelity:

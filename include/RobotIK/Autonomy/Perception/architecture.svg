@@ -58,7 +58,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <rect x="392.1" y="266" width="171.20000000000002" height="68" rx="4" class="box"/>
 <text x="477.70000000000005" y="290" class="name" text-anchor="middle">PersonTracker</text>
 <path d="M392.1 302H563.3000000000001" class="box sep"/>
-<text x="406.1" y="328" class="member">+ getTracks()</text>
+<text x="406.1" y="328" class="member">+ tracks()</text>
 <rect x="619.3000000000001" y="266" width="160.8" height="36" rx="4" class="yours"/>
 <text x="699.7" y="290" class="name" text-anchor="middle">YourDetector</text>
 <rect x="836.1000000000001" y="266" width="191.4" height="104" rx="4" class="box"/>

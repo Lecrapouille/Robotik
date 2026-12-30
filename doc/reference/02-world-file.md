@@ -130,7 +130,7 @@ After each step, the base of the arm follows the link of the base: the true base
 | `ideal`, `kinematic` | reach their commands at once (`KinematicJoints`), without mass | the arm rides the base; no force between them |
 | `dynamic` | move by their motors in MuJoCo | one MuJoCo model: the arm hangs from the deck, its mass weighs on the base |
 
-The carrier must be a robot declared before the carried robot, and it may not be carried itself: robots nest one level. A carried robot has no `frame` and no `pose`. A link that the carrier does not have stops the start with its name. In C++ the same mount is `RobotTeam::mount(arm, base, "base_link", offset)`: it works for real robots too.
+The carrier must be a robot declared before the carried robot, and it may not be carried itself: robots nest one level. A carried robot has no `frame` and no `pose`. A link that the carrier does not have stops the start with its name. In C++ the same mount is `RoboticCell::mount(arm, base, "base_link", offset)`: it works for real robots too.
 
 ## 🚶 Actors
 
@@ -200,7 +200,7 @@ Rules:
 - A scenario names a device by its full name (`left.gripper` in `physics.overrides`, `resource: left.wrist_camera` in a fault, `(holding left.gripper)`). The short name (`gripper`) is accepted when one robot only has this device.
 - Each robot keeps the names of its own URDF: both arms have a `joint1`. In the same way, two `body` entities may use the same model (the two stands of the tray cell).
 - A `joint_group` without `joints` takes every joint of the robot, the joints of its tool too (the spindle of a drill). List the arm joints when the tool has joints of its own.
-- No robot is implicit. `RoboticCell::requireRobot("right")` gives a robot, `findRobot` the same or null for an id read in a file, and `RoboticCell::robots()` all of them in file order. What runs each one (true base, backend) is `RoboticCell::requireRuntime("right")`. `RoboticCell::robot()` and `runtime()` without id are for a cell with one robot: with several, they throw.
+- No robot is implicit. `SimulatedCell::requireRobot("right")` gives a robot, `findRobot` the same or null for an id read in a file, and `SimulatedCell::robots()` all of them in file order. What runs each one (true base, backend) is `SimulatedCell::requireRuntime("right")`. `SimulatedCell::robot()` and `runtime()` without id are for a cell with one robot: with several, they throw.
 - The skills of the core are named after the robot: `left.Home`, `right.Stop`. With one robot they stay `Home` and `Stop`.
 - The queries take the robot id: `pose(right.tcp)`, `(collision_count left)`, `(joint_limits_respected right)`. A contact with the other robot is a collision.
 - The shared beliefs are in the **world frame** (with one robot, they stay in its base frame: see [Truth, description and belief](../concepts/02-worlds-scenarios-experiments.md#-truth-description-and-belief)).
@@ -232,7 +232,7 @@ Rules:
 - Nothing of the cell moves: its sensors are `camera`, `range` and `microphone`, its actuators `speaker`. They have no `parent`: their pose (`position`, `rpy`) is in the world frame.
 - `groups` names several devices of the world together, with their full names: `groups: { both_arms: [left.arm, right.arm] }` gives the group `cell.both_arms`.
 - `cell` is reserved: no entity takes this id.
-- In C++, the devices of the cell are a robot without joints (`RoboticCell::getDevices()`), outside `robots()`. A skill reads them through `CellContext::devices`: `p_context.devices->requireSensor<robotik::Camera>("top_camera")`.
+- In C++, the devices of the cell are a robot without joints (`SimulatedCell::devices()`), outside `robots()`. A skill reads them through `CellContext::devices`: `p_context.devices->requireSensor<robotik::Camera>("top_camera")`.
 
 Why the cell has devices: [Cells and factories](../concepts/11-cells-and-factories.md#-devices-of-the-cell).
 
@@ -249,8 +249,8 @@ world:
 ```
 
 - The devices of the cell keep the clock and the physics. The beliefs are in the world frame.
-- The scenario logic acts once a step: `act` and `status` get the devices of the cell as the robot of their context (id `cell`, no joints). The team (`CellContext::team`) is empty, and no skill drives a robot.
-- `RoboticCell::robot()` throws: there is no robot. A world with neither a robot nor a device of the cell is a load error.
+- The scenario logic acts once a step: `act` and `status` get the devices of the cell as the robot of their context (id `cell`, no joints). The robot list (`CellContext::robots`) is empty, and no skill drives a robot.
+- `SimulatedCell::robot()` throws: there is no robot. A world with neither a robot nor a device of the cell is a load error.
 
 ## 📡 Sensors and actuators
 
@@ -292,7 +292,7 @@ Each sensor and each actuator is also a **resource** with the same name: skills 
 | `speaker` | says a sentence; in a simulation it goes into the story, so that `(said robot id)` can start an event |
 | `mobile_base` | all the wheels of a mobile base, from one velocity: forward, sideways, turn (keys below) |
 
-A `mobile_base` owns its wheel joints: no other actuator may name one of them (load error). The wheels follow the table of `kinematics`; the joints are listed in the order of that table. In C++ the actuator is a `robotik::MobileBase`: `drive(velocity)`, `stop()`, `getVelocity()` (what the wheels measure) ([Holonomic grid](../case-studies/holonomic-grid.md)).
+A `mobile_base` owns its wheel joints: no other actuator may name one of them (load error). The wheels follow the table of `kinematics`; the joints are listed in the order of that table. In C++ the actuator is a `robotik::MobileBase`: `drive(velocity)`, `stop()`, `velocity()` (what the wheels measure) ([Holonomic grid](../case-studies/holonomic-grid.md)).
 
 | Key | Value |
 |-----|-------|

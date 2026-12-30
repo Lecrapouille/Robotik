@@ -116,11 +116,11 @@ protected:
     SchedulerTest()
         : robot(repoFile("tests/data/robots/simple_revolute_robot.urdf")),
           context{ { beliefs, {}, robotik::Seconds(0.01) }, robot.robot() },
-          skills(robot.getResources())
+          skills(robot.resources())
     {
-        robot.getResources().add("arm");
-        robot.getResources().add("gripper");
-        robot.getResources().add("camera");
+        robot.resources().add("arm");
+        robot.resources().add("gripper");
+        robot.resources().add("camera");
     }
 
     // -----------------------------------------------------------------------------
@@ -139,7 +139,7 @@ protected:
     // -----------------------------------------------------------------------------
     robotik::ResourceRequirement arm() const
     {
-        return robot.robot().getResources().require("arm");
+        return robot.robot().resources().require("arm");
     }
 
     // -----------------------------------------------------------------------------
@@ -218,10 +218,10 @@ TEST_F(SchedulerTest, RunsUntilSuccessAndReleases)
     EXPECT_EQ(skills.state(id), SkillState::Waiting);
     update();
     EXPECT_EQ(skills.state(id), SkillState::Running);
-    EXPECT_EQ(robot.getResources().getOwner(arm().id), id);
+    EXPECT_EQ(robot.resources().owner(arm().id), id);
     update(2);
     EXPECT_EQ(skills.state(id), SkillState::Succeeded);
-    EXPECT_EQ(robot.getResources().getOwner(arm().id), robotik::NO_OWNER);
+    EXPECT_EQ(robot.resources().owner(arm().id), robotik::NO_OWNER);
     ASSERT_EQ(skills.trace().size(), 1U);
     EXPECT_EQ(skills.trace()[0].state, SkillState::Succeeded);
 }
@@ -259,7 +259,7 @@ TEST_F(SchedulerTest, BusyResourceMakesWait)
 // -----------------------------------------------------------------------------
 TEST_F(SchedulerTest, SharedResourcesRunTogether)
 {
-    auto const camera = robot.getResources().require("camera", Access::Shared);
+    auto const camera = robot.resources().require("camera", Access::Shared);
     auto const a = skills.add<CountdownSkill>(describe("A", { camera }), 5);
     auto const b = skills.add<CountdownSkill>(describe("B", { camera }), 5);
     skills.request(a);
@@ -374,13 +374,13 @@ TEST_F(SchedulerTest, PreemptionIsAllOrNothing)
     auto const wave =
         skills.add<CountdownSkill>(describe("Wave", { arm() }, 0), 100);
     auto hold_description =
-        describe("Hold", { robot.getResources().require("gripper") }, 0);
+        describe("Hold", { robot.resources().require("gripper") }, 0);
     hold_description.cancellable = false;
     auto const hold =
         skills.add<CountdownSkill>(std::move(hold_description), 100);
     auto const grasp = skills.add<CountdownSkill>(
         describe(
-            "Grasp", { arm(), robot.getResources().require("gripper") }, 50),
+            "Grasp", { arm(), robot.resources().require("gripper") }, 50),
         1);
     skills.request(wave);
     skills.request(hold);
@@ -392,7 +392,7 @@ TEST_F(SchedulerTest, PreemptionIsAllOrNothing)
     EXPECT_EQ(skills.state(hold), SkillState::Running);
     EXPECT_EQ(skills.state(grasp), SkillState::Waiting);
     EXPECT_EQ(skills.reason(grasp), SkillReason::Busy);
-    EXPECT_EQ(skills.blocker(grasp), robot.getResources().find("gripper"));
+    EXPECT_EQ(skills.blocker(grasp), robot.resources().find("gripper"));
     EXPECT_EQ(skills.blocker(wave), robotik::NO_RESOURCE);
 }
 
@@ -400,11 +400,11 @@ TEST_F(SchedulerTest, PreemptionIsAllOrNothing)
 TEST_F(SchedulerTest, LeaseOutsideTheSchedulerIsNotPreempted)
 {
     // A reservation made by scenario logic is not owned by a skill.
-    robotik::ResourceLease logic = robot.getResources().acquire(
-        { robot.getResources().require("camera", robotik::Access::Shared) });
+    robotik::ResourceLease logic = robot.resources().acquire(
+        { robot.resources().require("camera", robotik::Access::Shared) });
     ASSERT_TRUE(logic);
     auto const urgent = skills.add<CountdownSkill>(
-        describe("Urgent", { robot.getResources().require("camera") }, 900),
+        describe("Urgent", { robot.resources().require("camera") }, 900),
         1);
     skills.request(urgent);
     update();
@@ -419,7 +419,7 @@ TEST_F(SchedulerTest, LostResourceAbortsTheRun)
         skills.add<CountdownSkill>(describe("Move", { arm() }), 100);
     skills.request(id);
     update();
-    robot.getResources().fail("arm");
+    robot.resources().fail("arm");
     update();
     EXPECT_EQ(skills.state(id), SkillState::Failed);
     EXPECT_EQ(skills.reason(id), SkillReason::ResourceLost);
@@ -468,7 +468,7 @@ TEST_F(SchedulerTest, CancelIsCooperative)
     update();
     EXPECT_EQ(skills.state(id), SkillState::Cancelled);
     EXPECT_EQ(skills.reason(id), SkillReason::Cancelled);
-    EXPECT_EQ(robot.getResources().getOwner(arm().id), robotik::NO_OWNER);
+    EXPECT_EQ(robot.resources().owner(arm().id), robotik::NO_OWNER);
 }
 
 // -----------------------------------------------------------------------------
@@ -483,7 +483,7 @@ TEST_F(SchedulerTest, ResourcesHeldWhileStopping)
     skills.request(next);
     update(); // preempted: stopping 1/3, the arm stays held
     EXPECT_EQ(skills.state(slow), SkillState::Stopping);
-    EXPECT_EQ(robot.getResources().getOwner(arm().id), slow);
+    EXPECT_EQ(robot.resources().owner(arm().id), slow);
     EXPECT_EQ(skills.state(next), SkillState::Waiting);
     EXPECT_EQ(skills.reason(next), SkillReason::Preempting);
     update(2); // stopping 2/3, then 3/3: safe, the arm goes to Next
@@ -491,7 +491,7 @@ TEST_F(SchedulerTest, ResourcesHeldWhileStopping)
     EXPECT_EQ(skills.state(slow), SkillState::Waiting);
     EXPECT_EQ(skills.reason(slow), SkillReason::Busy);
     EXPECT_EQ(skills.state(next), SkillState::Running);
-    EXPECT_EQ(robot.getResources().getOwner(arm().id), next);
+    EXPECT_EQ(robot.resources().owner(arm().id), next);
 }
 
 // -----------------------------------------------------------------------------
@@ -508,7 +508,7 @@ TEST_F(SchedulerTest, StopTimeoutForcesTheEnd)
     update(); // 0.03 s > 0.025 s
     EXPECT_EQ(skills.state(slow), SkillState::Cancelled);
     EXPECT_TRUE(skills.trace().back().forced);
-    EXPECT_EQ(robot.getResources().getOwner(arm().id), robotik::NO_OWNER);
+    EXPECT_EQ(robot.resources().owner(arm().id), robotik::NO_OWNER);
 }
 
 // -----------------------------------------------------------------------------
@@ -562,7 +562,7 @@ TEST_F(SchedulerTest, OnlyTheEmergencyEndsASkillThatMustGoOn)
 //! A broken gripper must not refuse the stop of the arm.
 TEST_F(SchedulerTest, AStopStartsAndGoesOnWithAFailedResource)
 {
-    auto const gripper = robot.getResources().require("gripper");
+    auto const gripper = robot.resources().require("gripper");
     auto description = describe("Stop", { arm(), gripper }, 1000);
     description.urgent = true;
     auto const stop = skills.add<SlowStopSkill>(std::move(description), 1);
@@ -571,16 +571,16 @@ TEST_F(SchedulerTest, AStopStartsAndGoesOnWithAFailedResource)
     skills.request(move);
     update();
 
-    robot.getResources().fail("gripper");
+    robot.resources().fail("gripper");
     skills.request(stop);
     update();
     EXPECT_EQ(skills.state(stop), SkillState::Running);
     EXPECT_NE(skills.state(move), SkillState::Running);
-    robot.getResources().fail("arm");
+    robot.resources().fail("arm");
     update();
     EXPECT_EQ(skills.state(stop), SkillState::Running);
     // It holds them again when they work.
-    robot.getResources().restoreAll();
+    robot.resources().restoreAll();
     skills.request(move);
     update(2);
     EXPECT_EQ(skills.state(move), SkillState::Waiting);
@@ -668,7 +668,7 @@ TEST_F(SchedulerTest, ACompositeSkillIsPreemptedWholeOrNotAtAll)
         Status tick(robotik::RobotContext& p_context,
                     robotik::Seconds p_dt) override
         {
-            writer = p_context.robot.getResources().getWriter();
+            writer = p_context.robot.resources().writer();
             return step.tick(p_context, p_dt);
         }
         // ---------------------------------------------------------------------
@@ -680,7 +680,7 @@ TEST_F(SchedulerTest, ACompositeSkillIsPreemptedWholeOrNotAtAll)
         CountdownSkill step{ 50 };
         robotik::OwnerId writer = robotik::NO_OWNER;
     };
-    robotik::ResourceManager const& resources = robot.getResources();
+    robotik::ResourceManager const& resources = robot.resources();
     auto const gripper = resources.require("gripper");
     auto const fetch =
         skills.add<Fetch>(describe("Fetch", { arm(), gripper }, 100));
@@ -701,7 +701,7 @@ TEST_F(SchedulerTest, ACompositeSkillIsPreemptedWholeOrNotAtAll)
     update();
     EXPECT_EQ(parent.step.cancels, 1) << "the step stops with its parent";
     EXPECT_NE(skills.state(fetch), SkillState::Running);
-    EXPECT_NE(resources.getOwner(arm().id), fetch) << "nothing is kept";
+    EXPECT_NE(resources.owner(arm().id), fetch) << "nothing is kept";
 }
 
 // -----------------------------------------------------------------------------
@@ -917,7 +917,7 @@ TEST_F(SchedulerTest, EachRunKeepsWhatTheSkillSaidWhenItFailed)
     robotik::RunId const second = skills.request(id);
     EXPECT_TRUE(skills.failure(second).code.empty());
     update();
-    robot.getResources().fail("arm");
+    robot.resources().fail("arm");
     update();
     ASSERT_EQ(skills.state(second), SkillState::Failed);
     EXPECT_EQ(skills.reason(second), SkillReason::ResourceLost);
@@ -963,7 +963,7 @@ public:
     // -----------------------------------------------------------------------------
     Status tick(robotik::RobotContext& p_context, robotik::Seconds) override
     {
-        p_context.robot.getJoints().moveTo(0, 0.3);
+        p_context.robot.joints().moveTo(0, 0.3);
         return Status::RUNNING;
     }
 };
@@ -977,7 +977,7 @@ protected:
     GuardedJoints()
         : robot(repoFile("tests/data/robots/simple_revolute_robot.urdf")),
           context{ { beliefs, {}, robotik::Seconds(0.01) }, robot.robot() },
-          skills(robot.getResources())
+          skills(robot.resources())
     {
         robot.addActuator<robotik::JointGroup>("body");
     }
@@ -985,7 +985,7 @@ protected:
     // -----------------------------------------------------------------------------
     robotik::ResourceRequirement body() const
     {
-        return robot.robot().getResources().require("body");
+        return robot.robot().resources().require("body");
     }
 
     robotik::RobotRuntime robot;
@@ -997,7 +997,7 @@ protected:
 // -----------------------------------------------------------------------------
 TEST_F(GuardedJoints, FreeJointIsWritable)
 {
-    EXPECT_NO_THROW(robot.robot().getJoints().moveTo(0, 0.2));
+    EXPECT_NO_THROW(robot.robot().joints().moveTo(0, 0.2));
 }
 
 // -----------------------------------------------------------------------------
@@ -1010,7 +1010,7 @@ TEST_F(GuardedJoints, SkillWritesUnderItsLease)
     skills.request(push);
     EXPECT_NO_THROW(skills.update(context));
     EXPECT_EQ(skills.state(push), SkillState::Running);
-    EXPECT_DOUBLE_EQ(robot.robot().getJoints().getTarget(0), 0.3);
+    EXPECT_DOUBLE_EQ(robot.robot().joints().target(0), 0.3);
 }
 
 // -----------------------------------------------------------------------------
@@ -1024,16 +1024,16 @@ TEST_F(GuardedJoints, WriteToHeldJointThrows)
     auto const push = skills.add<PushJointSkill>(std::move(description));
     skills.request(push);
     skills.update(context);
-    EXPECT_THROW(robot.robot().getJoints().moveTo(0, 0.2), std::logic_error);
-    EXPECT_THROW(robot.robot().getJoints().hold(), std::logic_error);
+    EXPECT_THROW(robot.robot().joints().moveTo(0, 0.2), std::logic_error);
+    EXPECT_THROW(robot.robot().joints().hold(), std::logic_error);
 }
 
 // -----------------------------------------------------------------------------
 TEST_F(GuardedJoints, LogicLeaseBlocksSkill)
 {
-    robotik::ResourceLease logic = robot.getResources().acquire({ body() });
+    robotik::ResourceLease logic = robot.resources().acquire({ body() });
     ASSERT_TRUE(logic);
-    EXPECT_NO_THROW(robot.robot().getJoints().moveTo(0, 0.2));
+    EXPECT_NO_THROW(robot.robot().joints().moveTo(0, 0.2));
     robotik::SkillSpec description;
     description.name = "Push";
     description.resources = { body() };
@@ -1054,7 +1054,7 @@ TEST_F(GuardedJoints, SafeStateIsWrittenWhoeverHoldsTheJoints)
     skills.request(push);
     skills.update(context);
     // The group fails: the robot puts it in its safe state at the next step.
-    robot.getResources().fail("body");
+    robot.resources().fail("body");
     EXPECT_NO_THROW(robot.step(robotik::Seconds(0.01)));
 }
 
@@ -1062,13 +1062,13 @@ TEST_F(GuardedJoints, SafeStateIsWrittenWhoeverHoldsTheJoints)
 //! The robot of Reception: "body" holds every joint, "head" some of them.
 TEST_F(GuardedJoints, AGroupInsideAnotherOneIsArbitrated)
 {
-    std::string const joint = robot.robot().getJoints().getName(0);
+    std::string const joint = robot.robot().joints().name(0);
     robot.addActuator<robotik::JointGroup>("head", std::vector{ joint });
     auto const add = [this](char const* p_name, char const* p_group, int p_rank)
     {
         robotik::SkillSpec description;
         description.name = p_name;
-        description.resources = { robot.getResources().require(p_group) };
+        description.resources = { robot.resources().require(p_group) };
         description.priority = p_rank;
         return skills.add<PushJointSkill>(std::move(description));
     };
@@ -1099,20 +1099,22 @@ TEST_F(GuardedJoints, AStopHoldsAgainTheMotorThatWorksAgain)
     skills.request(skills.add<robotik::StopSkill>(std::move(description)));
     skills.update(context);
     // A fault cuts the motor, as Motor::disable does.
-    auto& joints = robot.robot().getJoints();
+    auto& joints = robot.robot().joints();
     {
-        robotik::WriterScope const safety(robot.getResources(),
-                                          robotik::SAFETY);
-        joints.release(0);
+        // What the runtime does for a failed actuator, whoever holds it.
+        robotik::ResourceId const failed = body().id;
+        robot.resources().fail(failed);
+        robot.secure();
+        robot.resources().restore(failed);
     }
     skills.update(context);
-    EXPECT_EQ(joints.getMode(0), robotik::JointMode::Position);
+    EXPECT_EQ(joints.mode(0), robotik::JointMode::Position);
 }
 
 // -----------------------------------------------------------------------------
 TEST_F(SchedulerTest, MoveJointWaitsForTheJointToSlowDown)
 {
-    std::string const joint = robot.robot().getJoints().getName(0);
+    std::string const joint = robot.robot().joints().name(0);
     robotik::MoveJointSkill settle(joint, robotik::Radians(0.5));
     robotik::MoveJointSkill pass(
         joint,
@@ -1122,12 +1124,12 @@ TEST_F(SchedulerTest, MoveJointWaitsForTheJointToSlowDown)
     settle.reset();
     pass.reset();
     robot.measureJoint(
-        robot.robot().getJoints().requireRevolute(0),
+        robot.robot().joints().requireRevolute(0),
         robotik::Radians(0.5),
         robotik::AngularVelocity(1.0)); // on the target, still at 1 rad/s
     EXPECT_EQ(settle.tick(context, context.dt), Status::RUNNING);
     EXPECT_EQ(pass.tick(context, context.dt), Status::SUCCESS);
-    robot.measureJoint(robot.robot().getJoints().requireRevolute(0),
+    robot.measureJoint(robot.robot().joints().requireRevolute(0),
                        robotik::Radians(0.5),
                        robotik::AngularVelocity(0.01));
     EXPECT_EQ(settle.tick(context, context.dt), Status::SUCCESS);

@@ -18,7 +18,7 @@ namespace robotik
 {
 
 // ----------------------------------------------------------------------------
-std::vector<std::filesystem::path> AssetResolver::getStandardRoots()
+std::vector<std::filesystem::path> AssetResolver::standardRoots()
 {
     std::vector<std::filesystem::path> roots;
     if (char const* env = std::getenv("ROBOTIK_DATA"); env != nullptr)
@@ -36,7 +36,7 @@ std::vector<std::filesystem::path> AssetResolver::getStandardRoots()
                                                     : paths.substr(colon + 1U);
         }
     }
-    if (std::filesystem::path const exe = os::getExecutableDirectory();
+    if (std::filesystem::path const exe = os::executableDirectory();
         !exe.empty())
     {
         roots.push_back(exe.parent_path() / "data" / "packs");
@@ -52,7 +52,7 @@ std::vector<std::filesystem::path> AssetResolver::getStandardRoots()
 AssetResolver AssetResolver::standard()
 {
     AssetResolver resolver;
-    for (std::filesystem::path const& root : getStandardRoots())
+    for (std::filesystem::path const& root : standardRoots())
     {
         resolver.addRoot(root);
     }

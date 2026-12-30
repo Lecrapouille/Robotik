@@ -38,7 +38,7 @@ struct Navigation
 
     // @return False when the fix is rejected.
     bool fix(robotik::Localization const& p_fix, robotik::Seconds p_stamp);
-    // @param p_velocity What the wheel encoders say (MobileBase::getVelocity).
+    // @param p_velocity What the wheel encoders say (MobileBase::velocity).
     void odometry(robotik::PlanarVelocity const& p_velocity,
                   robotik::Seconds p_dt);
     // Starts again from @p p_pose, before any fix.
@@ -46,7 +46,7 @@ struct Navigation
     // @return The estimated pose on the floor.
     [[nodiscard]] Pose2 estimate() const
     {
-        return toPose2(wheels.getPose());
+        return toPose2(wheels.pose());
     }
 };
 

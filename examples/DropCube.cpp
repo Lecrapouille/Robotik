@@ -10,7 +10,7 @@
 //! Step one physics world containing an arm and a free cube.
 // ****************************************************************************
 
-#include "RobotIK/Simulation/Cell/StandaloneCell.hpp"
+#include "RobotIK/Simulation/Cell/SimulatedCell.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
 
 #include <cmath>
@@ -40,19 +40,18 @@ int main()
 {
     try
     {
-        auto world = robotik::require(robotik::StandaloneCell::open(
+        auto cell = robotik::require(robotik::SimulatedCell::open(
             robotik::require(robotik::parseWorld(ARM_AND_CUBE))));
-        auto& cell = world.cell();
-        auto& joints = cell.robot().getJoints();
+        auto& joints = cell->robot().joints();
         auto const joint = joints.requireRevolute("joint2");
         joints.moveTo(joint, 0.3_rad);
 
         // A single clock advances the arm and the falling cube together.
-        world.run(3.0_s);
+        cell->run(3.0_s);
 
         // Read the simulator here to check the outcome of the experiment.
-        double const height = cell.requirePose("cube").position.z;
-        double const angle = joints.getPosition(joint).value();
+        double const height = cell->requirePose("cube").position.z;
+        double const angle = joints.position(joint).value();
         std::cout << "joint2 " << angle << " rad, cube centre " << height << " m\n";
         bool const onFloor = height >= 0.0 && height < 0.1;
         return onFloor && std::abs(angle - 0.3) <= 0.02 ? 0 : 2;

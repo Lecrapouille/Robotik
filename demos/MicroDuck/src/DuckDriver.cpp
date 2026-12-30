@@ -7,7 +7,6 @@
 
 #include "RobotIK/Autonomy/Skills/SkillScheduler.hpp"
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <cmath>
@@ -173,7 +172,7 @@ void DuckDriver::cancelActivity(robotik::Simulation& p_simulation)
 
 // -----------------------------------------------------------------------------
 std::string_view
-DuckDriver::getActivity(robotik::Simulation const& p_simulation) const
+DuckDriver::activity(robotik::Simulation const& p_simulation) const
 {
     robotik::SkillScheduler const& skills = p_simulation.mission().skills();
     for (Activity const& activity : activities())

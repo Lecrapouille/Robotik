@@ -35,7 +35,7 @@
 //! Both OpenCV pipelines expect a non-empty image with three colour channels.
 static bool isRgbFrame(robotik::CameraFrame const& p_frame)
 {
-    return p_frame.rgb.getFormat() == robotik::PixelFormat::RGB8 &&
+    return p_frame.rgb.format() == robotik::PixelFormat::RGB8 &&
            !p_frame.rgb.isEmpty();
 }
 
@@ -43,11 +43,11 @@ static bool isRgbFrame(robotik::CameraFrame const& p_frame)
 //! Wraps the RGB8 image without copying it.
 static cv::Mat wrap(robotik::Image const& p_image)
 {
-    return cv::Mat(static_cast<int>(p_image.getHeight()),
-                   static_cast<int>(p_image.getWidth()),
+    return cv::Mat(static_cast<int>(p_image.height()),
+                   static_cast<int>(p_image.width()),
                    CV_8UC3,
-                   const_cast<std::uint8_t*>(p_image.getBytes().data()),
-                   p_image.getStride());
+                   const_cast<std::uint8_t*>(p_image.bytes().data()),
+                   p_image.stride());
 }
 
 // -----------------------------------------------------------------------------

@@ -204,7 +204,7 @@ robotik::Status DipSkill::tick(robotik::RobotContext& p_context,
     robotik::Status const status = m_path.follow(p_context, p_dt);
     if (status == robotik::Status::FAILURE)
     {
-        return fail(m_path.getMove().failure());
+        return fail(m_path.move().failure());
     }
     if (status == robotik::Status::SUCCESS)
     {
@@ -304,7 +304,7 @@ robotik::Status MarkSkill::tick(robotik::RobotContext& p_context,
     // The first point approaches, the last one leaves: the brush paints in
     // between.
     m_stroke->painting =
-        m_path.getIndex() >= m_paint_begin && m_path.getIndex() <= m_paint_end;
+        m_path.index() >= m_paint_begin && m_path.index() <= m_paint_end;
     robotik::Status const status = m_path.follow(p_context, p_dt);
     if (status != robotik::Status::RUNNING)
     {
@@ -312,7 +312,7 @@ robotik::Status MarkSkill::tick(robotik::RobotContext& p_context,
     }
     if (status == robotik::Status::FAILURE)
     {
-        return fail(m_path.getMove().failure());
+        return fail(m_path.move().failure());
     }
     if (status == robotik::Status::SUCCESS)
     {
@@ -374,7 +374,7 @@ robotik::Status RinseSkill::tick(robotik::RobotContext& p_context,
     robotik::Status const status = m_path.follow(p_context, p_dt);
     if (status == robotik::Status::FAILURE)
     {
-        return fail(m_path.getMove().failure());
+        return fail(m_path.move().failure());
     }
     if (status == robotik::Status::SUCCESS)
     {

@@ -9,7 +9,7 @@
 
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "Compages/World/World.hpp"
 
@@ -50,10 +50,10 @@ void Conveyor::reset()
 }
 
 // -----------------------------------------------------------------------------
-void Conveyor::simulate(robotik::RoboticCell& p_cell, robotik::Seconds p_dt)
+void Conveyor::simulate(robotik::SimulatedCell& p_cell, robotik::Seconds p_dt)
 {
     if (!m_running || m_jammed ||
-        !p_cell.getResources().isAvailable(RESOURCE))
+        !p_cell.resources().isAvailable(RESOURCE))
     {
         return;
     }

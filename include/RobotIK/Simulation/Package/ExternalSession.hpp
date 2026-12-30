@@ -21,6 +21,10 @@
 //!   notification (no @c id) and @c quit get none. A refused request gets a
 //!   JSON-RPC error (-32700 parse, -32600 invalid request, -32601 unknown
 //!   method, -32602 wrong params) and changes nothing.
+//! - Errors: when RobotIK itself fails on a right request (an exception of a
+//!   skill or of the scenario logic), the answer is the error -32603 with its
+//!   words. The world may then be half moved: the steps are refused until the
+//!   next @c reset. No exception leaves @c handle.
 //! - Expects: a simulation whose scenario has @c physics: { backend:
 //!   external }; messages in time order.
 // ****************************************************************************
@@ -31,7 +35,6 @@
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <cstddef>
-#include <functional>
 #include <string>
 #include <vector>
 
@@ -39,6 +42,7 @@ namespace robotik
 {
 
 class ConfigNode;
+class ExternalWorld;
 class Speaker;
 
 // ****************************************************************************
@@ -60,8 +64,8 @@ class Speaker;
 //!
 //! From tests/Scenario/TestExternalSession.cpp:
 //! @code
-//! auto opened = robotik::require(robotik::StandaloneSimulation::open(file));
-//! robotik::ExternalSession session(opened.simulation());
+//! auto opened = robotik::require(robotik::Simulation::open(file));
+//! auto session = robotik::require(robotik::ExternalSession::open(*opened));
 //! // The other simulator says where it put the visitor; RobotIK answers
 //! // the actors and the state of the assertions.
 //! std::string const answer = session.handle(
@@ -78,15 +82,14 @@ class ExternalSession
 public:
 
     // -------------------------------------------------------------------------
+    //! Starts a session on a simulation. Each step that the other simulator
+    //! asks is a @ref Simulation::step: the plugin runs with it.
     //! @param p_simulation Simulation to drive; not owned, outlives the
     //!   session.
-    //! @param p_step Moves the simulation by a duration, with what its host
-    //!   adds (the plugin of the scenario); empty: @c Simulation::step.
-    //! @throws std::invalid_argument when its scenario has no external
-    //!   backend.
+    //! @return The session, or why there is none: the scenario is not played by
+    //!   another simulator (@c physics: { backend: external }).
     // -------------------------------------------------------------------------
-    explicit ExternalSession(Simulation& p_simulation,
-                             std::function<void(Seconds)> p_step = {});
+    [[nodiscard]] static Result<ExternalSession> open(Simulation& p_simulation);
 
     // -------------------------------------------------------------------------
     //! Plays one request.
@@ -107,8 +110,20 @@ public:
     static constexpr int INVALID_REQUEST = -32600; //!< See PARSE_ERROR.
     static constexpr int METHOD_NOT_FOUND = -32601; //!< See PARSE_ERROR.
     static constexpr int INVALID_PARAMS = -32602; //!< See PARSE_ERROR.
+    //! The request was right and RobotIK failed on it: the run is over, a
+    //! @c reset starts a new one.
+    static constexpr int INTERNAL_ERROR = -32603;
 
 private:
+
+    //! See @ref open.
+    explicit ExternalSession(Simulation& p_simulation)
+        : m_simulation(&p_simulation)
+    {
+    }
+
+    //! What the other simulator measured, kept by the cell.
+    [[nodiscard]] ExternalWorld& world();
 
     //! Plays the params of a known method; a failure for wrong params.
     Result<void> play(std::string const& p_method, ConfigNode const& p_params);
@@ -140,15 +155,16 @@ private:
     [[nodiscard]] std::string answer();
 
     //! The simulation played; not owned.
-    Simulation& m_simulation;
-    //! Moves the simulation by a duration.
-    std::function<void(Seconds)> m_step;
+    Simulation* m_simulation;
     //! Sentences of the story already sent.
     std::size_t m_said = 0U;
     //! Lines of the story log already sent.
     std::size_t m_logged = 0U;
     //! False after a quit.
     bool m_running = true;
+    //! Why the last step or reset broke the run; empty while it goes. The
+    //! steps are then refused until a reset works.
+    std::string m_broken;
 };
 
 // ----------------------------------------------------------------------------

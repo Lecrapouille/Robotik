@@ -14,7 +14,7 @@
 #include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Robot/Motion/MotionPlanning.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Simulation/Scene/StandaloneRobot.hpp"
+#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -25,10 +25,10 @@ using namespace robotik::literals;
 // -----------------------------------------------------------------------------
 //! The arm with six joints, without physics, at a posture of work; @p_wrist
 //! is the angle of joint 5 (0: the wrist is aligned, a singular posture).
-static robotik::StandaloneRobot armAt(robotik::Radians p_wrist,
+static std::unique_ptr<robotik::RobotScene> armAt(robotik::Radians p_wrist,
                                       bool p_physics = false)
 {
-    robotik::StandaloneRobot::Setup setup;
+    robotik::RobotScene::Setup setup;
     if (!p_physics)
     {
         setup.physics = std::nullopt;
@@ -36,7 +36,7 @@ static robotik::StandaloneRobot armAt(robotik::Radians p_wrist,
     setup.home.angles = { { "joint1", 0.0_rad }, { "joint2", 0.3_rad },
                           { "joint3", 1.3_rad }, { "joint4", 0.0_rad },
                           { "joint5", p_wrist }, { "joint6", 0.0_rad } };
-    return robotik::require(robotik::StandaloneRobot::open(
+    return robotik::require(robotik::RobotScene::open(
         "robotik.robots.generic.arm6.robot_6axis", setup));
 }
 
@@ -46,9 +46,9 @@ static std::vector<double> modelQ(robotik::Robot const& p_robot,
                                   std::span<double const> p_joints)
 {
     std::span<double const> const now =
-        p_robot.getKinematics().getConfiguration();
+        p_robot.kinematics().configuration();
     std::vector<double> q(now.begin(), now.end());
-    std::vector<int> const& indices = p_robot.getModel().q_indices;
+    std::vector<int> const& indices = p_robot.model().q_indices;
     for (std::size_t id = 0; id < p_joints.size(); ++id)
     {
         if (indices[id] >= 0)
@@ -79,29 +79,29 @@ static robotik::Pose toolAt(robotik::Robot const& p_robot,
                             robotik::Motion const& p_motion,
                             robotik::MotionState const& p_state)
 {
-    std::vector<double> joints(p_robot.getJoints().getPositions().begin(),
-                               p_robot.getJoints().getPositions().end());
+    std::vector<double> joints(p_robot.joints().positions().begin(),
+                               p_robot.joints().positions().end());
     for (std::size_t i = 0; i < p_motion.ids.size(); ++i)
     {
         joints[p_motion.ids[i]] = p_state.position[i];
     }
-    return p_robot.getKinematics().requireFramePose(p_robot.getTool(),
+    return p_robot.kinematics().requireFramePose(p_robot.tool(),
                                                     modelQ(p_robot, joints));
 }
 
 // -----------------------------------------------------------------------------
 TEST(LinearMove, TheToolStaysOnTheLine)
 {
-    robotik::StandaloneRobot arm = armAt(1.54_rad);
-    robotik::Robot& robot = arm.robot();
-    robotik::JointSet const& joints = robot.getJoints();
-    robotik::Pose const start = robot.requireFramePose(robot.getTool());
+    auto arm = armAt(1.54_rad);
+    robotik::Robot& robot = arm->robot();
+    robotik::JointSet const& joints = robot.joints();
+    robotik::Pose const start = robot.requireFramePose(robot.tool());
     robotik::Pose goal = start;
     goal.position = goal.position + robotik::Vector3(0.05, 0.08, -0.1);
 
     auto const motion = robotik::planLinearMove(robot,
                                                 robotik::restingState(joints),
-                                                robot.getTool(),
+                                                robot.tool(),
                                                 goal,
                                                 robotik::limitsOf(joints));
     ASSERT_TRUE(motion) << motion.error();
@@ -129,18 +129,18 @@ TEST(LinearMove, TheToolStaysOnTheLine)
 TEST(LinearMove, ALineAcrossTheAlignedWristIsRefused)
 {
     // The two ends: the wrist bent one way, then the other way.
-    robotik::StandaloneRobot arm = armAt(0.3_rad);
-    robotik::Robot& robot = arm.robot();
-    robotik::JointSet const& joints = robot.getJoints();
-    std::vector<double> other(joints.getPositions().begin(),
-                              joints.getPositions().end());
+    auto arm = armAt(0.3_rad);
+    robotik::Robot& robot = arm->robot();
+    robotik::JointSet const& joints = robot.joints();
+    std::vector<double> other(joints.positions().begin(),
+                              joints.positions().end());
     other[joints.require("joint5")] = -0.3;
-    robotik::Pose const goal = robot.getKinematics().requireFramePose(
-        robot.getTool(), modelQ(robot, other));
+    robotik::Pose const goal = robot.kinematics().requireFramePose(
+        robot.tool(), modelQ(robot, other));
 
     auto const motion = robotik::planLinearMove(robot,
                                                 robotik::restingState(joints),
-                                                robot.getTool(),
+                                                robot.tool(),
                                                 goal,
                                                 robotik::limitsOf(joints));
     ASSERT_FALSE(motion);
@@ -150,10 +150,10 @@ TEST(LinearMove, ALineAcrossTheAlignedWristIsRefused)
 // -----------------------------------------------------------------------------
 TEST(LinearMove, ALineTooFastForAJointIsSlowedDown)
 {
-    robotik::StandaloneRobot arm = armAt(1.54_rad);
-    robotik::Robot& robot = arm.robot();
-    robotik::JointSet const& joints = robot.getJoints();
-    robotik::Pose goal = robot.requireFramePose(robot.getTool());
+    auto arm = armAt(1.54_rad);
+    robotik::Robot& robot = arm->robot();
+    robotik::JointSet const& joints = robot.joints();
+    robotik::Pose goal = robot.requireFramePose(robot.tool());
     goal.position.z -= 0.1;
 
     robotik::MotionLimits limits = robotik::limitsOf(joints);
@@ -164,7 +164,7 @@ TEST(LinearMove, ALineTooFastForAJointIsSlowedDown)
         v = 0.2;
     }
     auto const motion = robotik::planLinearMove(
-        robot, robotik::restingState(joints), robot.getTool(), goal, limits);
+        robot, robotik::restingState(joints), robot.tool(), goal, limits);
     ASSERT_TRUE(motion) << motion.error();
     robotik::Motion const& m = motion.value();
     for (std::size_t k = 0; k < m.velocities.size(); ++k)
@@ -177,16 +177,16 @@ TEST(LinearMove, ALineTooFastForAJointIsSlowedDown)
 // -----------------------------------------------------------------------------
 TEST(LinearMove, AGoalOutOfReachIsRefused)
 {
-    robotik::StandaloneRobot arm = armAt(1.54_rad);
-    robotik::Robot& robot = arm.robot();
-    robotik::Pose goal = robot.requireFramePose(robot.getTool());
+    auto arm = armAt(1.54_rad);
+    robotik::Robot& robot = arm->robot();
+    robotik::Pose goal = robot.requireFramePose(robot.tool());
     goal.position.x += 3.0;
     auto const motion =
         robotik::planLinearMove(robot,
-                                robotik::restingState(robot.getJoints()),
-                                robot.getTool(),
+                                robotik::restingState(robot.joints()),
+                                robot.tool(),
                                 goal,
-                                robotik::limitsOf(robot.getJoints()));
+                                robotik::limitsOf(robot.joints()));
     ASSERT_FALSE(motion);
     EXPECT_EQ(motion.error().rfind("no_ik_solution", 0), 0U) << motion.error();
 }
@@ -194,29 +194,29 @@ TEST(LinearMove, AGoalOutOfReachIsRefused)
 // -----------------------------------------------------------------------------
 TEST(MoveLinearSkill, FailsWithTheCodeOfTheReasonBeforeMoving)
 {
-    robotik::StandaloneRobot arm = armAt(1.54_rad);
-    robotik::Robot& robot = arm.robot();
-    robotik::Pose goal = robot.requireFramePose(robot.getTool());
+    auto arm = armAt(1.54_rad);
+    robotik::Robot& robot = arm->robot();
+    robotik::Pose goal = robot.requireFramePose(robot.tool());
     goal.position.x += 3.0;
     robotik::Beliefs beliefs;
     robotik::RobotContext context{ { beliefs }, robot };
     robotik::MoveLinearSkill skill("", goal);
-    std::vector<double> const before(robot.getJoints().getPositions().begin(),
-                                     robot.getJoints().getPositions().end());
+    std::vector<double> const before(robot.joints().positions().begin(),
+                                     robot.joints().positions().end());
     EXPECT_EQ(skill.tick(context, 0.01_s), robotik::Status::FAILURE);
     EXPECT_EQ(skill.failure().code, "no_ik_solution");
     for (robotik::JointId id = 0; id < before.size(); ++id)
     {
-        EXPECT_DOUBLE_EQ(robot.getJoints().getTarget(id), before[id]);
+        EXPECT_DOUBLE_EQ(robot.joints().target(id), before[id]);
     }
 }
 
 // -----------------------------------------------------------------------------
 TEST(MoveLinearSkill, TheArmGoesDownStraightWithPhysics)
 {
-    robotik::StandaloneRobot arm = armAt(1.54_rad, true);
-    robotik::Robot& robot = arm.robot();
-    robotik::Pose const start = robot.requireFramePose(robot.getTool());
+    auto arm = armAt(1.54_rad, true);
+    robotik::Robot& robot = arm->robot();
+    robotik::Pose const start = robot.requireFramePose(robot.tool());
     robotik::Pose goal = start;
     goal.position.z -= 0.08;
     robotik::Beliefs beliefs;
@@ -227,15 +227,15 @@ TEST(MoveLinearSkill, TheArmGoesDownStraightWithPhysics)
     for (int i = 0; i < 1000 && status == robotik::Status::RUNNING; ++i)
     {
         status = skill.tick(context, 0.01_s);
-        arm.step(0.01_s);
+        arm->step(0.01_s);
         worst = std::max(
             worst,
-            toSegment(robot.requireFramePose(robot.getTool()).position,
+            toSegment(robot.requireFramePose(robot.tool()).position,
                       start.position,
                       goal.position));
     }
     ASSERT_EQ(status, robotik::Status::SUCCESS) << skill.failure().why;
-    EXPECT_LT(robotik::distance(robot.requireFramePose(robot.getTool()).position,
+    EXPECT_LT(robotik::distance(robot.requireFramePose(robot.tool()).position,
                                 goal.position)
                   .value(),
               0.005);

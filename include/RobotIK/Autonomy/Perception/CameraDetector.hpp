@@ -80,14 +80,20 @@ public:
 //!
 //! The output buffer is reused from frame to frame.
 //!
+//! Some stages remember the last pictures (a person tracker follows the boxes
+//! from one to the next). Such a stage serves one camera: with several, give
+//! each camera its own pipeline (@c Mission::perception(camera)).
+//!
+//! In a mission, nothing more to call: the mission runs the pipeline on each
+//! new picture, after the robots moved. A program without a mission does it:
+//!
 //! @code
 //! robotik::PerceptionPipeline pipeline;
 //! auto& colors = pipeline.add<ColorDetector>();
 //! colors.add("red_cube", {0.9f, 0.1f, 0.1f});
 //! pipeline.add<robotik::DepthEstimator>();
-//! camera.onFrame([&](auto const& p_frame) {
-//!     beliefs.update(pipeline.process(p_frame));
-//! });
+//! robot.step(dt);                 // the camera takes a picture
+//! beliefs.update(pipeline.process(camera.frame()));
 //! @endcode
 // ****************************************************************************
 class PerceptionPipeline
@@ -128,7 +134,8 @@ public:
     Detections const& process(CameraFrame const& p_frame);
 
     // -------------------------------------------------------------------------
-    //! @return Output of the last @ref process.
+    //! @return Output of the last @ref process, whatever the camera. With
+    //!   several cameras, ask @c Mission::findDetections for one of them.
     // -------------------------------------------------------------------------
     [[nodiscard]] Detections const& detections() const
     {

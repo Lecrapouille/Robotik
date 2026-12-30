@@ -73,7 +73,7 @@ struct ImuDesc
 //! @code
 //! auto& imu = runtime.addSensor<robotik::Imu>(
 //!     "imu", robotik::ImuDesc{ .parent = "base_link" });
-//! double const heading = imu.getReading().orientation.yaw().value();
+//! double const heading = imu.reading().orientation.yaw().value();
 //! @endcode
 // ****************************************************************************
 class Imu final: public TypedSensor<ImuReading>
@@ -100,7 +100,7 @@ public:
     //! @return The configuration given at construction (mount, rate,
     //!   latency, noise).
     // -------------------------------------------------------------------------
-    [[nodiscard]] ImuDesc const& getConfig() const
+    [[nodiscard]] ImuDesc const& config() const
     {
         return m_config;
     }

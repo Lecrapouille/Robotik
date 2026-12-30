@@ -10,24 +10,24 @@
 #include "PainterScene.hpp"
 #include "PainterSkills.hpp"
 
-#include "RobotIK/Simulation/Package/SimulatedMission.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 #include "RobotIK/Robot/Trajectory.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
 
 // -----------------------------------------------------------------------------
-void PainterScenario::setup(robotik::SimulatedMission& p_mission)
+void PainterScenario::setup(robotik::Simulation& p_simulation)
 {
     // The world file creates the easel and canvas. Add the painting actions.
-    auto& robot = p_mission.cell().robot();
-    auto const& actuators = robot.getActuators();
+    auto& robot = p_simulation.cell().robot();
+    auto const& actuators = robot.actuators();
     std::vector<robotik::ResourceRequirement> arm;
     if (auto const* group = actuators.findFirst<robotik::JointGroup>())
     {
-        arm.push_back({ actuators.getResource(*group) });
+        arm.push_back({ actuators.resource(*group) });
     }
     auto describe = [&](std::string p_name)
     {
@@ -35,20 +35,20 @@ void PainterScenario::setup(robotik::SimulatedMission& p_mission)
                                    .resources = arm,
                                    .priority = robotik::priority::TASK };
     };
-    robotik::SkillScheduler& skills = p_mission.skills();
+    robotik::SkillScheduler& skills = p_simulation.mission().skills();
     skills.add<painter::DipSkill>(describe("dip"), m_stroke);
     // Read each saved stroke in coordinates relative to the easel.
     painter::MarkSkill::Strokes strokes;
-    for (auto const& entry : p_mission.getSpec().trajectories)
+    for (auto const& entry : p_simulation.mission().spec().trajectories)
     {
         std::vector<robotik::Pose> const stroke =
             robotik::toPoses(std::get<robotik::CartesianTrajectory>(
-                p_mission.requireTrajectory(entry.first)));
+                p_simulation.requireTrajectory(entry.first)));
         strokes.emplace(entry.first, stroke);
         m_paths[entry.first] = stroke;
     }
     // Read the stroke accuracy and motor settings from scenario parameters.
-    robotik::ConfigNode const& parameters = p_mission.getParameters();
+    robotik::ConfigNode const& parameters = p_simulation.parameters();
     painter::MarkSkill::Settings settings;
     settings.step =
         robotik::require(parameters.quantity("stroke_step", settings.step));
@@ -61,10 +61,10 @@ void PainterScenario::setup(robotik::SimulatedMission& p_mission)
     robotik::ConfigNode const& gains = parameters.at("arm_gains");
     if (gains.isMap())
     {
-        auto& joints = robot.getJoints();
+        auto& joints = robot.joints();
         for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
         {
-            robotik::JointGains& gain = joints.getGains(id);
+            robotik::JointGains& gain = joints.gains(id);
             gain.kp = robotik::require(gains.number("kp", gain.kp));
             gain.kd = robotik::require(gains.number("kd", gain.kd));
             gain.speed_ratio =
@@ -72,22 +72,24 @@ void PainterScenario::setup(robotik::SimulatedMission& p_mission)
         }
     }
     skills.add<painter::RinseSkill>(describe("rinse"), m_stroke);
-    painter::registerNodes(p_mission.factory(), skills);
-    registerPlanning(p_mission.planning());
+    painter::registerNodes(p_simulation.mission().factory(), skills);
+    registerPlanning(p_simulation.mission().planning());
 
     // A sheet on the canvas: the ink is data in the world, drawn by a view
     // if one watches.
-    compages::world::Entity const canvas = p_mission.cell().entity(painter::CANVAS);
+    compages::world::Entity const canvas =
+        p_simulation.cell().entity(painter::CANVAS);
     if (!canvas)
     {
         throw std::runtime_error("The painter world needs a 'canvas' entity");
     }
-    p_mission.cell().openCanvas(canvas, robotik::Length(0.40), robotik::Length(0.50));
+    p_simulation.cell().openCanvas(
+        canvas, robotik::Length(0.40), robotik::Length(0.50));
 }
 
 // -----------------------------------------------------------------------------
-void PainterScenario::reset(robotik::SimulatedMission& /*p_mission*/,
-                         robotik::Seed /*p_seed*/)
+void PainterScenario::reset(robotik::Simulation& /*p_simulation*/,
+                            robotik::Seed /*p_seed*/)
 {
     m_stroke.brush.clear();
     m_stroke.painted.clear();
@@ -96,8 +98,8 @@ void PainterScenario::reset(robotik::SimulatedMission& /*p_mission*/,
 }
 
 // -----------------------------------------------------------------------------
-void PainterScenario::measure(robotik::SimulatedMission const& /*p_mission*/,
-                           robotik::Metrics& p_metrics) const
+void PainterScenario::measure(robotik::Simulation const& /*p_simulation*/,
+                              robotik::Metrics& p_metrics) const
 {
     p_metrics.set("painter.stroke_deviation", m_deviation);
     p_metrics.set("painter.inked", static_cast<double>(m_inked));
@@ -126,7 +128,7 @@ void PainterScenario::registerPlanning(robotik::PlanningDomain& p_domain)
 }
 
 // -----------------------------------------------------------------------------
-void PainterScenario::simulate(robotik::RoboticCell& p_cell,
+void PainterScenario::simulate(robotik::SimulatedCell& p_cell,
                             robotik::Seconds /*p_dt*/)
 {
     if (!m_stroke.painting)
@@ -134,7 +136,7 @@ void PainterScenario::simulate(robotik::RoboticCell& p_cell,
         return;
     }
     robotik::RobotRuntime const& robot = p_cell.runtime();
-    if (robot.robot().getTool().empty())
+    if (robot.robot().tool().empty())
     {
         return;
     }
@@ -143,7 +145,7 @@ void PainterScenario::simulate(robotik::RoboticCell& p_cell,
     robotik::Pose const board = p_cell.requirePose(painter::CANVAS);
     robotik::Vector3 const local =
         board.inverse() *
-        robot.requireTrueWorldPose(robot.robot().getTool()).position;
+        robot.requireTrueWorldPose(robot.robot().tool()).position;
     constexpr double FACE = 0.01;
     if (local.x < FACE || local.x > FACE + 0.05 || std::abs(local.y) > 0.19 ||
         std::abs(local.z) > 0.24)

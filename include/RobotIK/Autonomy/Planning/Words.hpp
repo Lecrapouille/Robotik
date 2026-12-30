@@ -227,7 +227,7 @@ struct Statement
 //! A predicate as a program declares it, to compare with the domain file.
 //!
 //! @code
-//! auto const words = clean.getSchema();
+//! auto const words = clean.schema();
 //! words.types;     // { "cup" }
 //! words.parents;   // { { "cup", "item" } }
 //! @endcode
@@ -279,7 +279,7 @@ struct Predicate
     }
 
     //! @return Its declaration, for @c PlanningDomain::expect.
-    [[nodiscard]] ExpectedPredicate getSchema() const
+    [[nodiscard]] ExpectedPredicate schema() const
     {
         ExpectedPredicate schema{ std::string(name),
                                   { std::string(ENTITIES::type())... } };

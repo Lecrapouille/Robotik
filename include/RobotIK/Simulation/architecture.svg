@@ -53,7 +53,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <path d="M364.0 292V270Q364.0 266 368.0 266H476.0Q480.0 266 480.0 270V292" class="box"/>
 <rect x="364.0" y="292" width="256.0" height="58" rx="4" class="box"/>
 <text x="378.0" y="285" class="name">Package</text>
-<text x="380.0" y="318" class="small">SimulatedMission, Simulation</text>
+<text x="380.0" y="318" class="small">Simulation</text>
 <text x="380.0" y="338" class="small">ScenarioLogic, Play, Plugin/</text>
 </g>
 <path d="M768.0 292V270Q768.0 266 772.0 266H892.0Q896.0 266 896.0 270V292" class="box"/>
@@ -61,33 +61,33 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="782.0" y="285" class="name">Scenario</text>
 <text x="784.0" y="318" class="small">World, Scenario, Experiment</text>
 <text x="784.0" y="338" class="small">Assertions, FactoryFile</text>
-<path d="M216.0 460V438Q216.0 434 220.0 434H304.0Q308.0 434 308.0 438V460" class="box"/>
-<rect x="216.0" y="460" width="160.0" height="38" rx="4" class="box"/>
-<text x="230.0" y="453" class="name">Story</text>
-<text x="232.0" y="486" class="small">Story, StorySpec</text>
-<path d="M432.0 460V438Q432.0 434 436.0 434H532.0Q536.0 434 536.0 438V460" class="box"/>
-<rect x="432.0" y="460" width="136.0" height="38" rx="4" class="box"/>
-<text x="446.0" y="453" class="name">Faults</text>
-<text x="448.0" y="486" class="small">FaultInjector</text>
-<path d="M624.0 460V438Q624.0 434 628.0 434H700.0Q704.0 434 704.0 438V460" class="box"/>
-<rect x="624.0" y="460" width="208.0" height="58" rx="4" class="box"/>
-<text x="638.0" y="453" class="name">Cell</text>
-<text x="640.0" y="486" class="small">RoboticCell, CellDesc</text>
-<text x="640.0" y="506" class="small">StandaloneCell, Grasp/</text>
-<path d="M152.39999999999998 628V606Q152.39999999999998 602 156.39999999999998 602H240.39999999999998Q244.39999999999998 602 244.39999999999998 606V628" class="box"/>
-<rect x="152.39999999999998" y="628" width="256.0" height="58" rx="4" class="box"/>
-<text x="166.39999999999998" y="621" class="name">Scene</text>
-<text x="168.39999999999998" y="654" class="small">RobotScene, SceneFeed</text>
-<text x="168.39999999999998" y="674" class="small">StandaloneRobot, Components/</text>
-<path d="M464.4 628V606Q464.4 602 468.4 602H588.4Q592.4 602 592.4 606V628" class="box"/>
-<rect x="464.4" y="628" width="151.2" height="58" rx="4" class="box"/>
-<text x="478.4" y="621" class="name">Backends</text>
-<text x="480.4" y="654" class="small">MujocoBackend</text>
-<text x="480.4" y="674" class="small">ExternalWorld</text>
-<path d="M671.5999999999999 628V606Q671.5999999999999 602 675.5999999999999 602H771.5999999999999Q775.5999999999999 602 775.5999999999999 606V628" class="box"/>
-<rect x="671.5999999999999" y="628" width="224.0" height="38" rx="4" class="box"/>
-<text x="685.5999999999999" y="621" class="name">Assets</text>
-<text x="687.5999999999999" y="654" class="small">AssetPack, AssetResolver</text>
+<path d="M212.0 460V438Q212.0 434 216.0 434H300.0Q304.0 434 304.0 438V460" class="box"/>
+<rect x="212.0" y="460" width="160.0" height="38" rx="4" class="box"/>
+<text x="226.0" y="453" class="name">Story</text>
+<text x="228.0" y="486" class="small">Story, StorySpec</text>
+<path d="M428.0 460V438Q428.0 434 432.0 434H528.0Q532.0 434 532.0 438V460" class="box"/>
+<rect x="428.0" y="460" width="136.0" height="38" rx="4" class="box"/>
+<text x="442.0" y="453" class="name">Faults</text>
+<text x="444.0" y="486" class="small">FaultInjector</text>
+<path d="M620.0 460V438Q620.0 434 624.0 434H696.0Q700.0 434 700.0 438V460" class="box"/>
+<rect x="620.0" y="460" width="216.0" height="58" rx="4" class="box"/>
+<text x="634.0" y="453" class="name">Cell</text>
+<text x="636.0" y="486" class="small">SimulatedCell, CellDesc</text>
+<text x="636.0" y="506" class="small">Grasp/</text>
+<path d="M180.39999999999998 628V606Q180.39999999999998 602 184.39999999999998 602H268.4Q272.4 602 272.4 606V628" class="box"/>
+<rect x="180.39999999999998" y="628" width="200.0" height="58" rx="4" class="box"/>
+<text x="194.39999999999998" y="621" class="name">Scene</text>
+<text x="196.39999999999998" y="654" class="small">RobotScene, SceneFeed</text>
+<text x="196.39999999999998" y="674" class="small">Components/</text>
+<path d="M436.4 628V606Q436.4 602 440.4 602H560.4Q564.4 602 564.4 606V628" class="box"/>
+<rect x="436.4" y="628" width="151.2" height="58" rx="4" class="box"/>
+<text x="450.4" y="621" class="name">Backends</text>
+<text x="452.4" y="654" class="small">MujocoBackend</text>
+<text x="452.4" y="674" class="small">ExternalWorld</text>
+<path d="M643.5999999999999 628V606Q643.5999999999999 602 647.5999999999999 602H743.5999999999999Q747.5999999999999 602 747.5999999999999 606V628" class="box"/>
+<rect x="643.5999999999999" y="628" width="224.0" height="38" rx="4" class="box"/>
+<text x="657.5999999999999" y="621" class="name">Assets</text>
+<text x="659.5999999999999" y="654" class="small">AssetPack, AssetResolver</text>
 <path d="M152.8 796V774Q152.8 770 156.8 770H240.8Q244.8 770 244.8 774V796" class="box"/>
 <rect x="152.8" y="796" width="176.0" height="38" rx="4" class="box"/>
 <text x="166.8" y="789" class="name">Robot</text>
@@ -102,30 +102,30 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="780.8" y="822" class="small">ConfigNode</text>
 <path d="M508.0 182V292" class="umld" marker-end="url(#open)"/>
 <path d="M620.0 311H768.0" class="umld" marker-end="url(#open)"/>
-<path d="M426.6666666666667 350V376H332.0V460" class="umld" marker-end="url(#open)"/>
-<path d="M500.0 350V434" class="umld" marker-end="url(#open)"/>
-<path d="M570.6666666666666 350V388H668.0V434" class="umld" marker-end="url(#open)"/>
-<path d="M800.0 350V460" class="umld" marker-end="url(#open)"/>
-<path d="M644.0 518V544H364.4V628" class="umld" marker-end="url(#open)"/>
-<path d="M665.3333333333334 518V556H571.6V602" class="umld" marker-end="url(#open)"/>
-<path d="M751.8 518V602" class="umld" marker-end="url(#open)"/>
-<path d="M830.0 666V770" class="umld" marker-end="url(#open)"/>
+<path d="M425.3333333333333 350V376H328.0V460" class="umld" marker-end="url(#open)"/>
+<path d="M496.0 350V434" class="umld" marker-end="url(#open)"/>
+<path d="M570.6666666666666 350V388H664.0V434" class="umld" marker-end="url(#open)"/>
+<path d="M802.0 350V460" class="umld" marker-end="url(#open)"/>
+<path d="M640.0 518V544H336.4V628" class="umld" marker-end="url(#open)"/>
+<path d="M656.0 518V556H543.6V602" class="umld" marker-end="url(#open)"/>
+<path d="M739.8 518V602" class="umld" marker-end="url(#open)"/>
+<path d="M816.1999999999999 666V770" class="umld" marker-end="url(#open)"/>
 <path d="M364.0 311H216.0" class="umld" marker-end="url(#open)"/>
-<path d="M240.8 686V770" class="umld" marker-end="url(#open)"/>
-<path d="M540.0 686V796" class="umld" marker-end="url(#tri)"/>
+<path d="M254.6 686V796" class="umld" marker-end="url(#open)"/>
+<path d="M523.1999999999999 686V770" class="umld" marker-end="url(#tri)"/>
 <text x="516.0" y="206.0" class="lbl">an episode is a Simulation</text>
 <text x="694.0" y="302.0" class="lbl" text-anchor="middle">reads the files</text>
-<text x="340.0" y="414.0" class="lbl" text-anchor="start">plays the people</text>
-<text x="492.0" y="398.0" class="lbl" text-anchor="end">injects faults</text>
-<text x="660.0" y="414.0" class="lbl" text-anchor="end">owns the RoboticCell</text>
-<text x="808.0" y="374.0" class="lbl">fills a CellDesc</text>
-<text x="372.4" y="582.0" class="lbl" text-anchor="start">one RobotScene per robot</text>
-<text x="579.6" y="582.0" class="lbl" text-anchor="start">shared physics</text>
-<text x="759.8" y="542.0" class="lbl">model names</text>
-<text x="838.0" y="690.0" class="lbl">reads pack.yaml</text>
+<text x="336.0" y="414.0" class="lbl" text-anchor="start">plays the people</text>
+<text x="504.0" y="374.0" class="lbl">injects faults</text>
+<text x="656.0" y="414.0" class="lbl" text-anchor="end">owns the SimulatedCell</text>
+<text x="810.0" y="374.0" class="lbl">fills a CellDesc</text>
+<text x="344.4" y="582.0" class="lbl" text-anchor="start">one RobotScene per robot</text>
+<text x="551.6" y="582.0" class="lbl" text-anchor="start">shared physics</text>
+<text x="747.8" y="542.0" class="lbl">model names</text>
+<text x="824.2" y="690.0" class="lbl">reads pack.yaml</text>
 <text x="290.0" y="302.0" class="lbl" text-anchor="middle">derives Mission</text>
-<text x="248.8" y="710.0" class="lbl">reads RobotRuntime</text>
-<text x="548.0" y="710.0" class="lbl">RobotBackend, PhysicsWorld</text>
+<text x="262.6" y="710.0" class="lbl">reads RobotRuntime</text>
+<text x="531.2" y="710.0" class="lbl">RobotBackend, PhysicsWorld</text>
 <path d="M32 878H76" class="umld" marker-end="url(#open)"/>
 <text x="86" y="883" class="small">uses (dependency)</text>
 <path d="M256.0 878H300.0" class="umld" marker-end="url(#tri)"/>

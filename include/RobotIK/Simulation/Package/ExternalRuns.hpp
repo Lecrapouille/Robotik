@@ -33,7 +33,7 @@
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Simulation/Package/ExternalSession.hpp"
 #include "RobotIK/Simulation/Package/RunReport.hpp"
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "Compages/Core/NotCopiable.hpp"
 
@@ -65,7 +65,7 @@ struct ExternalRun
     //! their default.
     std::map<std::string, std::string, std::less<>> inputs;
     //! Opens the simulation of the run.
-    std::function<Result<StandaloneSimulation>()> open;
+    std::function<Result<std::unique_ptr<Simulation>>()> open;
 };
 
 // ****************************************************************************
@@ -167,7 +167,7 @@ private:
     bool m_chosen = false;
     //! The run in progress: its simulation, then the session that plays it
     //! (destroyed first).
-    std::optional<StandaloneSimulation> m_opened;
+    std::unique_ptr<Simulation> m_opened;
     std::unique_ptr<ExternalSession> m_session;
     bool m_running = true;
 };

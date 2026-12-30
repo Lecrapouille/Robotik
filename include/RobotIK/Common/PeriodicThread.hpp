@@ -137,7 +137,7 @@ public:
     }
 
     //! @return The largest delay of a call since the start.
-    [[nodiscard]] Seconds getWorstDelay() const noexcept
+    [[nodiscard]] Seconds worstDelay() const noexcept
     {
         return Seconds(m_worst.load(std::memory_order_relaxed));
     }

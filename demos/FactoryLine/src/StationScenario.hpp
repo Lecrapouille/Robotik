@@ -15,8 +15,8 @@
 
 #pragma once
 
-#include "RobotIK/Simulation/Package/ScenarioHooks.hpp"
 #include "RobotIK/Robot/Joints.hpp"
+#include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 
 // ****************************************************************************
 //! A station of the line (scenario parameters @c work and @c swing).
@@ -29,14 +29,14 @@
 //! facts are never written: the station works without end, to be watched
 //! alone in the simulator.
 // ****************************************************************************
-class StationScenario final: public robotik::ScenarioHooks
+class StationScenario final: public robotik::ScenarioLogic
 {
 public:
 
-    void reset(robotik::SimulatedMission& p_mission,
+    void reset(robotik::Simulation& p_simulation,
                robotik::Seed p_seed) override;
     void act(robotik::RobotContext& p_context, robotik::Seconds p_dt) override;
-    void measure(robotik::SimulatedMission const& p_mission,
+    void measure(robotik::Simulation const& p_simulation,
                  robotik::Metrics& p_metrics) const override;
 
 private:

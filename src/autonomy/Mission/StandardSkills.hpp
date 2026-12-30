@@ -22,10 +22,10 @@
 namespace robotik
 {
 
-class RobotTeam;
+class RoboticCell;
 class SkillScheduler;
 
 //! Adds @c Home and @c Stop for each robot of the team.
-void addStandardSkills(SkillScheduler& p_skills, RobotTeam& p_team);
+void addStandardSkills(SkillScheduler& p_skills, RoboticCell& p_team);
 
 } // namespace robotik

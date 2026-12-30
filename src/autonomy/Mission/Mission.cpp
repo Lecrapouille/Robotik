@@ -8,6 +8,7 @@
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Mission/Agenda.hpp"
 #include "RobotIK/Mission/MissionDialog.hpp"
+#include "RobotIK/Mission/MissionLogic.hpp"
 
 #include "CameraFeed.hpp"
 #include "MethodRunner.hpp"
@@ -38,16 +39,16 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-Mission::Mission(RobotTeam& p_team,
+Mission::Mission(RoboticCell& p_cell,
                  MissionSpec p_spec,
                  std::vector<PlanningEntity> p_entities,
                  std::string p_cell_id)
-    : m_team(p_team),
+    : m_cell(p_cell),
       m_spec(std::move(p_spec)),
       m_entities(std::move(p_entities)),
       m_cell_id(std::move(p_cell_id)),
       m_cameras(std::make_unique<CameraFeed>()),
-      m_scheduler(std::make_unique<SkillScheduler>(m_team.getResources())),
+      m_scheduler(std::make_unique<SkillScheduler>(m_cell.resources())),
       m_factory(std::make_unique<bt::NodeFactory>())
 {
     // A skill without a robot drives the only one; with several, it names it.
@@ -56,16 +57,11 @@ Mission::Mission(RobotTeam& p_team,
         {
             if (!p_name.empty())
             {
-                return m_team.findRobot(p_name);
+                return m_cell.findRobot(p_name);
             }
-            auto const& robots = m_team.runtimes();
+            auto const& robots = m_cell.runtimes();
             return robots.size() == 1U ? &robots.front()->robot() : nullptr;
         });
-    for (std::unique_ptr<RobotRuntime> const& robot : m_team.runtimes())
-    {
-        robot->setLocalization(m_spec.localization);
-    }
-    m_team.setStartOfDay(m_spec.start_of_day);
     if (!(m_spec.controller.decision_period.value() >= 0.0) ||
         !std::isfinite(m_spec.controller.decision_period.value()))
     {
@@ -73,12 +69,12 @@ Mission::Mission(RobotTeam& p_team,
                                     "zero or positive, and finite");
     }
     m_queries = missionQueries(*this);
-    m_robots = m_team.robots();
-    m_cell_context.team = m_robots;
-    m_cell_context.devices = &m_team.getDevices().robot();
+    m_robots = m_cell.robots();
+    m_cell_context.robots = m_robots;
+    m_cell_context.devices = &m_cell.devices().robot();
     m_cell_context.id = m_cell_id;
     m_cell_context.belief_frame = m_spec.perception.frame;
-    for (std::unique_ptr<RobotRuntime> const& robot : m_team.runtimes())
+    for (std::unique_ptr<RobotRuntime> const& robot : m_cell.runtimes())
     {
         m_contexts.push_back(RobotContext{ m_cell_context, robot->robot() });
     }
@@ -86,11 +82,10 @@ Mission::Mission(RobotTeam& p_team,
     {
         // A cell without robot (a station of sensors): the scenario logic
         // acts once per step with the devices of the cell, a robot without
-        // joints. It is not in the team: no skill drives it.
+        // joints. It is not in the cell: no skill drives it.
         m_contexts.push_back(
-            RobotContext{ m_cell_context, m_team.getDevices().robot() });
+            RobotContext{ m_cell_context, m_cell.devices().robot() });
     }
-    m_cameras->connect(m_team);
     m_runner = std::make_unique<MethodRunner>(
         MethodRunner::Parts{ .spec = m_spec,
                              .planning = m_planning,
@@ -131,7 +126,7 @@ void Mission::start()
                                "correct what it said, then build another one");
     }
     m_start = Start::Failed; // Until the end: what follows may throw.
-    m_team.activate();
+    m_cameras->connect(m_cell);
     if (m_gate)
     {
         m_beliefs.setGate(Length(WORLD_MODEL_GATE_M));
@@ -140,7 +135,7 @@ void Mission::start()
     {
         m_beliefs.setTracking(*m_spec.perception.tracking);
     }
-    addStandardSkills(*m_scheduler, m_team);
+    addStandardSkills(*m_scheduler, m_cell);
     if (!m_spec.knowledge.domain.empty())
     {
         m_knowledge = std::make_unique<Knowledge>(
@@ -160,7 +155,6 @@ void Mission::start()
     {
         m_dialog->start(*this);
     }
-    started();
     reset();
     m_start = Start::Done;
 }
@@ -177,12 +171,6 @@ MissionDialog& Mission::dialog()
 }
 
 // -----------------------------------------------------------------------------
-void Mission::resetRobots(Seed /*p_seed*/)
-{
-    m_team.reset();
-}
-
-// -----------------------------------------------------------------------------
 void Mission::reset(Seed p_seed)
 {
     m_seed = p_seed;
@@ -192,10 +180,8 @@ void Mission::reset(Seed p_seed)
     m_last_decision = Seconds{};
     m_stalled_steps = 0U;
 
-    m_team.getResources().restoreAll();
     m_scheduler->reset();
     m_cameras->reset();
-    resetRobots(p_seed);
     m_beliefs.clear();
 
     m_status = Status::IDLE;
@@ -215,17 +201,29 @@ void Mission::reset(Seed p_seed)
         m_supervisor->reset();
     }
     m_runner->reset(p_seed);
+    // In a simulation, the scenario resets its logic itself, once the world is
+    // in place (Simulation::resetWorld).
+    if (m_logic != nullptr && !m_logic_of_scenario)
+    {
+        m_logic->reset(p_seed);
+    }
 }
 
 // -----------------------------------------------------------------------------
-RobotRuntime::StepStatus Mission::step(Seconds p_dt)
+void Mission::update(Seconds p_dt)
 {
     if (!(p_dt.value() > 0.0) || !std::isfinite(p_dt.value()))
     {
-        throw std::invalid_argument("Mission::step: dt must be positive "
+        throw std::invalid_argument("Mission::update: dt must be positive "
                                     "and finite");
     }
     start();
+    decideAt(m_cell.time(), p_dt);
+}
+
+// -----------------------------------------------------------------------------
+void Mission::decideAt(Seconds p_before, Seconds p_dt)
+{
     // Three rhythms. The decisions (tree, planner, role) say which skill runs,
     // once per decision period. The skills move the robots: at each step,
     // so that a slow decision does not make a jerky move. The motors follow
@@ -235,12 +233,11 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
     // a simulation, the true one on hardware. A clock that did not move skips
     // the tick. One thread, one clock: a run stays the same from one time to
     // the next.
-    Seconds const before = m_team.time();
-    Seconds const elapsed = m_ticked ? before - m_last_tick : p_dt;
+    Seconds const elapsed = sinceLastTick(p_before, p_dt);
     bool const stalled = !(elapsed.value() > 0.0);
     // Half a step of margin: a period of five steps stays five steps when
     // the sum of the steps rounds below it.
-    Seconds const waited = m_ticked ? before - m_last_decision : p_dt;
+    Seconds const waited = m_ticked ? p_before - m_last_decision : p_dt;
     bool const due =
         !m_ticked ||
         waited.value() >=
@@ -251,32 +248,99 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
     }
     if (!m_suspended && !stalled)
     {
-        beforeDecide(before, elapsed);
         if (due)
         {
-            setTime(before, waited);
+            setTime(p_before, waited);
             decide();
         }
-        setTime(before, elapsed);
+        setTime(p_before, elapsed);
         m_scheduler->update(m_cell_context, m_contexts);
     }
     if (!stalled)
     {
         m_ticked = true;
-        m_last_tick = before;
-        m_last_decision = due ? before : m_last_decision;
+        m_last_tick = p_before;
+        m_last_decision = due ? p_before : m_last_decision;
     }
+}
 
-    RobotRuntime::StepStatus const moved = m_team.step(p_dt);
-    m_cameras->process(m_perception, m_cell_context, m_beliefs);
-    afterMove();
+// -----------------------------------------------------------------------------
+void Mission::afterStep()
+{
+    processPictures();
     if (m_suspended)
     {
-        return moved;
+        return;
     }
-    // The microphones hear (a driver, or the story of a simulation), then
-    // the dialog answers.
-    beforeListen(p_dt);
+    listen();
+    Seconds const measured = m_cell.time() - m_last_tick;
+    act(measured, measured);
+    judge();
+}
+
+// -----------------------------------------------------------------------------
+void Mission::useLogic(MissionLogic& p_logic)
+{
+    if (m_start != Start::No || m_logic != nullptr)
+    {
+        throw std::logic_error("Mission::useLogic: give one logic, before the "
+                               "mission starts");
+    }
+    m_logic = &p_logic;
+    p_logic.setup(*this);
+}
+
+// -----------------------------------------------------------------------------
+void Mission::act(Seconds p_dt, Seconds p_measured)
+{
+    if (m_logic == nullptr || !(p_measured.value() > 0.0))
+    {
+        return; // Nobody to call, or a clock that did not move.
+    }
+    // The robot side sees the time after the step, like the outcome, and the
+    // duration of that step as the clock measured it.
+    setTime(m_cell.time(), p_measured);
+    // Each robot acts with its own context: no robot is the default.
+    for (RobotContext& context : m_contexts)
+    {
+        m_logic->act(context, p_dt);
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Mission::judge()
+{
+    if (m_logic == nullptr || hasController())
+    {
+        return;
+    }
+    // A failure of one robot ends the run; a success needs all.
+    std::size_t successes = 0U;
+    for (RobotContext const& context : m_contexts)
+    {
+        Status const status = m_logic->status(context);
+        if (status == Status::FAILURE)
+        {
+            m_status = Status::FAILURE;
+            return;
+        }
+        successes += status == Status::SUCCESS ? 1U : 0U;
+    }
+    if (successes == m_contexts.size())
+    {
+        m_status = Status::SUCCESS;
+    }
+}
+
+// -----------------------------------------------------------------------------
+void Mission::processPictures()
+{
+    m_cameras->process(m_cell_context, m_beliefs);
+}
+
+// -----------------------------------------------------------------------------
+void Mission::listen()
+{
     if (m_dialog)
     {
         m_dialog->step(*this);
@@ -285,8 +349,6 @@ RobotRuntime::StepStatus Mission::step(Seconds p_dt)
             m_supervisor->watchQuestion();
         }
     }
-    afterStep(p_dt, m_team.time() - before);
-    return moved;
 }
 
 // -----------------------------------------------------------------------------
@@ -314,18 +376,47 @@ bool Mission::hasController() const
 }
 
 // -----------------------------------------------------------------------------
-Diagnostics Mission::getDiagnostics() const
+PerceptionPipeline& Mission::perception()
+{
+    return m_cameras->detectors();
+}
+
+// -----------------------------------------------------------------------------
+PerceptionPipeline const& Mission::perception() const
+{
+    return std::as_const(*m_cameras).detectors();
+}
+
+// -----------------------------------------------------------------------------
+PerceptionPipeline& Mission::perception(std::string_view p_camera)
+{
+    if (m_start != Start::No)
+    {
+        throw std::logic_error("Mission::perception: give the detectors of a "
+                               "camera before the mission starts");
+    }
+    return m_cameras->detectors(p_camera);
+}
+
+// -----------------------------------------------------------------------------
+Detections const* Mission::findDetections(Camera const& p_camera) const
+{
+    return m_cameras->find(p_camera);
+}
+
+// -----------------------------------------------------------------------------
+Diagnostics Mission::diagnostics() const
 {
     Diagnostics now;
     if (m_supervisor)
     {
-        now.agenda = &m_supervisor->getAgenda();
-        now.attempts = m_supervisor->getAttempts();
+        now.agenda = &m_supervisor->agenda();
+        now.attempts = m_supervisor->attempts();
     }
-    now.planner = m_runner->getPlanner();
-    now.grafcet = m_runner->getGrafcet();
-    now.tree = m_runner->getTree();
-    now.detection_camera = m_cameras->getLast();
+    now.planner = m_runner->planner();
+    now.grafcet = m_runner->grafcet();
+    now.tree = m_runner->tree();
+    now.detection_camera = m_cameras->last();
     now.stalled_steps = m_stalled_steps;
     return now;
 }
@@ -357,13 +448,13 @@ Result<GoalId> Mission::submit(Goal p_goal, std::string p_speaker)
     }
     ROBOTIK_TRY_LET(
         goal,
-        within("submit", m_runner->getPlanner()->check(std::move(p_goal))));
+        within("submit", m_runner->planner()->check(std::move(p_goal))));
     if (m_status != Status::RUNNING)
     {
         // Another job starts: how the last one ended does not count.
         m_supervisor->forgetFailures();
     }
-    std::optional<GoalId> const id = m_supervisor->getAgenda().add(
+    std::optional<GoalId> const id = m_supervisor->agenda().add(
         { .goal = std::move(goal), .speaker = std::move(p_speaker) });
     if (!id)
     {
@@ -403,9 +494,9 @@ bool Mission::choose(std::string_view p_object)
 }
 
 // -----------------------------------------------------------------------------
-std::optional<GoalState> Mission::getGoalState(GoalId p_goal) const
+std::optional<GoalState> Mission::goalState(GoalId p_goal) const
 {
-    return m_supervisor ? m_supervisor->getAgenda().getState(p_goal)
+    return m_supervisor ? m_supervisor->agenda().state(p_goal)
                         : std::nullopt;
 }
 
@@ -479,7 +570,7 @@ void Mission::resume()
 // -----------------------------------------------------------------------------
 void Mission::replan(std::string p_cause)
 {
-    if (PlanExecutor* const planner = m_runner->getPlanner())
+    if (PlanExecutor* const planner = m_runner->planner())
     {
         planner->replan(std::move(p_cause));
     }
@@ -488,7 +579,7 @@ void Mission::replan(std::string p_cause)
 // -----------------------------------------------------------------------------
 GrafcetController* Mission::grafcet()
 {
-    return m_runner->getGrafcet();
+    return m_runner->grafcet();
 }
 
 // -----------------------------------------------------------------------------
@@ -497,7 +588,7 @@ void Mission::learn(ToldFact p_fact)
     // Before: the start forgets what the robot believed.
     start();
     bool const known = m_supervisor && m_supervisor->isKnown(p_fact);
-    for (AskRule const& rule : m_planning.getAsked())
+    for (AskRule const& rule : m_planning.asked())
     {
         if (rule.predicate == p_fact.predicate && rule.revise)
         {
@@ -512,108 +603,12 @@ void Mission::learn(ToldFact p_fact)
 }
 
 // -----------------------------------------------------------------------------
-//! A run has a limit >= 0 and steps of dt > 0, both finite: otherwise the
-//! clock never reaches the end and the loop never stops.
-static void checkRun(Seconds p_limit, Seconds p_dt)
-{
-    if (!(p_limit.value() >= 0.0) || !std::isfinite(p_limit.value()) ||
-        !(p_dt.value() > 0.0) || !std::isfinite(p_dt.value()))
-    {
-        throw std::invalid_argument(
-            "Mission::run: the limit must be >= 0 and dt > 0, both finite");
-    }
-}
-
-// -----------------------------------------------------------------------------
-SkillState Mission::run(SkillId p_skill, Seconds p_limit, Seconds p_dt)
-{
-    checkRun(p_limit, p_dt);
-    start();
-    m_scheduler->request(p_skill);
-    Seconds const end = m_team.time() + p_limit;
-    for (;;)
-    {
-        SkillState const state = m_scheduler->state(p_skill);
-        bool const over = state == SkillState::Succeeded ||
-                          state == SkillState::Failed ||
-                          state == SkillState::Cancelled;
-        if (over || m_team.time() >= end)
-        {
-            return state;
-        }
-        step(p_dt);
-    }
-}
-
-// -----------------------------------------------------------------------------
-Result<void>
-Mission::run(std::string_view p_goal, Seconds p_limit, Seconds p_dt)
-{
-    ROBOTIK_TRY_LET(goal, parseGoal(p_goal));
-    return run(std::move(goal), p_limit, p_dt);
-}
-
-// -----------------------------------------------------------------------------
-Result<void> Mission::run(Goal p_goal, Seconds p_limit, Seconds p_dt)
-{
-    checkRun(p_limit, p_dt);
-    std::string const text = toString(p_goal);
-    ROBOTIK_TRY_LET(goal, submit(std::move(p_goal)));
-    auto const isRunning = [&]
-    { return !isOver(getGoalState(goal).value_or(GoalState::Cancelled)); };
-    Seconds const end = m_team.time() + p_limit;
-    while (isRunning() && m_team.time() < end)
-    {
-        step(p_dt);
-    }
-    if (getGoalState(goal) == GoalState::Reached)
-    {
-        return success();
-    }
-    if (isRunning())
-    {
-        cancel(goal);
-        // What stops now, not what others cancel meanwhile. An operator who
-        // holds the robot holds the skills too: they end when he is done.
-        std::vector<RunId> runs = m_scheduler->getStopping();
-        while (!runs.empty() && !m_suspended)
-        {
-            step(p_dt);
-            std::vector<RunId> const left = m_scheduler->getStopping();
-            std::erase_if(
-                runs,
-                [&left](RunId const& p_run)
-                { return std::ranges::find(left, p_run) == left.end(); });
-        }
-        return failure(text + ": not reached in " +
-                       formatNumber(p_limit.value()) + " s");
-    }
-    std::vector<Attempt> const& attempts = m_supervisor->getAttempts();
-    return failure(text + ": " +
-                   (attempts.empty() ? "cancelled" : attempts.back().why));
-}
-
-// -----------------------------------------------------------------------------
-Status Mission::run(Seconds p_limit, Seconds p_dt)
-{
-    checkRun(p_limit, p_dt);
-    start();
-    Seconds const end = m_team.time() + p_limit;
-    while (m_status != Status::SUCCESS && m_status != Status::FAILURE &&
-           m_team.time() < end)
-    {
-        step(p_dt);
-    }
-    return m_status;
-}
-
-// -----------------------------------------------------------------------------
 void Mission::setTime(Seconds p_time, Seconds p_dt)
 {
     // The hour of the same instant as p_time (the clock may be ahead).
     Seconds const hour =
-        Seconds(std::fmod(m_team.getTimeOfDay().value() -
-                              (m_team.time() - p_time).value() + Clock::DAY_S,
+        Seconds(std::fmod(m_cell.timeOfDay().value() -
+                              (m_cell.time() - p_time).value() + Clock::DAY_S,
                           Clock::DAY_S));
     m_cell_context.time = p_time;
     m_cell_context.time_of_day = hour;
@@ -631,17 +626,17 @@ RobotContext& Mission::requireContext(std::string_view p_id)
 {
     if (p_id.empty())
     {
-        // The only robot: the team refuses an implicit one among several.
-        p_id = m_team.robot().getId();
+        // The only robot: the cell refuses an implicit one among several.
+        p_id = m_cell.robot().id();
     }
     for (RobotContext& context : m_contexts)
     {
-        if (context.robot.getId() == p_id)
+        if (context.robot.id() == p_id)
         {
             return context;
         }
     }
-    throw std::invalid_argument("The team has no robot '" + std::string(p_id) +
+    throw std::invalid_argument("The cell has no robot '" + std::string(p_id) +
                                 "'");
 }
 
@@ -659,7 +654,7 @@ TreeClock Mission::treeClock() const
     // reproducible.
     return [this]
     {
-        std::chrono::duration<double> const elapsed(m_team.time().value());
+        std::chrono::duration<double> const elapsed(m_cell.time().value());
         return std::chrono::steady_clock::time_point(
             std::chrono::duration_cast<std::chrono::steady_clock::duration>(
                 elapsed));
@@ -671,29 +666,29 @@ void Mission::measure(Metrics& p_metrics) const
 {
     Metrics& metrics = p_metrics;
     metrics.clear();
-    metrics.set("time", m_team.time().value());
-    metrics.set("time_of_day", m_team.getTimeOfDay().value());
+    metrics.set("time", m_cell.time().value());
+    metrics.set("time_of_day", m_cell.timeOfDay().value());
     metrics.set("controller.success", m_status == Status::SUCCESS ? 1.0 : 0.0);
-    for (RobotRuntime const* runtime : std::as_const(m_team).runtimes())
+    for (RobotRuntime const* runtime : std::as_const(m_cell).runtimes())
     {
-        if (runtime->robot().getJoints().countJoints() == 0U)
+        if (runtime->robot().joints().countJoints() == 0U)
         {
             continue;
         }
-        MotionMeter const& meter = runtime->getMotionMeter();
-        std::string const prefix = "motion." + runtime->robot().getId() + ".";
-        metrics.set(prefix + "max_acceleration", meter.getMaxAcceleration());
-        metrics.set(prefix + "max_jerk", meter.getMaxJerk());
-        metrics.set(prefix + "max_tracking_error", meter.getMaxTrackingError());
+        MotionMeter const& meter = runtime->motionMeter();
+        std::string const prefix = "motion." + runtime->robot().id() + ".";
+        metrics.set(prefix + "max_acceleration", meter.maxAcceleration());
+        metrics.set(prefix + "max_jerk", meter.maxJerk());
+        metrics.set(prefix + "max_tracking_error", meter.maxTrackingError());
     }
     m_runner->measure(metrics);
     if (m_supervisor)
     {
         m_supervisor->measure(metrics);
     }
-    if (m_beliefs.getTracking())
+    if (m_beliefs.tracking())
     {
-        Beliefs::Counts const& counts = m_beliefs.getCounts();
+        Beliefs::Counts const& counts = m_beliefs.counts();
         metrics.set("track.reacquisitions",
                     static_cast<double>(counts.reacquisitions));
         metrics.set("track.losses", static_cast<double>(counts.losses));
@@ -715,10 +710,10 @@ ConditionVocabulary Mission::vocabulary() const
 // -----------------------------------------------------------------------------
 Pose beliefFrame(Mission const& p_mission)
 {
-    RobotTeam const& team = p_mission.team();
-    return team.runtimes().size() == 1U &&
-                   isInBaseFrame(p_mission.getCellContext())
-               ? team.robot().getBase().pose
+    RoboticCell const& cell = p_mission.cell();
+    return cell.runtimes().size() == 1U &&
+                   isInBaseFrame(p_mission.cellContext())
+               ? cell.robot().base().pose
                : Pose{ Vector3::ZERO, Quaternion{} };
 }
 

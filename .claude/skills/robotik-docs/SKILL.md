@@ -5,6 +5,11 @@ description: Edit or extend the RobotIK documentation in doc/ (tutorials, guides
 
 # RobotIK documentation
 
+Use nouns for RobotIK C++ reads (`robot.joints()`, `robot.sensors()`,
+`mission.cell()`). Do not introduce `getXxx()` aliases. Keep `setXxx`,
+`isXxx`, `hasXxx`, `countXxx`, `findXxx` and `requireXxx`. Keep external
+library names unchanged. See the naming rules in AGENTS.md.
+
 ## Check the required information
 
 Before making changes, check that the request and the available project sources
@@ -81,7 +86,7 @@ from the same numbers in `diagrams.py`, not a hand sketch.
 Write a formula in LaTeX, never as plain text in a `text` block: GitHub
 draws it. A formula on its own line is a ` ```math ` block; a symbol or a
 short formula inside a sentence is `$...$` (`$\tau_g$`, `$N^2 J_{rotor}$`),
-in a table too. Keep backticks for code names only (`JointSet::getBias`):
+in a table too. Keep backticks for code names only (`JointSet::bias`):
 a symbol of a formula is not code. After the formula, say what each
 symbol is and its unit, and give a worked example with the numbers of a
 demo (doc/guides/size-arm-motors.md).
@@ -182,10 +187,10 @@ Bad, then good:
 
 ```cpp
 //! @return The recorded waypoints, in order.
-std::span<Waypoint const> getWaypoints() const;
+std::span<Waypoint const> waypoints() const;
 
 //! @return The saved positions, in the order of replay.
-std::span<Waypoint const> getWaypoints() const;
+std::span<Waypoint const> waypoints() const;
 ```
 
 ## Real time and design detail
@@ -193,7 +198,7 @@ std::span<Waypoint const> getWaypoints() const;
 - A header of code that runs at every control period says it in
   `@par Contract`: what it allocates (nothing after `prepare`/`activate`),
   what it throws (nothing in the cycle), how it reports a failure
-  (status, `getHealth`). Code outside the cycle says that too ("at load",
+  (status, `health`). Code outside the cycle says that too ("at load",
   "in setup"). Give the limit when a rule is not met yet, and link
   doc/architecture/14-the-real-time-core.md.
 - Pages give the design, not only the use: which classes, in which order

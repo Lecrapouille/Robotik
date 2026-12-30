@@ -16,7 +16,7 @@
 //
 // The window closes the run; the run ends by its verdict or after 60 s.
 
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Viewer/Viewer.hpp"
 
 #include <chrono>
@@ -34,22 +34,22 @@ static robotik::Result<int> run(char const* p_scenario)
     // then the window watches it before its first step (the robot cameras
     // of a sensed scenario get their pictures from it).
     ROBOTIK_TRY_LET(viewer, robotik::Viewer::open({ .title = "RobotIK view" }));
-    ROBOTIK_TRY_LET(simulation, robotik::StandaloneSimulation::openPlugin(p_scenario));
-    viewer.watch(simulation.getFeed());
+    ROBOTIK_TRY_LET(simulation, robotik::Simulation::openPlugin(p_scenario));
+    viewer.watch(simulation->feed());
     // The window does not wait for the screen: the loop keeps its pace. One
     // step of 10 ms, then wait until the wall clock reaches the time of the
     // simulation: real time.
     auto const start = std::chrono::steady_clock::now();
-    while (viewer.isOpen() && !simulation.simulation().finished() &&
-           simulation.simulation().time() < 60.0_s)
+    while (viewer.isOpen() && !simulation->finished() &&
+           simulation->time() < 60.0_s)
     {
-        simulation.step(0.01_s);
-        viewer.draw(simulation.simulation().time());
+        simulation->step(0.01_s);
+        viewer.draw(simulation->time());
         std::this_thread::sleep_until(
-            start + std::chrono::duration<double>(simulation.simulation().time().value()));
+            start + std::chrono::duration<double>(simulation->time().value()));
     }
-    simulation.simulation().conclude();
-    return simulation.simulation().passed() ? 0 : 2;
+    simulation->conclude();
+    return simulation->passed() ? 0 : 2;
 }
 
 // -----------------------------------------------------------------------------

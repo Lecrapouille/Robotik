@@ -18,7 +18,7 @@
 //! - Expects: the robot URDF has the link @c flange, the tool URDF has the
 //!   links @c mount and @c tcp (the tip, the work frame of the robot).
 //! - Errors: a missing link throws @c std::runtime_error when the robot is
-//!   built (@c StandaloneRobot::open turns it into a @c Result).
+//!   built (@c RobotScene::open turns it into a @c Result).
 // ****************************************************************************
 
 #pragma once

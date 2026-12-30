@@ -207,7 +207,7 @@ void addRollers(mjSpec* p_host,
     Pose const base = poseOf(p_rest, p_root);
     for (std::size_t k = 0; k < layout.countWheels(); ++k)
     {
-        WheelLayout::Wheel const& wheel = layout.getWheel(k);
+        WheelLayout::Wheel const& wheel = layout.wheel(k);
         Hub const hub = hubOf(p_host,
                               p_probe,
                               p_rest,

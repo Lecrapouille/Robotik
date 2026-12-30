@@ -1,0 +1,6 @@
+scenario:
+  id: update
+  world: worlds/arm.world.yaml
+  timeout: 10
+  assertions:
+    - { condition: (>= time 0), phase: always }

@@ -19,14 +19,18 @@
 //! (doc/concepts/11-cells-and-factories.md).
 //!
 //! @par Contract
-//! - Promises: every cell moves by the same @c dt at each step; a buffer
-//!   never gives a part before its transit time, nor holds more than its
-//!   capacity; the verdicts of the factory are frozen when the run ends.
+//! - Promises: every cell moves by the same @c dt at each step, and the
+//!   factory checks that their clocks agree; a buffer never gives a part before
+//!   its transit time, nor holds more than its capacity; the order of the cells
+//!   in the file changes nothing; the verdicts of the factory are frozen when
+//!   the run ends.
 //! - Expects: the scenario logic of a cell publishes the metrics
 //!   @c factory.parts_in and @c factory.parts_out (counters) and reads the
 //!   facts @c parts_waiting and @c output_room of its beliefs.
 //! - Errors: @ref Factory::open returns a @c Result (a file, a cell or an
-//!   assertion that cannot be loaded).
+//!   assertion that cannot be loaded, a cell whose plugin or whose simulator
+//!   sets its own pace). A cell that fails during the run ends the factory: it
+//!   does not pass, and @c outcome names the cell.
 //! - Limits: only in robotik-run, not in the simulator window; no seed per
 //!   run and no run report (each cell uses the seed of its scenario).
 // ****************************************************************************
@@ -37,7 +41,7 @@
 #include "RobotIK/Common/Metrics.hpp"
 #include "RobotIK/Simulation/Scenario/Assertions.hpp"
 #include "RobotIK/Simulation/Scenario/FactoryFile.hpp"
-#include "RobotIK/Simulation/Package/StandaloneSimulation.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include "Compages/Core/NotCopiable.hpp"
 
@@ -124,7 +128,7 @@ public:
 
     // -------------------------------------------------------------------------
     //! Opens a factory file: each cell is the scenario of a plugin package
-    //! (@ref StandaloneSimulation::openPlugin), headless.
+    //! (@ref Simulation::openPlugin), headless.
     //! @param p_file A @c x.factory.yaml file.
     //! @param p_plugins One more package, or folder of packages, to search;
     //!   empty for the standard folders only.
@@ -142,7 +146,7 @@ public:
     //! @return The factory, or why the description or an assertion is wrong.
     // -------------------------------------------------------------------------
     [[nodiscard]] static Result<Factory>
-    open(FactoryDesc p_desc, std::vector<StandaloneSimulation> p_cells);
+    open(FactoryDesc p_desc, std::vector<std::unique_ptr<Simulation>> p_cells);
 
     Factory(Factory&&) = default;
     Factory& operator=(Factory&&) = delete;
@@ -167,10 +171,10 @@ public:
     //! @return The simulation of the cell.
     //! @throws std::invalid_argument when the factory has no such cell.
     // -------------------------------------------------------------------------
-    [[nodiscard]] StandaloneSimulation& requireCell(std::string_view p_id);
+    [[nodiscard]] Simulation& requireCell(std::string_view p_id);
 
     //! @return The metrics of the factory now (table of the class comment).
-    [[nodiscard]] Metrics getMetrics() const;
+    [[nodiscard]] Metrics metrics() const;
 
     //! @return True once the run ended (the job done, a timeout, a stop).
     [[nodiscard]] bool isFinished() const
@@ -182,35 +186,37 @@ public:
     //!   file passed.
     [[nodiscard]] bool isPassed() const
     {
-        return m_finished && m_assertions.passed();
+        return m_finished && !m_broken && m_assertions.passed();
     }
 
     //! @return The assertions of the factory file with their verdicts.
-    [[nodiscard]] std::vector<Check> const& getChecks() const
+    [[nodiscard]] std::vector<Check> const& checks() const
     {
         return m_assertions.checks();
     }
 
     //! @return What the factory was built from.
-    [[nodiscard]] FactoryDesc const& getDesc() const
+    [[nodiscard]] FactoryDesc const& desc() const
     {
         return m_desc;
     }
 
     //! @return Simulated time since the start, the same in every cell.
-    [[nodiscard]] Seconds getTime() const
+    [[nodiscard]] Seconds time() const
     {
         return m_time;
     }
 
     //! @return Why the run ended, in words; empty while it runs.
-    [[nodiscard]] std::string const& getOutcome() const
+    [[nodiscard]] std::string const& outcome() const
     {
         return m_outcome;
     }
 
 private:
 
+    //! @ref UNLIMITED, as a count of parts.
+    static constexpr std::size_t NO_LIMIT = static_cast<std::size_t>(UNLIMITED);
     //! No buffer.
     static constexpr std::size_t NONE = static_cast<std::size_t>(-1);
 
@@ -224,7 +230,7 @@ private:
         //! Index of the cell that takes them out.
         std::size_t to = 0U;
         //! The time each part in the buffer reaches its end, oldest first.
-        std::deque<Seconds> parts;
+        std::deque<Seconds> parts{};
     };
 
     // ************************************************************************
@@ -236,6 +242,10 @@ private:
         double parts_in = 0.0;
         //! Last @ref PARTS_OUT read.
         double parts_out = 0.0;
+        //! Parts it was told it may take in this step (@ref WAITING).
+        std::size_t waiting = 0U;
+        //! Parts it was told it may put out in this step (@ref ROOM).
+        std::size_t room = 0U;
         //! Index of its input buffer in @ref m_flows, or none.
         std::size_t input = NONE;
         //! Index of its output buffer in @ref m_flows, or none.
@@ -246,8 +256,15 @@ private:
 
     //! Writes @ref WAITING and @ref ROOM in the beliefs of every cell.
     void tell();
-    //! Reads the counters of every cell and moves the parts.
+    //! Reads the counters of every cell and moves the parts: what they took
+    //! first, then what they put out.
     void move();
+    //! Takes the parts that cell @p p_cell took out of its input.
+    void take(std::size_t p_cell, std::size_t p_count);
+    //! Puts the parts that cell @p p_cell gave in its output.
+    void put(std::size_t p_cell, std::size_t p_count);
+    //! @return Why a cell cannot go on with the others; empty when all can.
+    [[nodiscard]] std::string findBroken(Seconds p_dt) const;
     //! Parts at the end of buffer @p p_flow now.
     [[nodiscard]] std::size_t countReady(Flow const& p_flow) const;
     //! Judges the assertions and ends the run when a rule says so.
@@ -258,7 +275,7 @@ private:
     //! What the factory was built from.
     FactoryDesc m_desc;
     //! One simulation per cell, in the order of @ref FactoryDesc::cells.
-    std::vector<StandaloneSimulation> m_cells;
+    std::vector<std::unique_ptr<Simulation>> m_cells;
     //! One per buffer, in the order of @ref FactoryDesc::buffers.
     std::vector<Flow> m_flows;
     //! One per cell.
@@ -275,6 +292,8 @@ private:
     std::size_t m_produced = 0U;
     //! Parts taken or put out against the beliefs.
     std::size_t m_errors = 0U;
+    //! A cell failed, or left the common clock.
+    bool m_broken = false;
     //! The run ended.
     bool m_finished = false;
     //! Why the run ended.

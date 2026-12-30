@@ -71,9 +71,10 @@
 
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Result.hpp"
+#include "RobotIK/Mission/MissionSpec.hpp"
 #include "RobotIK/Simulation/Assets/AssetResolver.hpp"
+#include "RobotIK/Simulation/Cell/CellDesc.hpp"
 #include "RobotIK/Simulation/Config/ConfigNode.hpp"
-#include "RobotIK/Simulation/Package/SimulatedMissionSpec.hpp"
 
 #include <filesystem>
 
@@ -115,7 +116,7 @@ namespace robotik
 //! robots and objects in a few lines, with the words of a world file.
 //!
 //! @code
-//! auto cell = StandaloneCell::open(require(parseWorld(R"(
+//! auto cell = SimulatedCell::open(require(parseWorld(R"(
 //!     physics: { fidelity: rigid }
 //!     floor: true
 //!     entities:

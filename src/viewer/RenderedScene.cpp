@@ -286,7 +286,7 @@ void RenderedScene::attach(SceneFeed& p_feed)
         raise<std::logic_error>(
             "RenderedScene::attach: the simulation of the view closed");
     }
-    if (&p_feed.getWorld() != m_world)
+    if (&p_feed.world() != m_world)
     {
         raise<std::logic_error>(
             "RenderedScene::attach: the feed is not on the world of the view");
@@ -294,11 +294,11 @@ void RenderedScene::attach(SceneFeed& p_feed)
     detach();
     m_closed = false;
     m_feed = &p_feed;
-    start(p_feed.getFrame(), p_feed.getFraming());
+    start(p_feed.frame(), p_feed.framing());
     // The cameras that wait for pictures, and that no other view feeds.
-    for (SceneFeed::FedCamera const& fed : p_feed.getCameras())
+    for (SceneFeed::FedCamera const& fed : p_feed.cameras())
     {
-        if (fed.camera->getSource() == nullptr)
+        if (fed.camera->source() == nullptr)
         {
             fed.camera->setSource(makeFrameSource(*fed.camera, fed.link));
             m_fed.push_back(fed.camera);
@@ -311,7 +311,7 @@ void RenderedScene::attach(SceneFeed& p_feed)
     m_on_close =
         ScopedConnection<>(p_feed.closing, [this]() noexcept { close(); });
     // The world as it is now: the paths start here.
-    record(p_feed.getTime());
+    record(p_feed.time());
 }
 
 // -----------------------------------------------------------------------------
@@ -834,7 +834,7 @@ void RenderedScene::drawGround(ecs::GroundPicture const& p_ground)
     Image const& p_image = p_ground.image;
     double const width = p_ground.width.value();
     double const height = p_ground.height.value();
-    if (p_image.getFormat() != PixelFormat::RGB8 || p_image.isEmpty())
+    if (p_image.format() != PixelFormat::RGB8 || p_image.isEmpty())
     {
         return;
     }
@@ -844,9 +844,9 @@ void RenderedScene::drawGround(ecs::GroundPicture const& p_ground)
     m_scene->look(ground.id(),
                   addPicture(*m_scene,
                              "robotik_ground",
-                             p_image.getWidth(),
-                             p_image.getHeight(),
-                             { p_image.getData(), p_image.getBytes().size() }));
+                             p_image.width(),
+                             p_image.height(),
+                             { p_image.data(), p_image.bytes().size() }));
     ground
         .rotation(Radians(-0.5F * std::numbers::pi_v<float>),
                   compages::Vector3f(1.0F, 0.0F, 0.0F))

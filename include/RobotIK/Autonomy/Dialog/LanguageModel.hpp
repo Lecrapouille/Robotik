@@ -219,7 +219,7 @@ public:
     //! @return A short name for the trace and the run report
     //!   ("scripted", "openai:qwenlocal").
     // -------------------------------------------------------------------------
-    [[nodiscard]] virtual std::string getName() const = 0;
+    [[nodiscard]] virtual std::string name() const = 0;
 };
 
 // ****************************************************************************
@@ -264,7 +264,7 @@ public:
     std::optional<Result<Reply>> poll(Ticket p_ticket) override;
     void cancel(Ticket p_ticket) override;
 
-    [[nodiscard]] std::string getName() const override
+    [[nodiscard]] std::string name() const override
     {
         return "scripted";
     }
@@ -277,7 +277,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return Every request received, in order: what a test checks.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::vector<Request> const& getRequests() const
+    [[nodiscard]] std::vector<Request> const& requests() const
     {
         return m_requests;
     }
@@ -326,7 +326,7 @@ void addLanguageModelProvider(std::string p_provider,
 // ----------------------------------------------------------------------------
 //! @return The providers the program offers, sorted, without @c scripted.
 // ----------------------------------------------------------------------------
-[[nodiscard]] std::vector<std::string> getLanguageModelProviders();
+[[nodiscard]] std::vector<std::string> languageModelProviders();
 
 // ----------------------------------------------------------------------------
 //! Makes the model @p p_spec names, with the maker of its provider.

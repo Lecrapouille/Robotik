@@ -375,7 +375,7 @@ public:
     //! @return What tracking did since the last @ref clear; zeros without
     //!   tracking.
     // -------------------------------------------------------------------------
-    [[nodiscard]] Counts const& getCounts() const
+    [[nodiscard]] Counts const& counts() const
     {
         return m_counts;
     }
@@ -384,7 +384,7 @@ public:
     //! @return The tracking settings, or nothing when objects are not
     //!   tracked.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::optional<Tracking> const& getTracking() const
+    [[nodiscard]] std::optional<Tracking> const& tracking() const
     {
         return m_tracking;
     }
@@ -536,7 +536,7 @@ public:
     // -------------------------------------------------------------------------
     //! @return What persons told, the oldest first.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<ToldFact const> getTold() const
+    [[nodiscard]] std::span<ToldFact const> told() const
     {
         return m_told;
     }
