@@ -80,6 +80,7 @@ public:
         p_io.measureJoint(robotik::Revolute{ 0U },
                           robotik::Radians(m_position),
                           robotik::AngularVelocity(0.0));
+        p_io.measureFault(0U, hot ? "too hot" : "");
     }
 
     // -----------------------------------------------------------------------------
@@ -106,6 +107,7 @@ public:
 
     std::atomic<int> writes = 0;
     std::atomic<bool> link = true;
+    std::atomic<bool> hot = false;
     bool ready = true;
     bool stopped = false;
     robotik::JointMode last_mode = robotik::JointMode::Position;
@@ -371,6 +373,24 @@ TEST(ThreadedBackend, ALostLinkIsSeenByTheMission)
             return bench.team.step(0.01_s) ==
                    robotik::RobotRuntime::StepStatus::OK;
         }));
+}
+
+// -----------------------------------------------------------------------------
+TEST(ThreadedBackend, AMotorInFaultIsSeenByTheMission)
+{
+    Bench bench;
+    robotik::ResourceManager const& resources =
+        bench.arm.robot().getResources();
+    auto const available = [&]
+    {
+        bench.team.step(0.01_s);
+        return resources.isAvailable("joints");
+    };
+    bench.driver->hot = true;
+    EXPECT_TRUE(waitFor([&] { return !available(); }));
+    EXPECT_STREQ(bench.arm.robot().getJoints().getFault(0U), "too hot");
+    bench.driver->hot = false;
+    EXPECT_TRUE(waitFor(available));
 }
 
 // -----------------------------------------------------------------------------

@@ -49,25 +49,14 @@ static std::vector<JointId> jointsOf(Robot const& p_robot,
 static std::vector<ResourceRequirement> needsOf(JointSet const& p_joints,
                                                 std::span<JointId const> p_ids)
 {
-    auto const countGuarded = [&p_joints](ResourceId p_resource)
-    {
-        std::vector<JointId> const all = allJoints(p_joints);
-        return std::ranges::count_if(
-            all,
-            [&](JointId p_id)
-            {
-                auto const guards = p_joints.getGuards(p_id);
-                return std::ranges::find(guards, p_resource) != guards.end();
-            });
-    };
     std::vector<ResourceRequirement> needs;
     for (JointId const id : p_ids)
     {
         // A joint that no actuator drives has nothing to reserve.
-        if (auto const guards = p_joints.getGuards(id); !guards.empty())
+        if (ResourceId const guard = p_joints.findNarrowestGuard(id);
+            guard != NO_RESOURCE)
         {
-            needs.push_back(
-                { *std::ranges::min_element(guards, {}, countGuarded) });
+            needs.push_back({ guard });
         }
     }
     return needs;

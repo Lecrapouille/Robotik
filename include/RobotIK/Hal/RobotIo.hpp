@@ -106,6 +106,8 @@ public:
         //! centrifugal effects (N·m or N); the joint loops add it. Zero
         //! when the backend does not compensate.
         std::span<double> biases;
+        //! Why the motor of each joint is in fault; an empty text when it works.
+        std::span<char const*> faults;
     };
 
     //! The joint loops of the robot: efforts from the targets and the last
@@ -213,6 +215,30 @@ public:
     void measureBias(Prismatic p_joint, Force p_force)
     {
         m_joints.biases[p_joint.id] = p_force.value();
+    }
+
+    // -------------------------------------------------------------------------
+    //! Says that the motor of a joint is in fault, or works again. The runtime
+    //! then fails the actuator of this joint alone: the arm stops, the wheels
+    //! still work. For a problem of the whole robot (the link, the emergency
+    //! stop), use @ref RobotBackend::getHealth.
+    //!
+    //! The fault stays until the driver writes an empty text. Many drives keep
+    //! their fault until a person acknowledges it: write it as long as the drive
+    //! says it, and the robot does not move again by surprise.
+    //! @code
+    //! void read(robotik::RobotIo& p_io) noexcept override
+    //! {
+    //!     p_io.measureFault(m_elbow.id, m_bus.isHot(3) ? "too hot" : "");
+    //! }
+    //! @endcode
+    //! @param p_joint Joint that this motor moves.
+    //! @param p_why Why, in words for the operator; never null. The text lives
+    //!   as long as the backend (a string literal is best): nothing is copied.
+    // -------------------------------------------------------------------------
+    void measureFault(JointId p_joint, char const* p_why) noexcept
+    {
+        m_joints.faults[p_joint] = p_why;
     }
 
     // -------------------------------------------------------------------------

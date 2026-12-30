@@ -31,14 +31,9 @@ void CameraFeed::connect(RobotTeam& p_team)
     for (RobotRuntime* carrier : carriers)
     {
         RobotRuntime& runtime = *carrier;
-        SensorSet& sensors = runtime.getSensors();
-        for (std::size_t i = 0; i < sensors.countDevices(); ++i)
+        for (Camera& found : runtime.getSensors().each<Camera>())
         {
-            auto* camera = dynamic_cast<Camera*>(&sensors[i]);
-            if (camera == nullptr)
-            {
-                continue;
-            }
+            Camera* const camera = &found;
             m_taken.reserve(++cameras);
             // In the step of the robots: only note the picture, the
             // detectors run after the move (process).

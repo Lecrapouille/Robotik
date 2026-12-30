@@ -1,4 +1,10 @@
 Next version:
+    * One motor in fault: a driver writes RobotIo::measureFault(joint, "too hot")
+      in read(), and only the actuator of this joint fails (FaultCause::MOTOR).
+      JointSet::getFault says why, RobotTeam::describeFaults lists all for an
+      operator, the simulator writes the joint in red
+    * DeviceSet::each<T>() walks the devices of a type
+    * JointSet::getRange and fitToRange: the limits of a joint of either kind
     * A skill added without resources reserves what it commands: Skill::getNeeds,
       written for the skills that move joints or use a gripper
     * StandaloneMission::openRobot takes a robot of a pack (posture, actuators);

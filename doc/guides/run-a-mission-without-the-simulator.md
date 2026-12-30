@@ -39,7 +39,7 @@ public:
 };
 ```
 
-A real driver sends the targets in `write` and fills the measures in `read`. Both are called at every control period, so they must not allocate memory nor throw ([The real-time core](../architecture/14-the-real-time-core.md)). If the link is lost, `getHealth()` returns `ok = false`: the runtime puts the actuators in their safe state and the skills see a fault.
+A real driver sends the targets in `write` and fills the measures in `read`. Both are called at every control period, so they must not allocate memory nor throw ([The real-time core](../architecture/14-the-real-time-core.md)). If the link is lost, `getHealth()` returns `ok = false`: the runtime puts the actuators in their safe state and the skills see a fault. If one motor is in fault, write `p_io.measureFault(id, "too hot")` in `read`: only its actuator stops.
 
 ## 🧱 2. Build the team and its robot
 

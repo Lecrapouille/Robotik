@@ -55,6 +55,35 @@ bool RobotTeam::isValidPeriod(Seconds p_dt)
 }
 
 // -----------------------------------------------------------------------------
+std::vector<std::string> RobotTeam::describeFaults() const
+{
+    std::vector<std::string> faults;
+    auto const list = [&faults](RobotRuntime const& p_runtime)
+    {
+        std::string const id = p_runtime.robot().getId() + ": ";
+        if (!p_runtime.getHealth().ok)
+        {
+            faults.push_back(id + p_runtime.getHealth().why);
+        }
+        JointSet const& joints = p_runtime.robot().getJoints();
+        for (JointId joint = 0; joint < joints.countJoints(); ++joint)
+        {
+            if (joints.hasFault(joint))
+            {
+                faults.push_back(id + joints.getName(joint) + ": " +
+                                 joints.getFault(joint));
+            }
+        }
+    };
+    for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
+    {
+        list(*robot);
+    }
+    list(*m_devices);
+    return faults;
+}
+
+// -----------------------------------------------------------------------------
 RobotRuntime::StepStatus RobotTeam::getHealthStatus() const
 {
     for (std::unique_ptr<RobotRuntime> const& robot : m_robots)

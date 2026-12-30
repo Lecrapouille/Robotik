@@ -58,17 +58,12 @@ void RigidGrasp::update(RobotRuntime& p_robot,
         return;
     }
     compages::world::World& world = p_world;
-    ActuatorSet& actuators = p_robot.robot().getActuators();
-    for (std::size_t i = 0; i < actuators.countDevices(); ++i)
+    for (VacuumGripper& gripper :
+         p_robot.robot().getActuators().each<VacuumGripper>())
     {
-        auto* gripper = dynamic_cast<VacuumGripper*>(&actuators[i]);
-        if (gripper == nullptr)
-        {
-            continue;
-        }
         // The object held, if it is one of ours.
         Graspable const* held = nullptr;
-        compages::world::EntityId const held_id = p_held.of(*gripper);
+        compages::world::EntityId const held_id = p_held.of(gripper);
         if (held_id.valid() && world.alive(held_id))
         {
             ecs::Shape const* shape = world.entity(held_id).find<ecs::Shape>();
@@ -83,19 +78,19 @@ void RigidGrasp::update(RobotRuntime& p_robot,
             }
         }
 
-        if (!gripper->isSuctionOn() && held != nullptr)
+        if (!gripper.isSuctionOn() && held != nullptr)
         {
             // Release: the weld goes, the object falls.
             (void)physics->weld(weldName(resourceName(p_robot.robot().getId(),
-                                                      gripper->getName()),
+                                                      gripper.getName()),
                                          held->id),
                                 false);
-            p_held.drop(p_robot, *gripper);
+            p_held.drop(p_robot, gripper);
         }
-        else if (gripper->isSuctionOn() && !held_id.valid())
+        else if (gripper.isSuctionOn() && !held_id.valid())
         {
             Vector3 const tip =
-                p_robot.getTrueBase().pose * gripper->getTip(p_robot.robot());
+                p_robot.getTrueBase().pose * gripper.getTip(p_robot.robot());
             Graspable const* best = nullptr;
             double best_gap = CONTACT_DISTANCE_M;
             compages::world::EntityId best_id{};
@@ -125,11 +120,11 @@ void RigidGrasp::update(RobotRuntime& p_robot,
             }
             if (best != nullptr &&
                 physics->weld(weldName(resourceName(p_robot.robot().getId(),
-                                                    gripper->getName()),
+                                                    gripper.getName()),
                                        best->id),
                               true))
             {
-                p_held.hold(p_robot, *gripper, best_id);
+                p_held.hold(p_robot, gripper, best_id);
             }
         }
     }

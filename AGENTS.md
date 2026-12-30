@@ -387,7 +387,10 @@ sources. At run time the hosts find the built packages with
   real time times a factor, hardware).
   What only a simulator does (rays, contacts, body poses, welds) is
   `PhysicsWorld`, null on hardware (`RobotRuntime::getPhysics`). A driver
-  reports a lost link with `getHealth()`, never an exception in `step`.
+  reports a lost link with `getHealth()`, never an exception in `step`; one
+  motor in fault with `RobotIo::measureFault` in `read` (only its narrowest
+  actuator fails, `FaultCause::MOTOR`; `RobotTeam::describeFaults` for a person).
+- Devices of a type: `sensors.each<Camera>()`, no loop with `dynamic_cast`.
 - One way to give a goal: `Mission::submit` (a dialog, a scenario, a program; `run(goal, limit)` submits and waits). No other path to the planner.
 - A `Goal` is literals; a variable `?cup` is any object, one in the whole goal, chosen by the planner; `Goal::now` says which one by what is true before (`resolve` in Resolution.hpp reasons and moves nothing; `Supervisor::chooseObjects` acts: one fits, or the robot looks (`PlanningDomain::look`), or a person is asked, or the goal fails with the names); a variable of `now` alone is never a choice (`findSubject`), and `now` without a choice is a condition to start (`NotNow`). The names of the variables change nothing. No PDDL text in it: `parseGoal` reads one, `toPddl` writes one. Another formula is a `:derived` rule.
 - Typed goals (`Words.hpp`: `Entity`, `Predicate`, `any`, `now`, `&&`, `!`) build a `Goal`, nothing else; the domain file stays the source, `PlanningDomain::expect` compares. No C++ twin for the rules, the scenarios or the language model. Kairos gets texts only.

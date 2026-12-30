@@ -25,9 +25,9 @@
 #include <vector>
 
 //! Height of the words of a robot above its base (m).
-#define ROBOT_SPEECH_HEIGHT_M 1.0
+static constexpr double ROBOT_SPEECH_HEIGHT_M = 1.0;
 //! A voice is the person of the beliefs within this distance (m).
-#define SPEAKER_MATCH_M 1.0
+static constexpr double SPEAKER_MATCH_M = 1.0;
 
 namespace robotik
 {
@@ -588,15 +588,9 @@ void SimulatedMission::speak()
 {
     for (std::unique_ptr<RobotRuntime> const& runtime : m_cell.runtimes())
     {
-        ActuatorSet& actuators = runtime->robot().getActuators();
-        for (std::size_t i = 0; i < actuators.countDevices(); ++i)
+        for (Speaker& voice : runtime->robot().getActuators().each<Speaker>())
         {
-            auto* voice = dynamic_cast<Speaker*>(&actuators[i]);
-            if (voice == nullptr)
-            {
-                continue;
-            }
-            for (Speaker::Sentence& sentence : voice->takeSaid())
+            for (Speaker::Sentence& sentence : voice.takeSaid())
             {
                 if (compages::world::Entity robot =
                         m_cell.entity(runtime->robot().getId()))
@@ -671,11 +665,10 @@ void SimulatedMission::hear()
             Vector3 const at = runtime->getTrueBase().pose.position;
             double const distance = std::hypot(from.x - at.x, from.y - at.y);
             SensorSet& sensors = runtime->getSensors();
-            for (std::size_t i = 0; i < sensors.countDevices(); ++i)
+            for (Microphone& ear : sensors.each<Microphone>())
             {
-                auto* ear = dynamic_cast<Microphone*>(&sensors[i]);
-                if (ear != nullptr && sensors.isAvailable(i) &&
-                    distance <= ear->getConfig().range.value())
+                if (sensors.isAvailable(ear) &&
+                    distance <= ear.getConfig().range.value())
                 {
                     Microphone::Heard heard{
                         sentence.time, speaker, sentence.id, sentence.text,
@@ -686,7 +679,7 @@ void SimulatedMission::hear()
                         heard.tells = sentence.tells;
                         heard.asks = sentence.asks;
                     }
-                    ear->hear(std::move(heard));
+                    ear.hear(std::move(heard));
                 }
             }
         }
@@ -700,18 +693,17 @@ void SimulatedMission::hearUser(Utterance const& p_sentence)
     // that talks hear every word, at any distance.
     RobotRuntime& runtime = m_cell.requireRuntime(findDialog()->getRobot());
     SensorSet& sensors = runtime.getSensors();
-    for (std::size_t i = 0; i < sensors.countDevices(); ++i)
+    for (Microphone& ear : sensors.each<Microphone>())
     {
-        auto* ear = dynamic_cast<Microphone*>(&sensors[i]);
-        if (ear != nullptr && sensors.isAvailable(i))
+        if (sensors.isAvailable(ear))
         {
-            ear->hear(Microphone::Heard{ p_sentence.time,
-                                         std::string(USER_SPEAKER),
-                                         p_sentence.id,
-                                         p_sentence.text,
-                                         p_sentence.to,
-                                         {},
-                                         {} });
+            ear.hear(Microphone::Heard{ p_sentence.time,
+                                        std::string(USER_SPEAKER),
+                                        p_sentence.id,
+                                        p_sentence.text,
+                                        p_sentence.to,
+                                        {},
+                                        {} });
         }
     }
 }
@@ -886,11 +878,10 @@ static bool isHeld(RoboticCell const& p_cell, std::string_view p_id)
         const_cast<RoboticCell&>(p_cell).entity(p_id);
     for (RobotRuntime const* robot : p_cell.runtimes())
     {
-        ActuatorSet const& actuators = robot->robot().getActuators();
-        for (std::size_t i = 0; i < actuators.countDevices(); ++i)
+        for (VacuumGripper const& cup :
+             robot->robot().getActuators().each<VacuumGripper>())
         {
-            auto const* cup = dynamic_cast<VacuumGripper const*>(&actuators[i]);
-            if (cup != nullptr && entity && p_cell.held(*cup) == entity.id())
+            if (entity && p_cell.held(cup) == entity.id())
             {
                 return true;
             }

@@ -173,19 +173,13 @@ void AbstractGrasp::update(RobotRuntime& p_robot,
                            HeldObjects& p_held)
 {
     compages::world::World& world = p_world;
-    ActuatorSet& actuators = p_robot.robot().getActuators();
-    for (std::size_t i = 0; i < actuators.countDevices(); ++i)
+    for (VacuumGripper& gripper :
+         p_robot.robot().getActuators().each<VacuumGripper>())
     {
-        auto* gripper = dynamic_cast<VacuumGripper*>(&actuators[i]);
-        if (gripper == nullptr)
-        {
-            continue;
-        }
-
-        compages::world::EntityId held_id = p_held.of(*gripper);
+        compages::world::EntityId held_id = p_held.of(gripper);
         if (held_id.valid() && !world.alive(held_id))
         {
-            p_held.drop(p_robot, *gripper);
+            p_held.drop(p_robot, gripper);
             held_id = {};
         }
         // An object of the physics backend is the job of another model.
@@ -194,17 +188,17 @@ void AbstractGrasp::update(RobotRuntime& p_robot,
             continue;
         }
 
-        if (gripper->isSuctionOn() && !held_id.valid())
+        if (gripper.isSuctionOn() && !held_id.valid())
         {
             held_id = touched(world,
                               p_robot.getTrueBase().pose *
-                                  gripper->getTip(p_robot.robot()));
-            p_held.hold(p_robot, *gripper, held_id);
+                                  gripper.getTip(p_robot.robot()));
+            p_held.hold(p_robot, gripper, held_id);
         }
-        else if (!gripper->isSuctionOn() && held_id.valid())
+        else if (!gripper.isSuctionOn() && held_id.valid())
         {
             compages::world::Entity held = world.entity(held_id);
-            p_held.drop(p_robot, *gripper);
+            p_held.drop(p_robot, gripper);
             held_id = {};
             Vector3 at = positionOf(held);
             at = settle(world, held, at);
@@ -223,7 +217,7 @@ void AbstractGrasp::update(RobotRuntime& p_robot,
             }
             Length const half = shape->size[2] * 0.5;
             Vector3 const center = p_robot.getTrueBase().pose *
-                                   gripper->getTip(p_robot.robot(), half);
+                                   gripper.getTip(p_robot.robot(), half);
             held.position(static_cast<float>(center.x),
                           static_cast<float>(center.y),
                           static_cast<float>(center.z));

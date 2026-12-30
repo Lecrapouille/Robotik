@@ -19,13 +19,6 @@ namespace robotik
 RobotRuntime::~RobotRuntime() = default;
 
 // -----------------------------------------------------------------------------
-//! The joint loops of a joint set, for @ref RobotIo::control.
-static void controlJoints(void* p_joints, Seconds p_dt)
-{
-    static_cast<JointSet*>(p_joints)->control(p_dt);
-}
-
-// -----------------------------------------------------------------------------
 Result<void> RobotRuntime::reserve()
 {
     if (m_stage != Stage::CONFIGURED)
@@ -81,16 +74,16 @@ void RobotRuntime::startBackend()
 // -----------------------------------------------------------------------------
 void RobotRuntime::release()
 {
-    if (m_link_lost)
+    // The faults said by the backend end with it; those of a scenario stay.
+    ActuatorSet const& actuators = m_robot.m_actuators;
+    for (std::size_t i = 0; i < actuators.countDevices(); ++i)
     {
-        ActuatorSet const& actuators = m_robot.m_actuators;
-        for (std::size_t i = 0; i < actuators.countDevices(); ++i)
-        {
-            m_robot.m_resources->restore(actuators.getResource(i),
-                                         FaultCause::LINK);
-        }
-        m_link_lost = false;
+        ResourceId const id = actuators.getResource(i);
+        m_robot.m_resources->restore(id, FaultCause::LINK);
+        m_robot.m_resources->restore(id, FaultCause::MOTOR);
     }
+    m_link_lost = false;
+    m_motor_fault = false;
     m_stage = Stage::CONFIGURED;
 }
 
@@ -103,19 +96,7 @@ void RobotRuntime::plug(std::unique_ptr<RobotBackend> p_backend)
     if (m_backend)
     {
         // The joints are loaded: their arrays keep their place from now on.
-        JointSet& joints = m_robot.m_joints;
-        m_io.emplace(RobotIo::Joints{ joints.m_names,
-                                      joints.m_types,
-                                      joints.m_modes,
-                                      joints.m_targets,
-                                      joints.m_efforts,
-                                      joints.m_positions,
-                                      joints.m_velocities,
-                                      joints.m_mass_matrix,
-                                      joints.m_biases },
-                     m_true_base,
-                     &controlJoints,
-                     &joints);
+        m_io.emplace(m_robot.m_joints.openIo(m_true_base));
         m_backend->attach(*m_io);
         m_backend->reset(*m_io);
         takeMeasuredBase();
@@ -260,6 +241,7 @@ void RobotRuntime::read(Seconds p_dt)
         clock = m_backend->time();
     }
     checkHealth();
+    checkMotors();
     // The backend gives the clock when it has one (simulated time, hardware
     // stamp); without one, the robot counts the steps.
     m_time = clock ? *clock : m_time + p_dt;
@@ -290,6 +272,41 @@ void RobotRuntime::checkHealth()
         else
         {
             resources.restore(id, FaultCause::LINK);
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+void RobotRuntime::checkMotors()
+{
+    JointSet const& joints = m_robot.m_joints;
+    bool const fault = std::ranges::any_of(
+        joints.m_faults, [](char const* p_why) { return p_why[0] != '\0'; });
+    if (!fault && !m_motor_fault)
+    {
+        return;
+    }
+    m_motor_fault = fault;
+
+    // An actuator is in fault when one of its motors is. Only the narrowest
+    // actuator of the joint: a broken head does not release the arms.
+    ActuatorSet const& actuators = m_robot.m_actuators;
+    for (std::size_t i = 0; i < actuators.countDevices(); ++i)
+    {
+        ResourceId const id = actuators.getResource(i);
+        bool broken = false;
+        for (JointId joint = 0; joint < joints.countJoints(); ++joint)
+        {
+            broken = broken || (joints.hasFault(joint) &&
+                                joints.findNarrowestGuard(joint) == id);
+        }
+        if (broken)
+        {
+            m_robot.m_resources->fail(id, FaultCause::MOTOR);
+        }
+        else
+        {
+            m_robot.m_resources->restore(id, FaultCause::MOTOR);
         }
     }
 }

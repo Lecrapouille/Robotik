@@ -151,17 +151,10 @@ ConditionVocabulary beliefVocabulary(CellContext const& p_context,
             // Any microphone of the cell: a robot or the cell itself.
             auto const heard = [&p_args](Robot const* p_robot)
             {
-                SensorSet const& sensors = p_robot->getSensors();
-                for (std::size_t i = 0; i < sensors.countDevices(); ++i)
-                {
-                    auto const* ear =
-                        dynamic_cast<Microphone const*>(&sensors[i]);
-                    if (ear != nullptr && ear->hasHeard(p_args[0], p_args[1]))
-                    {
-                        return true;
-                    }
-                }
-                return false;
+                return std::ranges::any_of(
+                    p_robot->getSensors().each<Microphone>(),
+                    [&p_args](Microphone const& p_ear)
+                    { return p_ear.hasHeard(p_args[0], p_args[1]); });
             };
             return std::ranges::any_of(context->team, heard) ||
                    (context->devices != nullptr && heard(context->devices));

@@ -717,6 +717,12 @@ private:
     void checkHealth();
 
     // -------------------------------------------------------------------------
+    //! Reads the motors in fault (@ref RobotIo::measureFault): fails the
+    //! actuator of each one, restores it when they all work again.
+    // -------------------------------------------------------------------------
+    void checkMotors();
+
+    // -------------------------------------------------------------------------
     //! After a backend call: applies the base the backend measured, if any
     //! (the localization decides what the skills read).
     // -------------------------------------------------------------------------
@@ -737,6 +743,9 @@ private:
     //! The backend lost its link: the actuators have a fault of
     //! @ref FaultCause::LINK until it is back.
     bool m_link_lost = false;
+    //! A motor is in fault: its actuator has a fault of @ref FaultCause::MOTOR
+    //! until the backend says that it works.
+    bool m_motor_fault = false;
     //! Acceleration, jerk and tracking error measured after each step.
     MotionMeter m_motion_meter;
     //! True base, written by the backend (the simulator side reads it).

@@ -31,6 +31,7 @@
 
 #include <concepts>
 #include <memory>
+#include <ranges>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -148,6 +149,46 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! Walks the devices of a type, in the order they were added.
+    //! @code
+    //! for (robotik::VacuumGripper& cup : actuators.each<robotik::VacuumGripper>())
+    //!     cup.setSuction(false);
+    //! @endcode
+    //! @tparam T Wanted device type.
+    //! @return A view on the set, which must outlive it; nothing is copied nor
+    //!   allocated. In the cycle, prefer a device found once: each one is
+    //!   compared to the type at every walk.
+    // -------------------------------------------------------------------------
+    template <std::derived_from<Base> T>
+    [[nodiscard]] auto each()
+    {
+        return m_devices |
+               std::views::transform(
+                   [](auto const& p_device)
+                   { return dynamic_cast<T*>(p_device.get()); }) |
+               std::views::filter([](T const* p_device)
+                                  { return p_device != nullptr; }) |
+               std::views::transform([](T* p_device) -> T&
+                                     { return *p_device; });
+    }
+
+    // -------------------------------------------------------------------------
+    //! @copydoc each()
+    // -------------------------------------------------------------------------
+    template <std::derived_from<Base> T>
+    [[nodiscard]] auto each() const
+    {
+        return m_devices |
+               std::views::transform(
+                   [](auto const& p_device)
+                   { return dynamic_cast<T const*>(p_device.get()); }) |
+               std::views::filter([](T const* p_device)
+                                  { return p_device != nullptr; }) |
+               std::views::transform([](T const* p_device) -> T const&
+                                     { return *p_device; });
+    }
+
+    // -------------------------------------------------------------------------
     //! Finds a device by its name, whatever its type.
     //! @param p_name Device name.
     //! @return The device, or null.
@@ -200,6 +241,14 @@ public:
     [[nodiscard]] bool isAvailable(std::size_t p_index) const
     {
         return m_resources.isAvailable(m_ids[p_index]);
+    }
+
+    // -------------------------------------------------------------------------
+    //! Same, for a device of this set.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool isAvailable(Base const& p_device) const
+    {
+        return m_resources.isAvailable(getResource(p_device));
     }
 
     // -------------------------------------------------------------------------

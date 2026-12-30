@@ -429,6 +429,15 @@ public:
         return m_clock->getTimeOfDay();
     }
 
+    // -------------------------------------------------------------------------
+    //! Says what is broken on the robots, for an operator or a log. Not in the
+    //! cycle: it builds texts.
+    //! @return One sentence per lost robot and per motor in fault
+    //!   ("left: joint3: too hot"); empty when all works. The faults of a
+    //!   scenario are not here (@ref ResourceManager::hasFault).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::vector<std::string> describeFaults() const;
+
 protected:
 
     // -------------------------------------------------------------------------
