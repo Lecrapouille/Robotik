@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 08-FollowTrajectory.cpp
+//! @file 04-FollowTrajectory.cpp
 //! Plan two moves once and play their joint targets at a fixed period.
 // ****************************************************************************
 

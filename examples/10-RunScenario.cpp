@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 04-RunScenario.cpp
+//! @file 10-RunScenario.cpp
 //! Run a packaged scenario headlessly and return its verdict.
 // ****************************************************************************
 

@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 03-RunSkill.cpp
+//! @file 07-RunSkill.cpp
 //! Give the joint motion to a skill with a deadline.
 // ****************************************************************************
 
