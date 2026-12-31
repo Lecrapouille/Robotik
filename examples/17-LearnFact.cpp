@@ -6,10 +6,10 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 12-LearnFact.cpp
+//! @file 17-LearnFact.cpp
 //! Give the planner a missing fact and retry the same goal.
 //!
-//! Lesson 11 planned without a robot. Here a plan moves an arm that sorts fruit
+//! Lesson 16 planned without a robot. Here a plan moves an arm that sorts fruit
 //! into boxes. The arm sees the pear but does not know in which box it goes. It
 //! fails, an operator tells the answer, and it succeeds.
 // ****************************************************************************

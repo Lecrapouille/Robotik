@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 13-AskHuman.cpp
+//! @file 18-AskHuman.cpp
 //! Resolve an ambiguous request before handing it to a planner.
 //!
 //! A person says "Pick a cube", but there are two cubes. The robot must ask
@@ -98,7 +98,7 @@ int main(int p_argc, char* p_argv[])
 
         // Step 6: the request is complete, so the answer is a call of the tool
         // (Call). The example stops here: nothing moves. In a mission, the
-        // tool gives a goal to the planner (lesson 11).
+        // tool gives a goal to the planner (lesson 16).
         Conversation::Step const second = say(reply);
         Conversation::Call const* call = std::get_if<Conversation::Call>(&second);
         if (!call || call->tool != "put" || call->args.at("object") != reply)

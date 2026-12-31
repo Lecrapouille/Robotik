@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 08-WriteSkill.cpp
+//! @file 11-WriteSkill.cpp
 //! Register the skill in Wave.hpp once and run it twice.
 //!
 //! Read Wave.hpp first: it contains the skill, a class with three methods.
@@ -32,7 +32,7 @@ int main()
         std::unique_ptr<robotik::Simulation> simulation =
             robotik::require(robotik::Simulation::openWorld(lesson::ARM_WORLD));
 
-        // Step 2: add our skill, as lesson 7 did with a skill of RobotIK.
+        // Step 2: add our skill, as lesson 10 did with a skill of RobotIK.
         robotik::SkillId const wave = lesson::addWave(simulation->mission());
 
         // Step 3: run the same skill two times. The scheduler calls `reset`

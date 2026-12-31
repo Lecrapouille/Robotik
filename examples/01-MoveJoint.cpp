@@ -24,7 +24,7 @@
 //! | 7 | @c push(handle, torque) | a torque |
 //!
 //! Use way 2 when you hesitate. Later lessons give the joints to a trajectory
-//! (lesson 4) or to a skill (lesson 7).
+//! (lesson 4) or to a skill (lesson 10).
 // ****************************************************************************
 
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"

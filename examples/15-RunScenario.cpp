@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 10-RunScenario.cpp
+//! @file 15-RunScenario.cpp
 //! Run a packaged scenario without a window and return its verdict.
 //!
 //! A scenario puts in one file what the lessons before wrote in C++: the world,

@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 15-CompiledRobot.cpp
+//! @file 21-CompiledRobot.cpp
 //! The program of a robot in service: a Mecanum base whose wheels, joints and
 //! limits are compiled in it. robotik-gen wrote robots/MecanumBase.hpp from
 //! the world file of the simulation, during the build. The program links
@@ -63,7 +63,7 @@ int main()
         return 1;
     }
 
-    // Step 3: connect the driver and start the equipment, as in lesson 14.
+    // Step 3: connect the driver and start the equipment, as in lesson 20.
     robot.connect(std::make_unique<NoMotor>());
     robotik::require(cell.activate());
 

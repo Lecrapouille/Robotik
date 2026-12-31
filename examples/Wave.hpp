@@ -7,7 +7,7 @@
 
 // ****************************************************************************
 //! @file Wave.hpp
-//! A skill written by hand: the arm waves. Lessons 8 and 9 use it.
+//! A skill written by hand: the arm waves. Lessons 11 and 14 use it.
 //!
 //! The scheduler calls @c reset before a run, then @c tick at each step until
 //! the skill ends. It calls @c cancel when the skill must stop before its end.

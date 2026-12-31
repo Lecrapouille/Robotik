@@ -7,10 +7,10 @@
 
 
 // ****************************************************************************
-//! @file 16-ViewScenario.cpp
+//! @file 22-ViewScenario.cpp
 //! Show a scenario of a plugin in a window, without the panels of robotik-sim.
 //!
-//! The simulation of lesson 10 knows no window. A viewer watches it from
+//! The simulation of lesson 15 knows no window. A viewer watches it from
 //! outside: the run gives the same result with or without the window.
 //!
 //! @code

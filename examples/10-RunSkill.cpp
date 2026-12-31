@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 07-RunSkill.cpp
+//! @file 10-RunSkill.cpp
 //! Give the joint motion to a skill with a deadline.
 //!
 //! A skill is one capability of the robot, with a start and an end: it succeeds,

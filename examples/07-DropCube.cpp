@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 06-DropCube.cpp
+//! @file 07-DropCube.cpp
 //! Step one physics world containing an arm and a free cube.
 //!
 //! The first lessons used a robot alone. Here a cell contains the robot and the
