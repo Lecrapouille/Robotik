@@ -1,116 +1,134 @@
-# 🎓 Learn RobotIK through the demos
+# 🤖 RobotIK demos
 
 [⏫ RobotIK](../README.md)
 
-An arm releases a red cube above a box. The arm returns home. Did the cube land inside? The controller can finish its work even if the cube falls beside the box. A scenario lets you test both outcomes separately.
+What happens when a visitor stops following the robot, a child takes a toy back out of its box, or two machines wait for each other? Each demo puts a robot in a situation where its decisions have visible consequences. Several scenarios use the same scene so you can see what changes when the robot gets different information or chooses a different action.
 
-Start with [PickAndPlace](#-run-your-first-scenario) to follow one decision from YAML to C++. If you already have a robot in mind, [choose a demo](#-choose-a-demo).
-
-## ▶ Run your first scenario
-
-After the [Linux debug build](../doc/tutorials/01-getting-started.md), open a terminal at the repository root. Keep the same terminal for the commands below. If you use another build directory, change `build`.
-
-```bash
-build=build/linux-gcc-debug
-plugins="$build/lib/robotik/plugins"
-pick="$plugins/PickAndPlace/scenarios"
-"$build/bin/robotik-run" "$pick/pick_and_place.scenario.yaml" --trace
-```
-
-The exit code tells you where to start. Code `0` means all assertions passed. For `1`, check the file path and plugin build. For `2`, inspect the failed run.
-
-Read the trace to see when the arm grasps the cube and when it releases it. Open the [scenario](PickAndPlace/scenarios/pick_and_place.scenario.yaml) beside the trace. Each assertion states a condition the run must satisfy.
-
-| Assertion | What could go wrong? |
+| Area | Demos |
 |---|---|
-| `controller.success` | The arm could stop before it returns home. |
-| `(inside red_cube box)` | The cube could fall beside the box. |
-| `(== (holding gripper) 0)` | The gripper could still hold the cube inside the box. |
-| `(== (collision_count robot) 0)` with `phase: always` | The arm could hit something on the way. |
-| `(< time 30)` | The arm could finish too late. |
+| Manipulation | [PickAndPlace](#-pickandplace) · [Painter](#-painter) · [DualArm](#-dualarm) |
+| Production | [MachineTending](#-machinetending) · [FactoryLine](#-factoryline) |
+| Mobile robots | [LineFollower](#-linefollower) · [MicroDuck](#-microduck) |
+| Service robots | [HumanoidWalk](#-humanoidwalk) · [Reception](#-reception) · [TidyRoom](#-tidyroom) |
+| Neural control | [FlyBrain](#-flybrain) |
 
-Why does the same file also say `timeout: 60`? The timeout limits the run. The assertion sets the deadline for success. A run that finishes in 35 simulated seconds misses the deadline.
+## 📦 PickAndPlace
 
-To see where the cube lands, open the same scenario in the simulator. Press Space to start.
+![The suction cup grips the red cube in front of the blue box.](../doc/case-studies/images/pick-and-place.png)
 
-```bash
-"$build/bin/robotik-sim" "$pick/pick_and_place.scenario.yaml"
-```
+An arm locates a red cube, lowers a suction cup onto it and lifts it above the table. The arm carries the cube to a blue box, releases it and returns home. The scenario checks that the cube actually landed inside and that the gripper is empty.
 
-## 🔎 Follow the arm from YAML to C++
+Who decides which movement comes next? In one version, a behavior tree gives the arm the sequence to follow. In another, a planner gets a goal and a description of the available actions in PDDL. It works out the sequence. Both controllers use the same skills to move the arm.
 
-A [plugin](../doc/reference/01-plugin.md) packages the C++ code and the files for a robot project. The build copies the files into `$plugins`. The links below open the sources. After a source change, run `make` before you repeat the test.
+The camera variants separate two problems. In one, the robot must find the cube in images from its wrist camera. In another, the camera becomes unavailable. The tree retries detection when the camera fails. Once the arm has located the cube, a later outage need not interrupt the transfer.
 
-1. Find `pick_and_place` in [plugin.yaml](PickAndPlace/plugin.yaml). The entry gives the file that the simulator opens from its Demos menu.
-2. Follow `world` in the scenario to [the cell](PickAndPlace/worlds/pick_place_cell.world.yaml). Find the cube and the box. This file describes where they start.
-3. Follow `controller.behavior_tree` to [the behavior tree](PickAndPlace/scenarios/pick_and_place.bt.yaml). A sequence runs its children in order. The tree calls `Approach` twice with the same cube. Why?
-4. Read [ApproachSkill::tick](PickAndPlace/src/PickPlaceSkills.cpp). The first approach brings the suction cup above the cube. After `Reach` and `Grasp`, the second approach lifts the cube. The skill compares the horizontal positions to decide whether to move vertically.
+[PickAndPlace scenarios](PickAndPlace/scenarios) · [How the arm picks up the cube](../doc/case-studies/pick-and-place.md) · [Reinforcement learning](../doc/case-studies/pick-and-place-rl.md)
 
-The tree decides when to use a skill. The skill decides how to move. The scenario judges the result.
+## 🎨 Painter
 
-## 🧪 Compare two runs
+An arm dips a brush into a pot, paints a stroke on a canvas and rinses the brush before changing colour. Four colours make up the picture. In the planned version, the order of the layers determines which colour the robot can apply next.
 
-### 🧠 Who chooses the order of the actions?
+The easel stands freely on the floor. A brush that pushes too hard can move it and spoil the next stroke. The demo measures both the path of the brush and the movement of the easel. A straight stroke alone tells you very little if the canvas moved with the brush.
 
-```bash
-"$build/bin/robotik-run" "$pick/pick_and_place_pddl.scenario.yaml" --trace
-```
+[Painter scenarios](Painter/scenarios) · [How the robot paints and measures a stroke](../doc/case-studies/painter.md)
 
-Compare the two traces. In the [planner scenario](PickAndPlace/scenarios/pick_and_place_pddl.scenario.yaml), the goal is `(in red_cube box)`. The planner chooses actions from a [PDDL domain](PickAndPlace/scenarios/pick_and_place.domain.pddl), a file that describes when each action applies and what it changes.
+## 🦾 DualArm
 
-Both runs use the same world and seed. Both test `(inside red_cube box)` against the simulated world. The planner also has to finish without making a new plan (`planner.replans` must stay zero).
+On a conveyor, the left arm sorts red parts and the right arm sorts blue ones. Whenever both arms have a part within reach, they can work at the same time. A second version jams the belt.
 
-### 📷 Does the arm need a camera image?
+The tray scenario makes simultaneous action compulsory. One arm supports a moving tray from below. The other guides a drill between four glasses and uses a force sensor to maintain 5 N of pressure. The glasses can slide or fall.
 
-The first run uses `fidelity: truth`. The simulator supplies the positions directly. Opening a window does not change that setting.
+The conveyor illustrates where parallel work saves time. The tray illustrates a timing constraint. The supporting arm must keep holding the tray throughout the drilling operation. A plan that finishes carrying the tray before drilling begins would miss the requirement.
 
-The [vision scenario](PickAndPlace/scenarios/pick_and_place_vision.scenario.yaml) uses `fidelity: sensed`. The detector needs images from the wrist camera. Use `robotik-sim` because `robotik-run` cannot draw those images.
+[DualArm scenarios](DualArm/scenarios) · [How one plan coordinates both arms](../doc/case-studies/dual-arm.md)
 
-```bash
-"$build/bin/robotik-sim" "$pick/pick_and_place_vision.scenario.yaml"
-```
+## 🏭 MachineTending
 
-To test recovery without drawing images, open the [fault scenario](PickAndPlace/scenarios/pick_and_place_faults.scenario.yaml). It disables the camera at the start, restores it after one second and disables it again at three seconds. Which action still needs the camera? Find `UntilSuccess` around `Detect` in the tree, then compare the fault times with the trace.
+One arm feeds two machines. Each part goes through the first machine, then the second. The machines and their processing times stay the same across two production schedules.
 
-```bash
-"$build/bin/robotik-run" "$pick/pick_and_place_faults.scenario.yaml" --trace
-```
+| What the arm does | Time between finished parts |
+|---|---:|
+| Finishes one part before starting the next | 23 s |
+| Reloads the first machine while the second processes the previous part | 15 s |
 
-### 🚶 Can a failed skill pass a test?
+The difference comes from the time the machines spend waiting. A GRAFCET describes the steps and the conditions that allow each step to start. Changing one condition can also stop production entirely. In `wrong_order`, the arm waits for the second machine to finish before giving it its first part. The machine waits for the arm.
 
-In [Reception](Reception/README.md#-predict-the-next-command), a robot guides a visitor to a meeting room. Compare a visitor who stops with one who disappears.
+[MachineTending scenarios](MachineTending/scenarios) · [How to find the bottleneck and detect a deadlock](../doc/tutorials/10-find-the-bottleneck.md)
 
-```bash
-escort="$plugins/Reception/scenarios/escort.scenario.yaml"
-"$build/bin/robotik-run" "$escort" --input trouble=pause --trace
-"$build/bin/robotik-run" "$escort" --input trouble=lost --trace
-```
+## 🔗 FactoryLine
 
-| Input | What the [scenario](Reception/scenarios/escort.scenario.yaml) requires |
-|---|---|
-| `pause` | The guide waits for more than one second. Both reach the room. |
-| `lost` | `Guide` fails. The robot reports the loss and never announces arrival. |
-| Both | `ReturnToDesk` succeeds and the robot returns to the desk. |
+A loading station sends parts to a welding station over a belt. The loader needs two seconds per part. The welder needs three. The belt holds two parts, so the faster loader eventually has nowhere to release its next part.
 
-A visitor who stands still can remain visible. Read [EscortSkill::checkVisitor](Reception/src/Escort.cpp) to see when the robot waits. The [C++ tests](../tests/Plugin/TestEscort.cpp) examine individual speed commands. The scenario tests the whole visit.
+Watch what happens to the arm at that point. It finishes its movement, holds the current part and waits for space. It cannot start another part. This is how a delay at one station slows down the station before it.
 
-## 🧭 Choose a demo
+The same station can run alone or as part of the line. The arms move, but the stations exchange part counts. The demo tests the timing and accounting of transfers. It leaves the physics of grasping and welding out of the model.
 
-| Question | Where to start | What to look for |
-|---|---|---|
-| Can an arm release a part onto a full belt? | [FactoryLine](FactoryLine/README.md) | Compare [the station](FactoryLine/src/StationScenario.cpp) alone and on [the line](FactoryLine/factories/line.factory.yaml). Watch when the output count changes. |
-| Why does a faster arm sometimes leave a machine idle? | [MachineTending](../doc/tutorials/10-find-the-bottleneck.md) | Compare the time between parts when the arm visits the machines in a different order. |
-| When must two arms work together? | [DualArm](../doc/case-studies/dual-arm.md) | One arm must hold the tray while the other drills. Find the actions that must overlap. |
-| Can the arm paint without moving the easel? | [Painter](../doc/case-studies/painter.md) | Compare the path of the brush with the objects that must stay still. |
-| How does a robot stay on a line? | [LineFollower](LineFollower/scenarios/line_follower.scenario.yaml) | Follow the [camera measurements](LineFollower/src/Vision.cpp) into the [controller](LineFollower/src/LineFollowerScenario.cpp). Find the limit on the sideways error. |
-| Can the base move sideways to help the arm reach? | [LineFollower grid](../doc/case-studies/holonomic-grid.md) | Find `grid_reach`. The arm is shorter than one metre. How does its tool travel 1.5 metres forward? |
-| What if a child removes a toy from its box? | [TidyRoom](../doc/case-studies/tidy-room.md) | See when the robot resumes work after the room was tidy. |
-| How can a walking robot serve coffee? | [HumanoidWalk](../doc/case-studies/humanoid-coffee.md) | Separate the planner's choice of destination from the learned control of the legs. |
-| Can a small walking robot push a box? | [MicroDuck](../doc/case-studies/micro-duck.md) | Watch how contact with the box changes the walk. |
-| How can a fly avoid an obstacle? | [FlyBrain](../doc/case-studies/fly-brain.md) | Start with the circuit of 13 neurons. Follow its output to the steering command. |
+[FactoryLine walkthrough](FactoryLine/README.md) · [How the belt connects the stations](FactoryLine/factories/line.factory.yaml)
 
-## 🔗 Build your own demo
+## 🛞 LineFollower
 
-For a smaller starting point, try [HelloWorld](../doc/case-studies/hello-world.md). The [tutorials](../doc/tutorials/README.md) also include Chatbot for dialogue, Webcam for a USB camera and Sorter for reasoning.
+![A two-wheel robot follows a painted track past square markers on the floor.](../doc/case-studies/images/line-follower.png)
 
-Start with [Your first plugin](../doc/tutorials/04-your-first-plugin.md). Write down one result you can measure in the world. Use [the scenario reference](../doc/reference/04-scenario-file.md) to express it as an assertion. Then choose a fault that could prevent the robot from reaching that result.
+A two-wheel robot must find a painted line and follow it for one lap. It estimates its position from the turns of its wheels. Small errors accumulate. Each time the downward camera sees a square marker called an AprilTag, the robot can correct its position estimate.
+
+The line tells the robot which way to steer locally. The markers tell it where it is on the track. The scenario requires a lap in under 150 seconds with a maximum sideways error below 8 cm.
+
+The grid scenarios introduce bases with Mecanum or Kiwi wheels that can also move sideways. In `grid_reach`, the tool must move 1.5 m forward and 0.5 m to the left. The arm is less than a metre long. One controller moves the base and the arm together to reach the target.
+
+[LineFollower scenarios](LineFollower/scenarios) · [Following the line](../doc/case-studies/line-follower.md) · [Moving the base and arm together](../doc/case-studies/holonomic-grid.md)
+
+## 🦆 MicroDuck
+
+A small two-legged robot walks across a furnished room. It bumps into a toy box, pushes it aside, turns along the sofa and walks back. You can also steer it from a panel.
+
+A trained neural network converts walking commands into joint commands. The simulator calculates the contact between the duck and the box. The box slides because the duck pushes it. This lets you see how the learned walk responds when something resists the motion.
+
+Two additional scenarios send commands to Pollen Robotics' own simulator. They show how RobotIK can direct a walk and evaluate the distance travelled while another simulator handles the robot.
+
+[MicroDuck scenarios](MicroDuck/scenarios) · [Walking and contact with the box](../doc/case-studies/micro-duck.md) · [Pollen simulator](MicroDuck/README.md)
+
+## ☕ HumanoidWalk
+
+![The humanoid leaves the kitchen island with the espresso. The second cup remains on the counter.](../doc/case-studies/images/humanoid-coffee.png)
+
+A LimX humanoid first walks in a circle. In the coffee scenarios, it crosses a room, collects two cups, delivers one to each table and returns to the rug. A trained walking controller handles the steps and balance. A planner decides where to go and which cup to deliver.
+
+In `find_moved`, a person moves the espresso from the counter to table 2 after three seconds. The robot still expects it at the counter. When its head camera fails to find the cup there, the robot remembers where it looked and searches other surfaces. Once it finds the espresso on table 2, it can deliver it to table 1.
+
+This scenario shows how a missing observation changes the plan. MuJoCo simulates the humanoid's balance. A virtual tray carries the cups, so a successful delivery says nothing about the robot's ability to grasp a cup.
+
+[HumanoidWalk scenarios](HumanoidWalk/scenarios) · [How the humanoid walks](../doc/case-studies/humanoid-walk.md) · [How it finds and serves the coffee](../doc/case-studies/humanoid-coffee.md)
+
+## 🛎 Reception
+
+Visitors enter a hall, queue at a desk and speak to a receptionist robot. The robot looks at the person it is helping, checks an appointment, records an arrival and gives directions. The visitors follow a script so the same encounter can happen again.
+
+During an escort, the guide must decide whether to keep moving. If the visitor falls more than 2.2 m behind, the robot waits. It resumes when the visitor comes within 1.7 m. The two distances prevent repeated starts and stops when the gap varies slightly.
+
+A visitor can stand still for seven seconds and remain visible. Losing sight of the visitor for four seconds is a different event. The guide must report the loss, avoid announcing arrival and return to the desk. In that case, the scenario succeeds precisely because the robot recognises that the escort failed.
+
+[Reception scenarios](Reception/scenarios) · [How the robot follows a visitor's progress](Reception/README.md)
+
+## 🧸 TidyRoom
+
+![The mobile arm carries a grey elephant across the carpet. A red brick is already in the blue box.](../doc/case-studies/images/tidy-room.png)
+
+A mobile robot collects toys from the floor and puts them in their boxes. It starts with a nearby toy. When it cannot tell where the giraffe belongs, it asks. Then a child takes a toy back out of its box.
+
+The mission describes a condition to maintain. Every toy belongs in its box. When the child undoes some of the work, the robot has a reason to act again. The author of the mission never has to predict which toy the child will choose.
+
+In `tidy_by_kind`, a Prolog rule says that toys of the same kind share a box. One answer about an animal tells the robot where the other animals belong. This variant needs SWI-Prolog.
+
+[TidyRoom scenarios](TidyRoom/scenarios) · [How the mission keeps the room tidy](../doc/case-studies/tidy-room.md)
+
+## 🪰 FlyBrain
+
+A simulated fly steers between two obstacles towards a yellow cube of food. Nine sensory values enter a network of neurons. Three outputs tell the fly how to move forward, turn and climb. The scenario gives it 40 seconds to reach the food.
+
+The small model uses 13 neurons. The larger version can use the connections mapped in a real fly's brain by the FlyWire project. A reflex controller provides a comparison. All receive the same kind of sensory information, so you can study how the choice of controller changes the flight path.
+
+[FlyBrain scenario](FlyBrain/scenarios/fly_obstacle_avoidance.scenario.yaml) · [How the neural circuit steers the fly](../doc/case-studies/fly-brain.md)
+
+## ▶ Watch a demo
+
+After [building RobotIK](../doc/tutorials/01-getting-started.md), open `robotik-sim` and choose a scenario from the **Demos** menu. Press Space to start. The [case studies](../doc/case-studies/README.md) include commands and results for individual scenarios.
