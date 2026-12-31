@@ -12,7 +12,7 @@ The number of a file gives its place in the reading order. The name of the progr
 
 | File | Program | Library | What it does |
 |---|---|---|---|
-| [01-MoveJoint.cpp](01-MoveJoint.cpp) | `robotik-example-joint` | `robotik-simulation` | Move one joint and check its measured angle |
+| [01-MoveJoint.cpp](01-MoveJoint.cpp) | `robotik-example-joint` | `robotik-simulation` | Command the joints in seven ways and check what they measure |
 | [02-ForwardKinematics.cpp](02-ForwardKinematics.cpp) | `robotik-example-fk` | `robotik-simulation` | Predict the tool position without moving |
 | [03-InverseKinematics.cpp](03-InverseKinematics.cpp) | `robotik-example-ik` | `robotik-simulation` | Solve for a point and check the position error |
 | [04-FollowTrajectory.cpp](04-FollowTrajectory.cpp) | `robotik-example-trajectory` | `robotik-simulation` | Follow two waypoints |
@@ -29,6 +29,8 @@ The number of a file gives its place in the reading order. The name of the progr
 | [15-CompiledRobot.cpp](15-CompiledRobot.cpp) | `robotik-example-compiled-robot` | `robotik-runtime` | Set up a mobile base from generated C++, without YAML |
 | [16-ViewScenario.cpp](16-ViewScenario.cpp) | `robotik-example-view` | `robotik-viewer` | Show a scenario of a plugin in a window |
 
+The comments of each program explain it step by step, in the order of the code. The types are written in full, without `auto`, so that you can find each class in the [API reference](../doc/reference/api/README.md).
+
 Programs 1 to 14 are lessons: each one checks its own result and needs no window. Programs 15 and 16 are run on their own.
 
 Two files have no number because they are not programs. [Wave.hpp](Wave.hpp) is the skill shared by lessons 8 and 9. [walk.domain.pddl](walk.domain.pddl) is the planning domain of lesson 11.
@@ -40,11 +42,12 @@ For a single simulated robot, these statements are the working part of
 
 ```cpp
 using namespace robotik::literals;
-auto simulation = robotik::require(robotik::Simulation::openRobot(
-    "robotik.robots.generic.arm6.arm_6axis"));
-auto raise = simulation->mission().skills().add<robotik::MoveJointSkill>(
+std::unique_ptr<robotik::Simulation> simulation =
+    robotik::require(robotik::Simulation::openRobot(
+        "robotik.robots.generic.arm6.arm_6axis"));
+robotik::SkillId const raise = simulation->mission().skills().add<robotik::MoveJointSkill>(
     { .name = "Raise" }, "joint2", 0.5_rad);
-auto result = robotik::run(*simulation, raise, 10.0_s);
+robotik::SkillState const result = robotik::run(*simulation, raise, 10.0_s);
 ```
 
 `openRobot` takes a robot of an asset pack (`arm_6axis`: a home posture
@@ -57,7 +60,7 @@ To put objects beside the robot, write the world as a text, as
 [06-DropCube.cpp](06-DropCube.cpp) does, and give it to `Simulation::openWorld`:
 
 ```cpp
-auto cell = robotik::require(robotik::parseWorld(R"(
+robotik::CellDesc cell = robotik::require(robotik::parseWorld(R"(
 entities:
   - { id: arm, use: robotik.robots.generic.arm6.arm_6axis }
   - id: cube
@@ -65,7 +68,8 @@ entities:
     shape: { type: box, size: [0.04, 0.04, 0.04] }
     pose: { position: [0.4, 0.2, 0.02] }
 )"));
-auto simulation = robotik::require(robotik::Simulation::openWorld(std::move(cell)));
+std::unique_ptr<robotik::Simulation> simulation =
+    robotik::require(robotik::Simulation::openWorld(std::move(cell)));
 ```
 
 Use [openWorld](12-LearnFact.cpp) for an existing world file. These shortcuts
@@ -121,11 +125,25 @@ These lessons use one arm, without a skill.
 
 | Program | Question | Observable result |
 |---|---|---|
-| 1. [MoveJoint](01-MoveJoint.cpp) | Did the joint reach its target after 4 s? | The measured angle is within 0.02 rad of 0.3 rad. |
+| 1. [MoveJoint](01-MoveJoint.cpp) | Which ways are there to command a joint? | Each measured angle is within 0.02 rad of its target. A speed and a torque move the joint too. |
 | 2. [ForwardKinematics](02-ForwardKinematics.cpp) | Where would the tool be at 0.3 rad? | The predicted point changes while the measured pose stays fixed. |
 | 3. [InverseKinematics](03-InverseKinematics.cpp) | Can we recover angles for that point? | Forward kinematics checks the solution to within 1 mm. |
 | 4. [FollowTrajectory](04-FollowTrajectory.cpp) | Did the arm visit both waypoints? | The measured angle rises above 0.25 rad before settling near 0.1 rad. |
 | 5. [ReadSensor](05-ReadSensor.cpp) | Is a valid IMU sample fresh enough? | The first sample arrives at 30 ms, already 20 ms old. |
+
+Lesson 1 shows the seven ways to command the joints, from the most common to the most direct:
+
+| Way | Call | Use it for |
+|---|---|---|
+| 1 | `runtime().hold(posture)` | The posture at the start of a simulation. The arm is there at once. |
+| 2 | `moveTo(handle, 0.3_rad)` | One joint. The compiler checks the unit. |
+| 3 | `moveTo(id, 0.5)` | A loop over the joints. The value has no unit. |
+| 4 | `moveTo(values)` | All the joints, for example a solution of lesson 3. |
+| 5 | `follow(id, position, speed)` | A path that your program computes at each step. |
+| 6 | `spin(handle, speed)` | A wheel. |
+| 7 | `push(handle, torque)` | A controller that computes torques. |
+
+A trajectory (lesson 4) and a skill (lesson 7) call these functions for you.
 
 In lesson 3 the seed is the solver's starting guess. Try changing it while
 keeping the target fixed. Several joint configurations can put the tool at

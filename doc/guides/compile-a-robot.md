@@ -49,7 +49,7 @@ You can also write this description by hand, without a world file: see [RobotSet
     robotik::RoboticCell team;
     robotik::RobotRuntime& robot = team.addRobot(
         robots::base::ID, robotik::Urdf{ robots::base::URDF });
-    if (auto const done = robots::base::configure(robot); !done)
+    if (robotik::Result<void> const done = robots::base::configure(robot); !done)
     {
         std::fprintf(stderr, "%s\n", done.error().c_str());
         return 1;

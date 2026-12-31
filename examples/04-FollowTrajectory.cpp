@@ -8,6 +8,10 @@
 // ****************************************************************************
 //! @file 04-FollowTrajectory.cpp
 //! Plan two moves once and play their joint targets at a fixed period.
+//!
+//! In lesson 1 you gave one target after the other. A trajectory is a list of
+//! postures (waypoints) with the time to go to each one. The player calculates
+//! smooth moves between them, then gives the motors a reference at each step.
 // ****************************************************************************
 
 #include "RobotIK/Robot/TrajectoryPlayer.hpp"
@@ -17,6 +21,7 @@
 #include <cmath>
 #include <exception>
 #include <iostream>
+#include <memory>
 
 using namespace robotik::literals;
 
@@ -25,18 +30,25 @@ int main()
 {
     try
     {
-        auto arm = robotik::require(robotik::RobotScene::open(
-            "robotik.robots.generic.arm6.robot_6axis"));
+        // Load the arm with its physics (see lesson 1).
+        std::unique_ptr<robotik::RobotScene> arm =
+            robotik::require(robotik::RobotScene::open(
+                "robotik.robots.generic.arm6.robot_6axis"));
 
-        auto& robot = arm->robot();
-        auto const joint = robot.joints().requireRevolute("joint2");
+        robotik::Robot& robot = arm->robot();
+        robotik::Revolute const joint = robot.joints().requireRevolute("joint2");
+
+        // Each waypoint has a label for messages, a posture and a duration.
+        // Without a duration, the player uses the speed limits of the joints.
         robotik::JointTrajectory path;
         path.waypoints = {
             { "raise", { .angles = { { "joint2", 0.3_rad } } }, 1.0_s },
             { "lower", { .angles = { { "joint2", 0.1_rad } } }, 1.0_s }
         };
 
-        // Plan both segments before entering the control loop.
+        // Plan both moves now, before the loop: the calculation is long compared
+        // with a step. `false` means: do not start again after the last waypoint.
+        // If the plan fails, the robot does not move.
         robotik::TrajectoryPlayer player;
         if (!player.play(robot, path, false))
         {
@@ -44,7 +56,9 @@ int main()
             return 1;
         }
 
-        // Playback ends when the final command is sent. Give the motor time to settle.
+        // The control loop: 10 ms for each turn, 10 s at most. First the player
+        // writes the reference (way 5 of lesson 1), then the robot makes a step.
+        // The order is important: a step uses the last command.
         double peak = 0.0;
         for (int tick = 0; tick < 1000; ++tick)
         {
@@ -53,8 +67,13 @@ int main()
             {
                 return 1;
             }
+
+            // Keep the highest angle: it proves that the arm visited "raise".
             double const measured = robot.joints().position(joint).value();
             peak = std::max(peak, measured);
+
+            // The player stops after its last reference. The motor is a little
+            // late, so wait until the measured angle is also at the target.
             if (!player.isPlaying() && std::abs(measured - 0.1) <= 0.02)
             {
                 std::cout << "Peak " << peak << " rad, final " << measured << " rad\n";
