@@ -6,15 +6,21 @@
 // See LICENSING.md for details.
 
 
-// A program of a few lines that shows a scenario of a plugin in a window,
-// without the panels of robotik-sim: robotik::Viewer over librobotik-viewer.
-//
-//   ./build/linux-gcc-debug/bin/robotik-example-view <scenario>
-//
-// for example build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/
-// scenarios/pick_and_place.scenario.yaml.
-//
-// The window closes the run; the run ends by its verdict or after 60 s.
+// ****************************************************************************
+//! @file 16-ViewScenario.cpp
+//! Show a scenario of a plugin in a window, without the panels of robotik-sim.
+//!
+//! The simulation of lesson 10 knows no window. A viewer watches it from
+//! outside: the run gives the same result with or without the window.
+//!
+//! @code
+//! ./build/linux-gcc-debug/bin/robotik-example-view <scenario>
+//! @endcode
+//! for example build/linux-gcc-debug/lib/robotik/plugins/PickAndPlace/
+//! scenarios/pick_and_place.scenario.yaml.
+//!
+//! The run ends by its verdict, after 60 s, or when you close the window.
+// ****************************************************************************
 
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Viewer/Viewer.hpp"
@@ -30,16 +36,18 @@
 static robotik::Result<int> run(char const* p_scenario)
 {
     using namespace robotik::literals;
-    // The window gives the OpenGL context; the simulation opens headless,
-    // then the window watches it before its first step (the robot cameras
-    // of a sensed scenario get their pictures from it).
+    // Step 1: open the window, then the scenario. ROBOTIK_TRY_LET declares the
+    // variable, or leaves the function with the error: no exception here.
+    // Step 2: the window watches the simulation before its first step, because
+    // the cameras of the robot can need its pictures.
     ROBOTIK_TRY_LET(viewer, robotik::Viewer::open({ .title = "RobotIK view" }));
     ROBOTIK_TRY_LET(simulation, robotik::Simulation::openPlugin(p_scenario));
     viewer.watch(simulation->feed());
-    // The window does not wait for the screen: the loop keeps its pace. One
-    // step of 10 ms, then wait until the wall clock reaches the time of the
-    // simulation: real time.
-    auto const start = std::chrono::steady_clock::now();
+
+    // Step 3: the loop. A simulation goes as fast as the computer can. To see it
+    // in real time, make a step of 10 ms, draw, then wait until your clock
+    // reaches the time of the simulation.
+    std::chrono::steady_clock::time_point const start = std::chrono::steady_clock::now();
     while (viewer.isOpen() && !simulation->finished() &&
            simulation->time() < 60.0_s)
     {
@@ -48,6 +56,8 @@ static robotik::Result<int> run(char const* p_scenario)
         std::this_thread::sleep_until(
             start + std::chrono::duration<double>(simulation->time().value()));
     }
+
+    // Step 4: close the run, also when the window was closed before the end.
     simulation->conclude();
     return simulation->passed() ? 0 : 2;
 }

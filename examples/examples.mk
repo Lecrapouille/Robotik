@@ -17,7 +17,7 @@ robotik-example-$(1).DEPENDS := robotik-$(3)
 robotik-example-$(1).DESCRIPTION := $(4)
 endef
 
-$(eval $(call ROBOTIK_LESSON,joint,01-MoveJoint,simulation,Move one joint and check its measured angle))
+$(eval $(call ROBOTIK_LESSON,joint,01-MoveJoint,simulation,Command the joints in seven ways and check what they measure))
 $(eval $(call ROBOTIK_LESSON,fk,02-ForwardKinematics,simulation,Predict the tool position without moving))
 $(eval $(call ROBOTIK_LESSON,ik,03-InverseKinematics,simulation,Solve for a point and check the position error))
 $(eval $(call ROBOTIK_LESSON,trajectory,04-FollowTrajectory,simulation,Follow two waypoints))

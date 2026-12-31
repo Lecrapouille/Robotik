@@ -7,13 +7,18 @@
 
 // ****************************************************************************
 //! @file 10-RunScenario.cpp
-//! Run a packaged scenario headlessly and return its verdict.
+//! Run a packaged scenario without a window and return its verdict.
+//!
+//! A scenario puts in one file what the lessons before wrote in C++: the world,
+//! the mission, and the conditions of the success (assertions). It belongs to a
+//! plugin, a folder with its own compiled code.
 // ****************************************************************************
 
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <exception>
 #include <iostream>
+#include <memory>
 
 using namespace robotik::literals;
 
@@ -22,16 +27,20 @@ int main(int p_argc, char* p_argv[])
 {
     try
     {
+        // The path of the scenario is the only argument of the program.
         if (p_argc != 2)
         {
             std::cerr << "Usage: " << p_argv[0] << " <packaged.scenario.yaml>\n";
             return 1;
         }
-        auto simulation = robotik::require(
-            robotik::Simulation::openPlugin(p_argv[1]));
 
-        // Run to the end, 60 simulated seconds at most.
-        // The scenario owns the assertions. A failed assertion fails this process.
+        // Step 1: open the scenario. This call finds the plugin of the file, loads
+        // its library, builds the world and adds the skills of the plugin.
+        std::unique_ptr<robotik::Simulation> simulation =
+            robotik::require(robotik::Simulation::openPlugin(p_argv[1]));
+
+        // Step 2: run to the end, 60 simulated seconds at most. The scenario
+        // decides if the run passed. This program contains no criterion.
         bool const passed = simulation->run(60.0_s);
         if (!simulation->finished())
         {
@@ -39,6 +48,8 @@ int main(int p_argc, char* p_argv[])
             return 2;
         }
 
+        // Step 3: give the verdict to the caller with the exit code. A script or
+        // the continuous integration can read it.
         std::cout << (passed ? "PASS" : "FAIL") << " at "
                   << simulation->time().value() << " s\n";
         return passed ? 0 : 2;
