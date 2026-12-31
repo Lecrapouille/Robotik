@@ -125,11 +125,12 @@ public:
     //!
     //! From examples/05-ReadSensor.cpp:
     //! @code
-    //! auto arm = robotik::require(robotik::RobotScene::open(
-    //!     "robotik.robots.generic.arm6.robot_6axis",
-    //!     { .devices = [&](robotik::RobotRuntime& p_robot)
-    //!       { p_robot.addSensor<robotik::Imu>("imu", config); } }));
-    //! auto& imu = arm->robot().requireSensor<robotik::Imu>("imu");
+    //! std::unique_ptr<robotik::RobotScene> arm =
+    //!     robotik::require(robotik::RobotScene::open(
+    //!         "robotik.robots.generic.arm6.robot_6axis",
+    //!         { .devices = [&](robotik::RobotRuntime& p_robot)
+    //!           { p_robot.addSensor<robotik::Imu>("imu", config); } }));
+    //! robotik::Imu const& imu = arm->robot().requireSensor<robotik::Imu>("imu");
     //! @endcode
     //! @param p_model URDF file, or a model name of an asset pack
     //!   (@c robotik.robots.generic.arm6.robot_6axis, see @ref AssetResolver).
