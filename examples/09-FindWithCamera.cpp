@@ -7,7 +7,7 @@
 
 // ****************************************************************************
 //! @file 09-FindWithCamera.cpp
-//! Find a red cube in the picture of a camera and calculate its position.
+//! Find a blue cube in the picture of a camera and calculate its position.
 //!
 //! In lesson 7 the program asked the simulator where the cube was. A robot
 //! cannot do that. Here a camera on the wrist sees the cube, and the program
@@ -37,10 +37,10 @@ using namespace robotik::literals;
 static constexpr char const* ARM_AND_CUBE = R"(
 entities:
   - { id: arm, use: robotik.robots.generic.arm6.arm_6axis_camera }
-  - id: red_cube
+  - id: blue_cube
     type: prop
     shape: { type: box, size: [0.04, 0.04, 0.04] }
-    color: [0.9, 0.1, 0.1]
+    color: [0.1, 0.2, 0.9]
     pose: { position: [0.45, 0.10, 0.02] }
 )";
 
@@ -90,18 +90,18 @@ int main(int p_argc, char* p_argv[])
         std::filesystem::path const file = folder / "wrist_camera.ppm";
         save(frame.rgb, file);
 
-        // Step 4: find the red pixels and calculate their centre. The camera also
-        // sees the orange ring of the wrist, very near. In orange, red is about
-        // two times green, so ask for three times. A colour is a weak criterion:
-        // the demos use a neural network for a cup or a face.
+        // Step 4: find the blue pixels and calculate their centre. The camera also
+        // sees the wrist of the arm, with an orange ring: choose for the object a
+        // colour that the robot does not have. A colour is a weak criterion: the
+        // demos use a neural network for a cup or a face.
         double sum_x = 0.0;
         double sum_y = 0.0;
         int count = 0;
         frame.rgb.forEachPixel<robotik::Rgb8>(
             [&](std::uint32_t p_x, std::uint32_t p_y, robotik::Rgb8 const& p_pixel)
             {
-                if (p_pixel.red > 80 && p_pixel.red > 3 * p_pixel.green &&
-                    p_pixel.red > 3 * p_pixel.blue)
+                if (p_pixel.blue > 80 && p_pixel.blue > 2 * p_pixel.red &&
+                    p_pixel.blue > 2 * p_pixel.green)
                 {
                     sum_x += p_x;
                     sum_y += p_y;
@@ -111,7 +111,7 @@ int main(int p_argc, char* p_argv[])
         if (count < 20)
         {
             std::cerr << "The camera does not see the cube (" << count
-                      << " red pixels), see " << file.string() << '\n';
+                      << " blue pixels), see " << file.string() << '\n';
             return 2;
         }
 
@@ -131,10 +131,10 @@ int main(int p_argc, char* p_argv[])
 
         // Step 7: compare with the truth, for this check only.
         robotik::Vector3 const truth =
-            simulation->cell().requirePose("red_cube").position;
+            simulation->cell().requirePose("blue_cube").position;
         double const error =
             robotik::distance(seen, robotik::Vector3(truth.x, truth.y, 0.04)).value();
-        std::cout << count << " red pixels, cube seen at x " << seen.x << " m, y "
+        std::cout << count << " blue pixels, cube seen at x " << seen.x << " m, y "
                   << seen.y << " m, error " << error * 1000.0 << " mm\n"
                   << "Picture: " << file.string() << '\n';
         return error < 0.02 ? 0 : 2;

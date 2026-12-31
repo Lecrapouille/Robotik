@@ -211,7 +211,7 @@ the same point because this task leaves the orientation free.
 |---|---|---|
 | 7. [DropCube](07-DropCube.cpp) | A free cube, a floor and one clock for both bodies | After 3 s the cube centre is below 0.1 m and the arm has moved. |
 | 8. [DriveBase](08-DriveBase.cpp) | The velocity of the base until the lidar sees the wall | The base stops at less than 1 m from the wall. The odometry error is below 2 cm. |
-| 9. [FindWithCamera](09-FindWithCamera.cpp) | A detector of red pixels | The calculated position of the cube is within 2 cm of the true one. |
+| 9. [FindWithCamera](09-FindWithCamera.cpp) | A detector of blue pixels | The calculated position of the cube is within 2 cm of the true one. |
 | 10. [RunSkill](10-RunSkill.cpp) | A named skill and a 10 s deadline | The skill succeeds and the joint reaches 0.5 rad. |
 
 Compare lessons 1 and 10. In lesson 1, your program chooses how
