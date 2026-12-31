@@ -214,7 +214,8 @@ struct Episode
 //! Episode @c k of environment @c i is seeded with
 //! @c master.derive(i).derive(k): any episode can be replayed alone. A
 //! finished environment restarts at once; its observation row then holds the
-//! first observation of the next episode and @ref episodes logs the old one.
+//! first observation of the next episode, @ref finalObservation the last one
+//! of the old episode, and @ref episodes logs it.
 //!
 //! @code
 //! robotik::EnvironmentPool pool(16, [](std::size_t) {
@@ -303,6 +304,26 @@ public:
                  m_observation_size };
     }
 
+    // -------------------------------------------------------------------------
+    //! What an environment saw at the end of its last finished episode, before
+    //! it restarted. An episode cut by the time (@ref EpisodeEnd::TimeLimit)
+    //! is not over for the policy: its value is estimated from this
+    //! observation, not from the first one of the next episode.
+    //! @return Its row; zeros while no episode ended.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::span<float const>
+    finalObservation(std::size_t p_index) const
+    {
+        return finalObservations().subspan(p_index * m_observation_size,
+                                           m_observation_size);
+    }
+
+    //! @return Every row of @ref finalObservation.
+    [[nodiscard]] std::span<float const> finalObservations() const
+    {
+        return m_final_observations;
+    }
+
     //! @return The reward of the last step of each environment.
     [[nodiscard]] std::span<float const> rewards() const
     {
@@ -335,6 +356,8 @@ public:
 
 private:
 
+    //! Ends the worker threads.
+    void join();
     //! Loop of a worker thread: waits for a generation, then runs it.
     void work(std::size_t p_worker);
     //! Resets or steps the environments of worker @p_worker.
@@ -365,6 +388,8 @@ private:
     std::vector<float> m_actions;
     //! Observation rows.
     std::vector<float> m_observations;
+    //! Last observation row of the last finished episode of each environment.
+    std::vector<float> m_final_observations;
     //! Last reward of each environment.
     std::vector<float> m_rewards;
     //! 1 where the last step ended an episode.

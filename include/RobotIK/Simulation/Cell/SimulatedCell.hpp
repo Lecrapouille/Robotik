@@ -201,16 +201,6 @@ public:
              std::array<float, 3> const& p_color);
 
     // -------------------------------------------------------------------------
-    //! Advances the world by one step: the step of the cell (@ref
-    //! RoboticCell::step), with the world between its parts: the bodies follow
-    //! the physics before the sensors read them, then the grasps and the
-    //! contacts.
-    //! @param p_dt Duration of the step.
-    //! @throws std::invalid_argument when @p p_dt is not positive.
-    // -------------------------------------------------------------------------
-    RobotRuntime::StepStatus step(Seconds p_dt) override;
-
-    // -------------------------------------------------------------------------
     //! Starts a new episode: robots at home, sensors seeded, props and
     //! actors placed (where another simulator puts them, see @ref external,
     //! else shifted by the seed when the description asks), the clock at
@@ -442,6 +432,11 @@ private:
                       EntityDesc const* p_tool);
     //! Builds the ECS entity of one world entity (shape or model).
     void buildRecord(Record& p_record);
+    //! Before the sensors read: the bodies and the robots of the world take
+    //! the poses of the physics.
+    void syncWorld() override;
+    //! After the sensors: the readings, the grasps and the contacts.
+    void updateWorld() override;
     //! Copies the physics poses of the bodies to their ECS entities.
     void syncBodies();
 

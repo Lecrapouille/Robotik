@@ -701,6 +701,8 @@ RK_API int rk_robot_step(rk_robot* p_robot, double p_dt, int p_count)
                 case robotik::RobotRuntime::StepStatus::INVALID_PERIOD:
                     fail("step: the period " + std::to_string(p_dt) +
                          " s is not positive and finite");
+                case robotik::RobotRuntime::StepStatus::IN_CELL:
+                    fail("step: the robot belongs to a cell");
                 case robotik::RobotRuntime::StepStatus::NOT_ACTIVE:
                     fail("step: the robot is not active");
             }
@@ -1180,6 +1182,14 @@ RK_API int rk_pool_buffers(rk_pool* p_pool,
         *p_ends = handle.ends.data();
         return RK_OK;
     });
+}
+
+// ----------------------------------------------------------------------------
+RK_API float const* rk_pool_final_observations(rk_pool* p_pool)
+{
+    return guarded(static_cast<float const*>(nullptr),
+                   [&]() -> float const*
+                   { return need(p_pool).pool->finalObservations().data(); });
 }
 
 // ----------------------------------------------------------------------------

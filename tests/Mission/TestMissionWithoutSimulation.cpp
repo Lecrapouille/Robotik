@@ -35,7 +35,7 @@ using namespace robotik::literals;
 //! A driver without hardware: each joint reaches its target at once, as a
 //! perfect servo. What a real driver measures, in a test.
 // ****************************************************************************
-class ServoDriver final: public robotik::RobotBackend
+class ServoDriver: public robotik::RobotBackend
 {
 public:
 
@@ -597,8 +597,8 @@ TEST(MissionWithoutSimulation, TheAnswerWaitsForTheSkillThatSpeaks)
     robotik::require(team.activate());
     robotik::Mission mission(team, spec);
     mission.start();
-    auto speech = team.resources().acquire(
-        { team.resources().require("voice") }, 7U);
+    auto speech =
+        team.resources().acquire({ team.resources().require("voice") });
     ASSERT_TRUE(speech);
     ear.hear(robotik::Microphone::Heard{ .time = team.time(),
                                          .speaker = "visitor",
@@ -620,4 +620,43 @@ TEST(MissionWithoutSimulation, TheAnswerWaitsForTheSkillThatSpeaks)
     ASSERT_EQ(said.size(), 1U);
     EXPECT_EQ(said[0].id, "acknowledge");
     EXPECT_GT(said[0].time.value(), 1.9) << "when it is said, not decided";
+}
+
+// ****************************************************************************
+//! A driver whose clock is blocked: the link repeats its last stamp.
+// ****************************************************************************
+class FrozenDriver final: public ServoDriver
+{
+public:
+
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::optional<robotik::Seconds> time() const noexcept override
+    {
+        return 0.0_s;
+    }
+};
+
+// -----------------------------------------------------------------------------
+TEST(MissionWithoutSimulation, ALoopDoesNotWaitForAStoppedClock)
+{
+    robotik::RoboticCell cell;
+    addArm(cell).connect(std::make_unique<FrozenDriver>());
+    robotik::require(cell.activate());
+    robotik::Mission mission(cell, {});
+    EXPECT_THROW(robotik::run(mission, 1.0_s), std::runtime_error);
+}
+
+// -----------------------------------------------------------------------------
+TEST(RunClock, CountsOverTheResetsAndSeesAStoppedClock)
+{
+    robotik::RunClock clock(5.0_s);
+    clock.read(7.0_s);
+    clock.read(1.0_s); // a new episode, one second ago
+    EXPECT_DOUBLE_EQ(clock.elapsed().value(), 3.0);
+    for (std::size_t i = 0; i < robotik::RunClock::MAX_STILL_STEPS; ++i)
+    {
+        EXPECT_FALSE(clock.isStopped());
+        clock.read(1.0_s);
+    }
+    EXPECT_TRUE(clock.isStopped());
 }

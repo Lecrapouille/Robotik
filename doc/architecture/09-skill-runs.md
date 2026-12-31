@@ -14,7 +14,7 @@ A skill has one run at a time. A second request waits in a queue, in the order o
 
 ## 🛑 A stop takes time
 
-A cancelled skill does not give its resources back at once: its arm may still move. The scheduler calls `Skill::cancel`, then `Skill::stopping` at each step. The run stays `Stopping`, with its resources, until `stopping` answers something other than `RUNNING`, or until `SkillSpec::stop_timeout`. A forced stop is marked in the trace. The default `stopping` ends at once, so a skill that does not need this phase does not change.
+A cancelled skill does not give its resources back at once: its arm may still move. The scheduler calls `Skill::cancel`, then `Skill::stopping` at each step. The run stays `Stopping`, with its resources, until `stopping` answers something other than `RUNNING`, or until `SkillSpec::stop_timeout`. A forced stop is marked in the trace. The default `stopping` ends at once, so a skill that does not need this phase does not change. A `tick` that returns `FAILURE` takes the same way before the run ends `Failed`: the skill knows that it cannot go on, but a base that drives must still slow down.
 
 Three cases end a run at once, without this phase:
 

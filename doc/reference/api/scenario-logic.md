@@ -28,14 +28,16 @@ the desk. It cannot test collision avoidance, route planning or wheel slip.
 The order is in `Mission::update` (`src/autonomy/Mission/Mission.cpp`) and `Simulation::step` (`src/simulation/Package/Simulation.cpp`). [The order inside one step](../../architecture/03-one-step.md#-the-order-inside-one-step) shows the rest of the step.
 
 For portable setup override `setup(Mission&)`. For world configuration
-override `setup(Simulation&)`. The default simulation overload calls the
-mission overload once. `reset` works the same way. In episode callbacks use `simulation.mission()` for
+override `setup(Simulation&)`. A logic may have both: the `Mission` calls the
+first one, here as on real robots, then the `Simulation` calls the second one.
+`reset` works the same way. In episode callbacks use `simulation.mission()` for
 skills and beliefs and `simulation.cell()` for the shared physical world.
 
 | Method | Called | Typical use |
 |--------|--------|-------------|
 | `setup(Simulation&)` | Once, after the world is built and before its physics, before the first reset. The same with and without a view | Add skills, detectors, decorations, story keywords (`addStoryAction`, [story file](../07-story-file.md#-actions-of-a-plugin)); tune `cell().physicsOptions()`; put the look in the world (`cell().paintGround`, `cell().openCanvas`); maybe your own backend |
-| `reset(Simulation&, Seed)`, or `reset(Seed)` | Each episode start, after the robot and objects are reset | Clear state; derive random streams from the seed |
+| `reset(Seed)` | Each episode start, before the objects are placed | Clear what the logic remembers; derive random streams from the seed |
+| `reset(Simulation&, Seed)` | Just after, once the robot and the objects are at their start | The same, when it needs the world |
 | `act(RobotContext&, Seconds dt)` | After each robot step | Command the robot from what it measures and believes; no ground truth |
 | `simulate(SimulatedCell&, Seconds dt)` | After `act`, in simulation only | What the world does by itself: a conveyor, ink on a canvas; it gets the cell only, no skill nor belief |
 | `observe(Simulation const&, Seconds dt)` | After `simulate` | Read the truth on `cell()` and count for the metrics; a const mission commands nothing |

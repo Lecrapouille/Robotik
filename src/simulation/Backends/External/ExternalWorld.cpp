@@ -57,6 +57,12 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    [[nodiscard]] PhysicsWorld const* shared() const noexcept override
+    {
+        return m_world.get();
+    }
+
+    // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<Seconds> time() const noexcept override
     {
         return m_world->time();

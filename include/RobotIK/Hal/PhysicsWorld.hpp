@@ -94,6 +94,16 @@ public:
     virtual void advance(Seconds p_dt) noexcept = 0;
 
     // -------------------------------------------------------------------------
+    //! Tells whether two robots share one physics: each may have its own view
+    //! of it.
+    //! @return What @ref advance moves; itself, unless it is such a view.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] virtual PhysicsWorld const* shared() const noexcept
+    {
+        return this;
+    }
+
+    // -------------------------------------------------------------------------
     //! Distance to the first surface hit by a ray, ignoring the robot.
     //! @param p_origin Ray origin in the world frame (m).
     //! @param p_direction Unit direction in the world frame.

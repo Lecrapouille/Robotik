@@ -178,10 +178,9 @@ TEST(MobileBase, AWheelOfAnotherActuatorHasOneDriverAtATime)
     runtime.addActuator<robotik::Motor>("front_left", "front_left_joint");
     runtime.addActuator<MobileBase>("drive", mecanumLayout(), MECANUM_JOINTS);
     auto& resources = runtime.resources();
-    auto const turned =
-        resources.acquire({ resources.require("front_left") }, 1U);
+    auto const turned = resources.acquire({ resources.require("front_left") });
     ASSERT_TRUE(turned);
-    EXPECT_FALSE(resources.acquire({ resources.require("drive") }, 2U));
+    EXPECT_FALSE(resources.acquire({ resources.require("drive") }));
 }
 
 // -----------------------------------------------------------------------------

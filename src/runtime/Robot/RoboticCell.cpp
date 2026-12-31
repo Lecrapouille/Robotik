@@ -9,6 +9,7 @@
 
 #include "RobotIK/Hal/PhysicsWorld.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <string>
@@ -53,6 +54,7 @@ Result<void> RoboticCell::activate()
 {
     auto const start = [this]() -> Result<void>
     {
+        ROBOTIK_TRY(checkPhysics());
         for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
         {
             ROBOTIK_TRY(robot->activate());
@@ -61,10 +63,29 @@ Result<void> RoboticCell::activate()
     };
     if (Result<void> started = start(); !started)
     {
-        deactivate(); // those that started before the refusal
+        // A robot that refuses stops the others too: nobody watches half a
+        // cell, and its drives must not stay on.
+        deactivate();
         return started;
     }
     m_active = true;
+    return {};
+}
+
+// -----------------------------------------------------------------------------
+Result<void> RoboticCell::checkPhysics() const
+{
+    PhysicsWorld const* const shared = physics();
+    for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
+    {
+        if (robot->physics() != nullptr &&
+            robot->physics()->shared() != shared->shared())
+        {
+            return failure("robot '" + robot->robot().id() +
+                           "' has another physics than the robots before it: "
+                           "a cell has one, which moves once per step");
+        }
+    }
     return {};
 }
 
@@ -151,7 +172,11 @@ RobotRuntime::StepStatus RoboticCell::step(Seconds p_dt)
     write(p_dt);
     advance(p_dt);
     read(p_dt);
+    // One time for all: the world follows the physics before the sensors read
+    // it.
+    syncWorld();
     sense();
+    updateWorld();
     return healthStatus();
 }
 
@@ -254,9 +279,27 @@ void RoboticCell::syncClock()
 }
 
 // -----------------------------------------------------------------------------
+RobotRuntime const& RoboticCell::host() const
+{
+    // The one that carries the shared physics, whatever the order of the
+    // robots: the clock follows it.
+    auto const simulated =
+        std::ranges::find_if(m_robots,
+                             [](std::unique_ptr<RobotRuntime> const& p_robot)
+                             { return p_robot->physics() != nullptr; });
+    if (simulated != m_robots.end())
+    {
+        return **simulated;
+    }
+    return m_robots.empty() || m_devices->physics() != nullptr
+               ? *m_devices
+               : *m_robots.front();
+}
+
+// -----------------------------------------------------------------------------
 PhysicsWorld* RoboticCell::physics()
 {
-    return host().physics();
+    return const_cast<PhysicsWorld*>(std::as_const(*this).physics());
 }
 
 // -----------------------------------------------------------------------------

@@ -207,11 +207,10 @@ static char const* resourceState(robotik::ResourceManager const& p_resources,
 //! Skills holding @p_id now.
 static std::vector<robotik::SkillId>
 holders(robotik::SkillScheduler const& p_skills,
-        robotik::ResourceManager const& p_resources,
         robotik::ResourceId p_id)
 {
     std::vector<robotik::SkillId> found;
-    robotik::OwnerId const owner = p_resources.owner(p_id);
+    robotik::SkillId const holder = p_skills.holder(p_id);
     for (robotik::SkillId id = 0; id < p_skills.size(); ++id)
     {
         if (p_skills.state(id) != robotik::SkillState::Running)
@@ -222,7 +221,7 @@ holders(robotik::SkillScheduler const& p_skills,
              p_skills.description(id).resources)
         {
             if (need.id == p_id &&
-                (owner == id || need.access == robotik::Access::Shared))
+                (holder == id || need.access == robotik::Access::Shared))
             {
                 found.push_back(id);
                 break;
@@ -341,7 +340,7 @@ static void skillFacts(App& p_app, robotik::SkillId p_id)
         ImVec4 color;
         char const* word = resourceState(resources, need.id, color);
         std::vector<robotik::SkillId> const held =
-            holders(skills, resources, need.id);
+            holders(skills, need.id);
 
         // The skill itself may be the holder: only another one is news.
         bool const other = std::ranges::any_of(
@@ -505,7 +504,7 @@ static void resourceView(App& p_app, robotik::ResourceId p_id)
     header(p_app, "RESOURCE", resources.name(p_id), word, color);
 
     // Who holds it, who waits for it, who may ask for it one day.
-    std::vector<robotik::SkillId> const held = holders(skills, resources, p_id);
+    std::vector<robotik::SkillId> const held = holders(skills, p_id);
     auto const overlaps = resources.overlaps(p_id);
     std::vector<robotik::SkillId> waiting;
     std::vector<robotik::SkillId> needed;

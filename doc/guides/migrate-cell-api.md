@@ -51,8 +51,7 @@ Rebuild C++ plugins with the updated headers. Scenario YAML keeps its keys.
 | `mission.story()`, `mission.faults()`, truth queries | `simulation.story()`, `simulation.faults()`, `simulation.requireQuery(...)` |
 
 Use `setup(Mission&)` to share a skill or planner with hardware. For world
-configuration use `setup(Simulation&)`. The default implementation delegates
-to the mission overload. Episode callbacks receive the simulation.
+configuration use `setup(Simulation&)`. Both are called. Episode callbacks receive the simulation.
 
 ## 🔑 Start, errors and rights
 
@@ -73,3 +72,17 @@ to the mission overload. Episode callbacks receive the simulation.
 | `perception().detections()` with several cameras | `mission.findDetections(camera)` |
 | `demos/common/YoloxDetector.hpp` (`vision::`), `PolicyRuntime.hpp` (`policy_support::`) | `onnx/YoloxDetector.hpp`, `onnx/PolicyRuntime.hpp` (`robotik::onnx::`), with `$(eval $(ROBOTIK_ONNX))` in the `.mk` |
 | `demo_motion::servo`, `minimumJerk`, `inBase` | `robotik::servoTool`, `robotik::minimumJerk` (`Robot/Motion/Servo.hpp`), `robotik::toBaseVelocity` (`Common/Math.hpp`) |
+
+## 🧭 One cycle, one reset
+
+| Previous C++ API | Current API |
+|---|---|
+| `resources.acquire(needs, owner)` | `resources.acquire(needs)`: the manager numbers the lease. `skills.holder(resource)` says which skill holds a resource. |
+| A command after `acquire(needs)`, without a scope | Open a `WriterScope(lease)` around the commands: a lease without a scope gives no right. |
+| `ANONYMOUS`, `SAFETY` | Removed. `NO_OWNER` means that nobody holds the resource. |
+| `simulated_cell.step(dt)` that throws for a bad period | It answers `INVALID_PERIOD`, or `NOT_ACTIVE` after a `deactivate()`, as every cell. |
+| `cell.runtime().step(dt)` | `cell.step(dt)`. A robot of a cell alone answers `IN_CELL`. |
+| `setup(Simulation&)` that hides `setup(Mission&)` | Both are called, the mission first. Do not call one from the other. The same for `reset`. |
+| A clock that stops during `robotik::run` | The loop throws `std::runtime_error` after 1000 steps without a move. |
+| `mission.stopController()`, `mission.controllerStopped()` | `simulation.finished()` |
+| `simulation.isDialogDone()` | `simulation.outcome() == Simulation::Outcome::DialogDone` |

@@ -181,3 +181,51 @@ TEST(RoboticCell, NamesItsRobotsAndRefusesMistakes)
     EXPECT_EQ(team.step(0.01_s), Status::OK);
     EXPECT_NEAR(team.time().value(), 0.01, 1e-12);
 }
+
+// ----------------------------------------------------------------------------
+TEST(RoboticCell, ARobotOfACellDoesNotStepAlone)
+{
+    robotik::RoboticCell team;
+    robotik::RobotRuntime& arm = team.addRobot(
+        "arm", repoFile("tests/data/robots/simple_revolute_robot.urdf"));
+    robotik::require(team.activate());
+    EXPECT_EQ(arm.step(0.01_s), robotik::RobotRuntime::StepStatus::IN_CELL);
+    EXPECT_EQ(team.time().value(), 0.0);
+}
+
+// ----------------------------------------------------------------------------
+TEST(RoboticCell, TheSharedPhysicsGivesTheTimeWhateverTheOrder)
+{
+    std::filesystem::path const urdf =
+        repoFile("tests/data/robots/simple_revolute_robot.urdf");
+    Log log;
+    robotik::RoboticCell team;
+    team.addRobot("driver", urdf)
+        .connect(std::make_unique<LoggedDriver>(log, "driver"));
+    auto world = std::make_unique<LoggedWorld>(log, "world");
+    LoggedWorld const& physics = *world;
+    team.addRobot("world", urdf).connect(std::move(world));
+    robotik::require(team.activate());
+    EXPECT_EQ(team.physics(), &physics);
+    log.clear();
+    team.step(0.01_s);
+    EXPECT_EQ(std::ranges::count(log, "advance"), 1);
+}
+
+// ----------------------------------------------------------------------------
+TEST(RoboticCell, TwoPhysicsInOneCellAreRefused)
+{
+    // Only the first one moved before, without a word.
+    std::filesystem::path const urdf =
+        repoFile("tests/data/robots/simple_revolute_robot.urdf");
+    Log log;
+    robotik::RoboticCell team;
+    team.addRobot("left", urdf)
+        .connect(std::make_unique<LoggedWorld>(log, "left"));
+    team.addRobot("right", urdf)
+        .connect(std::make_unique<LoggedWorld>(log, "right"));
+    auto const started = team.activate();
+    ASSERT_FALSE(started);
+    EXPECT_THAT(started.error(), ::testing::HasSubstr("'right'"));
+    EXPECT_FALSE(team.isActive());
+}

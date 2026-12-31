@@ -143,6 +143,19 @@ It keeps nothing between two decisions. The facts are computed again from the be
 
 `Knowledge` does not need a planner. A behavior tree in charge of a reception desk has one when its scenario writes `controller.knowledge`, and `Mission::evaluate` then answers.
 
+## ✋ Four ways to hold a mission
+
+They differ by who asks, and by what is left afterwards. Each one keeps the robots, their sensors and their clock alive.
+
+| Call | Who asks | The method and its skills | The goals | How it goes on |
+|------|----------|---------------------------|-----------|----------------|
+| `cancel(goal)` | The author of a goal | End, for this goal | The others stay | The next goal, at once |
+| `pause()` | A program | End, with the time to stop well | Stay | `resume()`: a tree from its root, a new plan, a GRAFCET from its step |
+| `stop()` | A person | End, with the time to stop well | Dropped | A new goal; `resume()` for a tree or a GRAFCET |
+| `suspend(true)` | An operator who takes the robot (the teach pendant) | Wait as they are: neither decisions nor skills are called | Stay | `suspend(false)`: they go on from there |
+
+`suspend` goes with the others: a mission that is paused, then suspended, is still paused when the operator gives the robot back. `reset()` ends a pause and a stop, drops the goals and forgets the beliefs, but the operator keeps the robot. A scenario whose verdict is given no longer calls its controller; its robots, its sensors and its logic go on.
+
 ## ✅ Everything is checked in `start()`
 
 A mistake found during a run is found too late: the robot already holds something. `Mission::start` builds all the parts and refuses the mission when one of them does not fit the others.

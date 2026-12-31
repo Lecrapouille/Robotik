@@ -269,13 +269,17 @@ bool ResourceManager::mayWrite(std::span<ResourceId const> p_ids) const noexcept
     bool held = false;
     for (ResourceId const id : p_ids)
     {
+        if (m_owners[id] == NO_OWNER)
+        {
+            continue;
+        }
         if (m_owners[id] == m_writer)
         {
             return true;
         }
-        held = held || m_owners[id] != NO_OWNER;
+        held = true;
     }
-    return m_writer == ANONYMOUS && !held;
+    return m_writer == NO_OWNER && !held;
 }
 
 // -----------------------------------------------------------------------------
@@ -331,7 +335,6 @@ Conflict ResourceManager::findConflict(
 // -----------------------------------------------------------------------------
 ResourceLease
 ResourceManager::acquire(std::span<ResourceRequirement const> p_requirements,
-                         OwnerId p_owner,
                          Faults p_faults)
 {
     ResourceLease lease;
@@ -342,11 +345,13 @@ ResourceManager::acquire(std::span<ResourceRequirement const> p_requirements,
     {
         return lease;
     }
+    lease.m_manager = this;
+    lease.m_owner = ++m_last_owner;
     for (ResourceRequirement const& requirement : requirements)
     {
         if (requirement.access == Access::Exclusive)
         {
-            m_owners[requirement.id] = p_owner;
+            m_owners[requirement.id] = lease.m_owner;
         }
         else
         {
@@ -354,32 +359,23 @@ ResourceManager::acquire(std::span<ResourceRequirement const> p_requirements,
         }
         lease.m_items[lease.m_count++] = requirement;
     }
-    lease.m_manager = this;
-    lease.m_owner = p_owner;
     return lease;
-}
-
-// -----------------------------------------------------------------------------
-//! An owner or a writer, in words.
-static std::string nameOf(OwnerId p_owner, char const* p_anonymous)
-{
-    return p_owner == ANONYMOUS ? std::string(p_anonymous)
-                                : "skill #" + std::to_string(p_owner);
 }
 
 // -----------------------------------------------------------------------------
 std::string ResourceManager::describeRefusal(std::span<ResourceId const> p_ids,
                                              std::string_view p_what) const
 {
-    std::string const writer = nameOf(m_writer, "a command outside the skills");
+    std::string const writer = m_writer == NO_OWNER
+                                   ? "a command without a lease"
+                                   : "the running skill";
     auto const held = std::ranges::find_if(
         p_ids, [this](ResourceId p_id) { return m_owners[p_id] != NO_OWNER; });
     if (held != p_ids.end())
     {
         return std::string(p_what) + ": resource '" + m_names[*held] +
-               "' is held by " +
-               nameOf(m_owners[*held], "a lease outside the scheduler") +
-               ", so " + writer + " may not command it";
+               "' is held by another lease, so " + writer +
+               " may not command it";
     }
     std::string names;
     for (ResourceId const id : p_ids)

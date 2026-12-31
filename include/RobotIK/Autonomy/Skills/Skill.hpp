@@ -378,8 +378,8 @@ public:
     virtual Status tick(RobotContext& p_context, Seconds p_dt) = 0;
 
     // -------------------------------------------------------------------------
-    //! Cooperative stop (cancel, preemption, lost resource): bring the
-    //! commanded hardware to a safe state. Composite skills forward it to
+    //! Cooperative stop (cancel, preemption, lost resource, or a @ref tick
+    //! that failed): bring the commanded hardware to a safe state. Composite skills forward it to
     //! their children. The skill is not ticked again for this run.
     //! @param p_context Robot API and beliefs of this tick.
     // -------------------------------------------------------------------------

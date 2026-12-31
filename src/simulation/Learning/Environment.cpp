@@ -61,6 +61,7 @@ EnvironmentPool::EnvironmentPool(std::size_t p_count,
 
     m_actions.assign(p_count * m_action_size, 0.0F);
     m_observations.assign(p_count * m_observation_size, 0.0F);
+    m_final_observations.assign(p_count * m_observation_size, 0.0F);
     m_rewards.assign(p_count, 0.0F);
     m_dones.assign(p_count, 0U);
     m_indices.assign(p_count, 0U);
@@ -75,15 +76,32 @@ EnvironmentPool::EnvironmentPool(std::size_t p_count,
     workers = std::min(workers, p_count);
     if (workers > 1U)
     {
-        for (std::size_t w = 0; w < workers; ++w)
+        // The system may refuse a thread: those already started must end
+        // before the exception goes, or the program is killed.
+        try
         {
-            m_workers.emplace_back([this, w]() { work(w); });
+            m_workers.reserve(workers);
+            for (std::size_t w = 0; w < workers; ++w)
+            {
+                m_workers.emplace_back([this, w]() { work(w); });
+            }
+        }
+        catch (...)
+        {
+            join();
+            throw;
         }
     }
 }
 
 // -----------------------------------------------------------------------------
 EnvironmentPool::~EnvironmentPool()
+{
+    join();
+}
+
+// -----------------------------------------------------------------------------
+void EnvironmentPool::join()
 {
     {
         std::lock_guard const lock(m_mutex);
@@ -127,6 +145,12 @@ void EnvironmentPool::advance(std::size_t p_index)
                                          m_returns[p_index],
                                          m_steps[p_index],
                                          result.end };
+        // The restart writes the first observation of the next episode over
+        // this one.
+        std::ranges::copy(
+            row,
+            m_final_observations.begin() +
+                static_cast<std::ptrdiff_t>(p_index * m_observation_size));
         ++m_indices[p_index];
         restart(p_index);
     }

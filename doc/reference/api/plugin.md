@@ -2,7 +2,7 @@
 
 [⏫ API reference](README.md)
 
-Header: `RobotIK/Simulation/Package/Plugin/PluginAPI.hpp` (C++ helper over the C border `RobotIK/Simulation/Package/Plugin/PluginABI.h`).
+Header: `RobotIK/Simulation/Package/Plugin/PluginAPI.hpp` (C++ helper, with `PluginCanvas.hpp` for the panels and `PluginExport.hpp` for the exported functions, over the C border `RobotIK/Simulation/Package/Plugin/PluginABI.h`).
 
 ## 🔌 One logic for every scenario: `robotik::LogicPlugin`
 

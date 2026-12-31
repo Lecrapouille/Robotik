@@ -305,16 +305,6 @@ public:
     void learn(ToldFact p_fact);
 
     // -------------------------------------------------------------------------
-    //! Stops ticking the controller (behavior tree, plan); the robots,
-    //! sensors and scenario logic go on. Called when a run is judged over.
-    //! Undone by @ref reset.
-    // -------------------------------------------------------------------------
-    void stopController()
-    {
-        m_controller_stopped = true;
-    }
-
-    // -------------------------------------------------------------------------
     //! A person said stop: every skill in progress is cancelled, the goals are
     //! dropped, and the robot stays where it is until the next one. A behavior
     //! tree or a GRAFCET waits for @ref resume. It holds from the next step,
@@ -594,14 +584,17 @@ public:
         return m_suspended;
     }
 
-    //! @return True once the controller is no longer ticked.
-    [[nodiscard]] bool controllerStopped() const
-    {
-        return m_controller_stopped;
-    }
-
 private:
 
+    //! The first part of @ref start: builds what the mission uses. The first
+    //! episode starts at the next @ref reset.
+    void prepare();
+    //! The run is judged over: the controller is no longer ticked, the robots
+    //! and the logic go on. Undone by @ref reset, and by a new goal.
+    void stopController()
+    {
+        m_controller_stopped = true;
+    }
     //! Gives the pictures of the step to the detectors.
     void processPictures();
     //! Listens to the people, and says what the robots answer.
@@ -691,9 +684,6 @@ private:
     std::unique_ptr<bt::NodeFactory> m_factory;
     //! The code of the program that runs at each step, or null; not owned.
     MissionLogic* m_logic = nullptr;
-    //! @ref m_logic is the one of a scenario: @ref Simulation sets it up and
-    //! resets it, with the world.
-    bool m_logic_of_scenario = false;
     //! Last controller status.
     Status m_status = Status::IDLE;
     //! See @ref start.

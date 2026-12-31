@@ -22,7 +22,7 @@ TEST(ResourceManager, ExclusiveLeaseBlocksOthers)
     EXPECT_EQ(resources.find("arm"), arm);
 
     robotik::ResourceLease lease =
-        resources.acquire({ resources.require("arm") }, 1U);
+        resources.acquire({ resources.require("arm") });
     ASSERT_TRUE(lease);
     EXPECT_EQ(resources.owner(arm), 1U);
 
@@ -31,11 +31,11 @@ TEST(ResourceManager, ExclusiveLeaseBlocksOthers)
     ASSERT_TRUE(conflict);
     EXPECT_EQ(conflict.resource, arm);
     EXPECT_EQ(conflict.owner, 1U);
-    EXPECT_FALSE(resources.acquire({ resources.require("arm") }, 2U));
+    EXPECT_FALSE(resources.acquire({ resources.require("arm") }));
 
     lease.release();
     EXPECT_EQ(resources.owner(arm), robotik::NO_OWNER);
-    EXPECT_TRUE(resources.acquire({ resources.require("arm") }, 2U));
+    EXPECT_TRUE(resources.acquire({ resources.require("arm") }));
 }
 
 // -----------------------------------------------------------------------------
@@ -43,14 +43,12 @@ TEST(ResourceManager, SharedLeasesCoexist)
 {
     ResourceManager resources;
     auto const camera = resources.add("camera");
-    auto a =
-        resources.acquire({ resources.require("camera", Access::Shared) }, 1U);
-    auto b =
-        resources.acquire({ resources.require("camera", Access::Shared) }, 2U);
+    auto a = resources.acquire({ resources.require("camera", Access::Shared) });
+    auto b = resources.acquire({ resources.require("camera", Access::Shared) });
     EXPECT_TRUE(a);
     EXPECT_TRUE(b);
     EXPECT_EQ(resources.countUsers(camera), 2U);
-    EXPECT_FALSE(resources.acquire({ resources.require("camera") }, 3U));
+    EXPECT_FALSE(resources.acquire({ resources.require("camera") }));
     {
         robotik::ResourceLease moved = std::move(a);
         EXPECT_FALSE(a);
@@ -70,7 +68,7 @@ TEST(ResourceManager, InvalidIdIsAConflict)
         robotik::Conflict const conflict = resources.findConflict(needs);
         EXPECT_TRUE(conflict);
         EXPECT_TRUE(conflict.invalid);
-        EXPECT_FALSE(resources.acquire(needs, 1U));
+        EXPECT_FALSE(resources.acquire(needs));
     }
     EXPECT_EQ(resources.owner(arm), robotik::NO_OWNER);
 }
@@ -91,7 +89,7 @@ TEST(ResourceManager, DuplicatedRequirementIsMerged)
     EXPECT_EQ(merged[0].access, Access::Exclusive);
     EXPECT_EQ(merged[1].id, arm);
 
-    robotik::ResourceLease lease = resources.acquire(needs, 1U);
+    robotik::ResourceLease lease = resources.acquire(needs);
     ASSERT_TRUE(lease);
     EXPECT_EQ(lease.resources().size(), 2U);
     EXPECT_EQ(resources.owner(camera), 1U);
@@ -143,25 +141,25 @@ TEST_F(Overlap, APartAndItsWholeAreNotHeldTogether)
 {
     EXPECT_EQ(resources.overlaps(body.id).size(), 2U);
     {
-        auto const lease = resources.acquire({ head }, 1U);
+        auto const lease = resources.acquire({ head });
         ASSERT_TRUE(lease);
-        EXPECT_FALSE(resources.acquire({ body }, 2U));
+        EXPECT_FALSE(resources.acquire({ body }));
         // The conflict names the part that blocks, and who holds it.
         auto const conflict = resources.findConflict(std::vector{ body });
         EXPECT_EQ(conflict.resource, head.id);
         EXPECT_EQ(conflict.owner, 1U);
         // Two parts of one whole do not block each other.
-        EXPECT_TRUE(resources.acquire({ arm }, 2U));
+        EXPECT_TRUE(resources.acquire({ arm }));
     }
     {
-        auto const lease = resources.acquire({ body }, 1U);
-        EXPECT_FALSE(resources.acquire({ head }, 2U));
+        auto const lease = resources.acquire({ body });
+        EXPECT_FALSE(resources.acquire({ head }));
     }
     // One skill may ask for both, and shared leases go together.
-    EXPECT_TRUE(resources.acquire({ body, head, arm }, 1U));
-    auto const seen = resources.acquire({ { head.id, Access::Shared } }, 1U);
-    EXPECT_TRUE(resources.acquire({ { body.id, Access::Shared } }, 2U));
-    EXPECT_FALSE(resources.acquire({ body }, 2U));
+    EXPECT_TRUE(resources.acquire({ body, head, arm }));
+    auto const seen = resources.acquire({ { head.id, Access::Shared } });
+    EXPECT_TRUE(resources.acquire({ { body.id, Access::Shared } }));
+    EXPECT_FALSE(resources.acquire({ body }));
 }
 
 // -----------------------------------------------------------------------------
@@ -176,7 +174,7 @@ TEST_F(Overlap, ABrokenPartBreaksTheWholeAndNotTheOtherParts)
     EXPECT_FALSE(resources.hasFailed(body.id));
     EXPECT_FALSE(resources.acquire({ body }));
     EXPECT_TRUE(
-        resources.acquire(std::vector{ body }, 1U, robotik::Faults::Accept));
+        resources.acquire(std::vector{ body }, robotik::Faults::Accept));
     resources.restore("head");
     EXPECT_TRUE(resources.isAvailable("body"));
 
@@ -206,7 +204,7 @@ TEST(ResourceManager, AGroupIsAShortWayToWriteItsMembers)
     EXPECT_THROW((void)resources.require("arms"), std::invalid_argument);
 
     auto const lease =
-        resources.acquire(resources.requireAll({ "arms", "left_arm" }), 1U);
+        resources.acquire(resources.requireAll({ "arms", "left_arm" }));
     ASSERT_TRUE(lease);
     EXPECT_EQ(lease.resources().size(), 2U);
     EXPECT_EQ(resources.owner(right), 1U);
@@ -285,4 +283,24 @@ TEST(FaultInjector, ScheduledAndRandomFaultsAreReplayable)
     EXPECT_EQ(first[60] & 1, 0);
     EXPECT_EQ(first[150] & 1, 1);
     EXPECT_EQ(first.back() & 2, 0) << "rate 0.5/s over 3 s should fail";
+}
+
+// -----------------------------------------------------------------------------
+TEST(ResourceManager, TwoLeasesAreNeverTakenForOneAnother)
+{
+    // The caller gave the number of the holder before: two holders with the
+    // same number commanded the robot of each other.
+    ResourceManager resources;
+    auto const left = resources.add("left.arm");
+    auto const right = resources.add("right.arm");
+    auto const mine = resources.acquire({ resources.require("left.arm") });
+    auto const yours = resources.acquire({ resources.require("right.arm") });
+    EXPECT_NE(mine.owner(), yours.owner());
+    {
+        robotik::WriterScope const scope(mine);
+        EXPECT_TRUE(resources.mayWrite(std::vector{ left }));
+        EXPECT_FALSE(resources.mayWrite(std::vector{ right }));
+    }
+    EXPECT_FALSE(resources.mayWrite(std::vector{ left }))
+        << "a command without the lease";
 }

@@ -49,7 +49,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
-#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -57,6 +56,9 @@
 
 namespace robotik
 {
+
+class PerceptionMock;
+class StoryTalk;
 
 // ****************************************************************************
 //! One run of a scenario, replayable from a seed.
@@ -309,13 +311,6 @@ public:
         return m_story.get();
     }
 
-    // -------------------------------------------------------------------------
-    //! @return True when the person of @c dialog.user said every sentence
-    //!   and the robot has nothing left to do for them (or asked a question
-    //!   nobody will answer). False without @c user: lines.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] bool isDialogDone() const;
-
     // --- Measures ------------------------------------------------------------
 
     // -------------------------------------------------------------------------
@@ -505,37 +500,17 @@ private:
     SimulatedCell m_cell;
     //! The job of the robots.
     Mission m_mission;
-    //! The story action @c move_object: somebody moves an object. Only the
-    //! truth changes; the robot learns it with its sensors.
-    [[nodiscard]] CustomStoryAction moveObject();
-    //! Writes the beliefs of the props at the truth or noisy_truth level.
-    void perceiveTruth();
-    //! Puts the sentences of the robot speakers in the story.
-    void speak();
-    //! Gives the microphones the sentences said in their range.
-    void hear();
-    //! Says the next sentence of @c dialog.user when its turn comes.
-    void playUser();
-    //! Gives a sentence of @c dialog.user to the robot that talks.
-    void hearUser(Utterance const& p_sentence);
-    //! @ref beliefFrame from the true base: turns the truth into beliefs
-    //! (perception fidelity @c truth and @c noisy_truth).
-    [[nodiscard]] Pose trueBeliefFrame() const;
     //! The queries only a simulation answers: belief errors, story.
     [[nodiscard]] std::vector<ConditionQuery> simulationQueries() const;
 
+    //! The beliefs that the simulator writes from the truth.
+    std::unique_ptr<PerceptionMock> m_perception;
+    //! What the people and the robots say to each other.
+    std::unique_ptr<StoryTalk> m_talk;
     //! Scenario logic, not owned, or null.
     ScenarioLogic* m_logic = nullptr;
     //! Faults of the scenario.
     FaultInjector m_faults;
-    //! Where the beliefs about each prop come from, by id.
-    std::map<std::string, PerceptionFidelity, std::less<>> m_perception_levels;
-    //! The simulator feeds the beliefs of a prop or more.
-    bool m_perception_mock = false;
-    //! A prop or more is seen by the perception pipeline (gate its updates).
-    bool m_any_sensed = true;
-    //! Noise and misses of the noisy_truth level.
-    Random m_perception_random;
     //! Queries only a simulation answers.
     std::vector<ConditionQuery> m_simulation_queries;
     //! Keywords the scenario logic added to the story; before the story,
@@ -544,10 +519,6 @@ private:
     //! What the actors do; null when the world has no actor and the
     //! scenario no story.
     std::unique_ptr<Story> m_story;
-    //! Sentences of the story already given to the microphones.
-    std::size_t m_heard = 0U;
-    //! Sentences of @c dialog.user already said.
-    std::size_t m_user_said = 0U;
 
     //! Judges the assertions.
     AssertionEngine m_assertions;

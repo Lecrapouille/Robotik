@@ -71,7 +71,7 @@ The scenario logic of a cell reads two facts of its beliefs and publishes two co
 | `parts_waiting` | fact, `(memory parts_waiting)` | Parts at the end of its input buffer now; for a source, the parts left in the job |
 | `output_room` | fact, `(memory output_room)` | Free places in its output buffer now |
 | `factory.parts_in` | metric | Parts the cell took since the reset |
-| `factory.parts_out` | metric | Parts the cell put out since the reset |
+| `factory.parts_out` | metric | Parts the cell put out since the reset. A cell that does not publish the two metrics is refused when the factory opens |
 
 A side without a buffer reads `1e6` (`Factory::UNLIMITED`). The names are constants of `Factory.hpp` (`Factory::WAITING`, `ROOM`, `PARTS_IN`, `PARTS_OUT`). In a standalone station the facts can be absent. `Factory::hasPart` and
 `Factory::hasRoom` treat a missing fact as unlimited and an explicit zero as

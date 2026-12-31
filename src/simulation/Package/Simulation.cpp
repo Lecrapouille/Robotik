@@ -7,6 +7,9 @@
 
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
+#include "PerceptionMock.hpp"
+#include "StoryTalk.hpp"
+
 #include "Compages/World/World.hpp"
 
 #include <cmath>
@@ -83,6 +86,8 @@ Simulation::Simulation(compages::world::World& p_world,
                 m_scenario.mission,
                 namedEntities(m_scenario.cell),
                 m_scenario.cell.id),
+      m_perception(std::make_unique<PerceptionMock>(m_cell, m_mission)),
+      m_talk(std::make_unique<StoryTalk>(m_cell, m_mission)),
       m_logic(p_logic),
       m_faults(m_scenario.faults, m_scenario.random_faults),
       m_assertions(m_scenario.assertions)
@@ -198,10 +203,7 @@ void Simulation::advance(Seconds p_dt)
         throw std::runtime_error("Simulation could not advance its cell");
     }
     m_mission.processPictures();
-    if (m_perception_mock)
-    {
-        perceiveTruth();
-    }
+    m_perception->update(m_story.get());
     if (m_mission.suspended())
     {
         return;
@@ -252,7 +254,7 @@ void Simulation::settle()
     {
         finish(Outcome::StopCondition);
     }
-    else if (isDialogDone())
+    else if (m_talk->isDone())
     {
         finish(Outcome::DialogDone);
     }
@@ -276,6 +278,12 @@ void Simulation::finish(Outcome p_outcome)
                           });
     announceChecks();
     ended(p_outcome);
+}
+
+// ----------------------------------------------------------------------------
+void Simulation::observe()
+{
+    m_perception->placeAll();
 }
 
 // ----------------------------------------------------------------------------

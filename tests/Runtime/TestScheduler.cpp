@@ -218,7 +218,7 @@ TEST_F(SchedulerTest, RunsUntilSuccessAndReleases)
     EXPECT_EQ(skills.state(id), SkillState::Waiting);
     update();
     EXPECT_EQ(skills.state(id), SkillState::Running);
-    EXPECT_EQ(robot.resources().owner(arm().id), id);
+    EXPECT_EQ(skills.holder(arm().id), id);
     update(2);
     EXPECT_EQ(skills.state(id), SkillState::Succeeded);
     EXPECT_EQ(robot.resources().owner(arm().id), robotik::NO_OWNER);
@@ -483,7 +483,7 @@ TEST_F(SchedulerTest, ResourcesHeldWhileStopping)
     skills.request(next);
     update(); // preempted: stopping 1/3, the arm stays held
     EXPECT_EQ(skills.state(slow), SkillState::Stopping);
-    EXPECT_EQ(robot.resources().owner(arm().id), slow);
+    EXPECT_EQ(skills.holder(arm().id), slow);
     EXPECT_EQ(skills.state(next), SkillState::Waiting);
     EXPECT_EQ(skills.reason(next), SkillReason::Preempting);
     update(2); // stopping 2/3, then 3/3: safe, the arm goes to Next
@@ -491,7 +491,7 @@ TEST_F(SchedulerTest, ResourcesHeldWhileStopping)
     EXPECT_EQ(skills.state(slow), SkillState::Waiting);
     EXPECT_EQ(skills.reason(slow), SkillReason::Busy);
     EXPECT_EQ(skills.state(next), SkillState::Running);
-    EXPECT_EQ(robot.resources().owner(arm().id), next);
+    EXPECT_EQ(skills.holder(arm().id), next);
 }
 
 // -----------------------------------------------------------------------------
@@ -693,7 +693,8 @@ TEST_F(SchedulerTest, ACompositeSkillIsPreemptedWholeOrNotAtAll)
     skills.request(fetch);
     skills.request(sibling);
     update(3);
-    EXPECT_EQ(parent.writer, fetch) << "the step commands as its parent";
+    EXPECT_EQ(parent.writer, resources.owner(arm().id))
+        << "the step commands as its parent";
     EXPECT_EQ(skills.reason(sibling), SkillReason::Busy);
     EXPECT_EQ(parent.step.cancels, 0);
 
@@ -701,7 +702,7 @@ TEST_F(SchedulerTest, ACompositeSkillIsPreemptedWholeOrNotAtAll)
     update();
     EXPECT_EQ(parent.step.cancels, 1) << "the step stops with its parent";
     EXPECT_NE(skills.state(fetch), SkillState::Running);
-    EXPECT_NE(resources.owner(arm().id), fetch) << "nothing is kept";
+    EXPECT_NE(skills.holder(arm().id), fetch) << "nothing is kept";
 }
 
 // -----------------------------------------------------------------------------
@@ -1033,7 +1034,10 @@ TEST_F(GuardedJoints, LogicLeaseBlocksSkill)
 {
     robotik::ResourceLease logic = robot.resources().acquire({ body() });
     ASSERT_TRUE(logic);
-    EXPECT_NO_THROW(robot.robot().joints().moveTo(0, 0.2));
+    {
+        robotik::WriterScope const mine(logic);
+        EXPECT_NO_THROW(robot.robot().joints().moveTo(0, 0.2));
+    }
     robotik::SkillSpec description;
     description.name = "Push";
     description.resources = { body() };
@@ -1133,4 +1137,46 @@ TEST_F(SchedulerTest, MoveJointWaitsForTheJointToSlowDown)
                        robotik::Radians(0.5),
                        robotik::AngularVelocity(0.01));
     EXPECT_EQ(settle.tick(context, context.dt), Status::SUCCESS);
+}
+
+// -----------------------------------------------------------------------------
+TEST_F(SchedulerTest, AFailedSkillStopsTheHardwareBeforeItGivesItBack)
+{
+    // It drives, then finds that it is lost: the arm still moves.
+    class Lost final: public robotik::Skill
+    {
+    public:
+
+        // ---------------------------------------------------------------------
+        Status tick(robotik::RobotContext&, robotik::Seconds) override
+        {
+            return fail("lost", "no target");
+        }
+        // ---------------------------------------------------------------------
+        void cancel(robotik::RobotContext&) override
+        {
+            ++cancels;
+        }
+        // ---------------------------------------------------------------------
+        Status stopping(robotik::RobotContext&, robotik::Seconds) override
+        {
+            return ++brakes < 3 ? Status::RUNNING : Status::SUCCESS;
+        }
+
+        int cancels = 0;
+        int brakes = 0;
+    };
+    auto const id = skills.add<Lost>(describe("Drive", { arm() }));
+    auto const& skill = static_cast<Lost const&>(skills.skill(id));
+    skills.request(id);
+    update();
+    EXPECT_EQ(skills.state(id), SkillState::Stopping);
+    EXPECT_EQ(skills.holder(arm().id), id) << "it still slows down";
+    update(3);
+    EXPECT_EQ(skill.cancels, 1);
+    EXPECT_EQ(skill.brakes, 3);
+    EXPECT_EQ(skills.state(id), SkillState::Failed);
+    EXPECT_EQ(skills.reason(id), SkillReason::Failed);
+    EXPECT_EQ(skill.failure().code, "lost");
+    EXPECT_EQ(skills.holder(arm().id), robotik::NO_SKILL);
 }

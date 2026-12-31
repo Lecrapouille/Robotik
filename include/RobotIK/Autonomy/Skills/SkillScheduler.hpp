@@ -568,6 +568,14 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! Says which skill holds a resource alone, for a message or a panel. It
+    //! looks at every skill: not for a hot loop.
+    //! @return Its id; @ref NO_SKILL when nobody holds it alone, or when the
+    //!   holder is not a skill (@ref ResourceManager::owner tells which).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] SkillId holder(ResourceId p_resource) const;
+
+    // -------------------------------------------------------------------------
     //! @return The resources the skills reserve: their names for a message.
     // -------------------------------------------------------------------------
     [[nodiscard]] ResourceManager const& resources() const

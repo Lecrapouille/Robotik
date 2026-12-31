@@ -39,17 +39,14 @@ inline ImVec4 colorOf(robotik::SkillState p_state)
 }
 
 inline std::string skillOwnerName(robotik::SkillScheduler const& p_skills,
-                                  robotik::OwnerId p_owner)
+                                  robotik::ResourceId p_resource)
 {
-    if (p_owner == robotik::NO_OWNER)
+    if (p_skills.resources().owner(p_resource) == robotik::NO_OWNER)
     {
         return "-";
     }
-    if (p_owner == robotik::ANONYMOUS || p_owner >= p_skills.size())
-    {
-        return "(external)";
-    }
-    return p_skills.name(p_owner);
+    robotik::SkillId const holder = p_skills.holder(p_resource);
+    return holder == robotik::NO_SKILL ? "(external)" : p_skills.name(holder);
 }
 
 namespace skill_detail
@@ -76,8 +73,8 @@ blockingResources(robotik::SkillScheduler const& p_skills,
             found.push_back({ p_resources.name(need.id), {}, true });
             continue;
         }
-        robotik::OwnerId const owner = p_resources.owner(need.id);
-        bool const taken = owner != robotik::NO_OWNER && owner != p_id;
+        bool const taken = p_resources.owner(need.id) != robotik::NO_OWNER &&
+                           p_skills.holder(need.id) != p_id;
         bool const shared = need.access == robotik::Access::Exclusive &&
                             p_resources.countUsers(need.id) > 0U;
         if (!taken && !shared)
@@ -86,7 +83,7 @@ blockingResources(robotik::SkillScheduler const& p_skills,
         }
         found.push_back(
             { p_resources.name(need.id),
-              taken ? skillOwnerName(p_skills, owner) : std::string(),
+              taken ? skillOwnerName(p_skills, need.id) : std::string(),
               false });
     }
     return found;
@@ -181,11 +178,11 @@ inline std::string skillWhy(robotik::SkillScheduler const& p_skills,
         }
         bool const unavailable = reason == robotik::SkillReason::Unavailable ||
                                  reason == robotik::SkillReason::ResourceLost;
-        robotik::OwnerId const owner = p_resources.owner(blocker);
-        bool const named = !unavailable && owner != robotik::NO_OWNER;
+        bool const named =
+            !unavailable && p_resources.owner(blocker) != robotik::NO_OWNER;
         held.push_back(
             { p_resources.name(blocker),
-              named ? skillOwnerName(p_skills, owner) : std::string(),
+              named ? skillOwnerName(p_skills, blocker) : std::string(),
               unavailable });
     }
     std::string text = robotik::toString(reason);

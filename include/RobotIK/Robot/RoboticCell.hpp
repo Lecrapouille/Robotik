@@ -69,8 +69,8 @@ inline constexpr std::string_view CELL_DEVICES = "cell";
 //! How: @ref addRobot loads a robot; its id is its name everywhere
 //! (resources @c <robot>.<device>). The devices fixed to the area (a
 //! camera above the table) are a robot without joints, @ref devices,
-//! not in @ref robots(). The first robot hosts the shared physics and the
-//! clock; with no robot, the devices do.
+//! not in @ref robots(). The robots share one physics at most (@ref activate
+//! refuses two), and the clock follows it.
 //!
 //! Guarantees: the robots keep the order of @ref addRobot. After
 //! @ref activate, a step allocates no memory, with IMUs and range scanners
@@ -103,8 +103,7 @@ public:
     virtual ~RoboticCell();
 
     // -------------------------------------------------------------------------
-    //! Loads a robot into the cell. The first robot hosts the shared
-    //! physics and the clock.
+    //! Loads a robot into the cell.
     //! @param p_id Name of the robot: resources are @c <id>.<device>.
     //! @param p_urdf URDF of the robot.
     //! @param p_tool Tool mounted on it, or none.
@@ -208,7 +207,8 @@ public:
     //!
     //! The one way to start a cell, on hardware or simulated: a simulated
     //! cell builds its physics here first. Nothing starts by itself at a step.
-    //! @return Why a robot did not start.
+    //! @return Why a robot did not start, or that two robots have two
+    //!   different physics.
     // -------------------------------------------------------------------------
     [[nodiscard]] virtual Result<void> activate();
 
@@ -229,10 +229,9 @@ public:
     //! Makes one control period pass for every robot: failed actuators to
     //! their safe state and commands out (@ref write), the shared physics
     //! once (@ref advance), measures in and the clock (@ref read), then the
-    //! sensors (@ref sense). A simulated cell adds its world between the
-    //! parts.
-    //! Virtual so that a @ref RoboticCell reference to a simulated cell still
-    //! updates its world.
+    //! sensors (@ref sense). The same cycle, with the same answers, on real
+    //! robots and in a simulation: a simulated cell only adds what its world
+    //! does (@ref syncWorld, @ref updateWorld).
     //! @param p_dt Duration of the step.
     //! @return @c OK; @c UNHEALTHY when a backend lost its robot (see
     //!   @c RobotRuntime::health of each robot); @c INVALID_PERIOD when
@@ -241,7 +240,7 @@ public:
     //!   moved. It does not throw for a problem of a robot nor for a bad
     //!   period.
     // -------------------------------------------------------------------------
-    virtual RobotRuntime::StepStatus step(Seconds p_dt);
+    RobotRuntime::StepStatus step(Seconds p_dt);
 
     // -------------------------------------------------------------------------
     //! Starts a new run: every robot and the devices go back to their start
@@ -417,8 +416,8 @@ public:
         return *m_devices;
     }
 
-    //! @return The physics that the robots share (the one of the host
-    //!   robot), or null on hardware or before the backends are connected.
+    //! @return The physics that the robots share (@ref activate checks that
+    //!   there is one), or null on hardware or before the backends are connected.
     [[nodiscard]] PhysicsWorld* physics();
 
     //! @copydoc physics()
@@ -486,18 +485,24 @@ protected:
     // -------------------------------------------------------------------------
     [[nodiscard]] RobotRuntime::StepStatus healthStatus() const;
 
-    //! @return The robot that hosts the shared physics and the clock: the
-    //!   first robot, or the devices of a cell without robot.
-    [[nodiscard]] RobotRuntime& host()
-    {
-        return m_robots.empty() ? *m_devices : *m_robots.front();
-    }
+    // -------------------------------------------------------------------------
+    //! The world of a simulated cell takes the poses of the physics, between
+    //! the measures and the sensors of @ref step. A cell of real robots has no
+    //! world to move.
+    // -------------------------------------------------------------------------
+    virtual void syncWorld() {}
 
-    //! @copydoc host()
-    [[nodiscard]] RobotRuntime const& host() const
-    {
-        return m_robots.empty() ? *m_devices : *m_robots.front();
-    }
+    // -------------------------------------------------------------------------
+    //! The world of a simulated cell reacts to the step, after the sensors: a
+    //! cup takes an object, the contacts are counted.
+    // -------------------------------------------------------------------------
+    virtual void updateWorld() {}
+
+    // -------------------------------------------------------------------------
+    //! @return The robot whose time is the time of the cell: the one that
+    //!   carries the shared physics, else the first robot, else the devices.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] RobotRuntime const& host() const;
 
 private:
 
@@ -509,6 +514,9 @@ private:
         LinkRef link;
         Pose offset;
     };
+
+    //! @return Why the robots do not share one physics.
+    [[nodiscard]] Result<void> checkPhysics() const;
 
     //! @return True when @p p_robot is one of the robots of the cell.
     [[nodiscard]] bool isMember(RobotRuntime const& p_robot) const

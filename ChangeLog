@@ -1,4 +1,24 @@
 Next version:
+    * One cycle for every cell: RoboticCell::step is the only one, a SimulatedCell
+      adds its world to it (syncWorld, updateWorld). Same answers everywhere:
+      INVALID_PERIOD, NOT_ACTIVE. A robot of a cell does not step alone (IN_CELL),
+      two physics in one cell are refused, and so is a robot without a backend
+      beside one that has its own
+    * The ResourceManager numbers the leases: two holders are never taken for one
+      another. A lease commands through its WriterScope only. ANONYMOUS and SAFETY
+      are removed; SkillScheduler::holder says which skill holds a resource
+    * A skill whose tick fails stops the hardware (cancel, stopping) before it
+      gives its resources back
+    * GraspSkill names what the cup took, from the beliefs, and fails with
+      wrong_object when it is not what was asked
+    * MissionLogic and ScenarioLogic: both setup and both reset are called, once
+      each. The first episode is no longer reset twice
+    * robotik::run and Simulation::run end when the clock is stopped (RunClock)
+    * EnvironmentPool::finalObservation, rk_pool_final_observations: the last
+      observation of an episode, that the restart replaces. A pool that cannot
+      make its threads throws instead of ending the program
+    * A factory refuses a cell that does not publish its counters
+    * PluginAPI.hpp gives PluginCanvas.hpp and PluginExport.hpp
     * Start, one word everywhere: activate() returns a Result on RobotRuntime,
       RoboticCell and SimulatedCell (which replaces connect()). A cell starts all
       its robots or none; deactivate() stops them. RobotScene::step no longer

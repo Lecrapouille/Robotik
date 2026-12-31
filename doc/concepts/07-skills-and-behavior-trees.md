@@ -426,3 +426,12 @@ The model also gets the activity of the robot: the skills that run, the last one
 Why keep the tree when a planner exists? A plan is ideal; the world is not. `MoveTo(box)` can fail because something blocks the path, the grasp slipped, or a sensor failed. The tree reacts: retry, fall back, re-plan, abort.
 
 A skill is also a **slot**, not one implementation: `Reach(target)` can be done with IK, with a motion planner, or with a learned policy. The scenario and the tree do not change. A vision-language-action model (VLA), which reads the images and a sentence and gives joint commands, fits in this slot too: the walks of HumanoidWalk and MicroDuck are ONNX policies inside a skill.
+
+A small network answers within a step, so `tick` calls it. A VLA needs a tenth of a second or more, often on another computer. A `tick` that waits for it stops the whole robot. Four rules keep the robot in charge:
+
+- **Another thread computes.** `tick` publishes what the robot measures and reads the last answer, with a [`LatestValue`](../../include/RobotIK/Common/LatestValue.hpp) each way. It never waits. An answer holds several commands, which the skill plays while the next answer is computed.
+- **The skill alone commands.** The thread of the model never writes a joint: only the skill holds the lease of the arm.
+- **An answer has the number of its run and the time of its question.** The skill drops the answer of a run that is over, and fails when the last answer is too old. A server that answers two seconds after a stop moves nothing.
+- **Something else judges.** The model says that it has finished; the beliefs say whether the goal is reached. A role with `planner.verify: observed` accepts only what was seen.
+
+The test [TestSlowModelSkill.cpp](../../tests/Runtime/TestSlowModelSkill.cpp) is such a skill, with a model of ten lines in place of the network.
