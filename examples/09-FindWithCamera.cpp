@@ -90,17 +90,18 @@ int main(int p_argc, char* p_argv[])
         std::filesystem::path const file = folder / "wrist_camera.ppm";
         save(frame.rgb, file);
 
-        // Step 4: find the red pixels and calculate their centre. This simple
-        // detector works because nothing else is red. The demos use a neural
-        // network for a cup or a face.
+        // Step 4: find the red pixels and calculate their centre. The camera also
+        // sees the orange ring of the wrist, very near. In orange, red is about
+        // two times green, so ask for three times. A colour is a weak criterion:
+        // the demos use a neural network for a cup or a face.
         double sum_x = 0.0;
         double sum_y = 0.0;
         int count = 0;
         frame.rgb.forEachPixel<robotik::Rgb8>(
             [&](std::uint32_t p_x, std::uint32_t p_y, robotik::Rgb8 const& p_pixel)
             {
-                if (p_pixel.red > 80 && p_pixel.red > 2 * p_pixel.green &&
-                    p_pixel.red > 2 * p_pixel.blue)
+                if (p_pixel.red > 80 && p_pixel.red > 3 * p_pixel.green &&
+                    p_pixel.red > 3 * p_pixel.blue)
                 {
                     sum_x += p_x;
                     sum_y += p_y;
