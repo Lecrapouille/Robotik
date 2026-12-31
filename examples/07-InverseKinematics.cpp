@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file InverseKinematics.cpp
+//! @file 07-InverseKinematics.cpp
 //! Find joint angles for a reachable point, then verify the solution by FK.
 // ****************************************************************************
 

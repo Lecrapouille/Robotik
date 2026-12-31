@@ -264,7 +264,7 @@ Restore the files with `cp` from `doc/tutorials/Sorter/` when you have finished.
 
 ## 📦 The same robot without a plugin
 
-[LearnFact.cpp](../../examples/LearnFact.cpp) is a complete program for this section.
+[05-LearnFact.cpp](../../examples/05-LearnFact.cpp) is a complete program for this section.
 From the repository root on Linux, build it with `make robotik-example-learn`.
 [Run the example](../../examples/README.md) to compare the same goal before and after the arm learns where the pear belongs.
 

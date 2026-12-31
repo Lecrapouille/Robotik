@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file DropCube.cpp
+//! @file 02-DropCube.cpp
 //! Step one physics world containing an arm and a free cube.
 // ****************************************************************************
 

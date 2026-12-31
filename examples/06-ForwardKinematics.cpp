@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file ForwardKinematics.cpp
+//! @file 06-ForwardKinematics.cpp
 //! Predict the tool position at a new angle without commanding the motors.
 // ****************************************************************************
 

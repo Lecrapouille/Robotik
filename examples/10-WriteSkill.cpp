@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file WriteSkill.cpp
+//! @file 10-WriteSkill.cpp
 //! Register the skill in Wave.hpp once and run it twice.
 // ****************************************************************************
 

@@ -2,14 +2,41 @@
 
 [⏫ RobotIK](../README.md)
 
-Start with [MoveJoint.cpp](MoveJoint.cpp). Each C++ program has its own `main`.
+Start with [01-MoveJoint.cpp](01-MoveJoint.cpp). Each C++ program has its own `main`.
 You can change a target, run one program and inspect its output without
 opening a window or writing a plugin.
 
-## Start an application
+## 📋 The programs in reading order
+
+The number of a file gives its place in the reading order. The name of the program has no number: `01-MoveJoint.cpp` builds `robotik-example-joint`. The library is the highest one that the program needs.
+
+| File | Program | Library | What it does |
+|---|---|---|---|
+| [01-MoveJoint.cpp](01-MoveJoint.cpp) | `robotik-example-joint` | `robotik-simulation` | Move one joint and check its measured angle |
+| [02-DropCube.cpp](02-DropCube.cpp) | `robotik-example-cell` | `robotik-simulation` | Drop a cube while the arm moves in a shared world |
+| [03-RunSkill.cpp](03-RunSkill.cpp) | `robotik-example-skill` | `robotik-simulation` | Run a single skill with a deadline |
+| [04-RunScenario.cpp](04-RunScenario.cpp) | `robotik-example-scenario` | `robotik-simulation` | Check the verdict of a packaged scenario |
+| [05-LearnFact.cpp](05-LearnFact.cpp) | `robotik-example-learn` | `robotik-simulation` | Teach the sorter a fact and retry a goal |
+| [06-ForwardKinematics.cpp](06-ForwardKinematics.cpp) | `robotik-example-fk` | `robotik-simulation` | Predict the tool position without moving |
+| [07-InverseKinematics.cpp](07-InverseKinematics.cpp) | `robotik-example-ik` | `robotik-simulation` | Solve for a point and check the position error |
+| [08-FollowTrajectory.cpp](08-FollowTrajectory.cpp) | `robotik-example-trajectory` | `robotik-simulation` | Follow two waypoints |
+| [09-ReadSensor.cpp](09-ReadSensor.cpp) | `robotik-example-sensor` | `robotik-simulation` | Measure the age of an IMU sample |
+| [10-WriteSkill.cpp](10-WriteSkill.cpp) | `robotik-example-write-skill` | `robotik-simulation` | Register and reuse a custom skill |
+| [11-BehaviorTree.cpp](11-BehaviorTree.cpp) | `robotik-example-tree` | `robotik-simulation` | Call a custom skill from a sequence |
+| [12-PlanAndReplan.cpp](12-PlanAndReplan.cpp) | `robotik-example-replan` | `robotik-autonomy` | Replace a plan with a stale departure point |
+| [13-AskHuman.cpp](13-AskHuman.cpp) | `robotik-example-ask` | `robotik-autonomy` | Resolve an ambiguous request |
+| [14-CustomBackend.cpp](14-CustomBackend.cpp) | `robotik-example-backend` | `robotik-runtime` | Test a driver without a simulator |
+| [15-CompiledRobot.cpp](15-CompiledRobot.cpp) | `robotik-example-compiled-robot` | `robotik-runtime` | Set up a mobile base from generated C++, without YAML |
+| [16-ViewScenario.cpp](16-ViewScenario.cpp) | `robotik-example-view` | `robotik-viewer` | Show a scenario of a plugin in a window |
+
+Programs 1 to 14 are lessons: each one checks its own result and needs no window. Programs 15 and 16 are run on their own.
+
+Two files have no number because they are not programs. [Wave.hpp](Wave.hpp) is the skill shared by lessons 10 and 11. [walk.domain.pddl](walk.domain.pddl) is the planning domain of lesson 12.
+
+## 🚀 Start an application
 
 For a single simulated robot, these statements are the working part of
-[RunSkill.cpp](RunSkill.cpp). The simulation owns the cell and the mission.
+[03-RunSkill.cpp](03-RunSkill.cpp). The simulation owns the cell and the mission.
 
 ```cpp
 using namespace robotik::literals;
@@ -27,7 +54,7 @@ joint together. `MoveJointSkill` reserves the arm by itself. A skill that
 you write says it in `needs`, or you give `.resources` when you add it.
 
 To put objects beside the robot, write the world as a text, as
-[DropCube.cpp](DropCube.cpp) does, and give it to `Simulation::openWorld`:
+[02-DropCube.cpp](02-DropCube.cpp) does, and give it to `Simulation::openWorld`:
 
 ```cpp
 auto cell = robotik::require(robotik::parseWorld(R"(
@@ -41,10 +68,10 @@ entities:
 auto simulation = robotik::require(robotik::Simulation::openWorld(std::move(cell)));
 ```
 
-Use [openWorld](LearnFact.cpp) for an existing world file. These shortcuts
+Use [openWorld](05-LearnFact.cpp) for an existing world file. These shortcuts
 use the standard asset packs. For a custom resolver, call `readWorld` or `loadWorld`.
 
-[PlanAndReplan](PlanAndReplan.cpp) uses `Mission` directly. An empty cell
+[PlanAndReplan](12-PlanAndReplan.cpp) uses `Mission` directly. An empty cell
 provides a clock for symbolic actions without loading a simulated robot.
 Use `instantAction` for an operation that is done when the call returns: write
 a fact, light a lamp. Return a `Result<void>` to say why it failed. A gripper
@@ -93,11 +120,11 @@ relative to the repository root. Run the remaining examples from the same direct
 
 | Program | Your code supplies | What to check |
 |---|---|---|
-| 1. [MoveJoint](MoveJoint.cpp) | A target and 4 s of simulated time | The measured angle is within 0.02 rad of 0.3 rad. |
-| 2. [DropCube](DropCube.cpp) | A free cube, a floor and one clock for both bodies | After 3 s the cube centre is below 0.1 m and the arm has moved. |
-| 3. [RunSkill](RunSkill.cpp) | A named skill and a 10 s deadline | The skill succeeds and the joint reaches 0.5 rad. |
-| 4. [RunScenario](RunScenario.cpp) | A path to a packaged scenario | HelloWorld prints `PASS` after about 2 s. The example stops any run at 60 s. |
-| 5. [LearnFact](LearnFact.cpp) | A goal, a missing fact and the same goal again | The first attempt on the pear fails. After the retry the pear is inside the fruit box. |
+| 1. [MoveJoint](01-MoveJoint.cpp) | A target and 4 s of simulated time | The measured angle is within 0.02 rad of 0.3 rad. |
+| 2. [DropCube](02-DropCube.cpp) | A free cube, a floor and one clock for both bodies | After 3 s the cube centre is below 0.1 m and the arm has moved. |
+| 3. [RunSkill](03-RunSkill.cpp) | A named skill and a 10 s deadline | The skill succeeds and the joint reaches 0.5 rad. |
+| 4. [RunScenario](04-RunScenario.cpp) | A path to a packaged scenario | HelloWorld prints `PASS` after about 2 s. The example stops any run at 60 s. |
+| 5. [LearnFact](05-LearnFact.cpp) | A goal, a missing fact and the same goal again | The first attempt on the pear fails. After the retry the pear is inside the fruit box. |
 
 Compare the first and third programs. In the first, your program chooses how
 long to drive the joint. In the third, `robotik::run` steps the skill and
@@ -128,10 +155,10 @@ extends the task with rules and dialogue.
 
 | Program | Question | Observable result |
 |---|---|---|
-| 6. [ForwardKinematics](ForwardKinematics.cpp) | Where would the tool be at 0.3 rad? | The predicted point changes while the measured pose stays fixed. |
-| 7. [InverseKinematics](InverseKinematics.cpp) | Can we recover angles for that point? | Forward kinematics checks the solution to within 1 mm. |
-| 8. [FollowTrajectory](FollowTrajectory.cpp) | Did the arm visit both waypoints? | The measured angle rises above 0.25 rad before settling near 0.1 rad. |
-| 9. [ReadSensor](ReadSensor.cpp) | Is a valid IMU sample fresh enough? | The first sample arrives at 30 ms, already 20 ms old. |
+| 6. [ForwardKinematics](06-ForwardKinematics.cpp) | Where would the tool be at 0.3 rad? | The predicted point changes while the measured pose stays fixed. |
+| 7. [InverseKinematics](07-InverseKinematics.cpp) | Can we recover angles for that point? | Forward kinematics checks the solution to within 1 mm. |
+| 8. [FollowTrajectory](08-FollowTrajectory.cpp) | Did the arm visit both waypoints? | The measured angle rises above 0.25 rad before settling near 0.1 rad. |
+| 9. [ReadSensor](09-ReadSensor.cpp) | Is a valid IMU sample fresh enough? | The first sample arrives at 30 ms, already 20 ms old. |
 
 In lesson 7 the seed is the solver's starting guess. Try changing it while
 keeping the target fixed. Several joint configurations can put the tool at
@@ -141,10 +168,10 @@ the same point because this task leaves the orientation free.
 
 | Program | What decides the next action? | Observable result |
 |---|---|---|
-| 10. [WriteSkill](WriteSkill.cpp) | [Wave](Wave.hpp) changes direction when the joint reaches its target. | Two runs of the same skill finish near −0.5 rad. |
-| 11. [BehaviorTree](BehaviorTree.cpp) | The [HelloWorld sequence](../doc/tutorials/HelloWorld/scenarios/skills.bt.yaml) chooses Home, Wave, Home. | The tree succeeds and Wave actually ran. |
-| 12. [PlanAndReplan](PlanAndReplan.cpp) | Kairos plans with the [walk domain](walk.domain.pddl) and the executor checks the latest observation. | The accepted action is `(go c b)` after the start changes from a to c. |
-| 13. [AskHuman](AskHuman.cpp) | Conversation asks for a missing object and checks the reply. | The tool call names the chosen cube. |
+| 10. [WriteSkill](10-WriteSkill.cpp) | [Wave](Wave.hpp) changes direction when the joint reaches its target. | Two runs of the same skill finish near −0.5 rad. |
+| 11. [BehaviorTree](11-BehaviorTree.cpp) | The [HelloWorld sequence](../doc/tutorials/HelloWorld/scenarios/skills.bt.yaml) chooses Home, Wave, Home. | The tree succeeds and Wave actually ran. |
+| 12. [PlanAndReplan](12-PlanAndReplan.cpp) | Kairos plans with the [walk domain](walk.domain.pddl) and the executor checks the latest observation. | The accepted action is `(go c b)` after the start changes from a to c. |
+| 13. [AskHuman](13-AskHuman.cpp) | Conversation asks for a missing object and checks the reply. | The tool call names the chosen cube. |
 
 Lesson 12 uses a simulated search latency of 100 ms. Its navigation skill
 only updates a string. Try removing the assignment to `"c"` and rebuilding
@@ -162,17 +189,17 @@ To choose the other cube, run the command below and type `blue_cube`.
 
 ## 🔌 From commands to feedback
 
-14. [CustomBackend](CustomBackend.cpp) connects an ideal servo to a robot
+14. [CustomBackend](14-CustomBackend.cpp) connects an ideal servo to a robot
     cell using only `robotik-runtime`. A single cycle copies a 0.3 rad target
     into the measurement. Compare this with lesson 1, where the simulated
     motor takes time to respond. A real driver must read its own encoder.
 
 ## 🔧 Two other entry points
 
-- [CompiledRobot.cpp](CompiledRobot.cpp) uses a generated robot description
+- [15-CompiledRobot.cpp](15-CompiledRobot.cpp) uses a generated robot description
   and a driver with no motors. Run `make robotik-example-compiled-robot`
   then `"$bin/robotik-example-compiled-robot"` to print four wheel speeds.
-- [ViewScenario.cpp](ViewScenario.cpp) attaches a viewer to the same package
+- [16-ViewScenario.cpp](16-ViewScenario.cpp) attaches a viewer to the same package
   used in lesson 4. Run `make robotik-example-view` then
   `"$bin/robotik-example-view" "$hello"` with a display.
 

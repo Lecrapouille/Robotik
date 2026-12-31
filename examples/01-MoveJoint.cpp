@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file MoveJoint.cpp
+//! @file 01-MoveJoint.cpp
 //! Command one joint and compare the measured angle with the target.
 // ****************************************************************************
 

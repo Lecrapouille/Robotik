@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file PlanAndReplan.cpp
+//! @file 12-PlanAndReplan.cpp
 //! Change the observed departure point while a plan is pending.
 // ****************************************************************************
 
