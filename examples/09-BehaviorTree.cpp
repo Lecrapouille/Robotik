@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file BehaviorTree.cpp
+//! @file 09-BehaviorTree.cpp
 //! Let a sequence call Home, Wave and Home again.
 // ****************************************************************************
 

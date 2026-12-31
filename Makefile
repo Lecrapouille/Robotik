@@ -166,25 +166,25 @@ check-links:
 ifeq ($(TARGET_OS),Linux)
 #? Build and run the headless C++ lessons from examples/ (needs HelloWorld).
 .PHONY: check-examples
-check-examples: robotik-example-joint robotik-example-cell robotik-example-skill \
-                robotik-example-scenario robotik-example-learn \
-                robotik-example-fk robotik-example-ik robotik-example-trajectory \
-                robotik-example-sensor robotik-example-write-skill robotik-example-tree \
-                robotik-example-replan robotik-example-ask robotik-example-backend \
+check-examples: robotik-example-joint robotik-example-fk robotik-example-ik \
+                robotik-example-trajectory robotik-example-sensor robotik-example-cell \
+                robotik-example-skill robotik-example-write-skill robotik-example-tree \
+                robotik-example-scenario robotik-example-replan robotik-example-learn \
+                robotik-example-ask robotik-example-backend \
                 robotik_hello_world
 	$(BUILD)/bin/robotik-example-joint
-	$(BUILD)/bin/robotik-example-cell
-	$(BUILD)/bin/robotik-example-skill
-	$(BUILD)/bin/robotik-example-scenario \
-	    $(BUILD)/lib/robotik/plugins/HelloWorld/scenarios/hello.scenario.yaml
-	$(BUILD)/bin/robotik-example-learn
 	$(BUILD)/bin/robotik-example-fk
 	$(BUILD)/bin/robotik-example-ik
 	$(BUILD)/bin/robotik-example-trajectory
 	$(BUILD)/bin/robotik-example-sensor
+	$(BUILD)/bin/robotik-example-cell
+	$(BUILD)/bin/robotik-example-skill
 	$(BUILD)/bin/robotik-example-write-skill
 	$(BUILD)/bin/robotik-example-tree
+	$(BUILD)/bin/robotik-example-scenario \
+	    $(BUILD)/lib/robotik/plugins/HelloWorld/scenarios/hello.scenario.yaml
 	$(BUILD)/bin/robotik-example-replan
+	$(BUILD)/bin/robotik-example-learn
 	$(BUILD)/bin/robotik-example-ask
 	$(BUILD)/bin/robotik-example-backend
 endif

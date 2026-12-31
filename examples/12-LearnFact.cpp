@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file LearnFact.cpp
+//! @file 12-LearnFact.cpp
 //! Give the planner a missing fact and retry the same goal.
 // ****************************************************************************
 

@@ -247,7 +247,7 @@ auto const result = robotik::run(*simulation, "(sorted apple)", robotik::Seconds
 ```
 
 The example assumes a configured planning domain and matching actions.
-See [LearnFact.cpp](../../../examples/LearnFact.cpp) for the full program.
+See [12-LearnFact.cpp](../../../examples/12-LearnFact.cpp) for the full program.
 Use `Simulation::openRobot(name)` for a single robot. For a custom
 [ScenarioLogic](scenario-logic.md), pass a `Scenario` and a pointer to the logic
 to `Simulation::open`. Use `setup(Mission&)` for portable behavior or

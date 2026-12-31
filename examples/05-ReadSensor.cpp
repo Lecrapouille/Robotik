@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file ReadSensor.cpp
+//! @file 05-ReadSensor.cpp
 //! Distinguish capture time from delivery time on a simulated IMU.
 // ****************************************************************************
 
