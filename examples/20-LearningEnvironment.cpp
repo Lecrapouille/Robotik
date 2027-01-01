@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 19-LearningEnvironment.cpp
+//! @file 20-LearningEnvironment.cpp
 //! Turn a simulation into an environment for reinforcement learning.
 //!
 //! In reinforcement learning, a program (the policy) learns by trial and error.
@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <exception>
 #include <iostream>
 #include <memory>
@@ -36,12 +37,20 @@ using namespace robotik::literals;
 static constexpr float GOAL = 0.8F;
 
 // -----------------------------------------------------------------------------
-//! @return The measured angle of joint2, in rad.
-static float shoulderOf(robotik::Simulation const& p_simulation)
+//! Finds the joint of the task. Each part calls it once, in its `setup`. Training
+//! makes millions of steps: a search by name in each of them costs time.
+static robotik::Revolute findShoulder(robotik::Simulation const& p_simulation)
 {
-    robotik::JointSet const& joints = p_simulation.cell().robot().joints();
+    return p_simulation.cell().robot().joints().requireRevolute("joint2");
+}
+
+// -----------------------------------------------------------------------------
+//! @return The measured angle of a joint, in rad.
+static float angleOf(robotik::Simulation const& p_simulation,
+                     robotik::Revolute p_joint)
+{
     return static_cast<float>(
-        joints.position(joints.requireRevolute("joint2")).value());
+        p_simulation.cell().robot().joints().position(p_joint).value());
 }
 
 // ****************************************************************************
@@ -58,13 +67,23 @@ public:
         return robotik::Space().add("error", -3.2F, 3.2F, "rad");
     }
 
+    //! Called once, when the simulation is ready.
+    void setup(robotik::Simulation& p_simulation) override
+    {
+        m_shoulder = findShoulder(p_simulation);
+    }
+
     //! Writes the values in the memory of the caller.
     void observe(robotik::Simulation const& p_simulation,
                  robotik::EpisodeClock const&,
                  std::span<float> p_observation) override
     {
-        p_observation[0] = GOAL - shoulderOf(p_simulation);
+        p_observation[0] = GOAL - angleOf(p_simulation, m_shoulder);
     }
+
+private:
+
+    robotik::Revolute m_shoulder; //!< Joint of the task.
 };
 
 // ****************************************************************************
@@ -80,15 +99,25 @@ public:
         return robotik::Space().add("step", -0.1F, 0.1F, "rad");
     }
 
+    //! Called once, when the simulation is ready.
+    void setup(robotik::Simulation& p_simulation) override
+    {
+        m_shoulder = findShoulder(p_simulation);
+    }
+
     //! Commands the joint. The environment makes the time pass.
     void apply(std::span<float const> p_action,
                robotik::Simulation& p_simulation) override
     {
-        robotik::JointSet& joints = p_simulation.cell().robot().joints();
         float const step = std::clamp(p_action[0], -0.1F, 0.1F);
-        joints.moveTo(joints.requireRevolute("joint2"),
-                      robotik::Radians(shoulderOf(p_simulation) + step));
+        p_simulation.cell().robot().joints().moveTo(
+            m_shoulder,
+            robotik::Radians(angleOf(p_simulation, m_shoulder) + step));
     }
+
+private:
+
+    robotik::Revolute m_shoulder; //!< Joint of the task.
 };
 
 // ****************************************************************************
@@ -98,16 +127,26 @@ class Reward final: public robotik::RewardEvaluator
 {
 public:
 
+    //! Called once, when the simulation is ready.
+    void setup(robotik::Simulation const& p_simulation) override
+    {
+        m_shoulder = findShoulder(p_simulation);
+    }
+
     //! The episode ends with a success at 0.02 rad from the goal.
     robotik::StepResult evaluate(robotik::Simulation const& p_simulation) override
     {
-        float const error = std::abs(GOAL - shoulderOf(p_simulation));
+        float const error = std::abs(GOAL - angleOf(p_simulation, m_shoulder));
         if (error <= 0.02F)
         {
             return { 1.0F, robotik::EpisodeEnd::Success };
         }
         return { -error, robotik::EpisodeEnd::None };
     }
+
+private:
+
+    robotik::Revolute m_shoulder; //!< Joint of the task.
 };
 
 // ****************************************************************************
@@ -184,11 +223,12 @@ int main()
         // and it is better than random actions.
         bool const success = good.end == robotik::EpisodeEnd::Success;
         bool const repeatable = std::abs(good.total - again.total) < 1e-4F;
-        return success && repeatable && good.total > lost.total ? 0 : 2;
+        return success && repeatable && good.total > lost.total ? EXIT_SUCCESS
+                                                                : EXIT_FAILURE;
     }
     catch (std::exception const& p_error)
     {
         std::cerr << p_error.what() << '\n';
-        return 1;
+        return EXIT_FAILURE;
     }
 }

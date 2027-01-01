@@ -6,10 +6,10 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 17-LearnFact.cpp
+//! @file 18-LearnFact.cpp
 //! Give the planner a missing fact and retry the same goal.
 //!
-//! Lesson 16 planned without a robot. Here a plan moves an arm that sorts fruit
+//! Lesson 17 planned without a robot. Here a plan moves an arm that sorts fruit
 //! into boxes. The arm sees the pear but does not know in which box it goes. It
 //! fails, an operator tells the answer, and it succeeds.
 // ****************************************************************************
@@ -20,6 +20,7 @@
 #include "RobotIK/Mission/Run.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
+#include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <iostream>
@@ -81,7 +82,7 @@ int main()
         if (attempt)
         {
             std::cerr << "Unexpected success before teaching the destination\n";
-            return 2;
+            return EXIT_FAILURE;
         }
         std::cout << "First attempt failed: " << attempt.error() << '\n';
 
@@ -95,14 +96,14 @@ int main()
         if (simulation->requireQuery("inside", { "pear", "fruit_box" }) != 1.0)
         {
             std::cerr << "The simulated pear is outside the fruit box\n";
-            return 2;
+            return EXIT_FAILURE;
         }
         std::cout << "Pear verified in the fruit box.\n";
-        return 0;
+        return EXIT_SUCCESS;
     }
     catch (std::exception const& p_error)
     {
         std::cerr << p_error.what() << '\n';
-        return 1;
+        return EXIT_FAILURE;
     }
 }

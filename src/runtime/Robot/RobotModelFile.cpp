@@ -21,6 +21,7 @@
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
 #include "RobotIK/Robot/Kinematics.hpp"
+#include "runtime/Robot/JointInternals.hpp"
 
 #include <pugixml.hpp>
 
@@ -215,7 +216,8 @@ static void addJoint(JointSet& p_joints, UrdfJoint const& p_joint)
         p_joint.velocity > 0.0 ? p_joint.velocity : infinity;
     if (p_joint.type == "prismatic")
     {
-        (void)p_joints.add(
+        (void)JointInternals::add(
+            p_joints,
             p_joint.name,
             PrismaticLimits{ .lower = Length(lower),
                              .upper = Length(upper),
@@ -223,12 +225,14 @@ static void addJoint(JointSet& p_joints, UrdfJoint const& p_joint)
                              .effort = Force(infinity) });
         return;
     }
-    (void)p_joints.add(p_joint.name,
-                       RevoluteLimits{ .lower = Radians(lower),
-                                       .upper = Radians(upper),
-                                       .velocity = AngularVelocity(velocity),
-                                       .effort = Torque(infinity) },
-                       std::isinf(lower) && std::isinf(upper));
+    (void)JointInternals::add(
+        p_joints,
+        p_joint.name,
+        RevoluteLimits{ .lower = Radians(lower),
+                        .upper = Radians(upper),
+                        .velocity = AngularVelocity(velocity),
+                        .effort = Torque(infinity) },
+        std::isinf(lower) && std::isinf(upper));
 }
 
 // -----------------------------------------------------------------------------

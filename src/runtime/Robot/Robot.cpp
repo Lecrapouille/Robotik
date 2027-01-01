@@ -65,29 +65,43 @@ std::vector<double> Robot::jointsOf(std::span<double const> p_q) const
 }
 
 // -----------------------------------------------------------------------------
-std::vector<double> Robot::configurationAt(JointPosture const& p_posture) const
+Result<std::vector<double>>
+Robot::configurationAt(JointPosture const& p_posture, bool p_all_known) const
 {
     std::span<double const> const measured = m_kinematics.configuration();
     std::vector<double> q(measured.begin(), measured.end());
-    auto set = [&](std::string const& p_name, double p_value)
+    auto set = [&](std::string const& p_name,
+                   double p_value,
+                   bool p_slides) -> Result<void>
     {
         JointId const id = m_joints.find(p_name);
         if (id == NO_JOINT)
         {
-            return;
+            if (p_all_known)
+            {
+                return failure("Robot '" + m_id + "': unknown joint " + p_name);
+            }
+            return success();
+        }
+        if (m_joints.isPrismatic(id) != p_slides)
+        {
+            return failure("Joint '" + p_name +
+                           (p_slides ? "' turns: give it Radians"
+                                     : "' slides: give it a Length"));
         }
         if (int const index = m_model.q_indices[id]; index >= 0)
         {
             q[static_cast<std::size_t>(index)] = p_value;
         }
+        return success();
     };
     for (auto const& [name, angle] : p_posture.angles)
     {
-        set(name, angle.value());
+        ROBOTIK_TRY(set(name, angle.value(), false));
     }
     for (auto const& [name, length] : p_posture.lengths)
     {
-        set(name, length.value());
+        ROBOTIK_TRY(set(name, length.value(), true));
     }
     return q;
 }
@@ -125,13 +139,12 @@ Robot::inverseKinematics(std::string const& p_frame,
 
 // -----------------------------------------------------------------------------
 std::optional<std::vector<double>>
-Robot::inverseKinematics(std::string const& p_frame,
-                         Pose const& p_target,
-                         JointPosture const& p_seed,
-                         IkGoal p_goal) const
+Robot::solveFrom(std::string const& p_frame,
+                 Pose const& p_target,
+                 std::span<double const> p_seed,
+                 IkGoal p_goal) const
 {
-    std::vector<double> const seed = configurationAt(p_seed);
-    auto solution = m_kinematics.solveIK(p_frame, p_target, seed, p_goal);
+    auto solution = m_kinematics.solveIK(p_frame, p_target, p_seed, p_goal);
     if (!solution)
     {
         return std::nullopt;

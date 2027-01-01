@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 14-BehaviorTree.cpp
+//! @file 15-BehaviorTree.cpp
 //! Let a sequence call Home, Wave and Home again.
 //!
 //! A behavior tree decides which skill runs next. It is a YAML file: you change
@@ -17,6 +17,7 @@
 #include "RobotIK/Mission/Run.hpp"
 #include "Wave.hpp"
 
+#include <cstdlib>
 #include <exception>
 #include <iostream>
 #include <memory>
@@ -52,11 +53,11 @@ int main()
         bool const waved =
             simulation->requireQuery("skill_succeeded", { "Wave" }) == 1.0;
         std::cout << "Wave succeeded: " << std::boolalpha << waved << '\n';
-        return status == robotik::Status::SUCCESS && waved ? 0 : 2;
+        return status == robotik::Status::SUCCESS && waved ? EXIT_SUCCESS : EXIT_FAILURE;
     }
     catch (std::exception const& p_error)
     {
         std::cerr << p_error.what() << '\n';
-        return 1;
+        return EXIT_FAILURE;
     }
 }

@@ -128,7 +128,7 @@ struct ActuatorDesc
 //! @code
 //! using namespace robotik::literals;
 //! robotik::RobotSetup setup;
-//! setup.home.angles["joint2"] = 0.3_rad;
+//! setup.home.set("joint2", 0.3_rad);
 //! setup.actuators.push_back({ .name = "arm" }); // every joint, one name
 //! setup.actuators.push_back(
 //!     { "gripper", robotik::ActuatorDesc::Vacuum{ .link = "tool_tip" } });

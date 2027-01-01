@@ -148,21 +148,10 @@ void ThreadedBackend::read(RobotIo& p_robot) noexcept
     Measures const& measures = m_measures.get();
     for (JointId id = 0; id < p_robot.countJoints(); ++id)
     {
-        double const position = measures.positions[id];
-        double const velocity = measures.velocities[id];
         p_robot.measureFault(id, measures.faults[id]);
-        if (p_robot.isPrismatic(id))
-        {
-            p_robot.measureJoint(
-                Prismatic{ id }, Length(position), LinearVelocity(velocity));
-            p_robot.measureBias(Prismatic{ id }, Force(measures.biases[id]));
-        }
-        else
-        {
-            p_robot.measureJoint(
-                Revolute{ id }, Radians(position), AngularVelocity(velocity));
-            p_robot.measureBias(Revolute{ id }, Torque(measures.biases[id]));
-        }
+        p_robot.measureJoint(
+            id, measures.positions[id], measures.velocities[id]);
+        p_robot.measureBias(id, measures.biases[id]);
     }
     if (measures.base_measured)
     {

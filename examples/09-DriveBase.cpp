@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 08-DriveBase.cpp
+//! @file 09-DriveBase.cpp
 //! Drive a mobile base to a wall, with a lidar and an odometry.
 //!
 //! An arm knows where it is: its base is fixed. A mobile robot must calculate
@@ -22,6 +22,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <exception>
 #include <iostream>
 #include <memory>
@@ -105,11 +106,11 @@ int main()
                   << truth.position.y << " m, wall at " << front
                   << " m, odometry error " << error << " m\n";
         bool const near_wall = front > 0.8 && front <= 1.0;
-        return arrived && near_wall && error < 0.02 ? 0 : 2;
+        return arrived && near_wall && error < 0.02 ? EXIT_SUCCESS : EXIT_FAILURE;
     }
     catch (std::exception const& p_error)
     {
         std::cerr << p_error.what() << '\n';
-        return 1;
+        return EXIT_FAILURE;
     }
 }

@@ -106,8 +106,7 @@ void FlyBackend::pose(robotik::RobotIo& p_robot) const
         robotik::JointId const id = p_robot.findJoint(name);
         if (id != robotik::NO_JOINT && !p_robot.isPrismatic(id))
         {
-            p_robot.measureJoint(
-                robotik::Revolute{ id }, angle, robotik::AngularVelocity(0.0));
+            p_robot.measureJoint(id, angle.value(), 0.0);
         }
     }
     p_robot.measureBase(flyBase(snapshot));

@@ -141,7 +141,8 @@ TEST(MobileBase, MeasuredWheelsGiveTheVelocityOfTheBase)
     double const measured[4] = { 0.0, 10.0, 10.0, 10.0 };
     for (std::size_t i = 0; i < 4; ++i)
     {
-        robotik::Revolute const wheel{ base.joints()[i] };
+        robotik::Revolute const wheel =
+            joints.requireRevolute(base.joints()[i]);
         runtime.measureJoint(wheel,
                              joints.position(wheel),
                              robotik::AngularVelocity(measured[i]));

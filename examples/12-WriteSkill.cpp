@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 11-WriteSkill.cpp
+//! @file 12-WriteSkill.cpp
 //! Register the skill in Wave.hpp once and run it twice.
 //!
 //! Read Wave.hpp first: it contains the skill, a class with three methods.
@@ -17,6 +17,7 @@
 #include "Wave.hpp"
 
 #include <cmath>
+#include <cstdlib>
 #include <exception>
 #include <iostream>
 #include <memory>
@@ -32,7 +33,7 @@ int main()
         std::unique_ptr<robotik::Simulation> simulation =
             robotik::require(robotik::Simulation::openWorld(lesson::ARM_WORLD));
 
-        // Step 2: add our skill, as lesson 10 did with a skill of RobotIK.
+        // Step 2: add our skill, as lesson 11 did with a skill of RobotIK.
         robotik::SkillId const wave = lesson::addWave(simulation->mission());
 
         // Step 3: run the same skill two times. The scheduler calls `reset`
@@ -46,7 +47,7 @@ int main()
                 robotik::SkillState::Succeeded)
             {
                 std::cerr << "Wave failed on run " << run << '\n';
-                return 2;
+                return EXIT_FAILURE;
             }
 
             // The last swing goes to -0.5 rad: the arm must be there.
@@ -54,14 +55,14 @@ int main()
             std::cout << "Wave " << run << " ended at " << angle << " rad\n";
             if (std::abs(angle + 0.5) > 0.03)
             {
-                return 2;
+                return EXIT_FAILURE;
             }
         }
-        return 0;
+        return EXIT_SUCCESS;
     }
     catch (std::exception const& p_error)
     {
         std::cerr << p_error.what() << '\n';
-        return 1;
+        return EXIT_FAILURE;
     }
 }

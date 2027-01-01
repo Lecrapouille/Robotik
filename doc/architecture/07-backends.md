@@ -47,7 +47,7 @@ A backend does not see the robot class. It gets a `RobotIo` ([RobotIo.hpp](../..
 
 | A backend reads | A backend writes |
 |-----------------|------------------|
-| `countJoints()`, `jointName(id)`, `isPrismatic(id)` | `measureJoint(joint, position, speed)` |
+| `countJoints()`, `jointName(id)`, `isPrismatic(id)` | `measureJoint(joint, position, speed)`: a typed handle and its units, or an index and two numbers in a loop |
 | `mode(id)`: `Disabled`, `Position`, `Track`, `Velocity`, `Effort` | `measureBase(base)`, for a robot that walks or rolls |
 | `target(id)`, `effort(id)` | `measureMass`, `measureBias`: the dynamics, when the engine computes them |
 | `control(dt)`: runs the joint loops of the robot | — |

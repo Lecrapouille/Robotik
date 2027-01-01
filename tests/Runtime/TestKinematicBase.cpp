@@ -65,7 +65,7 @@ struct Base
             ids[i] = runtime.robot()
                          .joints()
                          .requireRevolute(MECANUM_JOINTS[i])
-                         .id;
+                         .id();
         }
     }
 

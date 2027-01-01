@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 12-TwoRobots.cpp
+//! @file 13-TwoRobots.cpp
 //! Two arms in one cell: they work together, then one copies the other.
 //!
 //! A cell can contain several robots. They share one clock, one physics and one
@@ -22,6 +22,7 @@
 #include "RobotIK/Simulation/Scenario/World.hpp"
 
 #include <cmath>
+#include <cstdlib>
 #include <exception>
 #include <iostream>
 #include <memory>
@@ -45,34 +46,40 @@ entities:
 //!
 //! A skill commands one robot only, the one of its context. It can read the
 //! others: this is how two robots coordinate their movements.
+//!
+//! The joints are found once, before the movement: a tick makes no search. A
+//! handle belongs to its robot. With the handle of the left arm, the right arm
+//! throws: the same number can be another joint there.
 // ****************************************************************************
 class Mirror final: public robotik::Skill
 {
 public:
 
+    //! @param p_left The arm to copy. It must live longer than the skill.
+    //! @param p_right The arm that moves, to find its joint.
     //! @param p_end Angle of the left arm at the end of the movement.
-    explicit Mirror(robotik::Radians p_end) : m_end(p_end) {}
+    Mirror(robotik::Robot const& p_left,
+           robotik::Robot const& p_right,
+           robotik::Radians p_end)
+        : m_leader(p_left.joints()),
+          m_leader_base(p_left.joints().requireRevolute("joint1")),
+          m_base(p_right.joints().requireRevolute("joint1")),
+          m_end(p_end)
+    {
+    }
 
     //! One step: read the left arm, command the right one.
     robotik::Status tick(robotik::RobotContext& p_context, robotik::Seconds) override
     {
-        robotik::Robot const* const left = robotik::findRobot(p_context, "left");
-        if (left == nullptr)
-        {
-            return robotik::Status::FAILURE;
-        }
-        robotik::JointSet const& leader = left->joints();
-        robotik::Radians const angle =
-            leader.position(leader.requireRevolute("joint1"));
-
+        robotik::Radians const angle = m_leader.position(m_leader_base);
         robotik::JointSet& joints = p_context.robot.joints();
-        robotik::Revolute const base = joints.requireRevolute("joint1");
-        joints.moveTo(base, -angle);
+        joints.moveTo(m_base, -angle);
 
         // The end: the left arm is at its target, and this arm too.
         bool const led = std::abs((angle - m_end).value()) <= 0.02;
-        return led && joints.hasReached(base, 0.02_rad) ? robotik::Status::SUCCESS
-                                                         : robotik::Status::RUNNING;
+        return led && joints.hasReached(m_base, 0.02_rad)
+                   ? robotik::Status::SUCCESS
+                   : robotik::Status::RUNNING;
     }
 
     //! The skill must stop now: stay where the arm is.
@@ -83,23 +90,32 @@ public:
 
 private:
 
-    robotik::Radians m_end; //!< Angle of the left arm at the end.
+    robotik::JointSet const& m_leader; //!< Joints of the left arm, read only.
+    robotik::Revolute m_leader_base;   //!< Its first joint.
+    robotik::Revolute m_base;          //!< First joint of the right arm.
+    robotik::Radians m_end;            //!< Angle of the left arm at the end.
 };
 
 // -----------------------------------------------------------------------------
-//! Asks for two skills at the same time and waits for both.
+//! @return True when a run is over, well or not.
+static bool isOver(robotik::SkillState p_state)
+{
+    return p_state == robotik::SkillState::Succeeded ||
+           p_state == robotik::SkillState::Failed ||
+           p_state == robotik::SkillState::Cancelled;
+}
+
+// -----------------------------------------------------------------------------
+//! Waits for two runs. If one fails, the other stops too: here one arm alone has
+//! no useful work. Another program may let the second arm finish.
 //! @param[out] p_together Steps during which the two skills were running.
 //! @return True when both succeeded within 10 s.
-static bool runBoth(robotik::Simulation& p_simulation,
-                    robotik::SkillId p_first,
-                    robotik::SkillId p_second,
-                    int& p_together)
+static bool waitBoth(robotik::Simulation& p_simulation,
+                     robotik::RunId p_first,
+                     robotik::RunId p_second,
+                     int& p_together)
 {
     robotik::SkillScheduler& skills = p_simulation.mission().skills();
-    // `request` does not wait. The scheduler starts the two skills in the same
-    // step because they do not need the same arm.
-    skills.request(p_first);
-    skills.request(p_second);
     p_together = 0;
     for (int tick = 0; tick < 1000; ++tick)
     {
@@ -112,13 +128,38 @@ static bool runBoth(robotik::Simulation& p_simulation,
         {
             ++p_together;
         }
-        if (first == robotik::SkillState::Succeeded &&
-            second == robotik::SkillState::Succeeded)
+        if (isOver(first) && isOver(second))
         {
-            return true;
+            return first == robotik::SkillState::Succeeded &&
+                   second == robotik::SkillState::Succeeded;
+        }
+        // A cancelled skill stops its arm in the next steps. To cancel a run that
+        // is over does nothing.
+        if (isOver(first) && first != robotik::SkillState::Succeeded)
+        {
+            skills.cancel(p_second);
+        }
+        if (isOver(second) && second != robotik::SkillState::Succeeded)
+        {
+            skills.cancel(p_first);
         }
     }
     return false;
+}
+
+// -----------------------------------------------------------------------------
+//! Asks for two skills at the same time and waits for both (see @ref waitBoth).
+static bool runBoth(robotik::Simulation& p_simulation,
+                    robotik::SkillId p_first,
+                    robotik::SkillId p_second,
+                    int& p_together)
+{
+    robotik::SkillScheduler& skills = p_simulation.mission().skills();
+    // `request` does not wait. It gives a ticket. The scheduler starts the two
+    // skills in the same step because they do not need the same arm.
+    robotik::RunId const first = skills.request(p_first);
+    robotik::RunId const second = skills.request(p_second);
+    return waitBoth(p_simulation, first, second, p_together);
 }
 
 // -----------------------------------------------------------------------------
@@ -156,7 +197,7 @@ int main()
         if (!runBoth(*simulation, raise_left, raise_right, together) || together == 0)
         {
             std::cerr << "The two arms did not move together\n";
-            return 2;
+            return EXIT_FAILURE;
         }
         std::cout << "Two skills together during " << together << " steps\n";
 
@@ -169,11 +210,14 @@ int main()
         spec.robot = "right";
         spec.resources = { cell.resources().require("right.arm") };
         robotik::SkillId const mirror =
-            mission.skills().add<Mirror>(std::move(spec), 0.5_rad);
+            mission.skills().add<Mirror>(std::move(spec),
+                                         cell.requireRobot("left"),
+                                         cell.requireRobot("right"),
+                                         0.5_rad);
         if (!runBoth(*simulation, turn, mirror, together))
         {
             std::cerr << "The right arm did not copy the left arm\n";
-            return 2;
+            return EXIT_FAILURE;
         }
 
         // Step 5: check the angles, and that the arms did not touch.
@@ -186,11 +230,34 @@ int main()
         bool const symmetric = std::abs(angle_left + angle_right) <= 0.05;
         bool const safe =
             simulation->requireQuery("collision_count", { "left" }) == 0.0;
-        return symmetric && safe ? 0 : 2;
+
+        // Step 6: break the left arm during a movement of both. The right arm is
+        // not broken, but it stops too, and the program knows it at once.
+        robotik::SkillScheduler& skills = mission.skills();
+        robotik::RunId const broken =
+            skills.request(skills.add<robotik::MoveJointSkill>(
+                { .name = "LowerLeft", .robot = "left" }, "joint2", 0.0_rad));
+        robotik::RunId const healthy =
+            skills.request(skills.add<robotik::MoveJointSkill>(
+                { .name = "RaiseRightAgain", .robot = "right" }, "joint2", 0.6_rad));
+        for (int tick = 0; tick < 10; ++tick)
+        {
+            simulation->step(0.01_s);
+        }
+        cell.resources().fail("left.arm");
+        bool const finished = waitBoth(*simulation, broken, healthy, together);
+        std::cout << "Left arm broken: left "
+                  << robotik::toString(skills.state(broken)) << ", right "
+                  << robotik::toString(skills.state(healthy)) << '\n';
+        bool const stopped =
+            !finished &&
+            skills.state(broken) == robotik::SkillState::Failed &&
+            skills.state(healthy) == robotik::SkillState::Cancelled;
+        return symmetric && safe && stopped ? EXIT_SUCCESS : EXIT_FAILURE;
     }
     catch (std::exception const& p_error)
     {
         std::cerr << p_error.what() << '\n';
-        return 1;
+        return EXIT_FAILURE;
     }
 }

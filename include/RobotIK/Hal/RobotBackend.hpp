@@ -95,9 +95,7 @@ namespace robotik
 //!         // the revolute joints reach their position targets at once
 //!         for (robotik::JointId id = 0; id < p_robot.countJoints(); ++id)
 //!             if (!p_robot.isPrismatic(id))
-//!                 p_robot.measureJoint(robotik::Revolute{ id },
-//!                                      robotik::Radians(p_robot.target(id)),
-//!                                      robotik::AngularVelocity(0.0));
+//!                 p_robot.measureJoint(id, p_robot.target(id), 0.0);
 //!     }
 //! };
 //! runtime.connect(std::make_unique<PerfectJoints>());

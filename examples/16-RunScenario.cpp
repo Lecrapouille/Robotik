@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 15-RunScenario.cpp
+//! @file 16-RunScenario.cpp
 //! Run a packaged scenario without a window and return its verdict.
 //!
 //! A scenario puts in one file what the lessons before wrote in C++: the world,
@@ -16,6 +16,7 @@
 
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
+#include <cstdlib>
 #include <exception>
 #include <iostream>
 #include <memory>
@@ -31,7 +32,7 @@ int main(int p_argc, char* p_argv[])
         if (p_argc != 2)
         {
             std::cerr << "Usage: " << p_argv[0] << " <packaged.scenario.yaml>\n";
-            return 1;
+            return EXIT_FAILURE;
         }
 
         // Step 1: open the scenario. This call finds the plugin of the file, loads
@@ -45,18 +46,18 @@ int main(int p_argc, char* p_argv[])
         if (!simulation->finished())
         {
             std::cerr << "Example stopped at its 60 s simulation limit\n";
-            return 2;
+            return EXIT_FAILURE;
         }
 
         // Step 3: give the verdict to the caller with the exit code. A script or
         // the continuous integration can read it.
         std::cout << (passed ? "PASS" : "FAIL") << " at "
                   << simulation->time().value() << " s\n";
-        return passed ? 0 : 2;
+        return passed ? EXIT_SUCCESS : EXIT_FAILURE;
     }
     catch (std::exception const& p_error)
     {
         std::cerr << p_error.what() << '\n';
-        return 1;
+        return EXIT_FAILURE;
     }
 }

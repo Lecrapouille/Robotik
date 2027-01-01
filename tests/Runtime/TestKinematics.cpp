@@ -162,12 +162,12 @@ TEST(RobotRuntime, FailedActuatorIsDisabled)
     EXPECT_TRUE(robot.resources().isAvailable("left_motor"));
 
     motor.spin(robotik::AngularVelocity(2.0));
-    EXPECT_EQ(robot.robot().joints().mode(motor.joint().id),
+    EXPECT_EQ(robot.robot().joints().mode(motor.joint().id()),
               robotik::JointMode::Velocity);
     robot.resources().fail("left_motor");
     robotik::require(robot.activate());
     robot.step(robotik::Seconds(0.01));
-    EXPECT_EQ(robot.robot().joints().mode(motor.joint().id),
+    EXPECT_EQ(robot.robot().joints().mode(motor.joint().id()),
               robotik::JointMode::Disabled);
 }
 

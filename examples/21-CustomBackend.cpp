@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 20-CustomBackend.cpp
+//! @file 21-CustomBackend.cpp
 //! Connect an ideal position servo to the runtime without a simulator.
 //!
 //! A backend connects the robot to its motors. The simulator is one backend, a
@@ -18,6 +18,7 @@
 #include "RobotIK/Robot/RoboticCell.hpp"
 
 #include <cmath>
+#include <cstdlib>
 #include <exception>
 #include <iostream>
 #include <filesystem>
@@ -61,7 +62,9 @@ int main()
         // Step 1: a cell without simulator, and a robot from its URDF file.
         robotik::RoboticCell cell;
         robotik::RobotRuntime& arm = cell.addRobot(
-            "arm", std::filesystem::path("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf"));
+            "arm",
+            std::filesystem::path(
+                "data/packs/robotik.robots.generic.arm6/robot_6axis.urdf"));
 
         // Step 2: connect the driver, then start the equipment.
         arm.connect(std::make_unique<IdealServo>());
@@ -76,18 +79,18 @@ int main()
         if (cell.step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
         {
             std::cerr << "Driver unavailable\n";
-            return 1;
+            return EXIT_FAILURE;
         }
 
         // Step 4: one cycle is enough, because this servo is ideal. The simulated
         // motor of lesson 1 needs time.
         double const measured = joints.position(joint).value();
         std::cout << "Ideal joint2 measurement: " << measured << " rad\n";
-        return std::abs(measured - 0.3) < 1e-9 ? 0 : 2;
+        return std::abs(measured - 0.3) < 1e-9 ? EXIT_SUCCESS : EXIT_FAILURE;
     }
     catch (std::exception const& p_error)
     {
         std::cerr << p_error.what() << '\n';
-        return 1;
+        return EXIT_FAILURE;
     }
 }

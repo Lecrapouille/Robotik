@@ -10,6 +10,7 @@
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Robot/Motion/MotionPlanning.hpp"
 #include "RobotIK/Robot/Motion/MotionPlayer.hpp"
+#include "runtime/Robot/JointInternals.hpp"
 #include "runtime/Robot/Motion/TimeLaw.hpp"
 
 #include <cmath>
@@ -39,7 +40,7 @@ static robotik::JointSet sixJoints()
             limits.acceleration = robotik::AngularAcceleration(4.0 + i);
             limits.jerk = robotik::AngularJerk(40.0 + 10.0 * i);
         }
-        (void)joints.add("joint" + std::to_string(i), limits);
+        (void)robotik::JointInternals::add(joints, "joint" + std::to_string(i), limits);
     }
     return joints;
 }
@@ -217,7 +218,7 @@ TEST(JointMove, AWheelTakesTheShorterWayRound)
     robotik::JointSet joints;
     robotik::RevoluteLimits limits;
     limits.velocity = robotik::AngularVelocity(1.0);
-    (void)joints.add("wheel", limits, true);
+    (void)robotik::JointInternals::add(joints, "wheel", limits, true);
     // From 0.1 to 2 pi - 0.1: the shorter way is -0.2 rad.
     std::vector<double> const goal{ 2.0 * std::numbers::pi - 0.1 };
     auto const motion = robotik::planJointMove(
@@ -234,7 +235,7 @@ TEST(JointMove, AWheelAskedForTheExactTurnGoesAllTheWay)
     robotik::JointSet joints;
     robotik::RevoluteLimits limits;
     limits.velocity = robotik::AngularVelocity(1.0);
-    (void)joints.add("wheel", limits, true);
+    (void)robotik::JointInternals::add(joints, "wheel", limits, true);
     // From 0.1 to 2 pi + 0.3: one turn and 0.2 rad more.
     std::vector<double> const goal{ 2.0 * std::numbers::pi + 0.3 };
     auto const motion = robotik::planJointMove(joints,
@@ -350,15 +351,15 @@ TEST(Joints, TrackModeUsesTheReferenceAndItsSpeed)
     robotik::JointSet joints;
     robotik::RevoluteLimits limits;
     limits.velocity = robotik::AngularVelocity(2.0);
-    robotik::Revolute const joint = joints.add("joint", limits);
-    joints.gains(joint.id).kp = 100.0;
-    joints.gains(joint.id).kd = 10.0;
+    robotik::Revolute const joint = robotik::JointInternals::add(joints, "joint", limits);
+    joints.gains(joint.id()).kp = 100.0;
+    joints.gains(joint.id()).kd = 10.0;
     // No rate limit: the whole error and the reference speed count at once.
-    joints.follow(joint.id, 0.5, 0.3);
-    joints.control(0.001_s);
+    joints.follow(joint.id(), 0.5, 0.3);
+    robotik::JointInternals::control(joints, 0.001_s);
     EXPECT_NEAR(joints.effort(0), 100.0 * 0.5 + 10.0 * 0.3, 1e-9);
     EXPECT_TRUE(robotik::isPositionMode(joints.mode(0)));
     EXPECT_FALSE(joints.hasReached(joint, 0.01_rad));
-    joints.follow(joint.id, 0.0, 0.0);
+    joints.follow(joint.id(), 0.0, 0.0);
     EXPECT_TRUE(joints.hasReached(joint, 0.01_rad));
 }

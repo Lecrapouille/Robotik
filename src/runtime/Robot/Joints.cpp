@@ -8,6 +8,7 @@
 #include "RobotIK/Robot/Joints.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <stdexcept>
 #include <string>
@@ -21,6 +22,18 @@ static constexpr double BRAKE_RISE_TIME = 0.4;
 
 namespace robotik
 {
+
+// -----------------------------------------------------------------------------
+std::uint32_t JointSet::nextOwner() noexcept
+{
+    static std::atomic<std::uint32_t> last{ 0U };
+    std::uint32_t number = 0U;
+    while (number == 0U) // zero is the owner of the empty handles
+    {
+        number = last.fetch_add(1U, std::memory_order_relaxed) + 1U;
+    }
+    return number;
+}
 
 // -----------------------------------------------------------------------------
 JointId
@@ -80,7 +93,8 @@ RobotIo JointSet::openIo(BaseState& p_base)
                          m_velocities,
                          m_mass_matrix,
                          m_biases,
-                         m_faults },
+                         m_faults,
+                         m_owner },
         p_base,
         [](void* p_joints, Seconds p_dt)
         { static_cast<JointSet*>(p_joints)->control(p_dt); },
@@ -336,6 +350,43 @@ void JointSet::control(Seconds p_dt)
 }
 
 // -----------------------------------------------------------------------------
+Result<void> bindJoints(JointSet const& p_joints,
+                        std::initializer_list<JointBinding> p_bindings)
+{
+    std::string wrong;
+    for (JointBinding const& binding : p_bindings)
+    {
+        bool const slides = binding.slides != nullptr;
+        JointId const id = p_joints.find(binding.name);
+        if (id != NO_JOINT && p_joints.isPrismatic(id) == slides)
+        {
+            continue;
+        }
+        wrong += (wrong.empty() ? "'" : ", '") + std::string(binding.name) +
+                 (id == NO_JOINT ? "' (missing)"
+                  : slides       ? "' (it turns)"
+                                 : "' (it slides)");
+    }
+    if (!wrong.empty())
+    {
+        return failure("joints that do not fit this robot: " + wrong);
+    }
+    for (JointBinding const& binding : p_bindings)
+    {
+        JointId const id = p_joints.find(binding.name);
+        if (binding.slides != nullptr)
+        {
+            *binding.slides = p_joints.requirePrismatic(id);
+        }
+        else
+        {
+            *binding.turns = p_joints.requireRevolute(id);
+        }
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
 JointPosture postureOf(JointSet const& p_joints,
                        std::span<double const> p_positions)
 {
@@ -346,11 +397,11 @@ JointPosture postureOf(JointSet const& p_joints,
     {
         if (p_joints.isPrismatic(id))
         {
-            posture.lengths[p_joints.name(id)] = Length(p_positions[id]);
+            posture.set(p_joints.name(id), Length(p_positions[id]));
         }
         else
         {
-            posture.angles[p_joints.name(id)] = Radians(p_positions[id]);
+            posture.set(p_joints.name(id), Radians(p_positions[id]));
         }
     }
     return posture;

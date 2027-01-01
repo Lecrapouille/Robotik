@@ -98,7 +98,7 @@ static_assert(!WritesMeasures<robotik::Robot>);
 static_assert(WritesMeasures<robotik::RobotRuntime>);
 static_assert(requires(robotik::RobotRuntime& p_robot,
                        robotik::VacuumGripper& p_cup) {
-    p_robot.measureJoint(robotik::Revolute{ 0 },
+    p_robot.measureJoint(robotik::Revolute{},
                          robotik::Radians(0.0),
                          robotik::AngularVelocity(0.0));
     p_robot.measureHolding(p_cup, true);

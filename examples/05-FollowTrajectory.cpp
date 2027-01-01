@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 04-FollowTrajectory.cpp
+//! @file 05-FollowTrajectory.cpp
 //! Play the same trajectory with two settings and record both in CSV files.
 //!
 //! In lesson 1 you gave one target after the other. A trajectory is a list of
@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -77,16 +78,17 @@ static Measures play(Settings const& p_settings, std::filesystem::path const& p_
     joints.setRateLimits(joint, p_settings.acceleration, p_settings.jerk);
 
     // Step 2: the gains. Change them before the first step.
-    joints.gains(joint.id) = p_settings.gains;
+    joints.gains(joint) = p_settings.gains;
 
     // Step 3: the trajectory. A waypoint has a label for messages, a posture and
     // a duration. Here there is no duration: the arm goes as fast as the limits
     // allow. With a duration, for example 2.0_s, the move is slower.
     robotik::JointTrajectory path;
-    path.waypoints = {
-        { "raise", { .angles = { { "joint2", 0.3_rad } } }, {} },
-        { "lower", { .angles = { { "joint2", 0.1_rad } } }, {} }
-    };
+    robotik::JointPosture raise;
+    raise.set("joint2", 0.3_rad);
+    robotik::JointPosture lower;
+    lower.set("joint2", 0.1_rad);
+    path.waypoints = { { "raise", raise, {} }, { "lower", lower, {} } };
 
     // Plan all the moves now, before the loop: the calculation is long compared
     // with a step. `false` means: do not start again after the last waypoint.
@@ -110,7 +112,7 @@ static Measures play(Settings const& p_settings, std::filesystem::path const& p_
     robotik::MotionMeter const& meter = arm->runtime().motionMeter();
 
     // Step 5: the control loop, 10 ms per turn, 10 s at most. First the player
-    // writes the reference (way 5 of lesson 1), then the robot makes a step.
+    // writes the reference (way 5 of lesson 2), then the robot makes a step.
     Measures measures;
     for (int tick = 0; tick < 1000; ++tick)
     {
@@ -122,12 +124,12 @@ static Measures play(Settings const& p_settings, std::filesystem::path const& p_
 
         // Step 6: record what was asked and what was measured.
         robotik::Seconds const now = arm->runtime().time();
-        double const reference = joints.target(joint.id);
+        double const reference = joints.target(joint.id());
         double const angle = joints.position(joint).value();
-        double const acceleration = meter.acceleration(joint.id);
+        double const acceleration = meter.acceleration(joint.id());
         csv << now.value() << ',' << reference << ',' << angle << ','
             << joints.velocity(joint).value() << ',' << acceleration << ','
-            << meter.jerk(joint.id) << ',' << joints.effort(joint).value() << '\n';
+            << meter.jerk(joint.id()) << ',' << joints.effort(joint).value() << '\n';
 
         measures.peak_angle = std::max(measures.peak_angle, angle);
         measures.peak_acceleration =
@@ -190,11 +192,11 @@ int main(int p_argc, char* p_argv[])
         bool const visited = slow.peak_angle > 0.25 && fast.peak_angle > 0.25;
         bool const quicker = fast.duration < slow.duration &&
                              fast.peak_acceleration > slow.peak_acceleration;
-        return visited && quicker ? 0 : 2;
+        return visited && quicker ? EXIT_SUCCESS : EXIT_FAILURE;
     }
     catch (std::exception const& p_error)
     {
         std::cerr << p_error.what() << '\n';
-        return 1;
+        return EXIT_FAILURE;
     }
 }

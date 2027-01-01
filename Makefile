@@ -166,15 +166,17 @@ check-links:
 ifeq ($(TARGET_OS),Linux)
 #? Build and run the headless C++ lessons from examples/ (needs HelloWorld).
 .PHONY: check-examples
-check-examples: robotik-example-joint robotik-example-fk robotik-example-ik \
-                robotik-example-trajectory robotik-example-sensor robotik-example-straight \
-                robotik-example-cell robotik-example-base robotik-example-camera \
-                robotik-example-skill robotik-example-write-skill robotik-example-two-robots \
-                robotik-example-fault robotik-example-tree robotik-example-scenario \
-                robotik-example-replan robotik-example-learn robotik-example-ask \
-                robotik-example-learning robotik-example-backend \
+check-examples: robotik-example-joint robotik-example-ways robotik-example-fk \
+                robotik-example-ik robotik-example-trajectory robotik-example-sensor \
+                robotik-example-straight robotik-example-cell robotik-example-base \
+                robotik-example-camera robotik-example-skill robotik-example-write-skill \
+                robotik-example-two-robots robotik-example-fault robotik-example-tree \
+                robotik-example-scenario robotik-example-replan robotik-example-learn \
+                robotik-example-ask robotik-example-learning robotik-example-backend \
+                robotik-example-teleop robotik-example-same-mission robotik-example-compiled-robot \
                 robotik_hello_world
 	$(BUILD)/bin/robotik-example-joint
+	$(BUILD)/bin/robotik-example-ways
 	$(BUILD)/bin/robotik-example-fk
 	$(BUILD)/bin/robotik-example-ik
 	$(BUILD)/bin/robotik-example-trajectory
@@ -195,6 +197,9 @@ check-examples: robotik-example-joint robotik-example-fk robotik-example-ik \
 	$(BUILD)/bin/robotik-example-ask
 	$(BUILD)/bin/robotik-example-learning
 	$(BUILD)/bin/robotik-example-backend
+	$(BUILD)/bin/robotik-example-teleop
+	$(BUILD)/bin/robotik-example-same-mission
+	$(BUILD)/bin/robotik-example-compiled-robot
 endif
 
 #? Play every scenario of the plugins that are built, without a window

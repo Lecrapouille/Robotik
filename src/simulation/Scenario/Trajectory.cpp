@@ -82,11 +82,11 @@ static Result<void> setJoint(JointPosture& p_posture,
     }
     if (found->second == JointType::Prismatic)
     {
-        p_posture.lengths[p_name] = Length(p_value);
+        p_posture.set(p_name, Length(p_value));
     }
     else
     {
-        p_posture.angles[p_name] = Radians(p_value);
+        p_posture.set(p_name, Radians(p_value));
     }
     return success();
 }

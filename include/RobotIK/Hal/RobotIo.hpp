@@ -40,6 +40,7 @@
 #include "RobotIK/Hal/JointTypes.hpp"
 #include "RobotIK/Hal/Measurements.hpp"
 
+#include <cstdint>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -73,10 +74,10 @@ namespace robotik
 //! @code
 //! void WheelBackend::write(robotik::RobotIo& p_robot, robotik::Seconds p_dt)
 //! {
-//!     robotik::Radians const angle(p_robot.position(m_wheel.id) +
-//!                                  p_robot.target(m_wheel.id) * p_dt.value());
+//!     robotik::Radians const angle(p_robot.position(m_wheel.id()) +
+//!                                  p_robot.target(m_wheel.id()) * p_dt.value());
 //!     p_robot.measureJoint(m_wheel, angle,
-//!                          robotik::AngularVelocity(p_robot.target(m_wheel.id)));
+//!                          robotik::AngularVelocity(p_robot.target(m_wheel.id())));
 //! }
 //! @endcode
 // ****************************************************************************
@@ -108,6 +109,8 @@ public:
         std::span<double> biases;
         //! Why the motor of each joint is in fault; an empty text when it works.
         std::span<char const*> faults;
+        //! Number that the handles of this robot carry (@ref JointHandle).
+        std::uint32_t owner = 0U;
     };
 
     //! The joint loops of the robot: efforts from the targets and the last
@@ -144,6 +147,20 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! Writes the measured position and speed of a joint of any kind, for a
+    //! loop over the joints. The numbers are in the unit of the joint, as @ref
+    //! target and @ref position: rad and rad/s, or m and m/s.
+    //! @param p_id Joint, below @ref countJoints.
+    //! @param p_position Measured position.
+    //! @param p_velocity Measured speed.
+    // -------------------------------------------------------------------------
+    void measureJoint(JointId p_id, double p_position, double p_velocity)
+    {
+        m_joints.positions[p_id] = p_position;
+        m_joints.velocities[p_id] = p_velocity;
+    }
+
+    // -------------------------------------------------------------------------
     //! Writes the measured position and speed of a revolute joint.
     //! @param p_joint Joint that turns.
     //! @param p_position Measured angle.
@@ -153,8 +170,7 @@ public:
                       Radians p_position,
                       AngularVelocity p_velocity)
     {
-        m_joints.positions[p_joint.id] = p_position.value();
-        m_joints.velocities[p_joint.id] = p_velocity.value();
+        measureJoint(idOf(p_joint), p_position.value(), p_velocity.value());
     }
 
     // -------------------------------------------------------------------------
@@ -167,8 +183,7 @@ public:
                       Length p_position,
                       LinearVelocity p_velocity)
     {
-        m_joints.positions[p_joint.id] = p_position.value();
-        m_joints.velocities[p_joint.id] = p_velocity.value();
+        measureJoint(idOf(p_joint), p_position.value(), p_velocity.value());
     }
 
     // -------------------------------------------------------------------------
@@ -201,12 +216,21 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! Writes the effort that holds a joint of any kind, in its unit (N.m or N),
+    //! for a loop over the joints.
+    // -------------------------------------------------------------------------
+    void measureBias(JointId p_id, double p_effort)
+    {
+        m_joints.biases[p_id] = p_effort;
+    }
+
+    // -------------------------------------------------------------------------
     //! Writes the torque that holds a revolute joint against gravity,
     //! Coriolis and centrifugal effects; the joint loops add it.
     // -------------------------------------------------------------------------
     void measureBias(Revolute p_joint, Torque p_torque)
     {
-        m_joints.biases[p_joint.id] = p_torque.value();
+        m_joints.biases[idOf(p_joint)] = p_torque.value();
     }
 
     // -------------------------------------------------------------------------
@@ -214,7 +238,7 @@ public:
     // -------------------------------------------------------------------------
     void measureBias(Prismatic p_joint, Force p_force)
     {
-        m_joints.biases[p_joint.id] = p_force.value();
+        m_joints.biases[idOf(p_joint)] = p_force.value();
     }
 
     // -------------------------------------------------------------------------
@@ -229,7 +253,7 @@ public:
     //! @code
     //! void read(robotik::RobotIo& p_io) noexcept override
     //! {
-    //!     p_io.measureFault(m_elbow.id, m_bus.isHot(3) ? "too hot" : "");
+    //!     p_io.measureFault(m_elbow.id(), m_bus.isHot(3) ? "too hot" : "");
     //! }
     //! @endcode
     //! @param p_joint Joint that this motor moves.
@@ -266,7 +290,7 @@ public:
             raise<std::invalid_argument>("No revolute joint '" +
                                         std::string(p_name) + "'");
         }
-        return Revolute{ id };
+        return Revolute{ id, m_joints.owner };
     }
 
     // -------------------------------------------------------------------------
@@ -284,7 +308,7 @@ public:
             raise<std::invalid_argument>("No prismatic joint '" +
                                         std::string(p_name) + "'");
         }
-        return Prismatic{ id };
+        return Prismatic{ id, m_joints.owner };
     }
 
     // -------------------------------------------------------------------------
@@ -368,6 +392,20 @@ public:
     }
 
 private:
+
+    // -------------------------------------------------------------------------
+    //! @return The index of a handle found on this robot.
+    // -------------------------------------------------------------------------
+    template <class Position>
+    [[nodiscard]] JointId idOf(JointHandle<Position> p_joint) const
+    {
+        if (!p_joint || p_joint.m_owner != m_joints.owner)
+        {
+            raise<std::logic_error>("This joint handle is empty, or comes from "
+                                    "another robot: find the joint in attach");
+        }
+        return p_joint.m_id;
+    }
 
     //! The arrays of the joints.
     Joints m_joints;

@@ -286,12 +286,22 @@ public:
     //! @param p_goal The whole pose, or only its position or orientation.
     //! @return Joint positions indexed by @ref JointId, or nothing if the
     //!   solver does not converge.
+    //! @throws std::invalid_argument when a joint of @p_seed has the wrong unit
+    //!   (an angle for a joint that slides).
     // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<std::vector<double>>
     inverseKinematics(std::string const& p_frame,
                       Pose const& p_target,
                       JointPosture const& p_seed,
-                      IkGoal p_goal = IkGoal::Whole) const;
+                      IkGoal p_goal = IkGoal::Whole) const
+    {
+        Result<std::vector<double>> const seed = configurationAt(p_seed, false);
+        if (!seed)
+        {
+            raise<std::invalid_argument>(seed.error());
+        }
+        return solveFrom(p_frame, p_target, seed.value(), p_goal);
+    }
 
     // -------------------------------------------------------------------------
     //! Forward kinematics at a posture, not at the measured joints: where a
@@ -301,21 +311,19 @@ public:
     //!   measured value.
     //! @return The pose in the robot base frame.
     //! @throws std::invalid_argument if the frame or a joint of @p_posture
-    //!   is unknown.
+    //!   is unknown, or when a joint has the wrong unit (an angle for a joint
+    //!   that slides).
     // -------------------------------------------------------------------------
     [[nodiscard]] Pose requireFramePose(std::string const& p_frame,
                                         JointPosture const& p_posture) const
     {
         std::size_t const frame = m_kinematics.requireFrame(p_frame);
-        for (auto const& [name, angle] : p_posture.angles)
+        Result<std::vector<double>> const q = configurationAt(p_posture, true);
+        if (!q)
         {
-            requireJointOf(name);
+            raise<std::invalid_argument>(q.error());
         }
-        for (auto const& [name, length] : p_posture.lengths)
-        {
-            requireJointOf(name);
-        }
-        return m_kinematics.framePose(frame, configurationAt(p_posture));
+        return m_kinematics.framePose(frame, q.value());
     }
 
     // -------------------------------------------------------------------------
@@ -537,22 +545,24 @@ private:
 
     // -------------------------------------------------------------------------
     //! Kinematic configuration of the measured joints, with the joints of
-    //! @p_posture set to their value; a name that is not a joint is ignored.
+    //! @p_posture set to their value. One search per joint checks its name and
+    //! its unit: the kinematic model has numbers only, and would read 0.1 rad as
+    //! 10 cm.
+    //! @param p_posture Joints to change.
+    //! @param p_all_known False to ignore a name that is not a joint.
+    //! @return The configuration, or which joint is wrong.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::vector<double>
-    configurationAt(JointPosture const& p_posture) const;
+    [[nodiscard]] Result<std::vector<double>>
+    configurationAt(JointPosture const& p_posture, bool p_all_known) const;
 
     // -------------------------------------------------------------------------
-    //! Raises when @p_name is not a joint of this robot.
+    //! The search of @ref inverseKinematics from a kinematic configuration.
     // -------------------------------------------------------------------------
-    void requireJointOf(std::string const& p_name) const
-    {
-        if (m_joints.find(p_name) == NO_JOINT)
-        {
-            raise<std::invalid_argument>("Robot '" + m_id +
-                                         "': unknown joint " + p_name);
-        }
-    }
+    [[nodiscard]] std::optional<std::vector<double>>
+    solveFrom(std::string const& p_frame,
+              Pose const& p_target,
+              std::span<double const> p_seed,
+              IkGoal p_goal) const;
 
     // -------------------------------------------------------------------------
     //! Raises when @p_link was not found on this robot: a mistake in the

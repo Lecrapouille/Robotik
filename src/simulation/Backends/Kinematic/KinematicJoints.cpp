@@ -57,18 +57,7 @@ void KinematicJoints::read(RobotIo& p_robot) noexcept
 {
     for (JointId id = 0; id < p_robot.countJoints(); ++id)
     {
-        if (p_robot.isPrismatic(id))
-        {
-            p_robot.measureJoint(Prismatic{ id },
-                                 Length(m_positions[id]),
-                                 LinearVelocity(m_velocities[id]));
-        }
-        else
-        {
-            p_robot.measureJoint(Revolute{ id },
-                                 Radians(m_positions[id]),
-                                 AngularVelocity(m_velocities[id]));
-        }
+        p_robot.measureJoint(id, m_positions[id], m_velocities[id]);
     }
 }
 

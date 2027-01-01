@@ -10,6 +10,7 @@
 #include "TimeLaw.hpp"
 
 #include "RobotIK/Robot/Joints.hpp"
+#include "runtime/Robot/JointInternals.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -165,8 +166,9 @@ Result<Motion> planJointMove(JointSet const& p_joints,
             }
             continue;
         }
-        auto const [lower, upper] = p_joints.range(id);
-        std::optional<double> const inside = p_joints.fitToRange(id, goal[i]);
+        auto const [lower, upper] = JointInternals::range(p_joints, id);
+        std::optional<double> const inside =
+            JointInternals::fitToRange(p_joints, id, goal[i]);
         if (!inside)
         {
             return failure("joint_limit: the goal " + std::to_string(goal[i]) +

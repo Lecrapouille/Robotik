@@ -27,9 +27,7 @@ public:
         {
             if (!p_io.isPrismatic(id) && p_io.mode(id) != robotik::JointMode::Disabled)
             {
-                p_io.measureJoint(robotik::Revolute{ id },
-                                  robotik::Radians(p_io.target(id)),
-                                  robotik::AngularVelocity(0.0));
+                p_io.measureJoint(id, p_io.target(id), 0.0);
             }
         }
     }
@@ -122,7 +120,7 @@ The complete test, with a second case where a person talks to the robot through 
 
 ## 🚧 Limits
 
-- No driver for real motors is written yet. The perfect servo of this guide does not model speed limits, delays or a lost link.
+- No driver for real motors is written yet. The perfect servo of this guide does not model speed limits, delays or a lost link. [23-SameMission.cpp](../../examples/23-SameMission.cpp) does: it runs one mission in the simulator, then on a virtual drive that is late and that can be unplugged.
 - Without a simulated world there is no truth: `mission.requireQuery("inside", ...)` throws, because the truth queries belong to the simulated cell. The beliefs come only from the detectors and from what the skills write.
 - The decisions and the motors run in the same thread and the same step. A slow planner or language model delays the motors ([The real-time core](../architecture/14-the-real-time-core.md#-limits)).
 - A `Speaker` keeps its sentences until a program calls `takeSaid()`. On a robot, the voice driver must take them at each step.

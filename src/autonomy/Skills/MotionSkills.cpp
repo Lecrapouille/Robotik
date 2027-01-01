@@ -9,6 +9,7 @@
 
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Robot/Motion/MotionPlanning.hpp"
+#include "runtime/Robot/JointInternals.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -53,7 +54,8 @@ static std::vector<ResourceRequirement> needsOf(JointSet const& p_joints,
     for (JointId const id : p_ids)
     {
         // A joint that no actuator drives has nothing to reserve.
-        if (ResourceId const guard = p_joints.findNarrowestGuard(id);
+        if (ResourceId const guard =
+                JointInternals::findNarrowestGuard(p_joints, id);
             guard != NO_RESOURCE)
         {
             needs.push_back({ guard });

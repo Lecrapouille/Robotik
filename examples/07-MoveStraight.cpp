@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 06-MoveStraight.cpp
+//! @file 07-MoveStraight.cpp
 //! Move the tool along a straight line, then compare with a joint move.
 //!
 //! When the joints go to their targets, the tool follows a curve (a joint move,
@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <exception>
 #include <iostream>
 #include <memory>
@@ -41,6 +42,9 @@ static double play(robotik::RobotScene& p_arm,
                    robotik::Vector3 const& p_start)
 {
     robotik::Robot& robot = p_arm.robot();
+    // The position of the tool is read at each step: find the link once, by its
+    // name, and keep the handle. The loop then makes no search.
+    robotik::LinkRef const tool = robot.requireLink(robot.tool());
     robotik::MotionPlayer player;
     player.start(std::move(p_motion));
 
@@ -54,8 +58,9 @@ static double play(robotik::RobotScene& p_arm,
         {
             throw std::runtime_error("The robot stopped before the end");
         }
-        robotik::Vector3 const tool = robot.requireFramePose(robot.tool()).position;
-        worst = std::max(worst, std::hypot(tool.x - p_start.x, tool.z - p_start.z));
+        robotik::Vector3 const point = robot.framePose(tool).position;
+        worst =
+            std::max(worst, std::hypot(point.x - p_start.x, point.z - p_start.z));
     }
     return worst;
 }
@@ -74,9 +79,11 @@ int main()
         // Step 1: start with a bent arm, tool down. A straight arm cannot move
         // its tool in all the directions: this is a singular posture, and the
         // planner refuses a line that comes too close to one.
-        arm->runtime().hold({ .angles = { { "joint2", 0.3_rad },
-                                          { "joint3", 1.3_rad },
-                                          { "joint5", 1.54_rad } } });
+        robotik::JointPosture bent;
+        bent.set("joint2", 0.3_rad);
+        bent.set("joint3", 1.3_rad);
+        bent.set("joint5", 1.54_rad);
+        arm->runtime().hold(bent);
         std::vector<double> const first(joints.positions().begin(),
                                         joints.positions().end());
 
@@ -116,11 +123,11 @@ int main()
 
         // The friction of the motors gives an error of a few millimetres.
         bool const straight = line_error < 0.01 && missed < 0.01;
-        return straight && curve_error > 2.0 * line_error ? 0 : 2;
+        return straight && curve_error > 2.0 * line_error ? EXIT_SUCCESS : EXIT_FAILURE;
     }
     catch (std::exception const& p_error)
     {
         std::cerr << p_error.what() << '\n';
-        return 1;
+        return EXIT_FAILURE;
     }
 }

@@ -394,8 +394,9 @@ public:
                       Position p_position,
                       VelocityOf<Position> p_velocity)
     {
-        m_robot.m_joints.measure(
-            p_joint.id, p_position.value(), p_velocity.value());
+        JointSet& joints = m_robot.m_joints;
+        joints.measure(
+            joints.idOf(p_joint), p_position.value(), p_velocity.value());
     }
 
     // -------------------------------------------------------------------------
@@ -409,7 +410,8 @@ public:
     template <class Position>
     void placeJoint(JointHandle<Position> p_joint, Position p_position)
     {
-        m_robot.m_joints.place(p_joint.id, p_position.value());
+        JointSet& joints = m_robot.m_joints;
+        joints.place(joints.idOf(p_joint), p_position.value());
     }
 
     // -------------------------------------------------------------------------

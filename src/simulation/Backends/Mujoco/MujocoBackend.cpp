@@ -1281,14 +1281,7 @@ void MujocoBackend::Impl::feedLoops(Member const& p_member, bool p_compensate)
         }
         // Gravity and Coriolis at the last mj_forward state.
         double const bias = p_compensate ? data->qfrc_bias[dof] : 0.0;
-        if (robot.isPrismatic(id))
-        {
-            robot.measureBias(Prismatic{ id }, Force(bias));
-        }
-        else
-        {
-            robot.measureBias(Revolute{ id }, Torque(bias));
-        }
+        robot.measureBias(id, bias);
     }
 }
 
@@ -1333,16 +1326,7 @@ void MujocoBackend::Impl::measureJoints(Member const& p_member) const
         }
         double const q = data->qpos[joint.qpos];
         double const v = data->qvel[joint.dof];
-        if (p_member.robot->isPrismatic(id))
-        {
-            p_member.robot->measureJoint(
-                Prismatic{ id }, Length(q), LinearVelocity(v));
-        }
-        else
-        {
-            p_member.robot->measureJoint(
-                Revolute{ id }, Radians(q), AngularVelocity(v));
-        }
+        p_member.robot->measureJoint(id, q, v);
     }
 }
 

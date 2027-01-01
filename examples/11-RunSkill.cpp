@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 10-RunSkill.cpp
+//! @file 11-RunSkill.cpp
 //! Give the joint motion to a skill with a deadline.
 //!
 //! A skill is one capability of the robot, with a start and an end: it succeeds,
@@ -19,6 +19,7 @@
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
 #include <cmath>
+#include <cstdlib>
 #include <exception>
 #include <iostream>
 #include <memory>
@@ -54,7 +55,7 @@ int main()
             robotik::SkillState::Succeeded)
         {
             std::cerr << "Raise did not succeed within 10 simulated seconds\n";
-            return 2;
+            return EXIT_FAILURE;
         }
 
         // Step 4: check the measured angle. The skill says that it succeeded; the
@@ -63,11 +64,11 @@ int main()
         robotik::Radians const angle =
             joints.position(joints.requireRevolute("joint2"));
         std::cout << "Raise succeeded at " << angle.value() << " rad\n";
-        return std::abs((angle - target).value()) <= 0.02 ? 0 : 2;
+        return std::abs((angle - target).value()) <= 0.02 ? EXIT_SUCCESS : EXIT_FAILURE;
     }
     catch (std::exception const& p_error)
     {
         std::cerr << p_error.what() << '\n';
-        return 1;
+        return EXIT_FAILURE;
     }
 }

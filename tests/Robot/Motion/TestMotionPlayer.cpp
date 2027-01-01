@@ -11,6 +11,7 @@
 #include "RobotIK/Robot/Motion/MotionPlanning.hpp"
 #include "RobotIK/Robot/Motion/MotionPlayer.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
+#include "runtime/Robot/JointInternals.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -31,7 +32,7 @@ static robotik::JointSet threeJoints()
         limits.velocity = robotik::AngularVelocity(1.5);
         limits.acceleration = robotik::AngularAcceleration(4.0);
         limits.jerk = robotik::AngularJerk(40.0);
-        (void)joints.add("joint" + std::to_string(i), limits);
+        (void)robotik::JointInternals::add(joints, "joint" + std::to_string(i), limits);
     }
     return joints;
 }
@@ -101,38 +102,38 @@ TEST(Joints, ATrackedJointWithoutNewReferenceBrakesUnderItsLimit)
     robotik::RevoluteLimits limits;
     limits.velocity = robotik::AngularVelocity(2.0);
     limits.acceleration = robotik::AngularAcceleration(4.0);
-    robotik::Revolute const joint = joints.add("joint", limits);
+    robotik::Revolute const joint = robotik::JointInternals::add(joints, "joint", limits);
     // A reference every 10 ms at 1 rad/s, five control steps each.
     double position = 0.0;
     for (int step = 0; step < 10; ++step)
     {
         position += 0.01;
-        joints.follow(joint.id, position, 1.0);
+        joints.follow(joint.id(), position, 1.0);
         for (int k = 0; k < 5; ++k)
         {
-            joints.control(0.002_s);
+            robotik::JointInternals::control(joints, 0.002_s);
         }
     }
-    EXPECT_DOUBLE_EQ(joints.referenceVelocity(joint.id), 1.0);
+    EXPECT_DOUBLE_EQ(joints.referenceVelocity(joint.id()), 1.0);
     // No more reference (a move that ended in its zone): the joint brakes
     // to zero speed under 4 rad/s², going on forward, and stays there.
-    double speed = joints.referenceVelocity(joint.id);
-    double reference = joints.target(joint.id);
+    double speed = joints.referenceVelocity(joint.id());
+    double reference = joints.target(joint.id());
     for (int k = 0; k < 200; ++k)
     {
-        joints.control(0.002_s);
-        double const now = joints.referenceVelocity(joint.id);
+        robotik::JointInternals::control(joints, 0.002_s);
+        double const now = joints.referenceVelocity(joint.id());
         EXPECT_LE(speed - now, 4.0 * 0.002 + 1e-12);
         EXPECT_GE(now, 0.0);
-        EXPECT_GE(joints.target(joint.id), reference);
-        EXPECT_GE(joints.referenceAcceleration(joint.id), -4.0 - 1e-9);
+        EXPECT_GE(joints.target(joint.id()), reference);
+        EXPECT_GE(joints.referenceAcceleration(joint.id()), -4.0 - 1e-9);
         speed = now;
-        reference = joints.target(joint.id);
+        reference = joints.target(joint.id());
     }
-    EXPECT_EQ(joints.referenceVelocity(joint.id), 0.0);
-    EXPECT_EQ(joints.referenceAcceleration(joint.id), 0.0);
+    EXPECT_EQ(joints.referenceVelocity(joint.id()), 0.0);
+    EXPECT_EQ(joints.referenceAcceleration(joint.id()), 0.0);
     // 1 rad/s braked at 4 rad/s²: 0.125 rad more.
-    EXPECT_NEAR(joints.target(joint.id), position + 0.125, 0.01);
+    EXPECT_NEAR(joints.target(joint.id()), position + 0.125, 0.01);
 }
 
 // -----------------------------------------------------------------------------
@@ -141,15 +142,15 @@ TEST(Joints, ATrackedJointFedAtEachStepDoesNotBrake)
     robotik::JointSet joints;
     robotik::RevoluteLimits limits;
     limits.acceleration = robotik::AngularAcceleration(4.0);
-    robotik::Revolute const joint = joints.add("joint", limits);
+    robotik::Revolute const joint = robotik::JointInternals::add(joints, "joint", limits);
     for (int step = 0; step < 20; ++step)
     {
-        joints.follow(joint.id, 0.01 * step, 1.0);
+        joints.follow(joint.id(), 0.01 * step, 1.0);
         for (int k = 0; k < 5; ++k)
         {
-            joints.control(0.002_s);
-            ASSERT_DOUBLE_EQ(joints.referenceVelocity(joint.id), 1.0);
-            ASSERT_DOUBLE_EQ(joints.target(joint.id), 0.01 * step);
+            robotik::JointInternals::control(joints, 0.002_s);
+            ASSERT_DOUBLE_EQ(joints.referenceVelocity(joint.id()), 1.0);
+            ASSERT_DOUBLE_EQ(joints.target(joint.id()), 0.01 * step);
         }
     }
 }

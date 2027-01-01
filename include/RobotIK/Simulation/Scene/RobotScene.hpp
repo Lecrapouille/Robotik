@@ -123,7 +123,7 @@ public:
     //! commands that hold its home position, then start it. The robot returned
     //! is active: call @ref step, nothing else.
     //!
-    //! From examples/05-ReadSensor.cpp:
+    //! From examples/06-ReadSensor.cpp:
     //! @code
     //! std::unique_ptr<robotik::RobotScene> arm =
     //!     robotik::require(robotik::RobotScene::open(

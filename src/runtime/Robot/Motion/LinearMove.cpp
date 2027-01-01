@@ -12,6 +12,7 @@
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Robot/Robot.hpp"
+#include "runtime/Robot/JointInternals.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -233,7 +234,7 @@ static Result<SampledLine> sampleLine(Robot const& p_robot,
         for (JointId id = 0; id < values.size(); ++id)
         {
             std::optional<double> const inside =
-                joints.fitToRange(id, values[id]);
+                JointInternals::fitToRange(joints, id, values[id]);
             if (!inside)
             {
                 return failure("joint_limit: joint " + joints.name(id) +

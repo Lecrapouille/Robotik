@@ -10,9 +10,11 @@
 #include "RobotIK/Hal/RobotBackend.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
+#include "runtime/Robot/JointInternals.hpp"
 
 #include <limits>
 #include <stdexcept>
+#include <type_traits>
 #include <vector>
 
 // -----------------------------------------------------------------------------
@@ -22,11 +24,11 @@ static robotik::JointSet oneJoint(double p_speed_ratio)
     robotik::JointSet joints;
     robotik::RevoluteLimits limits;
     limits.velocity = robotik::AngularVelocity(2.0);
-    robotik::Revolute const joint = joints.add("joint", limits);
-    joints.gains(joint.id).kp = 100.0;
-    joints.gains(joint.id).kd = 0.0;
-    joints.gains(joint.id).speed_ratio = p_speed_ratio;
-    joints.moveTo(joint.id, 1.0);
+    robotik::Revolute const joint = robotik::JointInternals::add(joints, "joint", limits);
+    joints.gains(joint.id()).kp = 100.0;
+    joints.gains(joint.id()).kd = 0.0;
+    joints.gains(joint.id()).speed_ratio = p_speed_ratio;
+    joints.moveTo(joint.id(), 1.0);
     return joints;
 }
 
@@ -35,7 +37,7 @@ TEST(Joints, PositionLoopSlewsTheReference)
 {
     // 2 rad/s x 0.5 x 1 ms: the reference moves 1 mrad toward the target.
     robotik::JointSet joints = oneJoint(0.5);
-    joints.control(robotik::Seconds(0.001));
+    robotik::JointInternals::control(joints, robotik::Seconds(0.001));
     EXPECT_NEAR(joints.effort(0), 100.0 * 0.001, 1e-9);
 }
 
@@ -44,7 +46,7 @@ TEST(Joints, InfiniteSpeedRatioAimsAtTheTargetAtOnce)
 {
     robotik::JointSet joints =
         oneJoint(std::numeric_limits<double>::infinity());
-    joints.control(robotik::Seconds(0.001));
+    robotik::JointInternals::control(joints, robotik::Seconds(0.001));
     EXPECT_NEAR(joints.effort(0), 100.0, 1e-9);
 }
 
@@ -53,8 +55,8 @@ TEST(Joints, InfiniteSpeedRatioAimsAtTheTargetAtOnce)
 static robotik::JointSet turnAndSlide()
 {
     robotik::JointSet joints;
-    (void)joints.add("elbow", robotik::RevoluteLimits{});
-    (void)joints.add("finger", robotik::PrismaticLimits{});
+    (void)robotik::JointInternals::add(joints, "elbow", robotik::RevoluteLimits{});
+    (void)robotik::JointInternals::add(joints, "finger", robotik::PrismaticLimits{});
     return joints;
 }
 
@@ -190,6 +192,148 @@ TEST(JointPosture, AnAngleOnAJointThatSlidesIsRefused)
                  std::invalid_argument);
     EXPECT_THROW(runtime.hold({ .lengths = { { "joint1", 0.1_m } } }),
                  std::invalid_argument);
+}
+
+// ----------------------------------------------------------------------------
+TEST(JointPosture, SetChoosesTheTableFromTheUnit)
+{
+    using namespace robotik::literals;
+    robotik::JointPosture posture;
+    posture.set("elbow", 0.3_rad).set("finger", 0.02_m);
+    EXPECT_DOUBLE_EQ(posture.angles.at("elbow").value(), 0.3);
+    EXPECT_DOUBLE_EQ(posture.lengths.at("finger").value(), 0.02);
+    // A joint is in one table only, with its last value.
+    posture.set("elbow", 0.1_m);
+    EXPECT_TRUE(posture.angles.empty());
+    EXPECT_DOUBLE_EQ(posture.lengths.at("elbow").value(), 0.1);
+}
+
+// ----------------------------------------------------------------------------
+//! The kinematic model holds plain numbers: 0.1 rad on a joint that slides
+//! was read as 10 cm.
+TEST(JointPosture, TheKinematicsRefuseAWrongUnit)
+{
+    using namespace robotik::literals;
+    robotik::RobotRuntime runtime(
+        assetFile("robotik.robots.generic.cartesian.cartesian_robot"));
+    robotik::Robot const& robot = runtime.robot();
+    robotik::Pose const start = robot.requireFramePose("link_z");
+    robotik::JointPosture good;
+    good.set("joint_x", 0.1_m);
+    robotik::Pose const moved = robot.requireFramePose("link_z", good);
+    EXPECT_NEAR(moved.position.x - start.position.x, 0.1, 1e-12);
+
+    robotik::JointPosture wrong;
+    wrong.set("joint_x", 0.1_rad);
+    EXPECT_THROW((void)robot.requireFramePose("link_z", wrong),
+                 std::invalid_argument);
+    EXPECT_THROW((void)robot.inverseKinematics(
+                     "link_z", moved, wrong, robotik::IkGoal::Position),
+                 std::invalid_argument);
+
+    robotik::RobotRuntime arm(
+        assetFile("robotik.robots.generic.arm6.robot_6axis"));
+    robotik::JointPosture length;
+    length.set("joint1", 0.1_m);
+    EXPECT_THROW((void)arm.robot().requireFramePose(arm.robot().tool(), length),
+                 std::invalid_argument);
+}
+
+// ----------------------------------------------------------------------------
+TEST(Joints, AHandleCommandsInItsUnit)
+{
+    using namespace robotik::literals;
+    robotik::JointSet joints = turnAndSlide();
+    robotik::Revolute const elbow = joints.requireRevolute("elbow");
+    robotik::Prismatic const finger = joints.requirePrismatic("finger");
+    joints.follow(elbow, 0.3_rad, 0.2_rad_per_s);
+    EXPECT_EQ(joints.mode(elbow.id()), robotik::JointMode::Track);
+    EXPECT_DOUBLE_EQ(joints.target(elbow.id()), 0.3);
+    EXPECT_DOUBLE_EQ(joints.referenceVelocity(elbow.id()), 0.2);
+    joints.moveTo(finger, 0.02_m);
+    joints.hold(finger);
+    EXPECT_DOUBLE_EQ(joints.target(finger.id()), 0.0);
+    joints.release(elbow);
+    EXPECT_EQ(joints.mode(elbow.id()), robotik::JointMode::Disabled);
+    EXPECT_EQ(joints.name(finger), "finger");
+    EXPECT_EQ(&joints.gains(finger), &joints.gains(finger.id()));
+}
+
+// ----------------------------------------------------------------------------
+//! The same index is another joint on another robot.
+TEST(Joints, AHandleOfAnotherRobotIsRefused)
+{
+    using namespace robotik::literals;
+    robotik::JointSet left = turnAndSlide();
+    robotik::JointSet right = turnAndSlide();
+    robotik::Revolute const elbow = left.requireRevolute("elbow");
+    EXPECT_THROW(right.moveTo(elbow, 0.1_rad), std::logic_error);
+    EXPECT_THROW((void)right.position(elbow), std::logic_error);
+    // A copy has the same joints.
+    robotik::JointSet copy = left;
+    EXPECT_NO_THROW(copy.moveTo(elbow, 0.1_rad));
+}
+
+// ----------------------------------------------------------------------------
+//! Only a robot says that a joint turns: an index is not enough.
+static_assert(!std::is_constructible_v<robotik::Revolute, robotik::JointId>);
+static_assert(!std::is_aggregate_v<robotik::Revolute>);
+static_assert(sizeof(robotik::Revolute) <= 8U);
+
+// ----------------------------------------------------------------------------
+//! An empty handle never reads outside the arrays, nor writes its message there.
+TEST(Joints, AnEmptyHandleIsRefused)
+{
+    using namespace robotik::literals;
+    robotik::JointSet joints = turnAndSlide();
+    robotik::Revolute const none{};
+    EXPECT_FALSE(static_cast<bool>(none));
+    EXPECT_EQ(none.id(), robotik::NO_JOINT);
+    EXPECT_THROW((void)joints.position(none), std::logic_error);
+    EXPECT_THROW(joints.moveTo(none, 0.1_rad), std::logic_error);
+    EXPECT_THROW(joints.setRateLimits(none,
+                                      robotik::AngularAcceleration(-1.0),
+                                      robotik::AngularJerk(1.0)),
+                 std::logic_error);
+}
+
+// ----------------------------------------------------------------------------
+//! A learning program opens many robots: a number is not given again.
+TEST(Joints, TheNumberOfARobotIsNotUsedAgain)
+{
+    robotik::JointSet const first = turnAndSlide();
+    robotik::Revolute const elbow = first.requireRevolute("elbow");
+    for (int i = 0; i < 70000; ++i)
+    {
+        robotik::JointSet other;
+        ASSERT_THROW((void)other.position(elbow), std::logic_error) << i;
+    }
+}
+
+// ----------------------------------------------------------------------------
+TEST(Joints, BindSaysAllThatIsWrong)
+{
+    robotik::JointSet const joints = turnAndSlide();
+    robotik::Revolute elbow;
+    robotik::Prismatic finger;
+    ASSERT_TRUE(robotik::bindJoints(
+        joints, { { "elbow", elbow }, { "finger", finger } }));
+    EXPECT_EQ(elbow.id(), 0U);
+    EXPECT_EQ(finger.id(), 1U);
+
+    robotik::Revolute wrist;
+    robotik::Revolute sliding;
+    robotik::Prismatic turning;
+    robotik::Result<void> const bound =
+        robotik::bindJoints(joints,
+                            { { "wrist", wrist },
+                              { "finger", sliding },
+                              { "elbow", turning } });
+    ASSERT_FALSE(bound);
+    EXPECT_EQ(bound.error(),
+              "joints that do not fit this robot: 'wrist' (missing), "
+              "'finger' (it slides), 'elbow' (it turns)");
+    EXPECT_FALSE(static_cast<bool>(turning)) << "no handle is filled";
 }
 
 // ----------------------------------------------------------------------------

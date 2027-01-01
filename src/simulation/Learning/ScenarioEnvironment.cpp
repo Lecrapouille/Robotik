@@ -13,6 +13,7 @@
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
+#include "runtime/Robot/JointInternals.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -37,7 +38,7 @@ static Result<void> refuseHeldJoints(Mission const& p_mission,
     }
     JointSet const& joints = p_robot.joints();
     SkillScheduler const& skills = p_mission.skills();
-    if (joints.arbiter() != &skills.resources())
+    if (JointInternals::arbiter(joints) != &skills.resources())
     {
         return {};
     }
@@ -57,7 +58,7 @@ static Result<void> refuseHeldJoints(Mission const& p_mission,
             }
             for (JointId joint = 0; joint < joints.countJoints(); ++joint)
             {
-                auto const guards = joints.guards(joint);
+                auto const guards = JointInternals::guards(joints, joint);
                 if (std::ranges::find(guards, need.id) != guards.end())
                 {
                     return failure("the controller of the scenario runs "
