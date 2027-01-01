@@ -179,6 +179,64 @@ TEST(RecoveryOutputs, NormalReturnDoesNotReplayTheOldGoal)
 }
 
 // -----------------------------------------------------------------------------
+TEST(RecoveryOutputs, ACableBackBetweenTwoStepsSendsNoOldTarget)
+{
+    // A simple driver: it sends what it gets, and does not wait for a read.
+    class SimpleDrive final: public robotik::RobotBackend
+    {
+    public:
+
+        // -----------------------------------------------------------------------------
+        void attach(robotik::RobotIo&) override {}
+        // -----------------------------------------------------------------------------
+        void reset(robotik::RobotIo&) override {}
+        // -----------------------------------------------------------------------------
+        void write(robotik::RobotIo& p_io, robotik::Seconds) noexcept override
+        {
+            angle = plugged ? p_io.target(0U) : angle;
+        }
+        // -----------------------------------------------------------------------------
+        void read(robotik::RobotIo& p_io) noexcept override
+        {
+            if (plugged)
+            {
+                p_io.measureJoint(0U, angle, 0.0);
+            }
+        }
+        // -----------------------------------------------------------------------------
+        Health health() const noexcept override
+        {
+            return plugged ? Health{} : Health{ false, "unplugged" };
+        }
+
+        double angle = -0.4;
+        bool plugged = true;
+    };
+
+    robotik::RobotRuntime runtime{ repoFile(
+        "tests/data/robots/simple_revolute_robot.urdf") };
+    runtime.hold();
+    auto driver = std::make_unique<SimpleDrive>();
+    SimpleDrive& arm = *driver;
+    runtime.connect(std::move(driver));
+    robotik::require(runtime.activate());
+    runtime.step(0.01_s);
+
+    arm.plugged = false;
+    runtime.step(0.01_s);
+    arm.angle = -0.9; // pushed by hand
+    arm.plugged = true;
+    for (int i = 0; i < 3; ++i)
+    {
+        runtime.step(0.01_s);
+        EXPECT_DOUBLE_EQ(arm.angle, -0.9) << "step " << i;
+    }
+    robotik::require(runtime.acknowledge());
+    runtime.step(0.01_s);
+    EXPECT_DOUBLE_EQ(arm.angle, -0.9);
+}
+
+// -----------------------------------------------------------------------------
 TEST(RecoveryOutputs, RejectedOutOfRangePositionMustNeverBecomeATarget)
 {
     OutputBench b;
