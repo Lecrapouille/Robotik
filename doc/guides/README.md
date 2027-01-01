@@ -15,6 +15,7 @@ Robots and tools:
 - [Size the motors of an arm](size-arm-motors.md): the torque against gravity, the inertia, the peak and RMS torque of a cycle, the gearbox ratio, and where the results go in RobotIK.
 - [Share 3D models in an asset pack](share-3d-models.md): a versioned folder of URDF files and meshes that several plugins use, and how to read its errors.
 - [Show a simulation in a window](show-a-simulation-in-a-window.md): the 3D scene of robotik-sim in a plain window, from a loop of your program, and pictures taken without a screen.
+- [Calibrate a robot](calibrate-a-robot.md): measure the errors of the encoders of one machine, and refuse the file of another one.
 - [Compile a robot into its program](compile-a-robot.md): `robotik-gen` writes C++ from the world file during the build, for a program without YAML.
 - [Run a mission without the simulator](run-a-mission-without-the-simulator.md): a team of robots with a driver instead of a physics engine, a mission and a skill, linked with `librobotik-autonomy` and `librobotik-runtime` only.
 

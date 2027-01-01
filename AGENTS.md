@@ -24,6 +24,7 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Edit the documentation | `robotik-docs` | doc/README.md |
 | Write an app in C++ without YAML (Robot or Mission layer) | — | doc/tutorials/02-four-small-programs.md |
 | Set up a real robot without YAML (C++ generated in the build) | — | doc/guides/compile-a-robot.md |
+| Errors of the encoders, serial number of a machine | — | doc/guides/calibrate-a-robot.md |
 | Find a class or method | — | doc/reference/api/README.md |
 | Say what a robot is for, without steps (`mission:`, role, agenda) | `robotik-scenario` | doc/concepts/13-roles.md, doc/roadmap-missions.md |
 | A word you do not know | — | doc/reference/glossary.md |
@@ -100,7 +101,7 @@ src/<library>/...  implementation and private headers, `"runtime/Common/Text.hpp
             own thread), RoboticCell (robots, resources,
             devices `devices()`, clock, order of a step: the cell of real
             robots; `mount`: a robot on a link of another, world `attach:`),
-            JointSet (SoA), LinkRef, Urdf (a model as a text: a file read, or one the program holds),
+            JointSet (SoA), LinkRef, Calibration (offsets of the encoders of one machine + serial, a text file without YAML; applied in `RobotIo`: a driver sees encoder values, the robot model positions; `RobotBackend::identity` checked by `activate`), Urdf (a model as a text: a file read, or one the program holds),
             Devices, Resources, Actuators, RobotSetup (posture, joint limits, `ActuatorDesc`s as data; `configure`), TeachPendant, Trajectory (waypoints), TrajectoryPlayer, Sensors/,
             Mobility/ (MobileBase: the wheels of a mobile base as one actuator,
             `type: mobile_base`, drive(velocity) over Common/Mobility/WheelLayout;

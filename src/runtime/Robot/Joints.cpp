@@ -42,6 +42,7 @@ JointSet::append(std::string p_name, JointType p_type, Bounds const& p_bounds)
     m_names.push_back(std::move(p_name));
     m_gains.emplace_back();
     m_homes.push_back(0.0);
+    m_offsets.push_back(0.0);
     m_types.push_back(p_type);
     m_modes.push_back(JointMode::Disabled);
     m_bounds.push_back(p_bounds);
@@ -94,7 +95,8 @@ RobotIo JointSet::openIo(BaseState& p_base)
                          m_mass_matrix,
                          m_biases,
                          m_faults,
-                         m_owner },
+                         m_owner,
+                         m_offsets },
         p_base,
         [](void* p_joints, Seconds p_dt)
         { static_cast<JointSet*>(p_joints)->control(p_dt); },

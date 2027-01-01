@@ -38,6 +38,7 @@
 
 #include "RobotIK/Hal/PhysicsWorld.hpp"
 #include "RobotIK/Hal/RobotBackend.hpp"
+#include "RobotIK/Robot/Calibration.hpp"
 #include "RobotIK/Robot/Motion/MotionMeter.hpp"
 #include "RobotIK/Hal/ToolMount.hpp"
 #include "RobotIK/Robot/Robot.hpp"
@@ -202,6 +203,22 @@ public:
     [[nodiscard]] Result<void> prepare();
 
     // -------------------------------------------------------------------------
+    //! Gives the robot the errors of its own encoders, measured on this
+    //! machine. From now on the joints have the positions of the model, and the
+    //! driver still works with what its encoders read.
+    //!
+    //! @ref activate then checks the machine: its serial number is the one of
+    //! the calibration, and each joint is inside its limits. An arm outside its
+    //! limits, by more than 0.05 rad or 5 mm, has most often the calibration of
+    //! another one.
+    //! @param p_calibration From @ref loadCalibration. It replaces the one
+    //!   before.
+    //! @return Why it does not fit: another model, an unknown joint, a wrong
+    //!   unit, or a robot that is active. The robot is then unchanged.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<void> setCalibration(Calibration p_calibration);
+
+    // -------------------------------------------------------------------------
     //! Starts the robot: prepares it if needed, starts the backend
     //! (@c RobotBackend::activate: the drives of a real robot), then allows
     //! @ref step. Does nothing when already active. Call it again after a
@@ -214,7 +231,9 @@ public:
     //! go home, ask for a move (the skill @c Home). A simulator
     //! (@c PhysicsWorld) starts in the posture given by @ref hold.
     //! @return Why the robot did not start: a sensor that does not fit
-    //!   (@ref prepare), the words of the backend that refused, or a joint
+    //!   (@ref prepare), a machine that is not the one expected
+    //!   (@ref RobotBackend::identity, before the drives have power), the words
+    //!   of the backend that refused, or a joint
     //!   without a valid position (also in @ref health); the runtime then stays
     //!   prepared.
     // -------------------------------------------------------------------------
@@ -729,6 +748,17 @@ private:
     [[nodiscard]] Result<void> synchronize();
 
     // -------------------------------------------------------------------------
+    //! Compares the machine with the model and the calibration.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<void> checkIdentity();
+
+    // -------------------------------------------------------------------------
+    //! @return A joint outside its limits although the robot is calibrated, or
+    //!   @ref NO_JOINT.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] JointId findOutside() const;
+
+    // -------------------------------------------------------------------------
     //! Reads the health of the backend: fails the actuator resources when
     //! it is lost. When it is back, restores them for a simulator, or waits for
     //! @ref acknowledge.
@@ -769,6 +799,8 @@ private:
     //! The backend lost its link: the actuators have a fault of
     //! @ref FaultCause::LINK until it is back and acknowledged.
     bool m_link_lost = false;
+    //! Of this machine; none for a robot whose encoders have no error.
+    std::optional<Calibration> m_calibration;
     //! The lost link is back: the robot waits for @ref acknowledge.
     bool m_link_back = false;
     //! Where the joints are held while @ref m_link_lost: no command of the

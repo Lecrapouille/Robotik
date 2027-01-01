@@ -121,6 +121,7 @@ public:
 
     void attach(RobotIo& p_robot) override;
     void reset(RobotIo& p_robot) override;
+    [[nodiscard]] Identity identity() const override;
     //! Starts the drives, then the thread.
     [[nodiscard]] bool activate(RobotIo& p_robot) noexcept override;
     //! Ends the thread, then gives the safe state to the driver.

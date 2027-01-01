@@ -82,6 +82,12 @@ void ThreadedBackend::reset(RobotIo& p_robot)
 }
 
 // -----------------------------------------------------------------------------
+RobotBackend::Identity ThreadedBackend::identity() const
+{
+    return m_driver->identity();
+}
+
+// -----------------------------------------------------------------------------
 bool ThreadedBackend::activate(RobotIo& p_robot) noexcept
 {
     copyRobot(p_robot);
@@ -109,7 +115,7 @@ void ThreadedBackend::deactivate(RobotIo& p_robot) noexcept
     for (JointId id = 0; id < p_robot.countJoints(); ++id)
     {
         m_joints.m_modes[id] = p_robot.mode(id);
-        m_joints.m_targets[id] = p_robot.target(id);
+        m_joints.m_targets[id] = m_robot_joints.m_targets[id];
     }
     m_driver->deactivate(*m_io);
 }
@@ -177,8 +183,10 @@ void ThreadedBackend::read(RobotIo& p_robot) noexcept
     for (JointId id = 0; id < p_robot.countJoints(); ++id)
     {
         p_robot.measureFault(id, measures.faults[id]);
-        p_robot.measureJoint(
-            id, measures.positions[id], measures.velocities[id]);
+        // The copy of the thread is calibrated already.
+        p_robot.measureJoint(id,
+                             measures.positions[id] - p_robot.offset(id),
+                             measures.velocities[id]);
         p_robot.measureBias(id, measures.biases[id]);
     }
     if (measures.base_measured)

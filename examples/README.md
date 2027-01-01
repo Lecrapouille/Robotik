@@ -36,13 +36,14 @@ The number of a file gives its place in the reading order. The name of the progr
 | [22-Teleoperate.cpp](22-Teleoperate.cpp) | `robotik-example-teleop` | `robotik-runtime` | Copy an arm moved by hand with other gears |
 | [23-SameMission.cpp](23-SameMission.cpp) | `robotik-example-same-mission` | `robotik-simulation` | Run one mission in the simulator then on a driver |
 | [24-CompiledRobot.cpp](24-CompiledRobot.cpp) | `robotik-example-compiled-robot` | `robotik-runtime` | Set up a mobile base from generated C++, without YAML |
-| [25-ViewScenario.cpp](25-ViewScenario.cpp) | `robotik-example-view` | `robotik-viewer` | Show a scenario of a plugin in a window |
+| [25-CalibrateRobot.cpp](25-CalibrateRobot.cpp) | `robotik-example-calibrate` | `robotik-runtime` | Measure the errors of the encoders and start safely |
+| [26-ViewScenario.cpp](26-ViewScenario.cpp) | `robotik-example-view` | `robotik-viewer` | Show a scenario of a plugin in a window |
 
 The comments of each program explain it step by step, in the order of the code. The types are written in full, without `auto`, so that you can find each class in the [API reference](../doc/reference/api/README.md).
 
-Programs 1 to 24 are lessons: each one checks its own result and needs no window. It returns `EXIT_SUCCESS` when the result is right, and `EXIT_FAILURE` with a message or the wrong value when it is not. Program 25 opens a window.
+Programs 1 to 25 are lessons: each one checks its own result and needs no window. It returns `EXIT_SUCCESS` when the result is right, and `EXIT_FAILURE` with a message or the wrong value when it is not. Program 26 opens a window.
 
-You do not need all of them. To drive motors, read lessons 1 to 7, then 21 to 24. To write the behavior of a robot, read lessons 1 and 8, then 11 to 19.
+You do not need all of them. To drive motors, read lessons 1 to 7, then 21 to 25. To write the behavior of a robot, read lessons 1 and 8, then 11 to 19.
 
 Two files have no number because they are not programs. [Wave.hpp](Wave.hpp) is the skill shared by lessons 12 and 15. [walk.domain.pddl](walk.domain.pddl) is the planning domain of lesson 17.
 
@@ -64,8 +65,8 @@ A lesson shows one idea in one file. For the domains that need more code or data
 | Planning with PDDL | 17, 18 | [Tidy room](../doc/case-studies/tidy-room.md) |
 | Dialogue with a person | 19 | [Talking to the robot](../doc/concepts/09-talking-to-the-robot.md) |
 | Reinforcement learning | 20 | [Pick and place with a learned policy](../doc/case-studies/pick-and-place-rl.md) |
-| Real hardware | 21, 22, 23, 24 | [Compile a robot](../doc/guides/compile-a-robot.md) |
-| 3D view | 10, 25 | [Show a simulation in a window](../doc/guides/show-a-simulation-in-a-window.md) |
+| Real hardware | 21, 22, 23, 24, 25 | [Compile a robot](../doc/guides/compile-a-robot.md), [calibrate a robot](../doc/guides/calibrate-a-robot.md) |
+| 3D view | 10, 26 | [Show a simulation in a window](../doc/guides/show-a-simulation-in-a-window.md) |
 | Walking robots | — | [Humanoid](../doc/case-studies/humanoid-walk.md), [MicroDuck](../doc/case-studies/micro-duck.md) |
 | People around the robot | — | [Reception](../doc/case-studies/reception.md) |
 | Factories: several cells on one clock | — | [Cells and factories](../doc/concepts/11-cells-and-factories.md) |
@@ -117,7 +118,7 @@ a fact, light a lamp. Return a `Result<void>` to say why it failed. A gripper
 needs a measure to know that it is closed: write a skill. For motion that needs feedback, see the `tick` and `cancel` methods in
 [Wave.hpp](Wave.hpp).
 
-## ▶ Run the 24 lessons
+## ▶ Run the 25 lessons
 
 From the repository root, after the [Linux build setup](../doc/tutorials/01-getting-started.md),
 run the following command. Include HelloWorld if you set `PLUGINS` yourself.
@@ -126,7 +127,7 @@ run the following command. Include HelloWorld if you set `PLUGINS` yourself.
 make check-examples
 ```
 
-This builds all 24 programs and the HelloWorld package. Make stops at
+This builds all 25 programs and the HelloWorld package. Make stops at
 the first nonzero exit code. For a Linux GCC debug build you can also run
 each program separately.
 
@@ -159,6 +160,7 @@ hello="$build/lib/robotik/plugins/HelloWorld/scenarios/hello.scenario.yaml"
 "$bin/robotik-example-teleop"
 "$bin/robotik-example-same-mission"
 "$bin/robotik-example-compiled-robot"
+"$bin/robotik-example-calibrate"
 ```
 
 Run the programs from the repository root, because some of them read files with a relative path.
@@ -300,9 +302,11 @@ extends the task with rules and dialogue.
 
 24. [CompiledRobot](24-CompiledRobot.cpp) reads no file. `robotik-gen` wrote the model of the robot, its actuators and a structure with one typed handle for each joint ([Compile a robot](../doc/guides/compile-a-robot.md)). The program prints four wheel speeds.
 
+25. [CalibrateRobot](25-CalibrateRobot.cpp) measures the errors of the encoders of one machine and keeps them in a file. The next start uses the file: the arm knows its real position and does not move. With another machine, the start is refused before the motors have power.
+
 ## 🔧 A window
 
-[25-ViewScenario.cpp](25-ViewScenario.cpp) attaches a viewer to the package used in lesson 16. Run `make robotik-example-view` then `"$bin/robotik-example-view" "$hello"` with a display.
+[26-ViewScenario.cpp](26-ViewScenario.cpp) attaches a viewer to the package used in lesson 16. Run `make robotik-example-view` then `"$bin/robotik-example-view" "$hello"` with a display.
 
 See [Four small programs](../doc/tutorials/02-four-small-programs.md) for
 the layer boundaries and [Your first plugin](../doc/tutorials/04-your-first-plugin.md)

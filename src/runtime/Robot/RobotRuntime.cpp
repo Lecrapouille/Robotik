@@ -17,6 +17,9 @@ namespace robotik
 
 //! Why a robot whose link works does not move (@ref RobotBackend::Health::why).
 static constexpr char const* NO_POSITION = "a joint has no valid position";
+static constexpr char const* WRONG_MACHINE =
+    "the machine is not the one expected";
+static constexpr char const* OUT_OF_LIMITS = "a joint is outside its limits";
 static constexpr char const* TO_ACKNOWLEDGE =
     "the link is back: look at the robot, then acknowledge";
 
@@ -68,6 +71,7 @@ Result<void> RobotRuntime::activate()
     {
         return {};
     }
+    ROBOTIK_TRY(checkIdentity());
     if (m_backend && !m_backend->activate(*m_io))
     {
         // Not started: the steps move nothing, the health says why.
@@ -82,6 +86,104 @@ Result<void> RobotRuntime::activate()
     ROBOTIK_TRY(synchronize());
     m_stage = Stage::ACTIVE;
     return {};
+}
+
+// -----------------------------------------------------------------------------
+Result<void> RobotRuntime::setCalibration(Calibration p_calibration)
+{
+    std::string const who = "calibration of robot '" + m_robot.id() + "': ";
+    if (m_stage == Stage::ACTIVE)
+    {
+        return failure(who + "deactivate the robot first");
+    }
+    if (p_calibration.model != m_robot.model().name)
+    {
+        return failure(who + "it is for the model '" + p_calibration.model +
+                       "', not '" + m_robot.model().name + "'");
+    }
+    JointSet& joints = m_robot.m_joints;
+    std::vector<double> offsets(joints.countJoints(), 0.0);
+    auto const read = [&](auto const& p_table, bool p_slides) -> Result<void>
+    {
+        for (auto const& [name, offset] : p_table)
+        {
+            JointId const id = joints.find(name);
+            if (id == NO_JOINT || joints.isPrismatic(id) != p_slides ||
+                !std::isfinite(offset.value()))
+            {
+                return failure(who + "no joint '" + name + "' that " +
+                               (p_slides ? "slides" : "turns") +
+                               ", or its offset is not a number");
+            }
+            offsets[id] = offset.value();
+        }
+        return success();
+    };
+    ROBOTIK_TRY(read(p_calibration.offsets.angles, false));
+    ROBOTIK_TRY(read(p_calibration.offsets.lengths, true));
+    // The backend keeps a view on this array: it stays at its place.
+    std::ranges::copy(offsets, joints.m_offsets.begin());
+    m_calibration = std::move(p_calibration);
+    if (m_backend)
+    {
+        m_backend->reset(*m_io);
+        takeMeasuredBase();
+    }
+    return {};
+}
+
+// -----------------------------------------------------------------------------
+Result<void> RobotRuntime::checkIdentity()
+{
+    if (!m_backend)
+    {
+        return {};
+    }
+    std::string const who = "robot '" + m_robot.id() + "' did not start: ";
+    if (m_physics != nullptr)
+    {
+        if (m_calibration)
+        {
+            return failure(who + "a simulator has no encoder to calibrate");
+        }
+        return {};
+    }
+    RobotBackend::Identity const machine = m_backend->identity();
+    std::string const& model = m_robot.model().name;
+    if (!machine.model.empty() && machine.model != model)
+    {
+        m_health = { false, WRONG_MACHINE };
+        return failure(who + "the machine is a '" + machine.model +
+                       "', the program is for '" + model + "'");
+    }
+    if (m_calibration && !m_calibration->serial.empty() &&
+        machine.serial != m_calibration->serial)
+    {
+        m_health = { false, WRONG_MACHINE };
+        return failure(who + "the calibration is for the machine '" +
+                       m_calibration->serial + "', " +
+                       (machine.serial.empty()
+                            ? "and this one does not give its number"
+                            : "this one is '" + machine.serial + "'"));
+    }
+    return {};
+}
+
+// -----------------------------------------------------------------------------
+JointId RobotRuntime::findOutside() const
+{
+    JointSet const& joints = m_robot.m_joints;
+    for (JointId id = 0; m_calibration && id < joints.countJoints(); ++id)
+    {
+        double const margin = joints.isPrismatic(id) ? 0.005 : 0.05;
+        auto const [lower, upper] = joints.range(id);
+        double const position = joints.position(id);
+        if (position < lower - margin || position > upper + margin)
+        {
+            return id;
+        }
+    }
+    return NO_JOINT;
 }
 
 // -----------------------------------------------------------------------------
@@ -103,10 +205,21 @@ Result<void> RobotRuntime::synchronize()
                        m_robot.m_joints.name(wrong) +
                        "' has no valid position");
     }
+    JointId const outside = findOutside();
+    if (outside != NO_JOINT)
+    {
+        m_backend->deactivate(*m_io);
+        m_health = { false, OUT_OF_LIMITS };
+        return failure("robot '" + m_robot.id() + "' did not start: joint '" +
+                       m_robot.m_joints.name(outside) +
+                       "' is outside its limits. Check that the calibration is "
+                       "the one of this machine");
+    }
     if (m_link_lost && m_backend->health().ok)
     {
         setLinkLost(false); // To start the robot again is to acknowledge.
     }
+    m_health = m_backend->health();
     m_robot.updateKinematics();
     return {};
 }

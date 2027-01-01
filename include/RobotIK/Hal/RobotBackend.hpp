@@ -141,6 +141,18 @@ public:
         char const* why = "";
     };
 
+    // ************************************************************************
+    //! Which machine is at the end of the cable.
+    // ************************************************************************
+    struct Identity
+    {
+        //! Model that the machine says it is, as @c <robot name="..."> of the
+        //! URDF; empty when it cannot say.
+        std::string model;
+        //! Its own number; empty when it has none.
+        std::string serial;
+    };
+
     virtual ~RobotBackend() = default;
 
     // -------------------------------------------------------------------------
@@ -155,6 +167,18 @@ public:
     //! @param p_robot Robot to drive.
     // -------------------------------------------------------------------------
     virtual void reset(RobotIo& p_robot) = 0;
+
+    // -------------------------------------------------------------------------
+    //! Says which machine answers on the bus. The runtime asks before
+    //! @ref activate, so before the drives have power, and refuses a robot that
+    //! is not the one of the program or of the calibration. It may wait for the
+    //! hardware. The default knows nothing.
+    //! @return What the machine says; a field stays empty when it is not known.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] virtual Identity identity() const
+    {
+        return {};
+    }
 
     // -------------------------------------------------------------------------
     //! Starts the drives (power, enable, release the brakes). Called by

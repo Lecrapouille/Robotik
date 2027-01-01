@@ -1262,6 +1262,8 @@ private:
     std::vector<JointGains> m_gains;
     //! Home positions.
     std::vector<double> m_homes;
+    //! What to add to each encoder (@c RobotRuntime::setCalibration).
+    std::vector<double> m_offsets;
 
     // Hot data, walked every physics step:
 
