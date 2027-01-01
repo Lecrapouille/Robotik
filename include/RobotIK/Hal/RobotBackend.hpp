@@ -183,8 +183,10 @@ public:
     // -------------------------------------------------------------------------
     //! Says which machine answers on the bus. The runtime asks before
     //! @ref activate, so before the drives have power, and refuses a robot that
-    //! is not the one of the program or of the calibration. It may wait for the
-    //! hardware. The default knows nothing.
+    //! is not the one of the program or of the calibration. It asks again when a
+    //! person agrees after a lost link: read the hardware each time, do not keep
+    //! the first answer. It may wait for the hardware and must not throw. The
+    //! default knows nothing.
     //! @return What the machine says; a field stays empty when it is not known.
     // -------------------------------------------------------------------------
     [[nodiscard]] virtual Identity identity() const

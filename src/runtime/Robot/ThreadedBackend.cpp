@@ -81,6 +81,7 @@ void ThreadedBackend::readDriver() noexcept
             m_joints.m_positions[i] = std::numeric_limits<double>::quiet_NaN();
         }
     }
+    m_lost = !m_driver->health().ok; // As this read found it.
 }
 
 // -----------------------------------------------------------------------------
@@ -99,7 +100,15 @@ void ThreadedBackend::reset(RobotIo& p_robot)
 // -----------------------------------------------------------------------------
 RobotBackend::Identity ThreadedBackend::identity() const
 {
-    return m_driver->identity();
+    if (!m_thread.isRunning())
+    {
+        return m_driver->identity();
+    }
+    // The driver belongs to the thread: the thread asks it.
+    m_question.store(Question::ASKED, std::memory_order_release);
+    m_question.wait(Question::ASKED, std::memory_order_acquire);
+    m_question.store(Question::NONE, std::memory_order_relaxed);
+    return m_machine;
 }
 
 // -----------------------------------------------------------------------------
@@ -114,13 +123,17 @@ bool ThreadedBackend::activate(RobotIo& p_robot) noexcept
     }
     // Where the joints are, before the thread sends its first command.
     readDriver();
-    bool const valid = m_joints.holdMeasured() == NO_JOINT;
+    m_lost = m_joints.holdMeasured() != NO_JOINT || m_lost;
     publish(0.0);
-    if (valid)
+    if (m_lost)
     {
-        launch();
+        // Never active without its thread: the motors would get no command.
+        (void)m_measures.take(); // health says why.
+        m_driver->deactivate(*m_io);
+        return false;
     }
-    return true; // The runtime reads the wrong position, and refuses it.
+    launch();
+    return true;
 }
 
 // -----------------------------------------------------------------------------
@@ -349,7 +362,19 @@ void ThreadedBackend::cycle(Seconds p_elapsed) noexcept
         accept(m_commands.get());
     }
     follow();
-    m_driver->write(*m_io, m_settings.period);
+    // The link is back without a valid position: the target is the one of before
+    // the loss, so nothing goes out.
+    bool const blind = m_lost && m_driver->health().ok;
+    if (!blind)
+    {
+        m_driver->write(*m_io, m_settings.period);
+    }
+    if (m_question.load(std::memory_order_acquire) == Question::ASKED)
+    {
+        m_machine = m_driver->identity();
+        m_question.store(Question::ANSWERED, std::memory_order_release);
+        m_question.notify_one();
+    }
     m_driver->read(*m_io);
     checkLink();
     std::optional<Seconds> const stamp = m_driver->time();

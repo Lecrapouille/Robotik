@@ -13,6 +13,8 @@
 #include "RobotIK/Robot/Motion/MotionLimits.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <string>
 #include <utility>
 
 namespace robotik
@@ -43,8 +45,23 @@ JointMover::JointMover(JointMover&&) noexcept = default;
 JointMover& JointMover::operator=(JointMover&&) noexcept = default;
 
 // ----------------------------------------------------------------------------
-void JointMover::prepare(JointSet const& p_joints, std::vector<JointId> p_ids)
+Result<void> JointMover::prepare(JointSet const& p_joints,
+                                 std::vector<JointId> p_ids)
 {
+    m_plan.reset();
+    for (std::size_t i = 0; i < p_ids.size(); ++i)
+    {
+        if (p_ids[i] >= p_joints.countJoints())
+        {
+            return failure("no joint " + std::to_string(p_ids[i]));
+        }
+        if (std::find(p_ids.begin(), p_ids.begin() + std::ptrdiff_t(i), p_ids[i]) !=
+            p_ids.begin() + std::ptrdiff_t(i))
+        {
+            return failure("joint " + p_joints.name(p_ids[i]) +
+                           " is there two times");
+        }
+    }
     m_plan = std::make_unique<Plan>();
     m_plan->ids = std::move(p_ids);
     m_plan->law = detail::makeRuckigLaw(m_plan->ids.size());
@@ -52,6 +69,7 @@ void JointMover::prepare(JointSet const& p_joints, std::vector<JointId> p_ids)
     m_plan->limits.estimated.reserve(p_joints.countJoints());
     detail::readLimits(p_joints, 1.0, m_plan->limits);
     detail::readCommandedState(p_joints, m_plan->ids, m_plan->state);
+    return success();
 }
 
 // ----------------------------------------------------------------------------

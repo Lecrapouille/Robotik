@@ -25,7 +25,8 @@
 //!
 //! @par Contract
 //! - Promises: the period does not depend on the mission. No lock and no
-//!   allocation in the loop once it runs. A command older than @ref
+//!   allocation in the loop once it runs, except to answer @c identity (a
+//!   person agrees after a lost link). A command older than @ref
 //!   robotik::ThreadedBackend::Settings::patience moves nothing any more.
 //! - Expects: the driver is used by this object only; its cycle respects
 //!   the contract of @ref robotik::RobotBackend.
@@ -47,6 +48,7 @@
 
 #include "Compages/Core/NotCopiable.hpp"
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -125,8 +127,11 @@ public:
     {
         return m_driver->isSimulated();
     }
+    //! The motor thread asks the driver, between two periods: one of them is
+    //! late if the hardware is slow to answer. The caller waits for it.
     [[nodiscard]] Identity identity() const override;
-    //! Starts the drives, then the thread.
+    //! Starts the drives, then the thread. False, and the drives stopped again,
+    //! when the first read after the power gives no valid position.
     [[nodiscard]] bool activate(RobotIo& p_robot) noexcept override;
     //! Ends the thread, then gives the safe state to the driver.
     void deactivate(RobotIo& p_robot) noexcept override;
@@ -143,6 +148,14 @@ public:
     }
 
 private:
+
+    //! Exchange of @ref identity between the two threads.
+    enum class Question : std::uint8_t
+    {
+        NONE,
+        ASKED,
+        ANSWERED
+    };
 
     //! What the mission asks of a joint.
     struct Command
@@ -215,6 +228,10 @@ private:
     std::uint32_t m_known_returns = 0U; //!< Returns that the mission knows.
     bool m_told_lost = false;  //!< The last @ref health said that it is lost.
     bool m_short_loss = false; //!< Lost and back between two reads: say it once.
+
+    mutable std::atomic<Question> m_question{ Question::NONE };
+    //! Written by the thread before @c ANSWERED, read by the mission after.
+    mutable Identity m_machine;
 
     // Read and written by the thread only:
 

@@ -157,7 +157,8 @@ void HomeSkill::prepare(Robot const& p_robot)
     if (!ids.empty())
     {
         m_goals.resize(ids.size());
-        m_mover.prepare(p_robot.joints(), std::move(ids));
+        // Joints of the robot: refused ones are no joint, and tick says it.
+        (void)m_mover.prepare(p_robot.joints(), std::move(ids));
     }
 }
 
@@ -385,7 +386,11 @@ SkillFailure MoveJointsSkill::bind(JointSet const& p_joints)
         // The same joints: a move that plays goes on toward its new goal.
         if (!std::ranges::equal(ids, m_mover.ids()))
         {
-            m_mover.prepare(p_joints, std::move(ids));
+            if (auto const ready = m_mover.prepare(p_joints, std::move(ids));
+                !ready)
+            {
+                return SkillFailure{ "no_joints", ready.error() };
+            }
         }
         m_bound = true;
     }
@@ -490,8 +495,7 @@ void MoveTCPSkill::prepare(Robot const& p_robot)
     m_frame_index = p_robot.kinematics().frameId(frame);
     m_solution.resize(p_robot.kinematics().countQ());
     m_goals.resize(ids.size());
-    m_mover.prepare(p_robot.joints(), std::move(ids));
-    m_bound = true;
+    m_bound = bool(m_mover.prepare(p_robot.joints(), std::move(ids)));
 }
 
 // -----------------------------------------------------------------------------

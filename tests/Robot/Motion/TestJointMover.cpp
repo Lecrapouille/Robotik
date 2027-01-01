@@ -32,7 +32,7 @@ struct MoverBench
     MoverBench()
     {
         arm.hold();
-        mover.prepare(joints, IDS);
+        robotik::require(mover.prepare(joints, IDS));
     }
 };
 
@@ -105,4 +105,15 @@ TEST(JointMover, AWrongGoalChangesNothing)
     EXPECT_FALSE(empty.start(bench.joints, std::vector{ 0.0 }));
     EXPECT_TRUE(empty.ids().empty());
     empty.stop(bench.joints);
+}
+
+// ----------------------------------------------------------------------------
+TEST(JointMover, AJointThatDoesNotExistIsRefusedBeforeItIsRead)
+{
+    MoverBench bench;
+    EXPECT_FALSE(bench.mover.prepare(bench.joints, { 1U, robotik::NO_JOINT }));
+    EXPECT_TRUE(bench.mover.ids().empty());
+    EXPECT_FALSE(bench.mover.start(bench.joints, std::vector{ 0.1, 0.1 }));
+    EXPECT_FALSE(bench.mover.prepare(bench.joints, { 1U, 1U })) << "two times";
+    EXPECT_TRUE(bench.mover.prepare(bench.joints, IDS));
 }

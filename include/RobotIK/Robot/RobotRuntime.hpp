@@ -45,6 +45,7 @@
 
 #include "Compages/Core/NotCopiable.hpp"
 
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -230,7 +231,8 @@ public:
     //! (@ref isSimulated) starts in the posture given by @ref hold.
     //!
     //! The checks come before the drives have power: the right machine, a
-    //! measure of every joint, and each joint inside its limits (0.05 rad or
+    //! link that works, a measure of every joint, and each joint inside its
+    //! limits (0.05 rad or
     //! 5 mm of margin). After a refusal, @ref JointSet::position still gives
     //! what was read.
     //! @return Why the robot did not start: a sensor that does not fit
@@ -255,12 +257,17 @@ public:
     //! back stays still: somebody may have a hand in it. The joints then hold
     //! the position measured now, and every older command is forgotten.
     //!
+    //! It makes the checks of @ref activate again: during the loss, somebody may
+    //! have plugged another machine, or moved a joint outside its limits. So it
+    //! asks the hardware (@ref RobotBackend::identity) and may wait for it.
+    //!
     //! Call it from a button or a console, after a look at the robot, never
     //! from a skill nor in a loop: an automatic answer removes the protection.
     //! A call to @ref deactivate then @ref activate does the same. A simulator
     //! (@c PhysicsWorld) does not need it: its link comes back alone.
-    //! @return Why the robot cannot move yet: the link is still lost, or a joint
-    //!   has no valid position. Nothing to do is a success.
+    //! @return Why the robot cannot move yet: the link is still lost, another
+    //!   machine answers, or a joint has no valid position or is outside its
+    //!   limits. Nothing to do is a success.
     // -------------------------------------------------------------------------
     [[nodiscard]] Result<void> acknowledge();
 
@@ -735,6 +742,16 @@ public:
 
 private:
 
+    //! Where the robot is between a loss of its link and the agreement of a
+    //! person. A simulator knows the first two only.
+    enum class Link : std::uint8_t
+    {
+        UP,     //!< The commands of the program go out.
+        LOST,   //!< No link: the joints are asked to stay where they were.
+        BLIND,  //!< Back, and no valid position yet: nothing is sent.
+        WAITING //!< Back, held where it is now, until @ref acknowledge.
+    };
+
     // -------------------------------------------------------------------------
     //! Raises on a real robot that is active: a joint cannot jump.
     //! @param p_what The method called, for the message.
@@ -790,13 +807,21 @@ private:
     //! Reads where a real robot is, and makes it hold this position. Without
     //! it, the first command would be the home position: a jump, when a person
     //! moved the arm while it was off.
-    //! @return Which joint was not measured, has no valid position, or is
-    //!   outside its limits.
+    //! @return What is wrong: the link, or what @ref holdWhereItIs says.
     // -------------------------------------------------------------------------
     [[nodiscard]] Result<void> synchronize();
 
     // -------------------------------------------------------------------------
-    //! Compares the machine with the model and the calibration.
+    //! Every joint holds the position just measured. The same rule for a start
+    //! and for an agreement after a loss.
+    //! @return Which joint was not measured, has no valid position, or is
+    //!   outside its limits.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<void> holdWhereItIs();
+
+    // -------------------------------------------------------------------------
+    //! Compares the machine with the model, the calibration and, for a robot
+    //! that is active, with the machine that started.
     // -------------------------------------------------------------------------
     [[nodiscard]] Result<void> checkIdentity();
 
@@ -813,9 +838,15 @@ private:
     void checkHealth();
 
     // -------------------------------------------------------------------------
-    //! Fails or restores the actuators for a lost link.
+    //! The link of a real robot is lost: remembers where its joints were.
     // -------------------------------------------------------------------------
-    void setLinkLost(bool p_lost);
+    void loseLink();
+
+    // -------------------------------------------------------------------------
+    //! Changes the state, and fails or restores the actuators.
+    //! @param p_link @c UP or @c LOST.
+    // -------------------------------------------------------------------------
+    void setLink(Link p_link);
 
     // -------------------------------------------------------------------------
     //! Reads the motors in fault (@ref RobotIo::measureFault): fails the
@@ -845,15 +876,15 @@ private:
     bool m_simulated = true;
     //! Health of the backend after the last step.
     RobotBackend::Health m_health;
-    //! The backend lost its link: the actuators have a fault of
-    //! @ref FaultCause::LINK until it is back and acknowledged.
-    bool m_link_lost = false;
+    //! Except when it is @c UP, the actuators have a fault of
+    //! @ref FaultCause::LINK.
+    Link m_link = Link::UP;
+    //! The machine that started: another one after a loss is refused.
+    RobotBackend::Identity m_machine;
     //! Of this machine; none for a robot whose encoders have no error.
     std::optional<Calibration> m_calibration;
-    //! The lost link is back: the robot waits for @ref acknowledge.
-    bool m_link_back = false;
-    //! Where the joints are held while @ref m_link_lost: no command of the
-    //! program goes out.
+    //! Where the joints are held while the link is not @c UP: no command of
+    //! the program goes out.
     std::vector<double> m_held;
     //! A motor is in fault: its actuator has a fault of @ref FaultCause::MOTOR
     //! until the backend says that it works.

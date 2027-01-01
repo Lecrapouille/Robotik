@@ -11,6 +11,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
+#include <utility>
 
 namespace robotik
 {
@@ -71,10 +73,21 @@ Result<void> RobotRuntime::activate()
     {
         return {};
     }
-    ROBOTIK_TRY(checkIdentity());
+    auto const refuse = [this](std::string const& p_why)
+    {
+        return failure("robot '" + m_robot.id() + "' did not start: " + p_why);
+    };
     // Without power first: a wrong robot is refused before it can move, and the
     // drives start with the position that they must hold.
-    ROBOTIK_TRY(synchronize());
+    Result<void> held = checkIdentity();
+    if (held)
+    {
+        held = synchronize();
+    }
+    if (!held)
+    {
+        return refuse(held.error());
+    }
     if (m_backend && !m_backend->activate(*m_io))
     {
         // Not started: the steps move nothing, the health says why.
@@ -83,28 +96,21 @@ Result<void> RobotRuntime::activate()
         {
             m_health = { false, "its driver refused and gave no reason" };
         }
-        return failure("robot '" + m_robot.id() +
-                       "' did not start: " + m_health.why);
+        return refuse(m_health.why);
     }
     // Again with power: an arm moves a little when its brakes open.
-    Result<void> held = synchronize();
-    if (held && !m_simulated && !m_backend->health().ok)
-    {
-        m_health = m_backend->health();
-        held = Result<void>(failure("robot '" + m_robot.id() +
-                                    "' did not start: " + m_health.why));
-    }
+    held = synchronize();
     if (!held)
     {
         m_backend->deactivate(*m_io);
-        return held;
+        return refuse(held.error());
     }
     if (!m_simulated)
     {
         m_health = {};
-        if (m_link_lost)
+        if (m_link != Link::UP)
         {
-            setLinkLost(false); // To start the robot again is to acknowledge.
+            setLink(Link::UP); // To start the robot again is to acknowledge.
         }
     }
     m_stage = Stage::ACTIVE;
@@ -125,7 +131,8 @@ Result<void> RobotRuntime::setCalibration(Calibration p_calibration)
                        "', not '" + m_robot.model().name + "'");
     }
     JointSet& joints = m_robot.m_joints;
-    std::vector<double> offsets(joints.countJoints(), 0.0);
+    constexpr double UNKNOWN = std::numeric_limits<double>::quiet_NaN();
+    std::vector<double> offsets(joints.countJoints(), UNKNOWN);
     auto const read = [&](auto const& p_table, bool p_slides) -> Result<void>
     {
         for (auto const& [name, offset] : p_table)
@@ -144,6 +151,16 @@ Result<void> RobotRuntime::setCalibration(Calibration p_calibration)
     };
     ROBOTIK_TRY(read(p_calibration.offsets.angles, false));
     ROBOTIK_TRY(read(p_calibration.offsets.lengths, true));
+    // A file cut in the middle is a valid text with fewer lines: a joint that is
+    // not there has an unknown error, not a null one.
+    for (JointId id = 0; id < offsets.size(); ++id)
+    {
+        if (std::isnan(offsets[id]))
+        {
+            return failure(who + "joint '" + joints.name(id) +
+                           "' has no offset. Write 0 if its encoder is right");
+        }
+    }
     // The backend keeps a view on this array: it stays at its place.
     std::ranges::copy(offsets, joints.m_offsets.begin());
     m_calibration = std::move(p_calibration);
@@ -162,33 +179,41 @@ Result<void> RobotRuntime::checkIdentity()
     {
         return {};
     }
-    std::string const who = "robot '" + m_robot.id() + "' did not start: ";
     if (m_simulated)
     {
         if (m_calibration)
         {
-            return failure(who + "a simulator has no encoder to calibrate");
+            return failure("a simulator has no encoder to calibrate");
         }
         return {};
     }
-    RobotBackend::Identity const machine = m_backend->identity();
+    RobotBackend::Identity machine = m_backend->identity();
     std::string const& model = m_robot.model().name;
     if (!machine.model.empty() && machine.model != model)
     {
         m_health = { false, WRONG_MACHINE };
-        return failure(who + "the machine is a '" + machine.model +
+        return failure("the machine is a '" + machine.model +
                        "', the program is for '" + model + "'");
     }
     if (m_calibration && !m_calibration->serial.empty() &&
         machine.serial != m_calibration->serial)
     {
         m_health = { false, WRONG_MACHINE };
-        return failure(who + "the calibration is for the machine '" +
+        return failure("the calibration is for the machine '" +
                        m_calibration->serial + "', " +
                        (machine.serial.empty()
                             ? "and this one does not give its number"
                             : "this one is '" + machine.serial + "'"));
     }
+    if (m_stage == Stage::ACTIVE && (machine.model != m_machine.model ||
+                                     machine.serial != m_machine.serial))
+    {
+        m_health = { false, WRONG_MACHINE };
+        return failure("it was the machine '" + m_machine.serial +
+                       "', and now '" + machine.serial +
+                       "' answers. Deactivate the robot, then start it again");
+    }
+    m_machine = std::move(machine);
     return {};
 }
 
@@ -220,53 +245,65 @@ Result<void> RobotRuntime::synchronize()
     {
         return {};
     }
-    JointSet& joints = m_robot.m_joints;
-    std::string const who = "robot '" + m_robot.id() + "' did not start: ";
-    joints.forgetMeasures();
+    m_robot.m_joints.forgetMeasures();
     m_backend->read(*m_io);
     takeMeasuredBase();
+    // First of all: a drive that is cut may still give its last position.
+    m_health = m_backend->health();
+    if (!m_health.ok)
+    {
+        return failure(m_health.why);
+    }
+    ROBOTIK_TRY(holdWhereItIs());
+    m_robot.updateKinematics();
+    return {};
+}
+
+// -----------------------------------------------------------------------------
+Result<void> RobotRuntime::holdWhereItIs()
+{
+    JointSet& joints = m_robot.m_joints;
     if (JointId const wrong = joints.holdMeasured(); wrong != NO_JOINT)
     {
-        // A lost link says more than a position that is missing.
-        m_health = m_backend->health();
-        if (!m_health.ok)
-        {
-            return failure(who + m_health.why);
-        }
         m_health = { false, NO_POSITION };
-        return failure(who + "joint '" + joints.name(wrong) +
+        return failure("joint '" + joints.name(wrong) +
                        "' has no valid position");
     }
     if (JointId const outside = findOutside(); outside != NO_JOINT)
     {
         m_health = { false, OUT_OF_LIMITS };
-        return failure(who + "joint '" + joints.name(outside) +
+        return failure("joint '" + joints.name(outside) +
                        "' is outside its limits. Move it inside by hand, or check "
                        "that the calibration is the one of this machine");
     }
-    m_robot.updateKinematics();
     return {};
 }
 
 // -----------------------------------------------------------------------------
 Result<void> RobotRuntime::acknowledge()
 {
-    if (!m_link_lost)
+    if (m_link == Link::UP)
     {
         return {};
     }
-    auto const refuse = [this](char const* p_why)
+    auto const refuse = [this](std::string const& p_why)
     { return failure("robot '" + m_robot.id() + "' cannot move yet: " + p_why); };
-    if (!m_link_back)
+    if (m_link != Link::WAITING)
     {
         return refuse(m_health.why);
     }
-    // A person may have moved the arm while it waited.
-    if (m_robot.m_joints.holdMeasured() != NO_JOINT)
+    // The same checks as at a start: during the loss, a person may have moved
+    // the arm, or plugged another one.
+    Result<void> checked = checkIdentity();
+    if (checked)
     {
-        return refuse(NO_POSITION);
+        checked = holdWhereItIs();
     }
-    setLinkLost(false);
+    if (!checked)
+    {
+        return refuse(checked.error());
+    }
+    setLink(Link::UP);
     return {};
 }
 
@@ -281,8 +318,7 @@ void RobotRuntime::release()
         m_robot.m_resources->restore(id, FaultCause::LINK);
         m_robot.m_resources->restore(id, FaultCause::MOTOR);
     }
-    m_link_lost = false;
-    m_link_back = false;
+    m_link = Link::UP;
     m_motor_fault = false;
     m_stage = Stage::CONFIGURED;
 }
@@ -430,15 +466,18 @@ void RobotRuntime::secure()
 // -----------------------------------------------------------------------------
 void RobotRuntime::write(Seconds p_dt)
 {
-    if (m_backend)
+    if (!m_backend || m_link == Link::BLIND)
     {
-        if (m_link_lost && !m_simulated)
-        {
-            // The program may still give commands: they do not go out.
-            m_robot.m_joints.holdAt(m_held);
-        }
-        m_backend->write(*m_io, p_dt);
+        // Blind: the last target is the one of before the loss. Nothing is
+        // better: the drive reacts as when nobody talks to it.
+        return;
     }
+    if (m_link != Link::UP && !m_simulated)
+    {
+        // The program may still give commands: they do not go out.
+        m_robot.m_joints.holdAt(m_held);
+    }
+    m_backend->write(*m_io, p_dt);
 }
 
 // -----------------------------------------------------------------------------
@@ -467,64 +506,79 @@ void RobotRuntime::checkHealth()
     if (m_simulated)
     {
         // Nobody can be hurt by a simulator: its link comes back alone.
-        if (lost != m_link_lost)
+        if (lost != (m_link == Link::LOST))
         {
-            setLinkLost(lost);
+            setLink(lost ? Link::LOST : Link::UP);
         }
+        return;
+    }
+    if (lost)
+    {
+        loseLink();
+        return;
+    }
+    if (m_link == Link::UP)
+    {
         return;
     }
     JointSet& joints = m_robot.m_joints;
-    if (lost)
-    {
-        if (!m_link_lost)
-        {
-            std::ranges::copy(joints.m_positions, m_held.begin());
-            setLinkLost(true);
-        }
-        m_link_back = false;
-        joints.forgetMeasures(); // Old ones do not say where it is.
-        return;
-    }
-    if (!m_link_lost)
-    {
-        return;
-    }
-    if (!m_link_back)
+    if (m_link != Link::WAITING)
     {
         // The arm may have moved meanwhile: it does not go back to the target
         // it had before the loss.
         if (joints.holdMeasured() != NO_JOINT)
         {
+            m_link = Link::BLIND;
             m_health = { false, NO_POSITION };
             return;
         }
         std::ranges::copy(joints.m_positions, m_held.begin());
-        m_link_back = true;
+        m_link = Link::WAITING;
     }
-    m_health = { false, TO_ACKNOWLEDGE };
+    m_health = { false,
+                 findOutside() == NO_JOINT ? TO_ACKNOWLEDGE : OUT_OF_LIMITS };
 }
 
 // -----------------------------------------------------------------------------
-void RobotRuntime::setLinkLost(bool p_lost)
+void RobotRuntime::loseLink()
+{
+    JointSet& joints = m_robot.m_joints;
+    if (m_link == Link::UP)
+    {
+        for (JointId id = 0; id < joints.countJoints(); ++id)
+        {
+            // The last reading may be the one that failed.
+            double const position = joints.m_positions[id];
+            m_held[id] =
+                std::isfinite(position) ? position : joints.m_targets[id];
+        }
+        setLink(Link::LOST);
+    }
+    m_link = Link::LOST;
+    joints.forgetMeasures(); // Old ones do not say where it is.
+}
+
+// -----------------------------------------------------------------------------
+void RobotRuntime::setLink(Link p_link)
 {
     // Lost: the actuators are failed resources, so the next secure puts
-    // them in their safe state and the skills see a fault. Back: the fault
+    // them in their safe state and the skills see a fault. Up: the fault
     // of the link ends; a fault of another cause on the same actuator stays.
-    m_link_lost = p_lost;
-    m_link_back = false;
-    m_health = p_lost ? m_health : RobotBackend::Health{};
+    m_link = p_link;
+    bool const up = p_link == Link::UP;
+    m_health = up ? RobotBackend::Health{} : m_health;
     ResourceManager& resources = *m_robot.m_resources;
     ActuatorSet const& actuators = m_robot.m_actuators;
     for (std::size_t i = 0; i < actuators.countDevices(); ++i)
     {
         ResourceId const id = actuators.resource(i);
-        if (p_lost)
+        if (up)
         {
-            resources.fail(id, FaultCause::LINK);
+            resources.restore(id, FaultCause::LINK);
         }
         else
         {
-            resources.restore(id, FaultCause::LINK);
+            resources.fail(id, FaultCause::LINK);
         }
     }
 }

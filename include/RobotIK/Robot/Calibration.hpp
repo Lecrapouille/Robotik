@@ -51,6 +51,8 @@ namespace robotik
 //! offset joint1 0.012 rad
 //! offset joint2 -0.004 rad
 //! @endcode
+//! Every joint of the robot has its line, with 0 when its encoder is right: a
+//! file cut in the middle is refused (@ref RobotRuntime::setCalibration).
 //!
 //! Limits: a gear ratio, or a motor that turns the other way, belongs to the
 //! driver: it is the same for all the machines of a model.
@@ -63,8 +65,8 @@ struct Calibration
     //! (@ref RobotBackend::identity). Empty when the machine has no number that
     //! a program can read: then nobody checks that the file is the right one.
     std::string serial;
-    //! What to add to the position of an encoder to get the one of the model. A
-    //! joint that is not here has no error.
+    //! What to add to the position of an encoder to get the one of the model, for
+    //! every joint of the robot.
     JointPosture offsets;
 };
 

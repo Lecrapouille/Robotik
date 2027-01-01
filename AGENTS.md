@@ -401,7 +401,7 @@ sources. At run time the hosts find the built packages with
   it is: `activate` checks `identity`, reads without power (every joint measured, finite, inside its limits), powers,
   reads again and holds (`RobotRuntime::synchronize`), also when a lost link is back. On it, `reset`, `hold(posture)`
   and `placeJoint` throw while active. Home is a target to ask for. A lost
-  link that is back moves nothing before `RoboticCell::acknowledge()` (a person, never a loop nor a skill). A
+  link that is back moves nothing before `RoboticCell::acknowledge()` (a person, never a loop nor a skill), which makes the checks of the start again (`checkIdentity`, `holdWhereItIs`). One state says where it is: `RobotRuntime::Link` (UP, LOST, BLIND: nothing is written, WAITING). A
   constructor leaves an object to activate; an `open` returns an active one
   (devices of a lone robot: `RobotScene::Setup::devices`). A step never
   activates: it answers `NOT_ACTIVE`.

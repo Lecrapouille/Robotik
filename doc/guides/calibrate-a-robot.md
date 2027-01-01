@@ -43,6 +43,11 @@ $q_{known}$ is the real position of the joint and $q_{read}$ the one that the pr
 robotik::Calibration calibration;
 calibration.model = arm.robot().model().name;
 calibration.serial = "A0042";
+robotik::JointSet const& joints = arm.robot().joints();
+for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
+{
+    calibration.offsets.set(joints.name(id), 0.0_rad); // no error
+}
 calibration.offsets.set("joint2", 0.25_rad);
 std::ofstream("A0042.calibration") << robotik::toText(calibration);
 ```
@@ -53,10 +58,15 @@ The file is a text:
 # Measured on 2027-01-01.
 model robot_6axes
 serial A0042
+offset joint1 0 rad
 offset joint2 0.25 rad
+offset joint3 0 rad
+offset joint4 0 rad
+offset joint5 0 rad
+offset joint6 0 rad
 ```
 
-A joint that turns is in `rad`, a joint that slides in `m`. A joint that is not in the file has no error. A line that starts with `#` is a comment.
+A joint that turns is in `rad`, a joint that slides in `m`. Every joint has its line, with 0 when its encoder is right: a file cut in the middle is then refused, and not read as a robot without errors. A line that starts with `#` is a comment.
 
 ## ▶ 3. Use the file at each start
 
@@ -74,7 +84,7 @@ Call `setCalibration` before `activate`. Then the whole program uses the positio
 
 | Refused | By | Have the motors power? |
 |---------|----|------------------------|
-| A file for another model, an unknown joint, a wrong unit | `setCalibration` | no |
+| A file for another model, an unknown joint, a joint without its line, a wrong unit | `setCalibration` | no |
 | A machine of another model | `activate` | no |
 | A machine with another serial number, or that does not give it | `activate` | no |
 | A joint that the driver does not measure, or without a valid position | `activate` | no |

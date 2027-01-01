@@ -247,6 +247,14 @@ TEST(Calibration, WhatDoesNotFitTheRobotIsRefused)
     other.offsets.set("revolute_joint", 0.1_m);
     EXPECT_FALSE(bench.runtime.setCalibration(other)) << "it turns";
 
+    // A file cut in the middle.
+    other.offsets = {};
+    robotik::Result<void> const cut = bench.runtime.setCalibration(other);
+    ASSERT_FALSE(cut);
+    EXPECT_NE(cut.error().find("'revolute_joint' has no offset"),
+              std::string::npos)
+        << cut.error();
+
     // The refused ones changed nothing.
     robotik::require(bench.runtime.activate());
     EXPECT_NEAR(bench.runtime.robot().joints().position(0), -0.4, 1e-12);
@@ -263,6 +271,11 @@ TEST(Calibration, ASimulatorHasNone)
     runtime.deactivate();
     robotik::Calibration calibration;
     calibration.model = runtime.robot().model().name;
+    robotik::JointSet const& joints = runtime.robot().joints();
+    for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
+    {
+        calibration.offsets.set(joints.name(id), 0.0_rad);
+    }
     robotik::require(runtime.setCalibration(calibration));
     robotik::Result<void> const refused = runtime.activate();
     ASSERT_FALSE(refused);

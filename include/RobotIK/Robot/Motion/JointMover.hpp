@@ -54,7 +54,7 @@ class JointSet;
 //!
 //! @code
 //! robotik::JointMover mover;
-//! mover.prepare(joints, { shoulder.id(), elbow.id() }); // once
+//! robotik::require(mover.prepare(joints, { shoulder.id(), elbow.id() })); // once
 //! if (auto const started = mover.start(joints, goal); !started)
 //!     return fail("no_plan", started.error());
 //! // At each step:
@@ -75,8 +75,11 @@ public:
     //! forgotten. Not for the control cycle.
     //! @param p_joints Joints of the robot.
     //! @param p_ids Joints of the moves, without repeat; one at least.
+    //! @return Which joint does not exist or is there two times; nothing is then
+    //!   prepared.
     // ------------------------------------------------------------------------
-    void prepare(JointSet const& p_joints, std::vector<JointId> p_ids);
+    [[nodiscard]] Result<void> prepare(JointSet const& p_joints,
+                                       std::vector<JointId> p_ids);
 
     // ------------------------------------------------------------------------
     //! Plans a move from the state the joints are commanded to now, speed
