@@ -82,6 +82,10 @@ public:
     }
     void reset(robotik::RobotIo& p_robot) override;
     void write(robotik::RobotIo& p_robot, robotik::Seconds p_dt) noexcept override;
+    [[nodiscard]] bool isSimulated() const noexcept override
+    {
+        return true;
+    }
     void read(robotik::RobotIo& /*p_robot*/) noexcept override
     {
         // Measured in write: the model moves the robot there.

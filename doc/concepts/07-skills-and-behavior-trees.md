@@ -20,6 +20,7 @@ A skill is **not a thread**. It is an object with a `tick` method, called once p
 class Skill
 {
 public:
+    virtual void prepare(Robot const&);                            // once, when the skill is added
     virtual void reset();                                          // a new run starts
     virtual Status tick(RobotContext& p_context, Seconds p_dt) = 0; // one step of work
     virtual void cancel(RobotContext& p_context);                   // ask for a safe stop
@@ -29,6 +30,7 @@ public:
 
 | Method | Called | Your job |
 |--------|--------|----------|
+| `prepare(robot)` | Once, when the skill is added to the scheduler | Find the joints and the links by name, take the memory. The runs then start without a search |
 | `reset()` | Each time the skill starts | Clear the state of the last run |
 | `tick(context, dt)` | Each step while running | Command the robot a little; return `RUNNING`, `SUCCESS` or `FAILURE` |
 | `cancel(context)` | When cancelled, preempted, or a resource is lost | Ask for a safe state (hold the joints, open the gripper...) |

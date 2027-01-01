@@ -18,6 +18,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../../doc/tools/
 | [MotionLimits.hpp](MotionLimits.hpp) | the largest speed, acceleration and jerk of each joint, and a speed scale from 0 to 1 |
 | [Motion.hpp](Motion.hpp) | the table of a planned move, and `sample(motion, t)` that reads one `MotionState` |
 | [MotionPlayer.hpp](MotionPlayer.hpp) | plays a `Motion` on the joints, one control step at a time |
+| [JointMover.hpp](JointMover.hpp) | joint moves of the same joints, again and again, without a table nor a new allocation: the skills use it |
 | [Servo.hpp](Servo.hpp) | `servoTool`: the tool to a target that the skill computes at each step; `minimumJerk`: a smooth progress |
 | [MotionMeter.hpp](MotionMeter.hpp) | measures acceleration, jerk and the error to the reference, with their largest values |
 
@@ -27,6 +28,8 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../../doc/tools/
 |------|------|-----------|
 | `planJointMove`, `planLinearMove` | before the move, outside the cycle | yes |
 | `MotionPlayer::update` | at each control period | no |
+| `JointMover::prepare` | once, before the first move | yes |
+| `JointMover::start`, `update`, `stop` | in the cycle | no, except the text of a refusal |
 | `MotionMeter::update` | at each control period | no, after `reserve` |
 
 The mission publishes the values of the meter as metrics (`motion.<robot>.max_acceleration`...), so a scenario can test how smooth a move was.

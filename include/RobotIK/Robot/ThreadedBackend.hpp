@@ -25,7 +25,8 @@
 //!
 //! @par Contract
 //! - Promises: the period does not depend on the mission. No lock and no
-//!   allocation in the loop once it runs. A command older than @ref
+//!   allocation in the loop once it runs, except to answer @c identity (a
+//!   person agrees after a lost link). A command older than @ref
 //!   robotik::ThreadedBackend::Settings::patience moves nothing any more.
 //! - Expects: the driver is used by this object only; its cycle respects
 //!   the contract of @ref robotik::RobotBackend.
@@ -47,7 +48,9 @@
 
 #include "Compages/Core/NotCopiable.hpp"
 
+#include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -120,11 +123,20 @@ public:
 
     void attach(RobotIo& p_robot) override;
     void reset(RobotIo& p_robot) override;
-    //! Starts the drives, then the thread.
+    [[nodiscard]] bool isSimulated() const noexcept override
+    {
+        return m_driver->isSimulated();
+    }
+    //! The motor thread asks the driver, between two periods: one of them is
+    //! late if the hardware is slow to answer. The caller waits for it.
+    [[nodiscard]] Identity identity() const override;
+    //! Starts the drives, then the thread. False, and the drives stopped again,
+    //! when the first read after the power gives no valid position.
     [[nodiscard]] bool activate(RobotIo& p_robot) noexcept override;
     //! Ends the thread, then gives the safe state to the driver.
     void deactivate(RobotIo& p_robot) noexcept override;
     void write(RobotIo& p_robot, Seconds p_dt) noexcept override;
+    //! Takes the last measures; without the thread, asks the driver.
     void read(RobotIo& p_robot) noexcept override;
     [[nodiscard]] std::optional<Seconds> time() const noexcept override;
     [[nodiscard]] Health health() const noexcept override;
@@ -136,6 +148,14 @@ public:
     }
 
 private:
+
+    //! Exchange of @ref identity between the two threads.
+    enum class Question : std::uint8_t
+    {
+        NONE,
+        ASKED,
+        ANSWERED
+    };
 
     //! What the mission asks of a joint.
     struct Command
@@ -152,6 +172,8 @@ private:
     {
         std::vector<Command> joints;
         double period = 0.0; //!< Duration of a step of the mission (s).
+        //! Returns of the link that the mission knew (@ref Measures::returns).
+        std::uint32_t returns = 0U;
     };
 
     //! What the motor thread gives at each period.
@@ -166,12 +188,22 @@ private:
         bool base_measured = false;
         double time = 0.0; //!< Clock of the measures (s).
         Health health{};
+        //! How many times a lost link came back since the start.
+        std::uint32_t returns = 0U;
     };
 
     //! Copies the joints and the base of the robot; the thread does not run.
     void copyRobot(RobotIo const& p_robot);
+    //! Reads the driver in the thread of the caller, before the thread runs. A
+    //! joint that it does not measure gets no valid position.
+    void readDriver() noexcept;
     //! Starts the thread, from the state of the robot.
     void launch();
+    //! The joints keep what they do until the next command.
+    void keep() noexcept;
+    //! After a read: a link that is back holds the joints where they are. The
+    //! commands decided before are then refused.
+    void checkLink() noexcept;
     //! One period of the motors.
     void cycle(Seconds p_elapsed) noexcept;
     //! Reads the commands that came.
@@ -191,12 +223,24 @@ private:
     LatestValue<Commands> m_commands;
     LatestValue<Measures> m_measures;
 
+    // Read and written by the thread of the mission only:
+
+    std::uint32_t m_known_returns = 0U; //!< Returns that the mission knows.
+    bool m_told_lost = false;  //!< The last @ref health said that it is lost.
+    bool m_short_loss = false; //!< Lost and back between two reads: say it once.
+
+    mutable std::atomic<Question> m_question{ Question::NONE };
+    //! Written by the thread before @c ANSWERED, read by the mission after.
+    mutable Identity m_machine;
+
     // Read and written by the thread only:
 
     std::vector<Command> m_from; //!< Reference when the last command came.
     std::vector<Command> m_to;   //!< The last command.
     double m_age = 0.0;          //!< Time since the last command (s).
     double m_span = 0.0;         //!< Time to go from one to the other (s).
+    bool m_lost = false;         //!< The driver lost the link.
+    std::uint32_t m_returns = 0U; //!< See @ref Measures::returns.
 
     std::chrono::steady_clock::time_point m_start{}; //!< Of the thread.
 

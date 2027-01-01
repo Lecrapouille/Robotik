@@ -27,6 +27,7 @@ Tree decides *what*, scheduler decides *if now*, skill knows *how*.
 class WaveSkill final: public robotik::Skill
 {
 public:
+    void prepare(robotik::Robot const& p_robot) override;                     // optional, once at `add`: find joints and links, take memory
     void reset() override;                                                    // each new run
     robotik::Status tick(robotik::RobotContext& p_context, Seconds p_dt) override; // RUNNING/SUCCESS/FAILURE
     void cancel(robotik::RobotContext& p_context) override;                   // safe stop: joints().hold()

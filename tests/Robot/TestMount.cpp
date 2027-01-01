@@ -46,6 +46,7 @@ public:
             robotik::Radians(m_time), { 0.0, 0.0, 1.0 });
         base.twist.angular.z = robotik::AngularVelocity(1.0);
         p_robot.measureBase(base);
+        p_robot.followPositionTargets();
     }
 
 private:
@@ -53,7 +54,7 @@ private:
     double m_time = 0.0;
 };
 
-//! A driver that measures nothing: the joints stay where they are.
+//! A driver whose joints stay where they are.
 class StillJoints final: public robotik::RobotBackend
 {
 public:
@@ -65,7 +66,10 @@ public:
     // -----------------------------------------------------------------------------
     void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
     // -----------------------------------------------------------------------------
-    void read(robotik::RobotIo&) noexcept override {}
+    void read(robotik::RobotIo& p_io) noexcept override
+    {
+        p_io.followPositionTargets();
+    }
 };
 } // namespace
 

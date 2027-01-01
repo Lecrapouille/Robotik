@@ -111,6 +111,10 @@ public:
         std::span<char const*> faults;
         //! Number that the handles of this robot carry (@ref JointHandle).
         std::uint32_t owner = 0U;
+        //! Errors of the encoders (@c Calibration); empty: none.
+        std::span<double const> offsets{};
+        //! Set to 1 for each joint measured; empty: nobody asks.
+        std::span<std::uint8_t> measured{};
     };
 
     //! The joint loops of the robot: efforts from the targets and the last
@@ -156,8 +160,9 @@ public:
     // -------------------------------------------------------------------------
     void measureJoint(JointId p_id, double p_position, double p_velocity)
     {
-        m_joints.positions[p_id] = p_position;
+        m_joints.positions[p_id] = p_position + offset(p_id);
         m_joints.velocities[p_id] = p_velocity;
+        markMeasured(p_id);
     }
 
     // -------------------------------------------------------------------------
@@ -197,9 +202,10 @@ public:
         {
             if (isPositionMode(mode(id)))
             {
-                m_joints.positions[id] = target(id);
+                m_joints.positions[id] = m_joints.targets[id];
             }
             m_joints.velocities[id] = 0.0;
+            markMeasured(id);
         }
     }
 
@@ -364,10 +370,12 @@ public:
     }
 
     //! @return Target of joint @p p_id: a position in position mode, a speed
-    //!   in velocity mode (SI unit of the joint).
+    //!   in velocity mode (SI unit of the joint). A position is the one that
+    //!   the encoder must read (see @ref offset).
     [[nodiscard]] double target(JointId p_id) const
     {
-        return m_joints.targets[p_id];
+        double const target = m_joints.targets[p_id];
+        return isPositionMode(mode(p_id)) ? target - offset(p_id) : target;
     }
 
     //! @return Effort computed by the last @ref control (N.m or N).
@@ -376,10 +384,23 @@ public:
         return m_joints.efforts[p_id];
     }
 
-    //! @return Last measured position of joint @p p_id (rad or m).
+    //! @return Last measured position of joint @p p_id (rad or m), as the encoder
+    //!   read it.
     [[nodiscard]] double position(JointId p_id) const
     {
-        return m_joints.positions[p_id];
+        return m_joints.positions[p_id] - offset(p_id);
+    }
+
+    // -------------------------------------------------------------------------
+    //! The error of an encoder, from the calibration of this machine. A driver
+    //! does not use it: @ref measureJoint adds it, @ref target and
+    //! @ref position remove it. So the driver works with what its encoders
+    //! read, and the robot with the positions of its model.
+    //! @return What to add to the encoder of joint @p p_id (rad or m).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] double offset(JointId p_id) const
+    {
+        return m_joints.offsets.empty() ? 0.0 : m_joints.offsets[p_id];
     }
 
     // -------------------------------------------------------------------------
@@ -405,6 +426,17 @@ private:
                                     "another robot: find the joint in attach");
         }
         return p_joint.m_id;
+    }
+
+    // -------------------------------------------------------------------------
+    //! Notes that the driver gave the position of a joint.
+    // -------------------------------------------------------------------------
+    void markMeasured(JointId p_id) noexcept
+    {
+        if (!m_joints.measured.empty())
+        {
+            m_joints.measured[p_id] = 1U;
+        }
     }
 
     //! The arrays of the joints.

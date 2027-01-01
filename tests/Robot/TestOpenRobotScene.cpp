@@ -46,7 +46,10 @@ public:
     // -----------------------------------------------------------------------------
     void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
     // -----------------------------------------------------------------------------
-    void read(robotik::RobotIo&) noexcept override {}
+    void read(robotik::RobotIo& p_io) noexcept override
+    {
+        p_io.followPositionTargets();
+    }
     // -----------------------------------------------------------------------------
     [[nodiscard]] Health health() const noexcept override
     {

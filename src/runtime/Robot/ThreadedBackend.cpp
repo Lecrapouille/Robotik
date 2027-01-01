@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 namespace robotik
@@ -61,6 +62,26 @@ void ThreadedBackend::copyRobot(RobotIo const& p_robot)
     measures.base = m_base;
     measures.health = m_driver->health();
     m_measures.fill(measures);
+    m_known_returns = 0U;
+    m_told_lost = false;
+    m_short_loss = false;
+    m_lost = !measures.health.ok;
+    m_returns = 0U;
+}
+
+// -----------------------------------------------------------------------------
+void ThreadedBackend::readDriver() noexcept
+{
+    m_joints.forgetMeasures();
+    m_driver->read(*m_io);
+    for (std::size_t i = 0; i < m_joints.m_positions.size(); ++i)
+    {
+        if (m_joints.m_measured[i] == 0U)
+        {
+            m_joints.m_positions[i] = std::numeric_limits<double>::quiet_NaN();
+        }
+    }
+    m_lost = !m_driver->health().ok; // As this read found it.
 }
 
 // -----------------------------------------------------------------------------
@@ -77,6 +98,20 @@ void ThreadedBackend::reset(RobotIo& p_robot)
 }
 
 // -----------------------------------------------------------------------------
+RobotBackend::Identity ThreadedBackend::identity() const
+{
+    if (!m_thread.isRunning())
+    {
+        return m_driver->identity();
+    }
+    // The driver belongs to the thread: the thread asks it.
+    m_question.store(Question::ASKED, std::memory_order_release);
+    m_question.wait(Question::ASKED, std::memory_order_acquire);
+    m_question.store(Question::NONE, std::memory_order_relaxed);
+    return m_machine;
+}
+
+// -----------------------------------------------------------------------------
 bool ThreadedBackend::activate(RobotIo& p_robot) noexcept
 {
     copyRobot(p_robot);
@@ -87,14 +122,18 @@ bool ThreadedBackend::activate(RobotIo& p_robot) noexcept
         return false;
     }
     // Where the joints are, before the thread sends its first command.
-    m_driver->read(*m_io);
-    bool const valid = m_joints.holdMeasured() == NO_JOINT;
+    readDriver();
+    m_lost = m_joints.holdMeasured() != NO_JOINT || m_lost;
     publish(0.0);
-    if (valid)
+    if (m_lost)
     {
-        launch();
+        // Never active without its thread: the motors would get no command.
+        (void)m_measures.take(); // health says why.
+        m_driver->deactivate(*m_io);
+        return false;
     }
-    return true; // The runtime reads the wrong position, and refuses it.
+    launch();
+    return true;
 }
 
 // -----------------------------------------------------------------------------
@@ -104,7 +143,7 @@ void ThreadedBackend::deactivate(RobotIo& p_robot) noexcept
     for (JointId id = 0; id < p_robot.countJoints(); ++id)
     {
         m_joints.m_modes[id] = p_robot.mode(id);
-        m_joints.m_targets[id] = p_robot.target(id);
+        m_joints.m_targets[id] = m_robot_joints.m_targets[id];
     }
     m_driver->deactivate(*m_io);
 }
@@ -114,7 +153,15 @@ void ThreadedBackend::launch()
 {
     m_age = 0.0;
     m_span = 0.0;
-    // Until the first command, the joints keep what they do.
+    keep(); // Until the first command.
+    m_start = std::chrono::steady_clock::now();
+    m_thread.start({ m_settings.period, m_settings.on_start },
+                   [this](Seconds p_elapsed) noexcept { cycle(p_elapsed); });
+}
+
+// -----------------------------------------------------------------------------
+void ThreadedBackend::keep() noexcept
+{
     for (std::size_t i = 0; i < m_to.size(); ++i)
     {
         m_to[i] = { m_joints.m_modes[i],
@@ -122,11 +169,8 @@ void ThreadedBackend::launch()
                     0.0,
                     0.0,
                     m_joints.m_gains[i] };
+        m_from[i] = m_to[i];
     }
-    m_from = m_to;
-    m_start = std::chrono::steady_clock::now();
-    m_thread.start({ m_settings.period, m_settings.on_start },
-                   [this](Seconds p_elapsed) noexcept { cycle(p_elapsed); });
 }
 
 // -----------------------------------------------------------------------------
@@ -142,13 +186,31 @@ void ThreadedBackend::write(RobotIo& /*p_robot*/, Seconds p_dt) noexcept
                                m_robot_joints.m_gains[i] };
     }
     commands.period = p_dt.value();
+    commands.returns = m_known_returns;
     m_commands.publish();
 }
 
 // -----------------------------------------------------------------------------
 void ThreadedBackend::read(RobotIo& p_robot) noexcept
 {
-    if (!m_measures.take())
+    if (!m_thread.isRunning())
+    {
+        // The start of the robot: where is it, before the drives have power?
+        copyRobot(p_robot);
+        readDriver();
+        publish(0.0);
+    }
+    bool const fresh = m_measures.take();
+    // A link lost and back between two reads: the mission must know it, so the
+    // health says "lost" during one step.
+    std::uint32_t const returns = m_measures.get().returns;
+    m_short_loss = returns != m_known_returns && !m_told_lost;
+    m_told_lost = !health().ok;
+    if (!m_told_lost)
+    {
+        m_known_returns = returns;
+    }
+    if (!fresh)
     {
         return; // Nothing new: the clock does not move either.
     }
@@ -156,8 +218,10 @@ void ThreadedBackend::read(RobotIo& p_robot) noexcept
     for (JointId id = 0; id < p_robot.countJoints(); ++id)
     {
         p_robot.measureFault(id, measures.faults[id]);
-        p_robot.measureJoint(
-            id, measures.positions[id], measures.velocities[id]);
+        // The copy of the thread is calibrated already.
+        p_robot.measureJoint(id,
+                             measures.positions[id] - p_robot.offset(id),
+                             measures.velocities[id]);
         p_robot.measureBias(id, measures.biases[id]);
     }
     if (measures.base_measured)
@@ -175,7 +239,8 @@ std::optional<Seconds> ThreadedBackend::time() const noexcept
 // -----------------------------------------------------------------------------
 RobotBackend::Health ThreadedBackend::health() const noexcept
 {
-    return m_measures.get().health;
+    return m_short_loss ? Health{ false, "the link was lost for a moment" }
+                        : m_measures.get().health;
 }
 
 // -----------------------------------------------------------------------------
@@ -264,20 +329,54 @@ void ThreadedBackend::publish(double p_time) noexcept
     measures.base = m_base;
     measures.time = p_time;
     measures.health = m_driver->health();
+    if (m_lost && measures.health.ok)
+    {
+        measures.health = { false, "a joint has no valid position" };
+    }
+    measures.returns = m_returns;
     m_measures.publish();
+}
+
+// -----------------------------------------------------------------------------
+void ThreadedBackend::checkLink() noexcept
+{
+    if (!m_driver->health().ok)
+    {
+        m_lost = true;
+        m_joints.forgetMeasures(); // Old ones do not say where it is.
+    }
+    else if (m_lost && m_joints.holdMeasured() == NO_JOINT)
+    {
+        m_lost = false;
+        ++m_returns;
+        keep();
+    }
 }
 
 // -----------------------------------------------------------------------------
 void ThreadedBackend::cycle(Seconds p_elapsed) noexcept
 {
     m_age += p_elapsed.value();
-    if (m_commands.take())
+    if (m_commands.take() && m_commands.get().returns == m_returns)
     {
         accept(m_commands.get());
     }
     follow();
-    m_driver->write(*m_io, m_settings.period);
+    // The link is back without a valid position: the target is the one of before
+    // the loss, so nothing goes out.
+    bool const blind = m_lost && m_driver->health().ok;
+    if (!blind)
+    {
+        m_driver->write(*m_io, m_settings.period);
+    }
+    if (m_question.load(std::memory_order_acquire) == Question::ASKED)
+    {
+        m_machine = m_driver->identity();
+        m_question.store(Question::ANSWERED, std::memory_order_release);
+        m_question.notify_one();
+    }
     m_driver->read(*m_io);
+    checkLink();
     std::optional<Seconds> const stamp = m_driver->time();
     publish(stamp ? stamp->value()
                   : std::chrono::duration<double>(

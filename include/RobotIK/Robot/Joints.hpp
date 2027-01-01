@@ -1172,11 +1172,18 @@ private:
     }
 
     // -------------------------------------------------------------------------
+    //! Forgets which joints were measured: @ref holdMeasured then asks for a
+    //! new measure of each one.
+    // -------------------------------------------------------------------------
+    void forgetMeasures() noexcept;
+
+    // -------------------------------------------------------------------------
     //! Makes every joint hold the position that was measured: the old targets
     //! are forgotten. For the start of a real robot, which a person may have
-    //! moved while it was off. A released joint stays free.
-    //! @return The first joint whose position is not a number, and then nothing
-    //!   changed; @ref NO_JOINT when all is good.
+    //! moved while it was off. A released joint stays free, a wheel driven in
+    //! speed gets the speed zero. What was measured stays, the speed included.
+    //! @return The first joint without a new measure, or whose position is not a
+    //!   number, and then nothing changed; @ref NO_JOINT when all is good.
     // -------------------------------------------------------------------------
     [[nodiscard]] JointId holdMeasured() noexcept;
 
@@ -1198,6 +1205,26 @@ private:
     //! @param p_position New position (rad or m).
     // -------------------------------------------------------------------------
     void place(JointId p_id, double p_position);
+
+    // -------------------------------------------------------------------------
+    //! Makes a joint hold a position, at rest: reference and command. What is
+    //! measured stays.
+    //! @param p_id Joint id.
+    //! @param p_position Position to hold (rad or m).
+    // -------------------------------------------------------------------------
+    void rest(JointId p_id, double p_position) noexcept;
+
+    // -------------------------------------------------------------------------
+    //! Stops a joint at a position as its mode wants: @ref rest, the speed zero
+    //! for a wheel, nothing for a released joint.
+    // -------------------------------------------------------------------------
+    void stand(JointId p_id, double p_position) noexcept;
+
+    // -------------------------------------------------------------------------
+    //! @ref stand for every joint.
+    //! @param p_positions One position per joint.
+    // -------------------------------------------------------------------------
+    void holdAt(std::span<double const> p_positions) noexcept;
 
     // -------------------------------------------------------------------------
     //! Sets the home position of joint @p_id to @p_position (rad or m).
@@ -1248,6 +1275,10 @@ private:
     std::vector<JointGains> m_gains;
     //! Home positions.
     std::vector<double> m_homes;
+    //! 1 for each joint measured since @ref forgetMeasures.
+    std::vector<std::uint8_t> m_measured;
+    //! What to add to each encoder (@c RobotRuntime::setCalibration).
+    std::vector<double> m_offsets;
 
     // Hot data, walked every physics step:
 

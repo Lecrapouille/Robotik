@@ -44,10 +44,12 @@
 //! emergency stop. A skill can request a stop, but must never be the system
 //! that protects people.
 //! - Start and stop: @c activate powers the drives (it may wait for the
-//! hardware; a refusal leaves the runtime not active). The runtime then calls
-//! @c read once, before the first @c write, and holds the positions measured:
-//! a drive must hold its own position until this first @c write, and @c read
-//! must give the real position from the first call. After a lost link, the
+//! hardware; a refusal leaves the runtime not active). Before it, while the
+//! drives have no power, the runtime calls @c read: open the bus in @c attach,
+//! and give the real position of every joint from the first call. So the targets
+//! that @c activate sees are the positions measured. The runtime calls @c read
+//! again after @c activate, because an arm can move a little when its brakes
+//! open, then comes the first @c write. After a lost link, the
 //! driver sends no target before a @c read that says @c ok. @c deactivate gets
 //! the safe state the actuators wrote and stops the drives. A simulator
 //! keeps the defaults, which do nothing.
@@ -96,10 +98,7 @@ namespace robotik
 //!     void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
 //!     void read(robotik::RobotIo& p_robot) noexcept override
 //!     {
-//!         // the revolute joints reach their position targets at once
-//!         for (robotik::JointId id = 0; id < p_robot.countJoints(); ++id)
-//!             if (!p_robot.isPrismatic(id))
-//!                 p_robot.measureJoint(id, p_robot.target(id), 0.0);
+//!         p_robot.followPositionTargets(); // they are there at once
 //!     }
 //! };
 //! runtime.connect(std::make_unique<PerfectJoints>());
@@ -141,6 +140,18 @@ public:
         char const* why = "";
     };
 
+    // ************************************************************************
+    //! Which machine is at the end of the cable.
+    // ************************************************************************
+    struct Identity
+    {
+        //! Model that the machine says it is, as @c <robot name="..."> of the
+        //! URDF; empty when it cannot say.
+        std::string model;
+        //! Its own number; empty when it has none.
+        std::string serial;
+    };
+
     virtual ~RobotBackend() = default;
 
     // -------------------------------------------------------------------------
@@ -157,11 +168,38 @@ public:
     virtual void reset(RobotIo& p_robot) = 0;
 
     // -------------------------------------------------------------------------
+    //! Says that no real machine moves. A real robot is never thrown to a
+    //! posture, and a person agrees before it moves again after a lost link
+    //! (@c RobotRuntime::isSimulated). The default is the prudent answer: a
+    //! driver that forgets this method is treated as a real robot.
+    //! @return True for a model that calculates the joints. A
+    //!   @ref PhysicsWorld does not need to say it.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] virtual bool isSimulated() const noexcept
+    {
+        return false;
+    }
+
+    // -------------------------------------------------------------------------
+    //! Says which machine answers on the bus. The runtime asks before
+    //! @ref activate, so before the drives have power, and refuses a robot that
+    //! is not the one of the program or of the calibration. It asks again when a
+    //! person agrees after a lost link: read the hardware each time, do not keep
+    //! the first answer. It may wait for the hardware and must not throw. The
+    //! default knows nothing.
+    //! @return What the machine says; a field stays empty when it is not known.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] virtual Identity identity() const
+    {
+        return {};
+    }
+
+    // -------------------------------------------------------------------------
     //! Starts the drives (power, enable, release the brakes). Called by
     //! @c RobotRuntime::activate before the first step, not in the cycle: it
-    //! may wait for the hardware. The drives hold the position they have: the
-    //! targets in @p p_robot are not valid yet. The runtime calls @ref read
-    //! next, then sets the targets. The default does nothing (a simulator).
+    //! may wait for the hardware. The targets in @p p_robot are the positions
+    //! just measured (@ref read): the drives can hold them at once. The
+    //! default does nothing (a simulator).
     //! @param p_robot Robot to drive.
     //! @return False when the robot cannot start: @ref health says why,
     //!   and the runtime stays not active (its steps move nothing).

@@ -47,6 +47,12 @@ public:
         m_log.push_back("read " + m_name);
     }
 
+    // -----------------------------------------------------------------------------
+    [[nodiscard]] bool isSimulated() const noexcept override
+    {
+        return true;
+    }
+
 protected:
 
     Log& m_log;

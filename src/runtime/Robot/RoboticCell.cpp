@@ -101,6 +101,21 @@ void RoboticCell::deactivate()
 }
 
 // -----------------------------------------------------------------------------
+Result<void> RoboticCell::acknowledge()
+{
+    Result<void> answer = m_devices->acknowledge();
+    for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
+    {
+        Result<void> const one = robot->acknowledge();
+        if (!one && answer)
+        {
+            answer = Result<void>(failure(one.error()));
+        }
+    }
+    return answer;
+}
+
+// -----------------------------------------------------------------------------
 bool RoboticCell::isValidPeriod(Seconds p_dt)
 {
     return p_dt.value() > 0.0 && std::isfinite(p_dt.value());
@@ -256,7 +271,7 @@ void RoboticCell::sense()
 }
 
 // -----------------------------------------------------------------------------
-void RoboticCell::reset()
+void RoboticCell::restart()
 {
     for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
     {

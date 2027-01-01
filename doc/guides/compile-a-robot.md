@@ -144,7 +144,7 @@ The numbers are the same as those of the simulation to the last bit. `tests/Cell
 
 ## 🚧 Limits
 
-- The header says what the robot was when you compiled the program. It does not know that somebody changed a wheel. Keep out of it what you measure on each machine, for example the offset of an encoder.
+- The header says what the robot was when you compiled the program. It does not know that somebody changed a wheel. Keep out of it what you measure on each machine, for example the offset of an encoder ([Calibrate a robot](calibrate-a-robot.md)).
 - `robotik-gen` runs on the computer that builds. To build for another processor, build it for your computer first, then give it to the second build: `make ROBOTIK_GEN=/path/to/robotik-gen`. Nobody tried this with a real cross compiler yet.
 - Behavior trees, GRAFCET files, PDDL domains and missions are still files, read at the start by `librobotik-autonomy` or by the simulation.
 

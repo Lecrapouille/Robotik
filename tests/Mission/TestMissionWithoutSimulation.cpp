@@ -54,14 +54,7 @@ public:
     // -------------------------------------------------------------------------
     void read(robotik::RobotIo& p_io) noexcept override
     {
-        for (robotik::JointId id = 0; id < p_io.countJoints(); ++id)
-        {
-            if (!p_io.isPrismatic(id) &&
-                p_io.mode(id) != robotik::JointMode::Disabled)
-            {
-                p_io.measureJoint(id, p_io.target(id), 0.0);
-            }
-        }
+        p_io.followPositionTargets();
     }
 
     // -------------------------------------------------------------------------
@@ -276,6 +269,11 @@ TEST(MissionWithoutSimulation, AStepSaysWhenARobotIsLost)
     EXPECT_EQ(robotik::stepMission(mission, 0.01_s),
               robotik::RobotRuntime::StepStatus::UNHEALTHY);
     driver.link = true;
+    EXPECT_EQ(robotik::stepMission(mission, 0.01_s),
+              robotik::RobotRuntime::StepStatus::UNHEALTHY);
+    ASSERT_EQ(team.describeFaults().size(), 1U);
+    EXPECT_NE(team.describeFaults()[0].find("acknowledge"), std::string::npos);
+    robotik::require(team.acknowledge());
     EXPECT_EQ(robotik::stepMission(mission, 0.01_s),
               robotik::RobotRuntime::StepStatus::OK);
 }

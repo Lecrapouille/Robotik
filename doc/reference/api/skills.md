@@ -7,6 +7,7 @@ Headers: `RobotIK/Autonomy/Skills/Skill.hpp`, `RobotIK/Autonomy/Skills/MotionSki
 ```cpp
 class Skill
 {
+    virtual void prepare(Robot const&);
     virtual void reset();
     virtual Status tick(RobotContext& p_context, Seconds p_dt) = 0;
     virtual void cancel(RobotContext& p_context);

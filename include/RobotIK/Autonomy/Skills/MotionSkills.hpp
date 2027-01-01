@@ -31,6 +31,8 @@
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Robot/Joints.hpp"
+#include "RobotIK/Robot/LinkRef.hpp"
+#include "RobotIK/Robot/Motion/JointMover.hpp"
 #include "RobotIK/Robot/Motion/MotionLimits.hpp"
 #include "RobotIK/Robot/Motion/MotionPlayer.hpp"
 #include "RobotIK/Robot/Robot.hpp"
@@ -50,9 +52,9 @@ inline constexpr double SKILL_SPEED_SCALE = 1.0;
 //!
 //! The home of a joint is set by the world file (@c home:) or by
 //! @ref JointSet::home. The move is a joint move (MoveJ) planned at the
-//! first tick under the speed, acceleration and jerk limits of each joint
-//! (@ref planJointMove), then played by a @ref MotionPlayer: all the joints
-//! start and stop together, without a jolt.
+//! first tick under the speed, acceleration and jerk limits of each joint, then
+//! played (@ref JointMover): all the joints start and stop together, without a
+//! jolt.
 //!
 //! @code
 //! scheduler.add<robotik::HomeSkill>(
@@ -73,7 +75,9 @@ public:
     //! The actuators of the joints that it moves.
     [[nodiscard]] std::vector<ResourceRequirement>
     needs(Robot const& p_robot) const override;
-    //! Forgets the joints, resolved again at the next tick.
+    //! Finds the joints of the group.
+    void prepare(Robot const& p_robot) override;
+    //! Plans again at the next tick.
     void reset() override;
     //! Commands the home positions; succeeds when every joint is there.
     Status tick(RobotContext& p_context, Seconds p_dt) override;
@@ -86,12 +90,12 @@ private:
     std::string m_group;
     //! Largest error to call a joint reached.
     JointTolerance m_tolerance;
-    //! Joints of the group.
-    std::vector<JointId> m_joints;
-    //! Plays the planned move.
-    MotionPlayer m_player;
-    //! @ref m_joints is resolved and the move planned.
-    bool m_bound = false;
+    //! Moves the joints of the group; no joint until @ref prepare.
+    JointMover m_mover;
+    //! Home of each joint.
+    std::vector<double> m_goals;
+    //! The move of this run is planned.
+    bool m_started = false;
 };
 
 // ****************************************************************************
@@ -123,13 +127,27 @@ public:
     explicit MoveJointsSkill(JointPosture p_targets,
                              JointTolerance p_tolerance = {});
 
-    //! Replaces the targets and binds their handles at the next tick.
+    //! Replaces the targets, and finds their joints again at the next tick.
     void setTargets(JointPosture p_targets);
+
+    // -------------------------------------------------------------------------
+    //! Gives another position to one of the joints, without a search nor an
+    //! allocation when the next move starts.
+    //! @param p_joint Name of a joint of the targets.
+    //! @param p_target Its new position, used from the next tick.
+    //! @return False when this joint is not in the targets with this unit:
+    //!   nothing changed, see @ref setTargets.
+    // -------------------------------------------------------------------------
+    bool changeTarget(std::string const& p_joint, Radians p_target);
+    //! @copydoc changeTarget(std::string const&, Radians)
+    bool changeTarget(std::string const& p_joint, Length p_target);
 
     //! The actuators of the joints that it moves.
     [[nodiscard]] std::vector<ResourceRequirement>
     needs(Robot const& p_robot) const override;
     //! Finds the joints by name.
+    void prepare(Robot const& p_robot) override;
+    //! Plans again at the next tick.
     void reset() override;
     //! Commands the targets; succeeds when every joint is reached.
     Status tick(RobotContext& p_context, Seconds p_dt) override;
@@ -142,14 +160,18 @@ private:
     JointPosture m_targets;
     //! Largest error to call a joint reached.
     JointTolerance m_tolerance;
-    //! Joints resolved at reset.
-    std::vector<JointId> m_joints;
-    //! Target of each joint of @ref m_joints.
+    //! Finds the joints of the targets and checks their units.
+    //! @return Why it cannot; an empty code when they are found.
+    SkillFailure bind(JointSet const& p_joints);
+
+    //! Moves the joints of the targets.
+    JointMover m_mover;
+    //! Target of each joint, in the order of the two tables of targets.
     std::vector<double> m_goals;
-    //! Plays the planned move.
-    MotionPlayer m_player;
-    //! Cached handles and targets match the requested posture.
+    //! @ref m_mover has the joints of the targets.
     bool m_bound = false;
+    //! The move to the targets is planned.
+    bool m_started = false;
 };
 
 // ****************************************************************************
@@ -185,7 +207,8 @@ public:
                    LinearVelocity p_speed = LinearVelocity(SETTLED_SPEED));
 
     // -------------------------------------------------------------------------
-    //! Changes the target, used from the next tick.
+    //! Changes the target, used from the next tick. Allocates nothing for a
+    //! target of the same unit.
     //! @param p_target Target position (rad or m).
     // -------------------------------------------------------------------------
     void setGoal(Radians p_target);
@@ -196,6 +219,8 @@ public:
     [[nodiscard]] std::vector<ResourceRequirement>
     needs(Robot const& p_robot) const override;
     //! Finds the joint by name.
+    void prepare(Robot const& p_robot) override;
+    //! Plans again at the next tick.
     void reset() override;
     //! Commands the target; succeeds once it is reached.
     Status tick(RobotContext& p_context, Seconds p_dt) override;
@@ -277,6 +302,8 @@ public:
     //! The actuators of the joints that it moves.
     [[nodiscard]] std::vector<ResourceRequirement>
     needs(Robot const& p_robot) const override;
+    //! Finds the link and the joints that move it.
+    void prepare(Robot const& p_robot) override;
     //! Asks for a new IK solution.
     void reset() override;
     //! Solves IK once, then drives the joints; fails if IK does not converge.
@@ -292,15 +319,21 @@ private:
     Pose m_target;
     //! Largest joint error to call the pose reached.
     JointTolerance m_tolerance;
-    //! IK solution, indexed by @ref JointId.
+    //! The link, found once.
+    LinkRef m_link;
+    //! Its index in the kinematic model.
+    std::size_t m_frame_index = 0U;
+    //! Solution of the inverse kinematics, in the order of the model.
     std::vector<double> m_solution;
-    //! Joints of the move: those between the base and the frame.
-    std::vector<JointId> m_ids;
+    //! Target of each joint of @ref m_mover.
+    std::vector<double> m_goals;
     //! Distance to the goal where the move may end (0: exact stop).
     Length m_zone{ 0.0 };
-    //! Plays the planned move.
-    MotionPlayer m_player;
-    //! @ref m_solution matches @ref m_target.
+    //! Moves the joints between the base and the frame.
+    JointMover m_mover;
+    //! @ref m_link and the joints are found.
+    bool m_bound = false;
+    //! The move to @ref m_target is planned.
     bool m_planned = false;
 };
 
@@ -309,8 +342,10 @@ private:
 //! (MoveL): for the last centimetres near an object, where a curve could
 //! hit it (approach, grasp, insertion, a stroke).
 //!
-//! The whole line is planned at the first tick, robot at rest, with
-//! @ref planLinearMove: the inverse kinematics at each millimetre, then a
+//! The whole line is planned at the first tick, because it starts where the
+//! robot is. This step is longer than the others and allocates: a loop that
+//! must be on time needs the motors in their own thread (@ref ThreadedBackend).
+//! The plan (@ref planLinearMove) is the inverse kinematics at each millimetre, then a
 //! time law under the speed of the tool and of each joint. A line that
 //! cannot be done fails before the arm moves, with the code of the reason:
 //! @c no_ik_solution, @c configuration_change (the arm would jump to another

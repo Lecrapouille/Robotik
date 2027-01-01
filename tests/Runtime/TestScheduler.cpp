@@ -1180,3 +1180,54 @@ TEST_F(SchedulerTest, AFailedSkillStopsTheHardwareBeforeItGivesItBack)
     EXPECT_EQ(skill.failure().code, "lost");
     EXPECT_EQ(skills.holder(arm().id), robotik::NO_SKILL);
 }
+
+// -----------------------------------------------------------------------------
+//! A skill learns its robot when it is added, one time for all its runs.
+TEST(SkillPrepare, TheSchedulerCallsItOnceBeforeTheRuns)
+{
+    class Prepared final: public robotik::Skill
+    {
+    public:
+
+        // -----------------------------------------------------------------------------
+        void prepare(robotik::Robot const& p_robot) override
+        {
+            ++prepared;
+            EXPECT_EQ(resets, 0) << "before any run";
+            EXPECT_GT(p_robot.joints().countJoints(), 0U);
+        }
+        // -----------------------------------------------------------------------------
+        void reset() override
+        {
+            ++resets;
+        }
+        // -----------------------------------------------------------------------------
+        Status tick(robotik::RobotContext&, robotik::Seconds) override
+        {
+            return Status::SUCCESS;
+        }
+
+        int prepared = 0;
+        int resets = 0;
+    };
+
+    robotik::RobotRuntime robot(
+        repoFile("tests/data/robots/simple_revolute_robot.urdf"));
+    robotik::SkillScheduler skills(robot.resources());
+    skills.useRobots([&robot](std::string const&) { return &robot.robot(); });
+    auto owned = std::make_unique<Prepared>();
+    Prepared const& skill = *owned;
+    robotik::SkillId const id =
+        skills.add({ .name = "Prepared" }, std::move(owned));
+    EXPECT_EQ(skill.prepared, 1);
+    robotik::Beliefs beliefs;
+    robotik::RobotContext context{ { beliefs }, robot.robot() };
+    for (int run = 1; run <= 2; ++run)
+    {
+        skills.request(id);
+        skills.update(context);
+        EXPECT_EQ(skills.state(id), robotik::SkillState::Succeeded);
+        EXPECT_EQ(skill.resets, run);
+    }
+    EXPECT_EQ(skill.prepared, 1);
+}

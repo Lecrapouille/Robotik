@@ -101,3 +101,16 @@ Rebuild the applications and the plugins: the size of `JointHandle` and of `Join
 | An angle for a joint that slides, in `requireFramePose` or `inverseKinematics` | `std::invalid_argument`. It was read as metres. |
 | `JointSet::add`, `control`, `range`, `fitToRange`, `guards`, `arbiter` | Private. A program uses `limits(handle)` and a `RobotSetup`. |
 | `JointSet::bias`, `JointSet::inertia` | Removed |
+
+## 🔌 Drivers and the start of a real robot
+
+| Previous behavior | Current behavior |
+|---|---|
+| A backend without physics was treated as the simulators in some places | It is a real robot, unless `isSimulated()` returns `true` |
+| `read` could measure some joints only | At the start, a real robot is refused if a joint is not measured |
+| `activate(io)` was the first call that used the hardware | `identity()` and `read(io)` come before, without power: open the bus in `attach` |
+| `reset()`, `hold(posture)`, `placeJoint()` on a real robot that is active | `std::logic_error`. Ask for a move |
+| A lost link that came back gave the actuators back | A person agrees: `cell.acknowledge()` |
+| `identity()` was asked at the start only | It is asked again by `acknowledge()`: read the hardware each time |
+| `write` was called at each period | Not between the return of a lost link and the first valid position: the drive needs a watchdog |
+| `mover.prepare(joints, ids)` returned nothing | A `Result`: an unknown joint is refused |

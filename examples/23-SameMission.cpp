@@ -34,6 +34,7 @@
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <string>
 #include <utility>
 
 using namespace robotik::literals;
@@ -209,8 +210,8 @@ int main()
             skills.holder(broken.resources().require("arm").id) ==
                 robotik::NO_SKILL;
 
-        // Step 4: put the cable back. The arm must not finish the old movement by
-        // itself: a person may be near it. It moves when the program asks again.
+        // Step 4: put the cable back. This is not enough: a person may have a hand
+        // in the robot. The arm holds its position, and the cell stays unhealthy.
         drive.plug(true);
         for (int tick = 0; tick < 100; ++tick)
         {
@@ -220,8 +221,18 @@ int main()
         double const waiting =
             joints.position(joints.requireRevolute("joint2")).value();
         std::cout << "Plugged again: joint2 waits at " << waiting << " rad\n";
-        bool const fourth = status == robotik::RobotRuntime::StepStatus::OK &&
-                            waiting < TARGET.value() / 2.0;
+        for (std::string const& fault : broken.describeFaults())
+        {
+            std::cout << "  " << fault << '\n';
+        }
+        bool const fourth =
+            status == robotik::RobotRuntime::StepStatus::UNHEALTHY &&
+            waiting < TARGET.value() / 2.0;
+
+        // Step 5: the person looks at the robot, then agrees. In your program this
+        // call is behind a button, never in a loop. The old movement does not
+        // start again: the program asks for a new one.
+        robotik::require(broken.acknowledge());
         bool const fifth =
             report("New request", robotik::run(unlucky, lost, 10.0_s), broken);
         return first && second && third && fourth && fifth ? EXIT_SUCCESS

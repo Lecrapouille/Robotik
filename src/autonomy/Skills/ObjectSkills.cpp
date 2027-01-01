@@ -103,6 +103,17 @@ AboveSkill::needs(Robot const& p_robot) const
 }
 
 // -----------------------------------------------------------------------------
+void AboveSkill::prepare(Robot const& p_robot)
+{
+    if (VacuumGripper const* const cup = findGripper(p_robot, m_gripper))
+    {
+        m_move = MoveTCPSkill(cup->link());
+        m_move.prepare(p_robot);
+        m_prepared = true;
+    }
+}
+
+// -----------------------------------------------------------------------------
 void AboveSkill::reset()
 {
     m_planned = false;
@@ -130,7 +141,11 @@ Status AboveSkill::tick(RobotContext& p_context, Seconds p_dt)
                    { object->position.x,
                      object->position.y,
                      (top(*object) + m_clearance + cup->length()).value() });
-        m_move = MoveTCPSkill(cup->link(), { at, pointingDown(at) });
+        if (!m_prepared)
+        {
+            prepare(p_context.robot);
+        }
+        m_move.setGoal({ at, pointingDown(at) });
         m_planned = true;
     }
     Status const status = m_move.tick(p_context, p_dt);

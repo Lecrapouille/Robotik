@@ -195,13 +195,13 @@ SkillId SkillScheduler::add(SkillSpec p_description,
     checkPriority(p_description);
     bool const drives_robot = p_skill->drivesRobot();
 
+    Robot const* const robot = drives_robot && m_find_robot
+                                   ? m_find_robot(p_description.robot)
+                                   : nullptr;
     // The author wrote no resource: the skill says what it commands.
-    if (p_description.resources.empty() && drives_robot && m_find_robot)
+    if (p_description.resources.empty() && robot != nullptr)
     {
-        if (Robot const* robot = m_find_robot(p_description.robot))
-        {
-            p_description.resources = p_skill->listNeeds(*robot);
-        }
+        p_description.resources = p_skill->listNeeds(*robot);
     }
     p_description.resources = normalize(p_description.resources);
     if (p_description.resources.size() > ResourceLease::CAPACITY)
@@ -230,6 +230,10 @@ SkillId SkillScheduler::add(SkillSpec p_description,
         throw std::logic_error("Skill '" + p_description.name +
                                "' is a skill of the cell: a precondition "
                                "reads a robot, and it has none");
+    }
+    if (robot != nullptr)
+    {
+        p_skill->runPrepare(*robot);
     }
     Entry& entry =
         m_entries.emplace_back(std::move(p_skill), std::move(p_description));

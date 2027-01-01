@@ -370,8 +370,10 @@ TEST(ThreadedBackend, ALostLinkIsSeenByTheMission)
         [&]
         {
             return bench.team.step(0.01_s) ==
-                   robotik::RobotRuntime::StepStatus::OK;
+                       robotik::RobotRuntime::StepStatus::UNHEALTHY &&
+                   bool(bench.team.acknowledge());
         }));
+    EXPECT_EQ(bench.team.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
 }
 
 // -----------------------------------------------------------------------------

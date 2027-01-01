@@ -97,6 +97,10 @@ public:
             }
         }
     }
+    [[nodiscard]] bool isSimulated() const noexcept override
+    {
+        return true;
+    }
     int attached = 0;
 };
 

@@ -294,6 +294,8 @@ private:
     {
         return {};
     }
+    //! Prepares the skill on its robot; nothing for a skill of the cell.
+    virtual void runPrepare(Robot const& /*p_robot*/) {}
     //! Ticks the skill with the context of its kind.
     virtual Status runTick(Contexts const& p_contexts) = 0;
     //! Cancels the skill with the context of its kind.
@@ -317,7 +319,8 @@ private:
 //! by the @ref SkillScheduler, which reserves their resources first: a skill
 //! never checks if the arm is free.
 //!
-//! A run starts with @ref reset. The scheduler then calls @ref tick until the
+//! The scheduler calls @ref prepare once, when the skill is added. A run starts
+//! with @ref reset. The scheduler then calls @ref tick until the
 //! skill returns @c SUCCESS or @c FAILURE. If the scheduler stops it, it calls
 //! @ref cancel and then @ref stopping until the hardware is safe. Cancel must
 //! request a safe state, such as holding joints or opening a gripper. Each tick
@@ -370,6 +373,26 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! Does once what does not change from one run to the next: find the joints
+    //! and the links by name, take the memory. The runs then start without a
+    //! search and without an allocation.
+    //!
+    //! The scheduler calls it when the skill is added, before any run. A skill
+    //! that your code ticks itself, such as the child of a composite, is not
+    //! added: call it, or let the skill do it at its first tick. A name that the
+    //! robot does not have is not an error here: @ref tick says it, in the run
+    //! that needs it.
+    //!
+    //! Do not read the position of the joints here: the robot has time to move
+    //! before the run. That is for @ref reset and @ref tick.
+    //! @param p_robot The robot it drives, its devices built.
+    // -------------------------------------------------------------------------
+    virtual void prepare(Robot const& /*p_robot*/)
+    {
+        /* no-op */
+    }
+
+    // -------------------------------------------------------------------------
     //! Advances the skill by one step.
     //! @param p_context Robot API and beliefs of this tick.
     //! @param p_dt Duration of the tick.
@@ -415,6 +438,11 @@ private:
     listNeeds(Robot const& p_robot) const final
     {
         return needs(p_robot);
+    }
+
+    void runPrepare(Robot const& p_robot) final
+    {
+        prepare(p_robot);
     }
 
     Status runTick(Contexts const& p_contexts) final

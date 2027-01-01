@@ -25,10 +25,8 @@ public:
     {
         for (robotik::JointId id = 0; id < p_io.countJoints(); ++id)
         {
-            if (!p_io.isPrismatic(id) && p_io.mode(id) != robotik::JointMode::Disabled)
-            {
-                p_io.measureJoint(id, p_io.target(id), 0.0);
-            }
+            bool const held = robotik::isPositionMode(p_io.mode(id));
+            p_io.measureJoint(id, held ? p_io.target(id) : p_io.position(id), 0.0);
         }
     }
 
@@ -36,6 +34,8 @@ public:
     [[nodiscard]] Health health() const noexcept override { return Health{}; }
 };
 ```
+
+Measure every joint at each `read`: a real robot does not start when one of them has no measure. If your class is a model and not a real machine, override `isSimulated` to return `true`.
 
 A real driver sends the targets in `write` and fills the measures in `read`. Both are called at every control period, so they must not allocate memory nor throw ([The real-time core](../architecture/14-the-real-time-core.md)). If the link is lost, `health()` returns `ok = false`: the runtime puts the actuators in their safe state and the skills see a fault. If one motor is in fault, write `p_io.measureFault(id, "too hot")` in `read`: only its actuator stops.
 

@@ -25,6 +25,12 @@ public:
     {
     }
 
+    void prepare(robotik::Robot const& p_robot) override
+    {
+        // Once, before the first run: the move finds its link and its joints.
+        m_move.prepare(p_robot);
+    }
+
     void reset() override
     {
         m_move.reset();

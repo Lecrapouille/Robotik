@@ -116,13 +116,15 @@ Result<Motion> planJointMove(JointSet const& p_joints,
 }
 
 // ----------------------------------------------------------------------------
-Result<Motion> planJointMove(JointSet const& p_joints,
-                             std::span<JointId const> p_ids,
-                             MotionState const& p_from,
-                             std::span<double const> p_goal,
-                             MotionLimits const& p_limits,
-                             std::optional<Seconds> p_duration,
-                             ContinuousTurn p_turn)
+Result<Seconds> detail::planLaw(JointSet const& p_joints,
+                                std::span<JointId const> p_ids,
+                                MotionState const& p_from,
+                                std::span<double const> p_goal,
+                                MotionLimits const& p_limits,
+                                std::optional<Seconds> p_duration,
+                                ContinuousTurn p_turn,
+                                JointMoveInput& p_input,
+                                TimeLaw& p_law)
 {
     std::size_t const count = p_ids.size();
     ROBOTIK_TRY(
@@ -136,10 +138,9 @@ Result<Motion> planJointMove(JointSet const& p_joints,
     }
 
     double const scale = p_limits.speed_scale;
-    std::vector<double> goal(p_goal.begin(), p_goal.end());
-    std::vector<double> velocity(count);
-    std::vector<double> acceleration(count);
-    std::vector<double> jerk(count);
+    p_input.resize(count);
+    std::vector<double>& goal = p_input.goal;
+    std::ranges::copy(p_goal, goal.begin());
     for (std::size_t i = 0; i < count; ++i)
     {
         JointId const id = p_ids[i];
@@ -152,9 +153,9 @@ Result<Motion> planJointMove(JointSet const& p_joints,
             return failure("joint " + p_joints.name(id) +
                            " has a limit that is not finite and positive");
         }
-        velocity[i] = v * scale;
-        acceleration[i] = a * scale * scale;
-        jerk[i] = j * scale * scale * scale;
+        p_input.velocity[i] = v * scale;
+        p_input.acceleration[i] = a * scale * scale;
+        p_input.jerk[i] = j * scale * scale * scale;
         if (p_joints.type(id) == JointType::Continuous)
         {
             // A wheel takes the shorter way round, unless asked otherwise.
@@ -179,22 +180,51 @@ Result<Motion> planJointMove(JointSet const& p_joints,
         goal[i] = *inside;
     }
 
+    Result<Seconds> const duration = p_law.plan(TimeLawInput{ p_from,
+                                                             goal,
+                                                             p_input.velocity,
+                                                             p_input.acceleration,
+                                                             p_input.jerk,
+                                                             p_duration });
+    if (!duration)
+    {
+        return failure("joint move: " + duration.error());
+    }
+    return duration.value();
+}
+
+// ----------------------------------------------------------------------------
+Result<Motion> planJointMove(JointSet const& p_joints,
+                             std::span<JointId const> p_ids,
+                             MotionState const& p_from,
+                             std::span<double const> p_goal,
+                             MotionLimits const& p_limits,
+                             std::optional<Seconds> p_duration,
+                             ContinuousTurn p_turn)
+{
+    std::size_t const count = p_ids.size();
     Motion motion;
     motion.kind = Motion::Kind::Joint;
     motion.joints = count;
     motion.ids.assign(p_ids.begin(), p_ids.end());
     if (count == 0U)
     {
+        ROBOTIK_TRY(checkSizes(
+            count, p_joints.countJoints(), p_from, p_goal, p_limits));
         return motion;
     }
     std::unique_ptr<detail::TimeLaw> law = detail::makeRuckigLaw(count);
-    auto const duration = law->plan(detail::TimeLawInput{
-        p_from, goal, velocity, acceleration, jerk, p_duration });
-    if (!duration)
-    {
-        return failure("joint move: " + duration.error());
-    }
-    motion.duration = duration.value();
+    detail::JointMoveInput input;
+    ROBOTIK_TRY_ASSIGN(motion.duration,
+                       detail::planLaw(p_joints,
+                                       p_ids,
+                                       p_from,
+                                       p_goal,
+                                       p_limits,
+                                       p_duration,
+                                       p_turn,
+                                       input,
+                                       *law));
     tabulate(*law, count, motion);
     return motion;
 }

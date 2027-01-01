@@ -24,6 +24,7 @@ Read only what the task needs. Load a skill instead of reading the docs:
 | Edit the documentation | `robotik-docs` | doc/README.md |
 | Write an app in C++ without YAML (Robot or Mission layer) | — | doc/tutorials/02-four-small-programs.md |
 | Set up a real robot without YAML (C++ generated in the build) | — | doc/guides/compile-a-robot.md |
+| Errors of the encoders, serial number of a machine | — | doc/guides/calibrate-a-robot.md |
 | Find a class or method | — | doc/reference/api/README.md |
 | Say what a robot is for, without steps (`mission:`, role, agenda) | `robotik-scenario` | doc/concepts/13-roles.md, doc/roadmap-missions.md |
 | A word you do not know | — | doc/reference/glossary.md |
@@ -100,7 +101,7 @@ src/<library>/...  implementation and private headers, `"runtime/Common/Text.hpp
             own thread), RoboticCell (robots, resources,
             devices `devices()`, clock, order of a step: the cell of real
             robots; `mount`: a robot on a link of another, world `attach:`),
-            JointSet (SoA), LinkRef, Urdf (a model as a text: a file read, or one the program holds),
+            JointSet (SoA), LinkRef, Calibration (offsets of the encoders of one machine + serial, a text file without YAML; applied in `RobotIo`: a driver sees encoder values, the robot model positions; `RobotBackend::identity` checked by `activate`), Urdf (a model as a text: a file read, or one the program holds),
             Devices, Resources, Actuators, RobotSetup (posture, joint limits, `ActuatorDesc`s as data; `configure`), TeachPendant, Trajectory (waypoints), TrajectoryPlayer, Sensors/,
             Mobility/ (MobileBase: the wheels of a mobile base as one actuator,
             `type: mobile_base`, drive(velocity) over Common/Mobility/WheelLayout;
@@ -108,7 +109,7 @@ src/<library>/...  implementation and private headers, `"runtime/Common/Text.hpp
             MobileManipulator: whole-body control, track(target, base, q) ->
             base velocity + joint speeds, weighted least squares, no allocation;
             Kinematics::frameJacobian for the arm columns),
-            Motion/ (planned moves: MotionLimits, Motion, planJointMove, planLinearMove, MotionPlayer;
+            Motion/ (planned moves: MotionLimits, Motion, planJointMove, planLinearMove, MotionPlayer, JointMover (no table, memory taken once);
             only src/runtime/Robot/Motion/Ruckig/ includes Ruckig),
             Kinematics (Pinocchio)
   Autonomy/ what decides: Context (CellContext, RobotContext), Beliefs,
@@ -396,8 +397,11 @@ sources. At run time the hosts find the built packages with
 - Devices of a type: `sensors.each<Camera>()`, no loop with `dynamic_cast`.
 - Start: one word, `activate()`, a `Result`, on `RobotRuntime`, `RoboticCell`
   (all the robots or none) and `SimulatedCell` (builds the physics first).
-  A real robot (backend not a `PhysicsWorld`) starts where it is: `activate` reads once, holds the measured
-  positions (`RobotRuntime::synchronize`), also when a lost link is back. Home is a target to ask for. A
+  A real robot (`!RobotRuntime::isSimulated()`: backend neither a `PhysicsWorld` nor `isSimulated()`) starts where
+  it is: `activate` checks `identity`, reads without power (every joint measured, finite, inside its limits), powers,
+  reads again and holds (`RobotRuntime::synchronize`), also when a lost link is back. On it, `reset`, `hold(posture)`
+  and `placeJoint` throw while active. Home is a target to ask for. A lost
+  link that is back moves nothing before `RoboticCell::acknowledge()` (a person, never a loop nor a skill), which makes the checks of the start again (`checkIdentity`, `holdWhereItIs`). One state says where it is: `RobotRuntime::Link` (UP, LOST, BLIND: nothing is written, WAITING). A
   constructor leaves an object to activate; an `open` returns an active one
   (devices of a lone robot: `RobotScene::Setup::devices`). A step never
   activates: it answers `NOT_ACTIVE`.
@@ -410,6 +414,10 @@ sources. At run time the hosts find the built packages with
   never steps alone (`IN_CELL`); one physics per cell (`PhysicsWorld::shared`).
 - A blocking loop reads its time with `RunClock` (Mission/Run.hpp): a stopped
   clock ends it.
+- A skill finds its joints and links, and takes its memory, in `Skill::prepare(Robot const&)`: once, called by
+  `SkillScheduler::add`; a child ticked by hand is prepared by its parent, or at its first tick. Then `reset` and `tick`
+  of `Home`, `MoveJoint(s)`, `MoveTCP` allocate nothing (`make rt-witness`): they use `JointMover`, no table.
+  `MoveLinear` still plans its line in its first tick (it starts where the robot is).
 - A tick that fails is stopped as a cancelled run (`cancel`, `stopping`).
 - What needs longer than a step (a learned model, a server) never blocks `tick`:
   the pattern is `tests/Runtime/TestSlowModelSkill.cpp`.

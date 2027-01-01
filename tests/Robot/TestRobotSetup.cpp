@@ -38,7 +38,10 @@ protected:
         {
         }
         // -----------------------------------------------------------------------------
-        void read(robotik::RobotIo& /*p_io*/) noexcept override {}
+        void read(robotik::RobotIo& p_io) noexcept override
+        {
+            p_io.followPositionTargets();
+        }
         // -----------------------------------------------------------------------------
         void reset(robotik::RobotIo& /*p_io*/) override
         {

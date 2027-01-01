@@ -40,10 +40,11 @@ $(eval $(call ROBOTIK_LESSON,learning,20-LearningEnvironment,simulation,Make an 
 $(eval $(call ROBOTIK_LESSON,backend,21-CustomBackend,runtime,Test a driver without a simulator))
 $(eval $(call ROBOTIK_LESSON,teleop,22-Teleoperate,runtime,Copy an arm moved by hand with other gears))
 $(eval $(call ROBOTIK_LESSON,same-mission,23-SameMission,simulation,Run one mission in the simulator then on a driver))
+$(eval $(call ROBOTIK_LESSON,calibrate,25-CalibrateRobot,runtime,Measure the errors of the encoders and start safely))
 
 TARGETS += robotik-example-view
 robotik-example-view.DESCRIPTION := Shows a scenario of a plugin in a window, with robotik::Viewer
-robotik-example-view.SOURCES := 25-ViewScenario.cpp
+robotik-example-view.SOURCES := 26-ViewScenario.cpp
 robotik-example-view.DEPENDS := robotik-viewer robotik-simulation
 
 # The program of a robot in service: librobotik-runtime alone, no YAML. The tests
