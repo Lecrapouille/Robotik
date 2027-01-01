@@ -276,7 +276,7 @@ TEST(RobotSource, AViewRefusesAnotherRobot)
     auto const refused = robots::arm::view(bare.robot());
     ASSERT_FALSE(refused);
     EXPECT_EQ(refused.error(),
-              "robot 'arm' has no actuator 'elbow': call configure first");
+              "robot 'arm' has no actuator 'arm': call configure first");
     EXPECT_FALSE(robots::cart_2::view(bare.robot())) << "other joints";
 }
 
