@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 18-AskHuman.cpp
+//! @file 19-AskHuman.cpp
 //! Resolve an ambiguous request before handing it to a planner.
 //!
 //! A person says "Pick a cube", but there are two cubes. The robot must ask
@@ -18,6 +18,7 @@
 #include "RobotIK/Autonomy/Dialog/Conversation.hpp"
 #include "RobotIK/Autonomy/Dialog/DomainTools.hpp"
 
+#include <cstdlib>
 #include <exception>
 #include <functional>
 #include <iostream>
@@ -78,7 +79,7 @@ int main(int p_argc, char* p_argv[])
         if (!ask || ask->param != "object" || ask->choices.size() != 2)
         {
             std::cerr << "Expected a choice between two cubes\n";
-            return 2;
+            return EXIT_FAILURE;
         }
         std::cout << ask->question << ' ' << ask->choices[0] << " or " << ask->choices[1]
                   << '\n';
@@ -92,25 +93,25 @@ int main(int p_argc, char* p_argv[])
                 (reply != ask->choices[0] && reply != ask->choices[1]))
             {
                 std::cerr << "Enter one of the two names shown above\n";
-                return 1;
+                return EXIT_FAILURE;
             }
         }
 
         // Step 6: the request is complete, so the answer is a call of the tool
         // (Call). The example stops here: nothing moves. In a mission, the
-        // tool gives a goal to the planner (lesson 16).
+        // tool gives a goal to the planner (lesson 17).
         Conversation::Step const second = say(reply);
         Conversation::Call const* call = std::get_if<Conversation::Call>(&second);
         if (!call || call->tool != "put" || call->args.at("object") != reply)
         {
-            return 2;
+            return EXIT_FAILURE;
         }
         std::cout << "Ready to put " << reply << " into the box\n";
-        return 0;
+        return EXIT_SUCCESS;
     }
     catch (std::exception const& p_error)
     {
         std::cerr << p_error.what() << '\n';
-        return 1;
+        return EXIT_FAILURE;
     }
 }

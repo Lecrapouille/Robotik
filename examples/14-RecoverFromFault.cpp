@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 13-RecoverFromFault.cpp
+//! @file 14-RecoverFromFault.cpp
 //! Break the arm during a skill, repair it and start the skill again.
 //!
 //! A robot that works only when all its devices work is not tested. In a
@@ -18,6 +18,7 @@
 #include "RobotIK/Mission/Run.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
+#include <cstdlib>
 #include <exception>
 #include <iostream>
 #include <memory>
@@ -29,7 +30,7 @@ int main()
 {
     try
     {
-        // Step 1: the skill of lesson 10. It needs the resource "arm".
+        // Step 1: the skill of lesson 11. It needs the resource "arm".
         std::unique_ptr<robotik::Simulation> simulation =
             robotik::require(robotik::Simulation::openRobot(
                 "robotik.robots.generic.arm6.arm_6axis"));
@@ -49,7 +50,7 @@ int main()
         if (skills.state(broken) != robotik::SkillState::Running)
         {
             std::cerr << "The skill is not running\n";
-            return 2;
+            return EXIT_FAILURE;
         }
 
         // Step 3: break the arm. At the next step the scheduler stops the skill:
@@ -73,18 +74,18 @@ int main()
 
         // Step 5: repair the arm, then run the skill to its end. The arm starts
         // from the place where it stopped. A behavior tree can do this decision
-        // (lesson 14).
+        // (lesson 15).
         resources.restore("arm");
         robotik::SkillState const repaired =
             robotik::run(*simulation, raise, 10.0_s);
         std::cout << "After the repair: " << robotik::toString(repaired) << '\n';
         return stopped && unavailable && repaired == robotik::SkillState::Succeeded
-                   ? 0
-                   : 2;
+                   ? EXIT_SUCCESS
+                   : EXIT_FAILURE;
     }
     catch (std::exception const& p_error)
     {
         std::cerr << p_error.what() << '\n';
-        return 1;
+        return EXIT_FAILURE;
     }
 }

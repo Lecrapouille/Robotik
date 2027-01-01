@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 05-ReadSensor.cpp
+//! @file 06-ReadSensor.cpp
 //! Turn the arm and compare what the IMU feels with what the encoder measures.
 //!
 //! An IMU (inertial measurement unit) measures accelerations and turn rates.
@@ -23,6 +23,7 @@
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include <cmath>
+#include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -61,12 +62,12 @@ int main(int p_argc, char* p_argv[])
         {
             if (arm->step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
             {
-                return 1;
+                return EXIT_FAILURE;
             }
             if (imu.reading().valid != (tick == 3))
             {
                 std::cerr << "Unexpected IMU availability at tick " << tick << '\n';
-                return 2;
+                return EXIT_FAILURE;
             }
         }
 
@@ -104,7 +105,7 @@ int main(int p_argc, char* p_argv[])
         {
             if (arm->step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
             {
-                return 1;
+                return EXIT_FAILURE;
             }
             robotik::ImuReading const& reading = imu.reading();
             double const rate = reading.angular_velocity.z.value();
@@ -129,11 +130,11 @@ int main(int p_argc, char* p_argv[])
         bool const moved = std::abs(measured - 0.6) <= 0.02;
         bool const agree = std::abs(measured - turned) <= 0.01;
         bool const still = std::abs(gravity - 9.81) <= 0.1;
-        return delayed && moved && agree && still ? 0 : 2;
+        return delayed && moved && agree && still ? EXIT_SUCCESS : EXIT_FAILURE;
     }
     catch (std::exception const& p_error)
     {
         std::cerr << p_error.what() << '\n';
-        return 1;
+        return EXIT_FAILURE;
     }
 }

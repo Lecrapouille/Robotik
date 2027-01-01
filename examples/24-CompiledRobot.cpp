@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 21-CompiledRobot.cpp
+//! @file 24-CompiledRobot.cpp
 //! The program of a robot in service: a Mecanum base whose wheels, joints and
 //! limits are compiled in it. robotik-gen wrote robots/MecanumBase.hpp from
 //! the world file of the simulation, during the build. The program links
@@ -23,15 +23,16 @@
 
 #include "RobotIK/Robot/RoboticCell.hpp"
 
-#include <array>
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 
 using namespace robotik::literals;
 
 // ****************************************************************************
-//! Your motor driver goes here. This one has no motor: it gives the commands
-//! back as measures.
+//! Your motor driver goes here. This one has no motor: each wheel turns at once
+//! at the speed of its command.
 // ****************************************************************************
 class NoMotor final: public robotik::RobotBackend
 {
@@ -44,7 +45,17 @@ public:
     // -----------------------------------------------------------------------------
     void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
     // -----------------------------------------------------------------------------
-    void read(robotik::RobotIo&) noexcept override {}
+    void read(robotik::RobotIo& p_io) noexcept override
+    {
+        for (robotik::JointId id = 0; id < p_io.countJoints(); ++id)
+        {
+            bool const turns = p_io.mode(id) == robotik::JointMode::Velocity;
+            p_io.measureJoint(
+                robotik::Revolute{ id },
+                robotik::Radians(p_io.position(id)),
+                robotik::AngularVelocity(turns ? p_io.target(id) : 0.0));
+        }
+    }
 };
 
 // -----------------------------------------------------------------------------
@@ -60,27 +71,48 @@ int main()
     if (robotik::Result<void> const done = robots::base::configure(robot); !done)
     {
         std::fprintf(stderr, "%s\n", done.error().c_str());
-        return 1;
+        return EXIT_FAILURE;
     }
 
-    // Step 3: connect the driver and start the equipment, as in lesson 20.
+    // Step 3: find the joints. `Joints` and `bind` are generated from the model:
+    // one handle for each joint, with its name as a field. Your editor proposes
+    // the names, and a spelling mistake does not compile. `bind` checks that this
+    // robot has these joints: call it once, before the movement.
+    robotik::Result<robots::base::Joints> const bound =
+        robots::base::bind(robot.robot().joints());
+    if (!bound)
+    {
+        std::fprintf(stderr, "%s\n", bound.error().c_str());
+        return EXIT_FAILURE;
+    }
+    robots::base::Joints const& wheels = bound.value();
+
+    // Step 4: connect the driver and start the equipment, as in lesson 21.
     robot.connect(std::make_unique<NoMotor>());
     robotik::require(cell.activate());
 
-    // Step 4: command the base, not its wheels: 0.3 m/s forward, 0.1 m/s to the
+    // Step 5: command the base, not its wheels: 0.3 m/s forward, 0.1 m/s to the
     // left, no turn. Then make one cycle of 1 ms.
     robotik::MobileBase& drive =
         robot.robot().requireActuator<robotik::MobileBase>("drive");
     (void)drive.drive({ 0.3_mps, 0.1_mps, 0.0_rad_per_s });
     cell.step(0.001_s);
 
-    // Step 5: the layout of the wheels converts the velocity of the base into the
-    // speed of each wheel.
-    std::array<robotik::AngularVelocity, 4> speeds{};
-    drive.layout().toWheelSpeeds(drive.command(), speeds);
-    for (robotik::AngularVelocity const speed : speeds)
-    {
-        std::printf("%.2f rad/s\n", speed.value());
-    }
-    return 0;
+    // Step 6: read the speed of each wheel. The actuator calculated them from the
+    // velocity of the base. To go to the left, the wheels of a diagonal turn
+    // faster than the two others.
+    robotik::JointSet const& joints = robot.robot().joints();
+    double const front_left = joints.velocity(wheels.front_left_joint).value();
+    double const front_right = joints.velocity(wheels.front_right_joint).value();
+    double const rear_left = joints.velocity(wheels.rear_left_joint).value();
+    double const rear_right = joints.velocity(wheels.rear_right_joint).value();
+    std::printf("%.2f rad/s\n%.2f rad/s\n%.2f rad/s\n%.2f rad/s\n",
+                front_left,
+                front_right,
+                rear_left,
+                rear_right);
+    bool const diagonal = std::abs(front_left - rear_right) < 1e-9 &&
+                          std::abs(front_right - rear_left) < 1e-9 &&
+                          front_right > front_left;
+    return diagonal ? EXIT_SUCCESS : EXIT_FAILURE;
 }

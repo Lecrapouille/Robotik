@@ -6,10 +6,10 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 09-FindWithCamera.cpp
+//! @file 10-FindWithCamera.cpp
 //! Find a blue cube in the picture of a camera and calculate its position.
 //!
-//! In lesson 7 the program asked the simulator where the cube was. A robot
+//! In lesson 8 the program asked the simulator where the cube was. A robot
 //! cannot do that. Here a camera on the wrist sees the cube, and the program
 //! goes from a pixel to a point on the table.
 //!
@@ -24,6 +24,7 @@
 #include "RobotIK/Viewer/RenderedScene.hpp"
 
 #include <cstdint>
+#include <cstdlib>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -82,7 +83,7 @@ int main(int p_argc, char* p_argv[])
         if (!frame.valid)
         {
             std::cerr << "No picture after 1 s\n";
-            return 2;
+            return EXIT_FAILURE;
         }
         std::filesystem::path const folder =
             p_argc == 2 ? std::filesystem::path(p_argv[1])
@@ -112,7 +113,7 @@ int main(int p_argc, char* p_argv[])
         {
             std::cerr << "The camera does not see the cube (" << count
                       << " blue pixels), see " << file.string() << '\n';
-            return 2;
+            return EXIT_FAILURE;
         }
 
         // Step 5: a pixel gives a direction, not a distance. `ray` calculates
@@ -137,11 +138,11 @@ int main(int p_argc, char* p_argv[])
         std::cout << count << " blue pixels, cube seen at x " << seen.x << " m, y "
                   << seen.y << " m, error " << error * 1000.0 << " mm\n"
                   << "Picture: " << file.string() << '\n';
-        return error < 0.02 ? 0 : 2;
+        return error < 0.02 ? EXIT_SUCCESS : EXIT_FAILURE;
     }
     catch (std::exception const& p_error)
     {
         std::cerr << p_error.what() << '\n';
-        return 1;
+        return EXIT_FAILURE;
     }
 }

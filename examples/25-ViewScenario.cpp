@@ -7,10 +7,10 @@
 
 
 // ****************************************************************************
-//! @file 22-ViewScenario.cpp
+//! @file 25-ViewScenario.cpp
 //! Show a scenario of a plugin in a window, without the panels of robotik-sim.
 //!
-//! The simulation of lesson 15 knows no window. A viewer watches it from
+//! The simulation of lesson 16 knows no window. A viewer watches it from
 //! outside: the run gives the same result with or without the window.
 //!
 //! @code
@@ -26,13 +26,15 @@
 #include "RobotIK/Viewer/Viewer.hpp"
 
 #include <chrono>
+#include <cstdlib>
 #include <iostream>
 #include <thread>
 
 // -----------------------------------------------------------------------------
 //! Opens the window, then the scenario with its view, and steps it in real
 //! time until the window closes or the run ends.
-//! @return 0 when the run passed, 2 when it failed, 1 when it could not start.
+//! @return EXIT_SUCCESS when the run passed, EXIT_FAILURE when it failed, or why
+//!   it could not start.
 static robotik::Result<int> run(char const* p_scenario)
 {
     using namespace robotik::literals;
@@ -59,7 +61,7 @@ static robotik::Result<int> run(char const* p_scenario)
 
     // Step 4: close the run, also when the window was closed before the end.
     simulation->conclude();
-    return simulation->passed() ? 0 : 2;
+    return simulation->passed() ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 // -----------------------------------------------------------------------------
@@ -68,13 +70,13 @@ int main(int p_argc, char* p_argv[])
     if (p_argc != 2)
     {
         std::cerr << "usage: " << p_argv[0] << " <scenario of a plugin>.scenario.yaml\n";
-        return 1;
+        return EXIT_FAILURE;
     }
     robotik::Result<int> const done = run(p_argv[1]);
     if (!done)
     {
         std::cerr << done.error() << '\n';
-        return 1;
+        return EXIT_FAILURE;
     }
     return done.value();
 }

@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file 16-PlanAndReplan.cpp
+//! @file 17-PlanAndReplan.cpp
 //! Change the observed departure point while a plan is pending.
 //!
 //! A tree says how to do the work. With a planner you say only what you want
@@ -22,6 +22,7 @@
 #include "RobotIK/Mission/Run.hpp"
 #include "RobotIK/Robot/RoboticCell.hpp"
 
+#include <cstdlib>
 #include <exception>
 #include <iostream>
 #include <string>
@@ -80,16 +81,16 @@ int main()
         if (!planner || planner->plan().size() != 1)
         {
             std::cerr << "Expected one action\n";
-            return 2;
+            return EXIT_FAILURE;
         }
         std::string const action = robotik::toPddl(planner->plan().front());
         std::cout << "Accepted action: " << action << ", observed place: " << place << '\n';
         bool const done = mission.goalState(goal) == robotik::GoalState::Reached;
-        return done && action == "(go c b)" && place == "b" ? 0 : 2;
+        return done && action == "(go c b)" && place == "b" ? EXIT_SUCCESS : EXIT_FAILURE;
     }
     catch (std::exception const& p_error)
     {
         std::cerr << p_error.what() << '\n';
-        return 1;
+        return EXIT_FAILURE;
     }
 }

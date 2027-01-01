@@ -8,7 +8,7 @@ The window and the pictures come from `librobotik-viewer`. It is the only RobotI
 
 ## 🧪 Try the example
 
-The example program [examples/22-ViewScenario.cpp](../../examples/22-ViewScenario.cpp) is built with the project. Give it a scenario of a plugin:
+The example program [examples/25-ViewScenario.cpp](../../examples/25-ViewScenario.cpp) is built with the project. Give it a scenario of a plugin:
 
 ```bash
 make robotik-example-view robotik_pick_and_place
@@ -38,7 +38,7 @@ The world does not need the view. The simulation loads the robots and puts the o
 
 ## 🔁 Write the loop
 
-Your program keeps the pace. The window adds no clock, and `draw` does not wait for the refresh of the screen: it shows the picture at once. Without a wait, the loop runs as fast as it can. To watch in real time, wait after each step until the wall clock reaches the time of the simulation, as [examples/22-ViewScenario.cpp](../../examples/22-ViewScenario.cpp) does. (A window that waited for the screen would stop the loop under Wayland, where the desktop gives no refresh to a window it does not show.)
+Your program keeps the pace. The window adds no clock, and `draw` does not wait for the refresh of the screen: it shows the picture at once. Without a wait, the loop runs as fast as it can. To watch in real time, wait after each step until the wall clock reaches the time of the simulation, as [examples/25-ViewScenario.cpp](../../examples/25-ViewScenario.cpp) does. (A window that waited for the screen would stop the loop under Wayland, where the desktop gives no refresh to a window it does not show.)
 
 ```cpp
 auto const start = std::chrono::steady_clock::now();
