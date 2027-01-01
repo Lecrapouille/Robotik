@@ -27,9 +27,9 @@ static Position jogged(JointSet const& p_joints,
                        JointHandle<Position> p_joint,
                        Position p_delta)
 {
-    Position const from(isPositionMode(p_joints.mode(p_joint.id))
-                            ? p_joints.target(p_joint.id)
-                            : p_joints.position(p_joint.id));
+    Position const from(isPositionMode(p_joints.mode(p_joint.id()))
+                            ? p_joints.target(p_joint.id())
+                            : p_joints.position(p_joint.id()));
     return detail::clampJoint(p_joints, p_joint, from + p_delta);
 }
 
@@ -41,7 +41,7 @@ static std::string
 jog(Robot& p_robot, JointHandle<Position> p_joint, Position p_delta)
 {
     JointSet& joints = p_robot.joints();
-    if (!p_joint || p_joint.id >= joints.countJoints())
+    if (!p_joint || p_joint.id() >= joints.countJoints())
     {
         return "Unknown joint";
     }

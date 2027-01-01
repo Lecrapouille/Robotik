@@ -352,14 +352,14 @@ TEST(Joints, TrackModeUsesTheReferenceAndItsSpeed)
     robotik::RevoluteLimits limits;
     limits.velocity = robotik::AngularVelocity(2.0);
     robotik::Revolute const joint = robotik::JointInternals::add(joints, "joint", limits);
-    joints.gains(joint.id).kp = 100.0;
-    joints.gains(joint.id).kd = 10.0;
+    joints.gains(joint.id()).kp = 100.0;
+    joints.gains(joint.id()).kd = 10.0;
     // No rate limit: the whole error and the reference speed count at once.
-    joints.follow(joint.id, 0.5, 0.3);
+    joints.follow(joint.id(), 0.5, 0.3);
     robotik::JointInternals::control(joints, 0.001_s);
     EXPECT_NEAR(joints.effort(0), 100.0 * 0.5 + 10.0 * 0.3, 1e-9);
     EXPECT_TRUE(robotik::isPositionMode(joints.mode(0)));
     EXPECT_FALSE(joints.hasReached(joint, 0.01_rad));
-    joints.follow(joint.id, 0.0, 0.0);
+    joints.follow(joint.id(), 0.0, 0.0);
     EXPECT_TRUE(joints.hasReached(joint, 0.01_rad));
 }

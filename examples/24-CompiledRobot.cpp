@@ -51,9 +51,7 @@ public:
         {
             bool const turns = p_io.mode(id) == robotik::JointMode::Velocity;
             p_io.measureJoint(
-                robotik::Revolute{ id },
-                robotik::Radians(p_io.position(id)),
-                robotik::AngularVelocity(turns ? p_io.target(id) : 0.0));
+                id, p_io.position(id), turns ? p_io.target(id) : 0.0);
         }
     }
 };
@@ -89,14 +87,24 @@ int main()
 
     // Step 4: connect the driver and start the equipment, as in lesson 21.
     robot.connect(std::make_unique<NoMotor>());
-    robotik::require(cell.activate());
+    // A driver that does not answer is an error to report, not an exception.
+    if (robotik::Result<void> const started = cell.activate(); !started)
+    {
+        std::fprintf(stderr, "%s\n", started.error().c_str());
+        return EXIT_FAILURE;
+    }
 
     // Step 5: command the base, not its wheels: 0.3 m/s forward, 0.1 m/s to the
-    // left, no turn. Then make one cycle of 1 ms.
+    // left, no turn. Then make one cycle of 1 ms, and read its status: the link with
+    // the motors can be lost at any cycle.
     robotik::MobileBase& drive =
         robot.robot().requireActuator<robotik::MobileBase>("drive");
     (void)drive.drive({ 0.3_mps, 0.1_mps, 0.0_rad_per_s });
-    cell.step(0.001_s);
+    if (cell.step(0.001_s) != robotik::RobotRuntime::StepStatus::OK)
+    {
+        std::fprintf(stderr, "The driver lost the robot\n");
+        return EXIT_FAILURE;
+    }
 
     // Step 6: read the speed of each wheel. The actuator calculated them from the
     // velocity of the base. To go to the left, the wheels of a diagonal turn

@@ -236,7 +236,7 @@ measured angle separately.
 | Program | What decides the next action? | Observable result |
 |---|---|---|
 | 12. [WriteSkill](12-WriteSkill.cpp) | [Wave](Wave.hpp) changes direction when the joint reaches its target. | Two runs of the same skill finish near −0.5 rad. |
-| 13. [TwoRobots](13-TwoRobots.cpp) | Two skills run together, one for each arm. Then the right arm reads the left one and copies it. | The two angles are opposite and the arms do not touch. |
+| 13. [TwoRobots](13-TwoRobots.cpp) | Two skills run together, one for each arm. Then the right arm reads the left one and copies it. At the end the left arm breaks, and the right one stops too. | The two angles are opposite and the arms do not touch. |
 | 14. [RecoverFromFault](14-RecoverFromFault.cpp) | The scheduler stops the skill when the arm fails. Your code starts it again after the repair. | The run fails with a reason, then the next one succeeds. |
 | 15. [BehaviorTree](15-BehaviorTree.cpp) | The [HelloWorld sequence](../doc/tutorials/HelloWorld/scenarios/skills.bt.yaml) chooses Home, Wave, Home. | The tree succeeds and Wave actually ran. |
 | 16. [RunScenario](16-RunScenario.cpp) | The scenario file of a plugin. Your code gives its path. | HelloWorld prints `PASS` after about 2 s. The example stops any run at 60 s. |
@@ -296,7 +296,7 @@ extends the task with rules and dialogue.
 
 22. [Teleoperate](22-Teleoperate.cpp) simulates the two arms of an SO-101, a leader moved by hand and a follower that copies it. Their gearboxes are different: the same hand turns the wrist of the leader several times farther than the one of the follower. The loop that copies the angles contains no ratio, because the gearbox belongs to the driver. The values of the motors are plausible, not measured.
 
-23. [SameMission](23-SameMission.cpp) runs one mission two times: in the simulator, then on a virtual drive that behaves as a motor controller. The function that prepares the mission is the same. The program then unplugs the cable of the drive, and the skill fails with a reason. To use a real robot, replace the virtual drive by your driver.
+23. [SameMission](23-SameMission.cpp) runs one mission two times: in the simulator, then on a virtual drive that behaves as a motor controller. The function that prepares the mission is the same. The program then unplugs the cable of the drive: the skill fails with a reason and frees the arm. When the cable is back, the arm waits for a new request. To use a real robot, replace the virtual drive by your driver.
 
 24. [CompiledRobot](24-CompiledRobot.cpp) reads no file. `robotik-gen` wrote the model of the robot, its actuators and a structure with one typed handle for each joint ([Compile a robot](../doc/guides/compile-a-robot.md)). The program prints four wheel speeds.
 

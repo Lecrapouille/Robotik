@@ -68,7 +68,7 @@ class GearedServos final: public robotik::RobotBackend
 {
 public:
 
-    //! @param p_ratios Gearbox of each joint.
+    //! @param p_ratios Gearbox of each motor, in the order of NAMES.
     explicit GearedServos(Ratios const& p_ratios) : m_ratios(p_ratios) {}
 
     //! The torque of a hand on each joint, until the next call.
@@ -78,7 +78,15 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    void attach(robotik::RobotIo&) override {}
+    // Finds the joint of each motor, by its name. The robot orders its joints as
+    // it wants: the third motor of the bus may not move the third joint.
+    void attach(robotik::RobotIo& p_io) override
+    {
+        for (std::size_t i = 0; i < COUNT; ++i)
+        {
+            m_axes[i] = p_io.requireRevolute(NAMES[i]);
+        }
+    }
 
     // -----------------------------------------------------------------------------
     void reset(robotik::RobotIo&) override
@@ -94,7 +102,7 @@ public:
         double const dt = p_dt.value();
         for (std::size_t i = 0; i < COUNT; ++i)
         {
-            robotik::JointId const id = static_cast<robotik::JointId>(i);
+            robotik::JointId const id = m_axes[i].id();
             double const ratio = m_ratios[i];
             // From the joint to the motor: the angle is multiplied by the ratio,
             // the torque and the inertia of the joint are divided.
@@ -119,10 +127,9 @@ public:
     {
         for (std::size_t i = 0; i < COUNT; ++i)
         {
-            p_io.measureJoint(
-                robotik::Revolute{ static_cast<robotik::JointId>(i) },
-                robotik::Radians(m_rotor[i] / m_ratios[i]),
-                robotik::AngularVelocity(m_speed[i] / m_ratios[i]));
+            p_io.measureJoint(m_axes[i],
+                              robotik::Radians(m_rotor[i] / m_ratios[i]),
+                              robotik::AngularVelocity(m_speed[i] / m_ratios[i]));
         }
     }
 
@@ -135,7 +142,8 @@ private:
     static constexpr double KD = 4.0e-6;       //!< Its damping (N.m.s/rad).
     static constexpr double MAX_TORQUE = 6.0e-3; //!< Of the motor (N.m).
 
-    Ratios m_ratios;                       //!< Gearbox of each joint.
+    std::array<robotik::Revolute, COUNT> m_axes{}; //!< Joint of each motor.
+    Ratios m_ratios;                       //!< Gearbox of each motor, as NAMES.
     std::array<double, COUNT> m_rotor{};   //!< Angle of each rotor (rad).
     std::array<double, COUNT> m_speed{};   //!< Speed of each rotor (rad/s).
     double m_hand = 0.0;                   //!< Torque of the hand (N.m).

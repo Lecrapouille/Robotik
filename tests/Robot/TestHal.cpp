@@ -50,7 +50,7 @@ TEST(RobotIo, IsAViewOnPlainArrays)
     robotik::Prismatic const lift = io.requirePrismatic("lift");
     EXPECT_THROW((void)io.requireRevolute("lift"), std::invalid_argument);
     EXPECT_EQ(io.findJoint("none"), robotik::NO_JOINT);
-    EXPECT_EQ(io.mode(wheel.id), robotik::JointMode::Velocity);
+    EXPECT_EQ(io.mode(wheel.id()), robotik::JointMode::Velocity);
 
     io.control(0.01_s);
     EXPECT_EQ(calls, 1);
@@ -58,7 +58,14 @@ TEST(RobotIo, IsAViewOnPlainArrays)
     io.measureJoint(lift, robotik::Length(0.1), robotik::LinearVelocity(0.0));
     EXPECT_DOUBLE_EQ(positions[0], 0.02); // written in the arrays of the robot
     EXPECT_DOUBLE_EQ(velocities[0], 2.0);
-    EXPECT_DOUBLE_EQ(io.position(lift.id), 0.1);
+    EXPECT_DOUBLE_EQ(io.position(lift.id()), 0.1);
+    io.measureJoint(lift.id(), 0.2, 0.5); // a loop over joints of any kind
+    EXPECT_DOUBLE_EQ(positions[1], 0.2);
+    EXPECT_DOUBLE_EQ(velocities[1], 0.5);
+    EXPECT_THROW(io.measureJoint(robotik::Revolute{},
+                                 robotik::Radians(0.0),
+                                 robotik::AngularVelocity(0.0)),
+                 std::logic_error);
 
     EXPECT_FALSE(io.takeBaseMeasured());
     io.measureBase({ robotik::Pose{ robotik::Vector3(1.0, 0.0, 0.0),

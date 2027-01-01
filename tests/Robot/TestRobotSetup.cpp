@@ -61,7 +61,7 @@ protected:
                                  { "voice", ActuatorDesc::Speaker{} });
         int const resets_before = resets;
         auto const joint = joints.requireRevolute(turning);
-        double const position = joints.target(joint.id);
+        double const position = joints.target(joint.id());
         double const acceleration =
             joints.limits(joint).acceleration.value();
         std::size_t const devices = robot.robot().actuators().countDevices();
@@ -70,7 +70,7 @@ protected:
         ASSERT_FALSE(done);
         EXPECT_THAT(done.error(), HasSubstr(p_why));
         EXPECT_EQ(resets, resets_before);
-        EXPECT_EQ(joints.target(joint.id), position);
+        EXPECT_EQ(joints.target(joint.id()), position);
         EXPECT_EQ(joints.home(joint).value(), 0.0);
         EXPECT_EQ(joints.limits(joint).acceleration.value(), acceleration);
         EXPECT_EQ(robot.robot().actuators().countDevices(), devices);

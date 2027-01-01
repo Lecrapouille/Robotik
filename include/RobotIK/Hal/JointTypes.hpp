@@ -86,25 +86,58 @@ enum class JointMode : std::uint8_t
 //!     does not compile
 //! @endcode
 //!
+//! Only a robot makes a handle that names a joint (@c JointSet::requireRevolute,
+//! @c bindJoints, @c RobotIo::requireRevolute): it has checked that the joint
+//! exists and that it turns or slides. A program can make an empty handle, to
+//! fill later. The robot refuses an empty handle, and the one of another robot:
+//! the same index may be another joint there.
+//!
 //! @tparam Position @c Radians or @c Length.
 // ****************************************************************************
 template <class Position>
-struct JointHandle
+class JointHandle
 {
-    //! Index in the @ref JointSet, or @ref NO_JOINT.
-    JointId id = NO_JOINT;
-    //! Number of the @ref JointSet that made the handle, or zero for a handle
-    //! made from an index. The joint set refuses the handle of another robot:
-    //! the same index may be another joint there.
-    std::uint16_t owner = 0U;
+    // They check the kind of the joint, then make its handle.
+    friend class JointSet;
+    friend class RobotIo;
+
+public:
+
+    // ------------------------------------------------------------------------
+    //! An empty handle: no joint.
+    // ------------------------------------------------------------------------
+    JointHandle() = default;
+
+    // ------------------------------------------------------------------------
+    //! @return Index of the joint, for the functions that take any joint; @ref
+    //!   NO_JOINT when the handle is empty.
+    // ------------------------------------------------------------------------
+    [[nodiscard]] JointId id() const
+    {
+        return m_id;
+    }
 
     // ------------------------------------------------------------------------
     //! @return True when the handle names a joint.
     // ------------------------------------------------------------------------
     [[nodiscard]] explicit operator bool() const
     {
-        return id != NO_JOINT;
+        return m_id != NO_JOINT;
     }
+
+private:
+
+    //! @param p_id Joint, of the kind of this handle.
+    //! @param p_owner Number of the joint set.
+    JointHandle(JointId p_id, std::uint32_t p_owner)
+        : m_id(p_id), m_owner(p_owner)
+    {
+    }
+
+    //! Index in the joint set.
+    JointId m_id = NO_JOINT;
+    //! Number of the joint set that made the handle; zero when it is empty.
+    std::uint32_t m_owner = 0U;
 };
 
 //! Revolute or continuous joint (rad, rad/s, N.m).

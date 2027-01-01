@@ -90,8 +90,8 @@ static void expectSame(Twins& p_twins)
         EXPECT_EQ(read.home(id), compiled.home(id));
         if (!read.isPrismatic(id))
         {
-            auto const left = read.limits(robotik::Revolute{ id });
-            auto const right = compiled.limits(robotik::Revolute{ id });
+            auto const left = read.limits(read.requireRevolute(id));
+            auto const right = compiled.limits(compiled.requireRevolute(id));
             EXPECT_EQ(left.acceleration.value(), right.acceleration.value());
             EXPECT_EQ(left.jerk.value(), right.jerk.value());
         }

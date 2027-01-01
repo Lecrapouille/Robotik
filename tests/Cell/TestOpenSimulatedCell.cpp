@@ -93,9 +93,7 @@ public:
         {
             if (!p_robot.isPrismatic(id))
             {
-                p_robot.measureJoint(robotik::Revolute{ id },
-                                     robotik::Radians(p_robot.target(id)),
-                                     robotik::AngularVelocity(0.0));
+                p_robot.measureJoint(id, p_robot.target(id), 0.0);
             }
         }
     }

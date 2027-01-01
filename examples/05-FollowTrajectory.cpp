@@ -124,12 +124,12 @@ static Measures play(Settings const& p_settings, std::filesystem::path const& p_
 
         // Step 6: record what was asked and what was measured.
         robotik::Seconds const now = arm->runtime().time();
-        double const reference = joints.target(joint.id);
+        double const reference = joints.target(joint.id());
         double const angle = joints.position(joint).value();
-        double const acceleration = meter.acceleration(joint.id);
+        double const acceleration = meter.acceleration(joint.id());
         csv << now.value() << ',' << reference << ',' << angle << ','
             << joints.velocity(joint).value() << ',' << acceleration << ','
-            << meter.jerk(joint.id) << ',' << joints.effort(joint).value() << '\n';
+            << meter.jerk(joint.id()) << ',' << joints.effort(joint).value() << '\n';
 
         measures.peak_angle = std::max(measures.peak_angle, angle);
         measures.peak_acceleration =

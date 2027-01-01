@@ -108,32 +108,32 @@ TEST(Joints, ATrackedJointWithoutNewReferenceBrakesUnderItsLimit)
     for (int step = 0; step < 10; ++step)
     {
         position += 0.01;
-        joints.follow(joint.id, position, 1.0);
+        joints.follow(joint.id(), position, 1.0);
         for (int k = 0; k < 5; ++k)
         {
             robotik::JointInternals::control(joints, 0.002_s);
         }
     }
-    EXPECT_DOUBLE_EQ(joints.referenceVelocity(joint.id), 1.0);
+    EXPECT_DOUBLE_EQ(joints.referenceVelocity(joint.id()), 1.0);
     // No more reference (a move that ended in its zone): the joint brakes
     // to zero speed under 4 rad/s², going on forward, and stays there.
-    double speed = joints.referenceVelocity(joint.id);
-    double reference = joints.target(joint.id);
+    double speed = joints.referenceVelocity(joint.id());
+    double reference = joints.target(joint.id());
     for (int k = 0; k < 200; ++k)
     {
         robotik::JointInternals::control(joints, 0.002_s);
-        double const now = joints.referenceVelocity(joint.id);
+        double const now = joints.referenceVelocity(joint.id());
         EXPECT_LE(speed - now, 4.0 * 0.002 + 1e-12);
         EXPECT_GE(now, 0.0);
-        EXPECT_GE(joints.target(joint.id), reference);
-        EXPECT_GE(joints.referenceAcceleration(joint.id), -4.0 - 1e-9);
+        EXPECT_GE(joints.target(joint.id()), reference);
+        EXPECT_GE(joints.referenceAcceleration(joint.id()), -4.0 - 1e-9);
         speed = now;
-        reference = joints.target(joint.id);
+        reference = joints.target(joint.id());
     }
-    EXPECT_EQ(joints.referenceVelocity(joint.id), 0.0);
-    EXPECT_EQ(joints.referenceAcceleration(joint.id), 0.0);
+    EXPECT_EQ(joints.referenceVelocity(joint.id()), 0.0);
+    EXPECT_EQ(joints.referenceAcceleration(joint.id()), 0.0);
     // 1 rad/s braked at 4 rad/s²: 0.125 rad more.
-    EXPECT_NEAR(joints.target(joint.id), position + 0.125, 0.01);
+    EXPECT_NEAR(joints.target(joint.id()), position + 0.125, 0.01);
 }
 
 // -----------------------------------------------------------------------------
@@ -145,12 +145,12 @@ TEST(Joints, ATrackedJointFedAtEachStepDoesNotBrake)
     robotik::Revolute const joint = robotik::JointInternals::add(joints, "joint", limits);
     for (int step = 0; step < 20; ++step)
     {
-        joints.follow(joint.id, 0.01 * step, 1.0);
+        joints.follow(joint.id(), 0.01 * step, 1.0);
         for (int k = 0; k < 5; ++k)
         {
             robotik::JointInternals::control(joints, 0.002_s);
-            ASSERT_DOUBLE_EQ(joints.referenceVelocity(joint.id), 1.0);
-            ASSERT_DOUBLE_EQ(joints.target(joint.id), 0.01 * step);
+            ASSERT_DOUBLE_EQ(joints.referenceVelocity(joint.id()), 1.0);
+            ASSERT_DOUBLE_EQ(joints.target(joint.id()), 0.01 * step);
         }
     }
 }

@@ -14,8 +14,9 @@
 //! who owns the robot, and what moves it.
 //!
 //! The real robot is not here, so this program uses a virtual drive. It behaves
-//! as a motor controller on a bus: the joints are late, their speed is limited,
-//! and the cable can be unplugged. Replace it by your driver (lesson 21).
+//! as a motor controller on a bus: the joints follow their targets with some
+//! delay, their speed is limited, and the cable can be unplugged. Replace
+//! it by your driver (lesson 21).
 // ****************************************************************************
 
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
@@ -56,10 +57,10 @@ class VirtualDrive final: public robotik::RobotBackend
 {
 public:
 
-    //! Removes the cable.
-    void unplug()
+    //! Removes the cable, or puts it back.
+    void plug(bool p_plugged)
     {
-        m_plugged = false;
+        m_plugged = p_plugged;
     }
 
     // -----------------------------------------------------------------------------
@@ -77,8 +78,11 @@ public:
     }
 
     // -----------------------------------------------------------------------------
-    // A real driver reads the encoders. Here each joint goes to its target with a
-    // delay of 30 ms, at 2 rad/s at most.
+    // A real driver reads the encoders. Here the speed of a joint is its distance
+    // to the target divided by 30 ms, at 2 rad/s at most: after 30 ms the joint
+    // did 63 % of a small step. This is a time constant, the inertia of a motor
+    // and its loop. It is not the time of a message on the bus: here the command
+    // arrives at once.
     void read(robotik::RobotIo& p_io) noexcept override
     {
         if (!m_plugged)
@@ -91,11 +95,10 @@ public:
             double speed = 0.0;
             if (robotik::isPositionMode(p_io.mode(id)))
             {
-                speed = std::clamp((p_io.target(id) - angle) / DELAY, -2.0, 2.0);
+                double const late = p_io.target(id) - angle;
+                speed = std::clamp(late / TIME_CONSTANT, -2.0, 2.0);
             }
-            p_io.measureJoint(robotik::Revolute{ id },
-                              robotik::Radians(angle + speed * m_dt),
-                              robotik::AngularVelocity(speed));
+            p_io.measureJoint(id, angle + speed * m_dt, speed);
         }
     }
 
@@ -109,9 +112,9 @@ public:
 
 private:
 
-    static constexpr double DELAY = 0.03; //!< Delay of the motors (s).
-    double m_dt = 0.0;                    //!< Duration of the period (s).
-    bool m_plugged = true;                //!< False without cable.
+    static constexpr double TIME_CONSTANT = 0.03; //!< Of the motors (s).
+    double m_dt = 0.0;     //!< Duration of the period (s).
+    bool m_plugged = true; //!< False without cable.
 };
 
 // -----------------------------------------------------------------------------
@@ -180,23 +183,48 @@ int main()
         robotik::SkillId const lost = prepare(unlucky);
         unlucky.start();
         unlucky.skills().request(lost);
+        for (int tick = 0; tick < 20; ++tick)
+        {
+            robotik::stepMission(unlucky, 0.01_s);
+        }
+        drive.plug(false);
+
+        // The program does not stop at the first bad status. It continues to make
+        // periods: this is how it sees that the link is back. During this time the
+        // runtime puts the arm in its safe state, which is to stay where it is, and
+        // the scheduler ends the skill and frees the arm.
         robotik::RobotRuntime::StepStatus status =
             robotik::RobotRuntime::StepStatus::OK;
-        for (int tick = 0; tick < 30; ++tick)
+        for (int tick = 0; tick < 10; ++tick)
         {
-            if (tick == 20)
-            {
-                drive.unplug();
-            }
             status = robotik::stepMission(unlucky, 0.01_s);
         }
+        robotik::SkillScheduler const& skills = unlucky.skills();
+        std::cout << "Unplugged: " << robotik::toString(skills.state(lost)) << ", "
+                  << robotik::toString(skills.reason(lost)) << '\n';
         bool const third =
             status == robotik::RobotRuntime::StepStatus::UNHEALTHY &&
-            unlucky.skills().state(lost) == robotik::SkillState::Failed;
-        std::cout << "Unplugged: "
-                  << robotik::toString(unlucky.skills().state(lost)) << ", "
-                  << robotik::toString(unlucky.skills().reason(lost)) << '\n';
-        return first && second && third ? EXIT_SUCCESS : EXIT_FAILURE;
+            skills.state(lost) == robotik::SkillState::Failed &&
+            skills.reason(lost) == robotik::SkillReason::ResourceLost &&
+            skills.holder(broken.resources().require("arm")) == robotik::NO_SKILL;
+
+        // Step 4: put the cable back. The arm must not finish the old movement by
+        // itself: a person may be near it. It moves when the program asks again.
+        drive.plug(true);
+        for (int tick = 0; tick < 100; ++tick)
+        {
+            status = robotik::stepMission(unlucky, 0.01_s);
+        }
+        robotik::JointSet const& joints = broken.robot().joints();
+        double const waiting =
+            joints.position(joints.requireRevolute("joint2")).value();
+        std::cout << "Plugged again: joint2 waits at " << waiting << " rad\n";
+        bool const fourth = status == robotik::RobotRuntime::StepStatus::OK &&
+                            waiting < TARGET.value() / 2.0;
+        bool const fifth =
+            report("New request", robotik::run(unlucky, lost, 10.0_s), broken);
+        return first && second && third && fourth && fifth ? EXIT_SUCCESS
+                                                          : EXIT_FAILURE;
     }
     catch (std::exception const& p_error)
     {

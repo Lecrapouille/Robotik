@@ -31,21 +31,19 @@ Motor::Motor(std::string p_name, std::string p_joint)
 Result<void> Motor::bind(Robot& p_robot)
 {
     m_joints = &p_robot.joints();
-    JointId const id = m_joints->find(m_joint_name);
-    if (id == NO_JOINT || m_joints->isPrismatic(id))
+    if (!bindJoints(*m_joints, { { m_joint_name, m_joint } }))
     {
         return failure("Motor '" + name() + "': no revolute joint '" +
                        m_joint_name + "'");
     }
-    m_joint = Revolute{ id };
-    guard(*m_joints, m_joint.id);
+    guard(*m_joints, m_joint.id());
     return {};
 }
 
 // -----------------------------------------------------------------------------
 void Motor::disable(Robot& /*p_robot*/) noexcept
 {
-    m_joints->release(m_joint.id);
+    m_joints->release(m_joint.id());
 }
 
 // -----------------------------------------------------------------------------

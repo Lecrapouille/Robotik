@@ -525,7 +525,8 @@ sources. At run time the hosts find the built packages with
   `Simulation::ended`), not polling.
 - Hot loops use handles found once (`Revolute`, `Prismatic`, `JointId`, `LinkRef`, `ResourceId`),
   never a name. Several joints: `bindJoints`, or `bind` of a generated header. A typed handle belongs to
-  its robot (`JointHandle::owner`): another `JointSet` throws. A posture: `posture.set("joint", 0.3_rad)`.
+  its robot (private index + 32-bit owner): another `JointSet`, or an empty handle, throws. Nobody builds
+  one from an index: `requireRevolute(id)` checks the kind, a backend loop writes `measureJoint(id, q, v)`. A posture: `posture.set("joint", 0.3_rad)`.
   What the libraries alone do with the joints is in `src/runtime/Robot/JointInternals.hpp`. Measure before changing a storage
   (doc/architecture/13-fast-data.md, "Fast data").
 - Only `Autonomy/Skills/SkillNodes.hpp` includes BlackThorn; other public

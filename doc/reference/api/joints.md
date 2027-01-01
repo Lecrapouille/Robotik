@@ -12,7 +12,7 @@ robotik::Prismatic const k = joints.requirePrismatic("rail");  // typed handle, 
 robotik::JointId const id = joints.find("joint1");             // index, doubles; NO_JOINT if absent
 ```
 
-A handle belongs to the robot that gave it. Another robot refuses it with `std::logic_error`, because the same index may be another joint there. A handle made from an index, `Revolute{ id }`, has no owner and is accepted.
+A handle belongs to the robot that gave it. Another robot refuses it with `std::logic_error`, because the same index may be another joint there. An empty handle (`robotik::Revolute j;`, never filled) is refused too. A program cannot make a handle from a number: in a loop over the joints, `joints.requireRevolute(id)` checks that the joint turns. `j.id()` gives the index back.
 
 For several joints, `bindJoints` checks all the names and the kinds, then says all that is wrong in one message:
 

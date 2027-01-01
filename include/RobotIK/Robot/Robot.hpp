@@ -295,8 +295,12 @@ public:
                       JointPosture const& p_seed,
                       IkGoal p_goal = IkGoal::Whole) const
     {
-        checkUnits(p_seed);
-        return solveFrom(p_frame, p_target, p_seed, p_goal);
+        Result<std::vector<double>> const seed = configurationAt(p_seed, false);
+        if (!seed)
+        {
+            raise<std::invalid_argument>(seed.error());
+        }
+        return solveFrom(p_frame, p_target, seed.value(), p_goal);
     }
 
     // -------------------------------------------------------------------------
@@ -314,16 +318,12 @@ public:
                                         JointPosture const& p_posture) const
     {
         std::size_t const frame = m_kinematics.requireFrame(p_frame);
-        for (auto const& [name, angle] : p_posture.angles)
+        Result<std::vector<double>> const q = configurationAt(p_posture, true);
+        if (!q)
         {
-            requireJointOf(name);
+            raise<std::invalid_argument>(q.error());
         }
-        for (auto const& [name, length] : p_posture.lengths)
-        {
-            requireJointOf(name);
-        }
-        checkUnits(p_posture);
-        return m_kinematics.framePose(frame, configurationAt(p_posture));
+        return m_kinematics.framePose(frame, q.value());
     }
 
     // -------------------------------------------------------------------------
@@ -545,59 +545,24 @@ private:
 
     // -------------------------------------------------------------------------
     //! Kinematic configuration of the measured joints, with the joints of
-    //! @p_posture set to their value; a name that is not a joint is ignored.
+    //! @p_posture set to their value. One search per joint checks its name and
+    //! its unit: the kinematic model has numbers only, and would read 0.1 rad as
+    //! 10 cm.
+    //! @param p_posture Joints to change.
+    //! @param p_all_known False to ignore a name that is not a joint.
+    //! @return The configuration, or which joint is wrong.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::vector<double>
-    configurationAt(JointPosture const& p_posture) const;
+    [[nodiscard]] Result<std::vector<double>>
+    configurationAt(JointPosture const& p_posture, bool p_all_known) const;
 
     // -------------------------------------------------------------------------
-    //! The search of @ref inverseKinematics from a posture whose units are
-    //! checked.
+    //! The search of @ref inverseKinematics from a kinematic configuration.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<std::vector<double>>
     solveFrom(std::string const& p_frame,
               Pose const& p_target,
-              JointPosture const& p_seed,
+              std::span<double const> p_seed,
               IkGoal p_goal) const;
-
-    // -------------------------------------------------------------------------
-    //! Raises when a joint that slides has an angle, or a joint that turns has
-    //! a length: both are numbers in the kinematic model, which would read
-    //! 0.1 rad as 10 cm. A name that is not a joint is not checked here.
-    // -------------------------------------------------------------------------
-    void checkUnits(JointPosture const& p_posture) const
-    {
-        for (auto const& [name, angle] : p_posture.angles)
-        {
-            JointId const id = m_joints.find(name);
-            if (id != NO_JOINT && m_joints.isPrismatic(id))
-            {
-                raise<std::invalid_argument>("Joint '" + name +
-                                             "' slides: give it a Length");
-            }
-        }
-        for (auto const& [name, length] : p_posture.lengths)
-        {
-            JointId const id = m_joints.find(name);
-            if (id != NO_JOINT && !m_joints.isPrismatic(id))
-            {
-                raise<std::invalid_argument>("Joint '" + name +
-                                             "' turns: give it Radians");
-            }
-        }
-    }
-
-    // -------------------------------------------------------------------------
-    //! Raises when @p_name is not a joint of this robot.
-    // -------------------------------------------------------------------------
-    void requireJointOf(std::string const& p_name) const
-    {
-        if (m_joints.find(p_name) == NO_JOINT)
-        {
-            raise<std::invalid_argument>("Robot '" + m_id +
-                                         "': unknown joint " + p_name);
-        }
-    }
 
     // -------------------------------------------------------------------------
     //! Raises when @p_link was not found on this robot: a mistake in the

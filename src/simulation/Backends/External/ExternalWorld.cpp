@@ -145,16 +145,7 @@ private:
                 p_dt.value() > 0.0 ? (position - m_previous[id]) / p_dt.value()
                                    : 0.0;
             m_previous[id] = position;
-            if (p_robot.isPrismatic(id))
-            {
-                p_robot.measureJoint(
-                    Prismatic{ id }, Length(position), LinearVelocity(speed));
-            }
-            else
-            {
-                p_robot.measureJoint(
-                    Revolute{ id }, Radians(position), AngularVelocity(speed));
-            }
+            p_robot.measureJoint(id, position, speed);
         }
     }
 

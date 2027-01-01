@@ -24,14 +24,13 @@ namespace robotik
 {
 
 // -----------------------------------------------------------------------------
-std::uint16_t JointSet::nextOwner() noexcept
+std::uint32_t JointSet::nextOwner() noexcept
 {
-    static std::atomic<std::uint16_t> last{ 0U };
-    std::uint16_t number = 0U;
-    while (number == 0U) // zero means a handle without owner
+    static std::atomic<std::uint32_t> last{ 0U };
+    std::uint32_t number = 0U;
+    while (number == 0U) // zero is the owner of the empty handles
     {
-        number = static_cast<std::uint16_t>(
-            last.fetch_add(1U, std::memory_order_relaxed) + 1U);
+        number = last.fetch_add(1U, std::memory_order_relaxed) + 1U;
     }
     return number;
 }
@@ -94,7 +93,8 @@ RobotIo JointSet::openIo(BaseState& p_base)
                          m_velocities,
                          m_mass_matrix,
                          m_biases,
-                         m_faults },
+                         m_faults,
+                         m_owner },
         p_base,
         [](void* p_joints, Seconds p_dt)
         { static_cast<JointSet*>(p_joints)->control(p_dt); },
@@ -376,11 +376,11 @@ Result<void> bindJoints(JointSet const& p_joints,
         JointId const id = p_joints.find(binding.name);
         if (binding.slides != nullptr)
         {
-            *binding.slides = Prismatic{ id, p_joints.m_owner };
+            *binding.slides = p_joints.requirePrismatic(id);
         }
         else
         {
-            *binding.turns = Revolute{ id, p_joints.m_owner };
+            *binding.turns = p_joints.requireRevolute(id);
         }
     }
     return success();

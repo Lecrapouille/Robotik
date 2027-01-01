@@ -415,9 +415,6 @@ class JointSet
     friend class Actuator;
     // What the libraries and the tests use, and a program does not.
     friend struct JointInternals;
-    // Gives a handle its owner.
-    friend Result<void> bindJoints(JointSet const&,
-                                   std::initializer_list<JointBinding>);
 
 public:
 
@@ -793,16 +790,17 @@ public:
                        AccelerationOf<Position> p_acceleration,
                        JerkOf<Position> p_jerk)
     {
+        JointId const id = idOf(p_joint);
         double const acceleration = p_acceleration.value();
         double const jerk = p_jerk.value();
         if (!(acceleration > 0.0) || !(jerk > 0.0))
         {
             raise<std::invalid_argument>("setRateLimits: the acceleration and "
                                         "the jerk of '" +
-                                        m_names[p_joint.id] +
+                                        m_names[id] +
                                         "' must be positive");
         }
-        Bounds& bounds = m_bounds[idOf(p_joint)];
+        Bounds& bounds = m_bounds[id];
         if (std::isfinite(acceleration))
         {
             bounds.acceleration = acceleration;
@@ -1006,25 +1004,30 @@ private:
 
     // -------------------------------------------------------------------------
     //! @return The index of a handle, once its owner is checked: an integer
-    //!   compare. A handle made from an index has no owner and is accepted.
+    //!   compare. An empty handle has the owner zero, which no robot has. So the
+    //!   index is always one of this robot, and of the right kind.
     // -------------------------------------------------------------------------
     template <class Position>
     [[nodiscard]] JointId idOf(JointHandle<Position> p_joint) const
     {
-        if (p_joint.owner != 0U && p_joint.owner != m_owner)
+        if (p_joint.m_owner != m_owner)
         {
-            raise<std::logic_error>("This joint handle comes from another "
-                                    "robot: find the joint on this one");
+            raise<std::logic_error>(p_joint
+                                        ? "This joint handle comes from another "
+                                          "robot: find the joint on this one"
+                                        : "This joint handle is empty: find the "
+                                          "joint first (requireRevolute, "
+                                          "requirePrismatic or bindJoints)");
         }
-        return p_joint.id;
+        return p_joint.m_id;
     }
 
     // -------------------------------------------------------------------------
-    //! @return A new number for a joint set, never zero. After 65535 sets the
-    //!   numbers start again: a wrong handle may then pass, a good one never
-    //!   fails.
+    //! @return A new number for a joint set, never zero. There are four billion
+    //!   of them: a learning that opens a simulation each millisecond uses them
+    //!   all after 49 days.
     // -------------------------------------------------------------------------
-    [[nodiscard]] static std::uint16_t nextOwner() noexcept;
+    [[nodiscard]] static std::uint32_t nextOwner() noexcept;
 
     // -------------------------------------------------------------------------
     //! Appends a joint that turns. The runtime calls it when it loads the
@@ -1226,9 +1229,9 @@ private:
 
     // Cold data:
 
-    //! Number that its handles carry (@ref JointHandle::owner). A copy keeps
+    //! Number that its handles carry (see @ref JointHandle). A copy keeps
     //! it: the same joints, the same handles.
-    std::uint16_t m_owner = nextOwner();
+    std::uint32_t m_owner = nextOwner();
 
     //! Joint names.
     std::vector<std::string> m_names;

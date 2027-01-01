@@ -77,9 +77,7 @@ public:
     // -----------------------------------------------------------------------------
     void read(robotik::RobotIo& p_io) noexcept override
     {
-        p_io.measureJoint(robotik::Revolute{ 0U },
-                          robotik::Radians(m_position),
-                          robotik::AngularVelocity(0.0));
+        p_io.measureJoint(0U, m_position, 0.0);
         p_io.measureFault(0U, hot ? "too hot" : "");
     }
 
@@ -297,7 +295,7 @@ TEST(ThreadedBackend, AMoveIsSmoothBetweenTwoStepsThenBrakes)
     auto next = std::chrono::steady_clock::now();
     for (int i = 0; i <= 20; ++i)
     {
-        joints.follow(bench.joint.id, 0.02 * i, 1.0, 0.0);
+        joints.follow(bench.joint.id(), 0.02 * i, 1.0, 0.0);
         (void)bench.team.step(0.02_s);
         next += 20ms;
         std::this_thread::sleep_until(next);
@@ -399,7 +397,7 @@ TEST(ThreadedBackend, StartsAndStopsWithTheRobot)
 {
     Bench bench;
     ASSERT_TRUE(waitFor([&] { return bench.driver->writes > 3; }));
-    bench.arm.robot().joints().release(bench.joint.id);
+    bench.arm.robot().joints().release(bench.joint.id());
     bench.arm.deactivate();
     EXPECT_TRUE(bench.driver->stopped);
     int const writes = bench.driver->writes;

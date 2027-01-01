@@ -118,8 +118,8 @@ void LookAtSkill::cancel(robotik::RobotContext& p_context)
 {
     if (m_bound)
     {
-        p_context.robot.joints().hold(m_yaw.id);
-        p_context.robot.joints().hold(m_pitch.id);
+        p_context.robot.joints().hold(m_yaw);
+        p_context.robot.joints().hold(m_pitch);
     }
 }
 
