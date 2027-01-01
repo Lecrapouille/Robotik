@@ -473,7 +473,10 @@ void RobotRuntime::write(Seconds p_dt)
     {
         return;
     }
-    if (m_link == Link::BLIND || m_link == Link::REFUSED)
+    // The link is back, and no read has said yet where the robot is.
+    bool const unread =
+        m_link == Link::LOST && !m_simulated && m_backend->health().ok;
+    if (unread || m_link == Link::BLIND || m_link == Link::REFUSED)
     {
         // The only target known is the one of before the loss, or of another
         // machine: none is better.
