@@ -25,15 +25,18 @@ public:
 
     // ------------------------------------------------------------------------
     explicit RuckigLaw(std::size_t p_joints)
-        : m_joints(p_joints), m_trajectory(p_joints)
+        : m_joints(p_joints),
+          m_otg(p_joints),
+          m_input(p_joints),
+          m_trajectory(p_joints)
     {
     }
 
     // ------------------------------------------------------------------------
     Result<Seconds> plan(TimeLawInput const& p_input) override
     {
-        ruckig::Ruckig<ruckig::DynamicDOFs> otg(m_joints);
-        ruckig::InputParameter<ruckig::DynamicDOFs> input(m_joints);
+        // The vectors have their size: these copies allocate nothing.
+        ruckig::InputParameter<ruckig::DynamicDOFs>& input = m_input;
         input.current_position = p_input.from.position;
         input.current_velocity = p_input.from.velocity;
         input.current_acceleration = p_input.from.acceleration;
@@ -45,11 +48,12 @@ public:
         input.max_acceleration.assign(p_input.acceleration.begin(),
                                       p_input.acceleration.end());
         input.max_jerk.assign(p_input.jerk.begin(), p_input.jerk.end());
+        input.minimum_duration = {};
         if (p_input.minimum_duration)
         {
             input.minimum_duration = p_input.minimum_duration->value();
         }
-        ruckig::Result const result = otg.calculate(input, m_trajectory);
+        ruckig::Result const result = m_otg.calculate(input, m_trajectory);
         if (result != ruckig::Result::Working &&
             result != ruckig::Result::Finished)
         {
@@ -72,6 +76,10 @@ private:
 
     //! Number of joints.
     std::size_t m_joints;
+    //! The planner, with its memory.
+    ruckig::Ruckig<ruckig::DynamicDOFs> m_otg;
+    //! What it reads.
+    ruckig::InputParameter<ruckig::DynamicDOFs> m_input;
     //! The planned trajectory.
     ruckig::Trajectory<ruckig::DynamicDOFs> m_trajectory;
 };

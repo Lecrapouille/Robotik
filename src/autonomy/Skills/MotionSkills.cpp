@@ -65,15 +65,6 @@ static std::vector<ResourceRequirement> needsOf(JointSet const& p_joints,
 }
 
 // -----------------------------------------------------------------------------
-static void holdJoints(JointSet& p_joints, std::span<JointId const> p_ids)
-{
-    for (JointId const id : p_ids)
-    {
-        p_joints.hold(id);
-    }
-}
-
-// -----------------------------------------------------------------------------
 //! The code of a planning error: its first word when it is a code
 //! (@c singular: ...), else @c no_plan.
 static std::string codeOf(std::string const& p_error)
@@ -87,60 +78,33 @@ static std::string codeOf(std::string const& p_error)
 }
 
 // -----------------------------------------------------------------------------
-//! Plans a joint move of @p_ids to @p_goals and starts it on @p_player. A
-//! move of the same joints that plays goes on from its state, speed
-//! included; else the move starts from the commanded positions.
-static Result<void> startMove(MotionPlayer& p_player,
-                              JointSet const& p_joints,
-                              std::span<JointId const> p_ids,
-                              std::span<double const> p_goals)
+//! The end of a move. @return SUCCESS once it is over and every joint is
+//! settled at its goal. With an infinite settling speed (a point a path passes
+//! through), SUCCESS as soon as every joint is within the tolerance of its
+//! goal, while the move still plays: the next move starts from the speed of
+//! this one.
+static Status arrive(bool p_playing,
+                     JointSet const& p_joints,
+                     std::span<JointId const> p_ids,
+                     std::span<double const> p_goal,
+                     JointTolerance const& p_tolerance)
 {
-    bool const same = p_player.isPlaying() &&
-                      std::ranges::equal(p_player.motion().ids, p_ids);
-    MotionState const from =
-        same ? p_player.state() : commandedState(p_joints, p_ids);
-    MotionLimits const limits = limitsOf(p_joints, SKILL_SPEED_SCALE);
-    ROBOTIK_TRY_LET(motion,
-                    planJointMove(p_joints, p_ids, from, p_goals, limits));
-    p_player.start(std::move(motion));
-    return {};
-}
-
-// -----------------------------------------------------------------------------
-//! Plays one step of the move. @return SUCCESS once the move is over and
-//! every joint of @p_ids is settled at its goal. With an infinite settling
-//! speed (a point a path passes through), SUCCESS as soon as every joint is
-//! within the tolerance of its goal, while the move still plays: the next
-//! move starts from the speed of this one.
-static Status playMove(MotionPlayer& p_player,
-                       JointSet& p_joints,
-                       std::span<JointId const> p_ids,
-                       Seconds p_dt,
-                       JointTolerance const& p_tolerance)
-{
-    bool const playing = p_player.update(p_joints, p_dt);
     bool const passing = std::isinf(p_tolerance.angular_speed.value()) &&
                          std::isinf(p_tolerance.linear_speed.value());
-    if (playing && !passing)
+    if (p_playing && !passing)
     {
         return Status::RUNNING;
     }
-    // The last sample of the motion is the goal: compare the measures to it.
-    Motion const& motion = p_player.motion();
-    std::size_t const last = (countSamples(motion) - 1U) * motion.joints;
     for (std::size_t i = 0; i < p_ids.size(); ++i)
     {
         JointId const id = p_ids[i];
-        double const goal = countSamples(motion) > 0U
-                                ? motion.positions[last + i]
-                                : p_joints.position(id);
         double const tolerance = p_joints.isPrismatic(id)
                                      ? p_tolerance.length.value()
                                      : p_tolerance.angle.value();
         double const speed = p_joints.isPrismatic(id)
                                  ? p_tolerance.linear_speed.value()
                                  : p_tolerance.angular_speed.value();
-        if (std::abs(p_joints.position(id) - goal) > tolerance ||
+        if (std::abs(p_joints.position(id) - p_goal[i]) > tolerance ||
             std::abs(p_joints.velocity(id)) > speed)
         {
             return Status::RUNNING;
@@ -150,15 +114,27 @@ static Status playMove(MotionPlayer& p_player,
 }
 
 // -----------------------------------------------------------------------------
+//! Plays one step of a joint move.
+static Status playMove(JointMover& p_mover,
+                       JointSet& p_joints,
+                       Seconds p_dt,
+                       JointTolerance const& p_tolerance)
+{
+    bool const playing = p_mover.update(p_joints, p_dt);
+    return arrive(
+        playing, p_joints, p_mover.ids(), p_mover.goal(), p_tolerance);
+}
+
+// -----------------------------------------------------------------------------
 //! True when @p_zone is not zero and the measured frame is within it of the
 //! target: the move may end there, and the next one goes on from its speed.
 static bool isInZone(Robot const& p_robot,
-                     std::string const& p_frame,
+                     LinkRef const& p_link,
                      Pose const& p_target,
                      Length p_zone)
 {
     return p_zone.value() > 0.0 &&
-           distance(p_robot.requireFramePose(p_frame).position,
+           distance(p_robot.framePose(p_link).position,
                     p_target.position) <= p_zone;
 }
 
@@ -175,46 +151,60 @@ std::vector<ResourceRequirement> HomeSkill::needs(Robot const& p_robot) const
 }
 
 // -----------------------------------------------------------------------------
+void HomeSkill::prepare(Robot const& p_robot)
+{
+    std::vector<JointId> ids = jointsOf(p_robot, m_group);
+    if (!ids.empty())
+    {
+        m_goals.resize(ids.size());
+        m_mover.prepare(p_robot.joints(), std::move(ids));
+    }
+}
+
+// -----------------------------------------------------------------------------
 void HomeSkill::reset()
 {
-    m_bound = false;
+    m_started = false;
 }
 
 // -----------------------------------------------------------------------------
 Status HomeSkill::tick(RobotContext& p_context, Seconds p_dt)
 {
     JointSet& joints = p_context.robot.joints();
-    if (!m_bound)
+    if (!m_started)
     {
-        m_joints = jointsOf(p_context.robot, m_group);
-        if (m_joints.empty())
+        if (m_mover.ids().empty())
+        {
+            prepare(p_context.robot);
+        }
+        std::span<JointId const> const ids = m_mover.ids();
+        if (ids.empty())
         {
             return fail("no_joints",
                         m_group.empty()
                             ? std::string("the robot has no joint")
                             : "the group " + m_group + " has no joint");
         }
-        std::vector<double> homes;
-        for (JointId const id : m_joints)
+        for (std::size_t i = 0; i < ids.size(); ++i)
         {
-            homes.push_back(joints.home(id));
+            m_goals[i] = joints.home(ids[i]);
         }
-        if (auto const started = startMove(m_player, joints, m_joints, homes);
+        if (auto const started =
+                m_mover.start(joints, m_goals, SKILL_SPEED_SCALE);
             !started)
         {
             return fail(codeOf(started.error()), started.error());
         }
-        m_bound = true;
+        m_started = true;
     }
-    return playMove(m_player, joints, m_joints, p_dt, m_tolerance);
+    return playMove(m_mover, joints, p_dt, m_tolerance);
 }
 
 // -----------------------------------------------------------------------------
 void HomeSkill::cancel(RobotContext& p_context)
 {
-    m_player.stop(p_context.robot.joints());
-    holdJoints(p_context.robot.joints(), m_joints);
-    m_bound = false;
+    m_mover.stop(p_context.robot.joints());
+    m_started = false;
 }
 
 // -----------------------------------------------------------------------------
@@ -242,13 +232,19 @@ MoveJointSkill::MoveJointSkill(std::string p_joint,
 // -----------------------------------------------------------------------------
 void MoveJointSkill::setGoal(Radians p_target)
 {
-    m_move.setTargets(JointPosture{ .angles = { { m_name, p_target } } });
+    if (!m_move.changeTarget(m_name, p_target))
+    {
+        m_move.setTargets(JointPosture{ .angles = { { m_name, p_target } } });
+    }
 }
 
 // -----------------------------------------------------------------------------
 void MoveJointSkill::setGoal(Length p_target)
 {
-    m_move.setTargets(JointPosture{ .lengths = { { m_name, p_target } } });
+    if (!m_move.changeTarget(m_name, p_target))
+    {
+        m_move.setTargets(JointPosture{ .lengths = { { m_name, p_target } } });
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -256,6 +252,12 @@ std::vector<ResourceRequirement>
 MoveJointSkill::needs(Robot const& p_robot) const
 {
     return m_move.needs(p_robot);
+}
+
+// -----------------------------------------------------------------------------
+void MoveJointSkill::prepare(Robot const& p_robot)
+{
+    m_move.prepare(p_robot);
 }
 
 // -----------------------------------------------------------------------------
@@ -289,6 +291,37 @@ void MoveJointsSkill::setTargets(JointPosture p_targets)
 {
     m_targets = std::move(p_targets);
     m_bound = false;
+    m_started = false;
+}
+
+// -----------------------------------------------------------------------------
+//! Changes a value of a table that has the joint already.
+template <class Table, class Position>
+static bool change(Table& p_table, std::string const& p_joint, Position p_target)
+{
+    auto const found = p_table.find(p_joint);
+    if (found == p_table.end())
+    {
+        return false;
+    }
+    found->second = p_target;
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+bool MoveJointsSkill::changeTarget(std::string const& p_joint, Radians p_target)
+{
+    bool const changed = change(m_targets.angles, p_joint, p_target);
+    m_started = m_started && !changed;
+    return changed;
+}
+
+// -----------------------------------------------------------------------------
+bool MoveJointsSkill::changeTarget(std::string const& p_joint, Length p_target)
+{
+    bool const changed = change(m_targets.lengths, p_joint, p_target);
+    m_started = m_started && !changed;
+    return changed;
 }
 
 // -----------------------------------------------------------------------------
@@ -313,11 +346,63 @@ MoveJointsSkill::needs(Robot const& p_robot) const
 }
 
 // -----------------------------------------------------------------------------
+SkillFailure MoveJointsSkill::bind(JointSet const& p_joints)
+{
+    std::vector<JointId> ids;
+    SkillFailure wrong;
+    auto const collect = [&](auto const& p_targets, bool p_slides)
+    {
+        for (auto const& [name, goal] : p_targets)
+        {
+            JointId const id = p_joints.find(name);
+            if (id == NO_JOINT)
+            {
+                wrong = { "unknown_joint", "no joint " + name };
+                return;
+            }
+            if (p_joints.isPrismatic(id) != p_slides)
+            {
+                wrong = { "wrong_unit",
+                          name + (p_slides ? " turns: give it Radians"
+                                           : " slides: give it a Length") };
+                return;
+            }
+            ids.push_back(id);
+        }
+    };
+    collect(m_targets.angles, false);
+    if (wrong.code.empty())
+    {
+        collect(m_targets.lengths, true);
+    }
+    if (wrong.code.empty() && ids.empty())
+    {
+        wrong = { "no_joints", "no joint to move" };
+    }
+    if (wrong.code.empty())
+    {
+        m_goals.resize(ids.size());
+        // The same joints: a move that plays goes on toward its new goal.
+        if (!std::ranges::equal(ids, m_mover.ids()))
+        {
+            m_mover.prepare(p_joints, std::move(ids));
+        }
+        m_bound = true;
+    }
+    return wrong;
+}
+
+// -----------------------------------------------------------------------------
+void MoveJointsSkill::prepare(Robot const& p_robot)
+{
+    // What is wrong is said by the run that needs it.
+    (void)bind(p_robot.joints());
+}
+
+// -----------------------------------------------------------------------------
 void MoveJointsSkill::reset()
 {
-    m_joints.clear();
-    m_goals.clear();
-    m_bound = false;
+    m_started = false;
 }
 
 // -----------------------------------------------------------------------------
@@ -326,59 +411,40 @@ Status MoveJointsSkill::tick(RobotContext& p_context, Seconds p_dt)
     JointSet& joints = p_context.robot.joints();
     if (!m_bound)
     {
-        // Find the joints by name, and check the unit of each target.
-        std::vector<JointId> found;
-        std::vector<double> goals;
-        auto const collect = [&](auto const& p_targets, bool p_slides)
+        if (SkillFailure wrong = bind(joints); !wrong.code.empty())
         {
-            for (auto const& [name, goal] : p_targets)
-            {
-                JointId const id = joints.find(name);
-                if (id == NO_JOINT)
-                {
-                    return fail("unknown_joint", "no joint " + name);
-                }
-                if (joints.isPrismatic(id) != p_slides)
-                {
-                    return fail("wrong_unit",
-                                name + (p_slides
-                                            ? " turns: give it Radians"
-                                            : " slides: give it a Length"));
-                }
-                found.push_back(id);
-                goals.push_back(goal.value());
-            }
-            return Status::SUCCESS;
-        };
-        if (collect(m_targets.angles, false) == Status::FAILURE ||
-            collect(m_targets.lengths, true) == Status::FAILURE)
-        {
-            return Status::FAILURE;
+            return fail(std::move(wrong));
         }
-        if (found.empty())
+    }
+    if (!m_started)
+    {
+        // The order of bind: no search by name.
+        std::size_t i = 0U;
+        for (auto const& [name, goal] : m_targets.angles)
         {
-            return fail("no_joints", "no joint to move");
+            m_goals[i++] = goal.value();
         }
-
+        for (auto const& [name, goal] : m_targets.lengths)
+        {
+            m_goals[i++] = goal.value();
+        }
         // Plan the move once; the next ticks play it.
-        if (auto const started = startMove(m_player, joints, found, goals);
+        if (auto const started =
+                m_mover.start(joints, m_goals, SKILL_SPEED_SCALE);
             !started)
         {
             return fail(codeOf(started.error()), started.error());
         }
-        m_joints = std::move(found);
-        m_goals = std::move(goals);
-        m_bound = true;
+        m_started = true;
     }
-    return playMove(m_player, joints, m_joints, p_dt, m_tolerance);
+    return playMove(m_mover, joints, p_dt, m_tolerance);
 }
 
 // -----------------------------------------------------------------------------
 void MoveJointsSkill::cancel(RobotContext& p_context)
 {
-    m_player.stop(p_context.robot.joints());
-    holdJoints(p_context.robot.joints(), m_joints);
-    m_bound = false;
+    m_mover.stop(p_context.robot.joints());
+    m_started = false;
 }
 
 // -----------------------------------------------------------------------------
@@ -407,6 +473,28 @@ MoveTCPSkill::needs(Robot const& p_robot) const
 }
 
 // -----------------------------------------------------------------------------
+void MoveTCPSkill::prepare(Robot const& p_robot)
+{
+    std::string const& frame = m_frame.empty() ? p_robot.tool() : m_frame;
+    if (!p_robot.kinematics().hasFrame(frame))
+    {
+        return; // The run that needs it says it.
+    }
+    // Only the joints that move the frame: a gripper keeps its command.
+    std::vector<JointId> ids = p_robot.requireChainJoints(frame);
+    if (ids.empty())
+    {
+        return;
+    }
+    m_link = p_robot.requireLink(frame);
+    m_frame_index = p_robot.kinematics().frameId(frame);
+    m_solution.resize(p_robot.kinematics().countQ());
+    m_goals.resize(ids.size());
+    m_mover.prepare(p_robot.joints(), std::move(ids));
+    m_bound = true;
+}
+
+// -----------------------------------------------------------------------------
 void MoveTCPSkill::reset()
 {
     m_planned = false;
@@ -417,30 +505,41 @@ Status MoveTCPSkill::tick(RobotContext& p_context, Seconds p_dt)
 {
     Robot& robot = p_context.robot;
     JointSet& joints = robot.joints();
-    std::string const& frame = m_frame.empty() ? robot.tool() : m_frame;
+    if (!m_bound)
+    {
+        prepare(robot);
+    }
+    if (!m_bound)
+    {
+        std::string const& frame = m_frame.empty() ? robot.tool() : m_frame;
+        // An unknown frame is a mistake in the code: this call says it.
+        (void)robot.requireChainJoints(frame);
+        return fail("no_joints", "no joint moves " + frame);
+    }
     if (!m_planned)
     {
-        // Only the joints that move the frame: a gripper keeps its command.
-        m_ids = robot.requireChainJoints(frame);
-        if (m_ids.empty())
-        {
-            return fail("no_joints", "no joint moves " + frame);
-        }
         // Turn the target of the tool into a target for each joint.
-        auto solution = robot.inverseKinematics(frame, m_target);
-        if (!solution)
+        Kinematics const& kinematics = robot.kinematics();
+        if (!kinematics.solveIK(m_frame_index,
+                                m_target,
+                                kinematics.configuration(),
+                                m_solution))
         {
             return fail("no_ik_solution",
-                        "no joint solution brings " + frame + " to the target");
+                        "no joint solution brings " +
+                            (m_frame.empty() ? robot.tool() : m_frame) +
+                            " to the target");
         }
-        m_solution = std::move(*solution);
-        std::vector<double> goals;
-        goals.reserve(m_ids.size());
-        for (JointId const id : m_ids)
+        std::span<JointId const> const ids = m_mover.ids();
+        for (std::size_t i = 0; i < ids.size(); ++i)
         {
-            goals.push_back(m_solution[id]);
+            int const index = robot.model().q_indices[ids[i]];
+            m_goals[i] = index >= 0
+                             ? m_solution[static_cast<std::size_t>(index)]
+                             : joints.position(ids[i]);
         }
-        if (auto const started = startMove(m_player, joints, m_ids, goals);
+        if (auto const started =
+                m_mover.start(joints, m_goals, SKILL_SPEED_SCALE);
             !started)
         {
             return fail(codeOf(started.error()), started.error());
@@ -448,8 +547,8 @@ Status MoveTCPSkill::tick(RobotContext& p_context, Seconds p_dt)
         m_planned = true;
     }
     // A point that the path only passes through ends the move early.
-    Status const status = playMove(m_player, joints, m_ids, p_dt, m_tolerance);
-    if (status == Status::RUNNING && isInZone(robot, frame, m_target, m_zone))
+    Status const status = playMove(m_mover, joints, p_dt, m_tolerance);
+    if (status == Status::RUNNING && isInZone(robot, m_link, m_target, m_zone))
     {
         return Status::SUCCESS;
     }
@@ -459,8 +558,7 @@ Status MoveTCPSkill::tick(RobotContext& p_context, Seconds p_dt)
 // -----------------------------------------------------------------------------
 void MoveTCPSkill::cancel(RobotContext& p_context)
 {
-    m_player.stop(p_context.robot.joints());
-    holdJoints(p_context.robot.joints(), m_ids);
+    m_mover.stop(p_context.robot.joints());
     m_planned = false;
 }
 
@@ -517,9 +615,20 @@ Status MoveLinearSkill::tick(RobotContext& p_context, Seconds p_dt)
         m_player.start(motion.take());
         m_planned = true;
     }
+    bool const playing = m_player.update(joints, p_dt);
+    // The last row of the table is the goal.
+    Motion const& motion = m_player.motion();
+    std::span<double const> const goal =
+        std::span<double const>(motion.positions)
+            .last(countSamples(motion) > 0U ? motion.joints : 0U);
     Status const status =
-        playMove(m_player, joints, m_player.motion().ids, p_dt, m_tolerance);
-    if (status == Status::RUNNING && isInZone(robot, frame, m_target, m_zone))
+        arrive(playing,
+               joints,
+               std::span<JointId const>(motion.ids).first(goal.size()),
+               goal,
+               m_tolerance);
+    if (status == Status::RUNNING &&
+        isInZone(robot, robot.requireLink(frame), m_target, m_zone))
     {
         return Status::SUCCESS;
     }

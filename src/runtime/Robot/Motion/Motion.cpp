@@ -9,6 +9,7 @@
 #include "RobotIK/Robot/Motion/MotionLimits.hpp"
 
 #include "RobotIK/Robot/Joints.hpp"
+#include "TimeLaw.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -19,11 +20,11 @@ namespace robotik
 // ----------------------------------------------------------------------------
 //! Speed, acceleration and jerk limits of joint @p_id, in its base unit.
 // ----------------------------------------------------------------------------
-static void readLimits(JointSet const& p_joints,
-                       JointId p_id,
-                       double& p_velocity,
-                       double& p_acceleration,
-                       double& p_jerk)
+static void readJointLimits(JointSet const& p_joints,
+                            JointId p_id,
+                            double& p_velocity,
+                            double& p_acceleration,
+                            double& p_jerk)
 {
     if (p_joints.isPrismatic(p_id))
     {
@@ -53,6 +54,17 @@ static bool isSet(double p_limit)
 MotionLimits limitsOf(JointSet const& p_joints, double p_speed_scale)
 {
     MotionLimits limits;
+    detail::readLimits(p_joints, p_speed_scale, limits);
+    return limits;
+}
+
+// ----------------------------------------------------------------------------
+void detail::readLimits(JointSet const& p_joints,
+                        double p_speed_scale,
+                        MotionLimits& p_limits)
+{
+    MotionLimits& limits = p_limits;
+    limits.estimated.clear();
     limits.speed_scale = p_speed_scale;
     std::size_t const count = p_joints.countJoints();
     limits.velocity.resize(count);
@@ -64,7 +76,7 @@ MotionLimits limitsOf(JointSet const& p_joints, double p_speed_scale)
         double velocity = 0.0;
         double acceleration = 0.0;
         double jerk = 0.0;
-        readLimits(p_joints, id, velocity, acceleration, jerk);
+        readJointLimits(p_joints, id, velocity, acceleration, jerk);
         if (!isSet(velocity))
         {
             velocity = DEFAULT_JOINT_SPEED;
@@ -88,7 +100,6 @@ MotionLimits limitsOf(JointSet const& p_joints, double p_speed_scale)
             limits.estimated.push_back(id);
         }
     }
-    return limits;
 }
 
 // ----------------------------------------------------------------------------
@@ -130,13 +141,28 @@ MotionState restingState(JointSet const& p_joints,
 MotionState commandedState(JointSet const& p_joints,
                            std::span<JointId const> p_ids)
 {
-    MotionState state = restingState(p_joints, p_ids);
+    MotionState state;
+    detail::readCommandedState(p_joints, p_ids, state);
+    return state;
+}
+
+// ----------------------------------------------------------------------------
+void detail::readCommandedState(JointSet const& p_joints,
+                                std::span<JointId const> p_ids,
+                                MotionState& p_state)
+{
+    p_state.position.resize(p_ids.size());
+    p_state.velocity.resize(p_ids.size());
+    p_state.acceleration.resize(p_ids.size());
     for (std::size_t i = 0; i < p_ids.size(); ++i)
     {
-        state.velocity[i] = p_joints.referenceVelocity(p_ids[i]);
-        state.acceleration[i] = p_joints.referenceAcceleration(p_ids[i]);
+        JointId const id = p_ids[i];
+        p_state.position[i] = isPositionMode(p_joints.mode(id))
+                                  ? p_joints.target(id)
+                                  : p_joints.position(id);
+        p_state.velocity[i] = p_joints.referenceVelocity(id);
+        p_state.acceleration[i] = p_joints.referenceAcceleration(id);
     }
-    return state;
 }
 
 // ----------------------------------------------------------------------------

@@ -118,6 +118,8 @@ public:
     //! The actuators of the arm.
     [[nodiscard]] std::vector<ResourceRequirement>
     needs(Robot const& p_robot) const override;
+    //! Finds the gripper and the joints that move it.
+    void prepare(Robot const& p_robot) override;
     void reset() override;
     Status tick(RobotContext& p_context, Seconds p_dt) override;
     void cancel(RobotContext& p_context) override;
@@ -128,6 +130,8 @@ private:
     Length m_clearance;
     std::string m_gripper;
     MoveTCPSkill m_move;
+    //! @ref m_move knows the link of the gripper.
+    bool m_prepared = false;
     bool m_planned = false;
 };
 

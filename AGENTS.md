@@ -109,7 +109,7 @@ src/<library>/...  implementation and private headers, `"runtime/Common/Text.hpp
             MobileManipulator: whole-body control, track(target, base, q) ->
             base velocity + joint speeds, weighted least squares, no allocation;
             Kinematics::frameJacobian for the arm columns),
-            Motion/ (planned moves: MotionLimits, Motion, planJointMove, planLinearMove, MotionPlayer;
+            Motion/ (planned moves: MotionLimits, Motion, planJointMove, planLinearMove, MotionPlayer, JointMover (no table, memory taken once);
             only src/runtime/Robot/Motion/Ruckig/ includes Ruckig),
             Kinematics (Pinocchio)
   Autonomy/ what decides: Context (CellContext, RobotContext), Beliefs,
@@ -414,6 +414,10 @@ sources. At run time the hosts find the built packages with
   never steps alone (`IN_CELL`); one physics per cell (`PhysicsWorld::shared`).
 - A blocking loop reads its time with `RunClock` (Mission/Run.hpp): a stopped
   clock ends it.
+- A skill finds its joints and links, and takes its memory, in `Skill::prepare(Robot const&)`: once, called by
+  `SkillScheduler::add`; a child ticked by hand is prepared by its parent, or at its first tick. Then `reset` and `tick`
+  of `Home`, `MoveJoint(s)`, `MoveTCP` allocate nothing (`make rt-witness`): they use `JointMover`, no table.
+  `MoveLinear` still plans its line in its first tick (it starts where the robot is).
 - A tick that fails is stopped as a cancelled run (`cancel`, `stopping`).
 - What needs longer than a step (a learned model, a server) never blocks `tick`:
   the pattern is `tests/Runtime/TestSlowModelSkill.cpp`.

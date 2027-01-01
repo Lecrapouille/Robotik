@@ -25,10 +25,13 @@
 
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Robot/Motion/Motion.hpp"
+#include "RobotIK/Robot/Motion/MotionLimits.hpp"
+#include "RobotIK/Robot/Motion/MotionPlanning.hpp"
 
 #include <memory>
 #include <optional>
 #include <span>
+#include <vector>
 
 namespace robotik::detail
 {
@@ -56,7 +59,7 @@ public:
     virtual ~TimeLaw() = default;
 
     // ------------------------------------------------------------------------
-    //! Plans the move.
+    //! Plans the move. Only a failure allocates.
     //! @return Its duration, or why it cannot be planned.
     // ------------------------------------------------------------------------
     [[nodiscard]] virtual Result<Seconds> plan(TimeLawInput const& p_input) = 0;
@@ -72,5 +75,54 @@ public:
 
 //! The quintic law, from rest to rest only: the fallback without a library.
 [[nodiscard]] std::unique_ptr<TimeLaw> makeQuinticLaw(std::size_t p_joints);
+
+// ****************************************************************************
+//! The numbers of a joint move, one per joint of the move. A second move of as
+//! many joints uses the same memory.
+// ****************************************************************************
+struct JointMoveInput
+{
+    std::vector<double> goal;         //!< Inside the limits of each joint.
+    std::vector<double> velocity;     //!< Scaled.
+    std::vector<double> acceleration; //!< Scaled.
+    std::vector<double> jerk;         //!< Scaled.
+
+    //! Takes the memory for @p_count joints.
+    void resize(std::size_t p_count)
+    {
+        goal.resize(p_count);
+        velocity.resize(p_count);
+        acceleration.resize(p_count);
+        jerk.resize(p_count);
+    }
+};
+
+// ----------------------------------------------------------------------------
+//! Checks a joint move, then plans its time law: what @ref planJointMove and
+//! @ref JointMover share. Without a failure, it allocates nothing when
+//! @p_input has the right size.
+//! @param[out] p_input Filled.
+//! @param p_law Made for as many joints.
+//! @return The duration of the move, or why it cannot be planned.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<Seconds> planLaw(JointSet const& p_joints,
+                                      std::span<JointId const> p_ids,
+                                      MotionState const& p_from,
+                                      std::span<double const> p_goal,
+                                      MotionLimits const& p_limits,
+                                      std::optional<Seconds> p_duration,
+                                      ContinuousTurn p_turn,
+                                      JointMoveInput& p_input,
+                                      TimeLaw& p_law);
+
+//! @ref limitsOf into a structure that has its memory.
+void readLimits(JointSet const& p_joints,
+                double p_speed_scale,
+                MotionLimits& p_limits);
+
+//! @ref commandedState into a state that has its memory.
+void readCommandedState(JointSet const& p_joints,
+                        std::span<JointId const> p_ids,
+                        MotionState& p_state);
 
 } // namespace robotik::detail
