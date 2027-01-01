@@ -14,6 +14,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <string>
@@ -52,7 +53,7 @@ public:
 };
 
 // ----------------------------------------------------------------------------
-TEST(BackendHealth, ALostLinkFailsTheActuatorsUntilItIsBack)
+TEST(BackendHealth, ALostLinkFailsTheActuatorsUntilAPersonAgrees)
 {
     robotik::RobotRuntime runtime(
         repoFile("tests/data/robots/simple_revolute_robot.urdf"));
@@ -75,9 +76,22 @@ TEST(BackendHealth, ALostLinkFailsTheActuatorsUntilItIsBack)
     EXPECT_FALSE(runtime.health().ok);
     EXPECT_STREQ(runtime.health().why, "link lost");
     EXPECT_FALSE(resources.isAvailable("arm"));
+    EXPECT_FALSE(runtime.acknowledge()) << "the link is still lost";
 
+    // The link is back, which is not enough.
     driver.link = true;
-    runtime.step(0.01_s);
+    for (int i = 0; i < 10; ++i)
+    {
+        EXPECT_EQ(runtime.step(0.01_s),
+                  robotik::RobotRuntime::StepStatus::UNHEALTHY);
+    }
+    EXPECT_NE(std::string(runtime.health().why).find("acknowledge"),
+              std::string::npos);
+    EXPECT_FALSE(resources.isAvailable("arm"));
+
+    robotik::require(runtime.acknowledge());
+    EXPECT_TRUE(runtime.health().ok);
+    EXPECT_EQ(runtime.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
     EXPECT_TRUE(runtime.health().ok);
     EXPECT_TRUE(resources.isAvailable("arm"));
 }
@@ -98,6 +112,7 @@ TEST(BackendHealth, AFaultOfTheScenarioStaysAfterTheLinkIsBack)
     runtime.step(0.01_s);
     driver.link = true;
     runtime.step(0.01_s);
+    robotik::require(runtime.acknowledge());
     EXPECT_FALSE(runtime.robot().resources().isAvailable("arm"));
 }
 
@@ -119,6 +134,7 @@ TEST(BackendHealth, AFaultDuringTheLossStaysAfterTheLinkIsBack)
     EXPECT_TRUE(resources.hasFault(resources.find("arm"), robotik::FaultCause::LINK));
     driver.link = true;
     runtime.step(0.01_s);
+    robotik::require(runtime.acknowledge());
     EXPECT_FALSE(resources.isAvailable("arm"));
     EXPECT_FALSE(resources.hasFault(resources.find("arm"), robotik::FaultCause::LINK));
 
@@ -129,6 +145,7 @@ TEST(BackendHealth, AFaultDuringTheLossStaysAfterTheLinkIsBack)
     EXPECT_FALSE(resources.isAvailable("arm"));
     driver.link = true;
     runtime.step(0.01_s);
+    robotik::require(runtime.acknowledge());
     EXPECT_TRUE(resources.isAvailable("arm"));
 }
 
@@ -324,7 +341,7 @@ TEST(RuntimeLifecycle, AStepNeedsAnActiveRobotAndSaysWhatHappened)
     driver.link = false;
     EXPECT_EQ(runtime.step(0.01_s), Status::UNHEALTHY);
     driver.link = true;
-    EXPECT_EQ(runtime.step(0.01_s), Status::OK);
+    EXPECT_EQ(runtime.step(0.01_s), Status::UNHEALTHY);
 
     // Stopped: the actuators are safe, and a step does not start it again.
     runtime.deactivate();
@@ -392,7 +409,9 @@ public:
     // -----------------------------------------------------------------------------
     void write(robotik::RobotIo& p_io, robotik::Seconds) noexcept override
     {
-        if (link && p_io.mode(0U) == robotik::JointMode::Position)
+        // After a loss, no target goes out before a read (see RobotBackend).
+        m_known = m_known && link;
+        if (m_known && p_io.mode(0U) == robotik::JointMode::Position)
         {
             angle = p_io.target(0U);
             if (writes == 0)
@@ -408,6 +427,7 @@ public:
         if (link)
         {
             p_io.measureJoint(0U, angle, 0.0);
+            m_known = true;
         }
     }
     // -----------------------------------------------------------------------------
@@ -425,6 +445,10 @@ public:
     std::atomic<double> first = 99.0; //!< First target since the start.
     std::atomic<int> writes = 0;      //!< Targets since the start.
     std::atomic<bool> link = true;    //!< The test cuts it.
+
+private:
+
+    bool m_known = false; //!< The position was read since the last loss.
 };
 
 // ****************************************************************************
@@ -441,10 +465,12 @@ struct PushedBench
         arm = owned.get();
         if (p_apart)
         {
-            runtime.connect(std::make_unique<robotik::ThreadedBackend>(
+            auto thread = std::make_unique<robotik::ThreadedBackend>(
                 runtime.robot().joints(),
                 std::move(owned),
-                robotik::ThreadedBackend::Settings{ .period = 0.002_s }));
+                robotik::ThreadedBackend::Settings{ .period = 0.002_s });
+            apart = thread.get();
+            runtime.connect(std::move(thread));
         }
         else
         {
@@ -455,6 +481,7 @@ struct PushedBench
     robotik::RobotRuntime runtime{ repoFile(
         "tests/data/robots/simple_revolute_robot.urdf") };
     PushedArm* arm = nullptr;
+    robotik::ThreadedBackend* apart = nullptr; //!< Null without a thread.
 };
 
 // ----------------------------------------------------------------------------
@@ -506,23 +533,103 @@ TEST(RealStart, AnOldTargetIsForgottenAtTheNextStart)
 }
 
 // ----------------------------------------------------------------------------
-TEST(RealStart, AnArmPushedDuringALostLinkStaysWhereItIs)
+TEST(RealStart, AnArmPushedDuringALostLinkWaitsForAPerson)
 {
     PushedBench bench;
-    robotik::require(bench.runtime.activate());
-    bench.runtime.step(0.01_s);
+    robotik::RobotRuntime& runtime = bench.runtime;
+    robotik::JointSet& joints = runtime.robot().joints();
+    robotik::require(runtime.activate());
+    runtime.step(0.01_s);
     bench.arm->link = false;
-    bench.runtime.step(0.01_s);
+    runtime.step(0.01_s);
     bench.arm->angle = -0.9;
 
     // The read that finds the link comes before the next command.
-    robotik::RobotRuntime& runtime = bench.runtime;
     runtime.write(0.01_s);
     bench.arm->link = true;
     runtime.read(0.01_s);
-    EXPECT_TRUE(runtime.health().ok);
+
+    // A program that gives commands in a loop moves nothing.
+    for (int i = 0; i < 10; ++i)
+    {
+        joints.moveTo(0, 1.0);
+        runtime.step(0.01_s);
+        EXPECT_DOUBLE_EQ(bench.arm->angle, -0.9);
+    }
+
+    // Pushed again while it waits: it holds the place of the agreement.
+    bench.arm->angle = -0.7;
+    runtime.read(0.01_s);
+    robotik::require(runtime.acknowledge());
     runtime.step(0.01_s);
+    EXPECT_DOUBLE_EQ(bench.arm->angle, -0.7);
+    joints.moveTo(0, 1.0);
+    runtime.step(0.01_s);
+    EXPECT_DOUBLE_EQ(bench.arm->angle, 1.0);
+}
+
+// ----------------------------------------------------------------------------
+TEST(RealStart, ToStartAgainIsToAcknowledge)
+{
+    PushedBench bench;
+    robotik::require(bench.runtime.activate());
+    bench.arm->link = false;
+    bench.runtime.step(0.01_s);
+    bench.arm->link = true;
+    bench.runtime.step(0.01_s);
+    bench.runtime.deactivate();
+    robotik::require(bench.runtime.activate());
+    EXPECT_EQ(bench.runtime.step(0.01_s),
+              robotik::RobotRuntime::StepStatus::OK);
+}
+
+// ----------------------------------------------------------------------------
+//! The thread of the motors sees the link before the mission: it must not use
+//! a target that the mission decided before the loss.
+TEST(RealStart, TheThreadOfTheMotorsForgetsTheOldTarget)
+{
+    PushedBench bench(true);
+    robotik::RobotRuntime& runtime = bench.runtime;
+    robotik::JointSet& joints = runtime.robot().joints();
+    auto const waitPeriods = [&]
+    {
+        std::uint64_t const from = bench.apart->thread().countPeriods();
+        for (int i = 0;
+             i < 5000 && bench.apart->thread().countPeriods() < from + 5U;
+             ++i)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    };
+    robotik::require(runtime.activate());
+    joints.moveTo(0, 1.0);
+    runtime.step(0.01_s);
+    waitPeriods();
+    ASSERT_DOUBLE_EQ(bench.arm->angle, 1.0);
+
+    // Lost, pushed and back while the mission does nothing.
+    bench.arm->link = false;
+    waitPeriods();
+    bench.arm->angle = -0.9;
+    bench.arm->link = true;
+    waitPeriods();
     EXPECT_DOUBLE_EQ(bench.arm->angle, -0.9);
+
+    // The mission learns it, even if the link is back already. Its own target,
+    // still 1 rad, does not go out.
+    for (int i = 0; i < 5; ++i)
+    {
+        EXPECT_EQ(runtime.step(0.01_s),
+                  robotik::RobotRuntime::StepStatus::UNHEALTHY);
+        waitPeriods();
+        EXPECT_DOUBLE_EQ(bench.arm->angle, -0.9);
+    }
+    robotik::require(runtime.acknowledge());
+    joints.moveTo(0, 0.5);
+    EXPECT_EQ(runtime.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
+    waitPeriods();
+    EXPECT_DOUBLE_EQ(bench.arm->angle, 0.5);
+    runtime.deactivate();
 }
 
 // ----------------------------------------------------------------------------

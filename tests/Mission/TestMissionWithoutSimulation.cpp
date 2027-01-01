@@ -277,6 +277,11 @@ TEST(MissionWithoutSimulation, AStepSaysWhenARobotIsLost)
               robotik::RobotRuntime::StepStatus::UNHEALTHY);
     driver.link = true;
     EXPECT_EQ(robotik::stepMission(mission, 0.01_s),
+              robotik::RobotRuntime::StepStatus::UNHEALTHY);
+    ASSERT_EQ(team.describeFaults().size(), 1U);
+    EXPECT_NE(team.describeFaults()[0].find("acknowledge"), std::string::npos);
+    robotik::require(team.acknowledge());
+    EXPECT_EQ(robotik::stepMission(mission, 0.01_s),
               robotik::RobotRuntime::StepStatus::OK);
 }
 

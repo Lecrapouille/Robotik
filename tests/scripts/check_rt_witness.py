@@ -199,6 +199,10 @@ static std::size_t run(robotik::RoboticCell& p_team, FakeDriver& p_driver,
     for (int i = 0; i < 1000; ++i)
     {
         p_driver.link = (i % 100) < 50 || (i % 100) >= 60;
+        if (i % 100 == 70)
+        {
+            (void)p_team.acknowledge(); // the robot moves again
+        }
         if (p_controller != nullptr)
         {
             control(*p_controller);

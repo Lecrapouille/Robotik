@@ -296,7 +296,7 @@ extends the task with rules and dialogue.
 
 22. [Teleoperate](22-Teleoperate.cpp) simulates the two arms of an SO-101, a leader moved by hand and a follower that copies it. Their gearboxes are different: the same hand turns the wrist of the leader several times farther than the one of the follower. The loop that copies the angles contains no ratio, because the gearbox belongs to the driver. The values of the motors are plausible, not measured.
 
-23. [SameMission](23-SameMission.cpp) runs one mission two times: in the simulator, then on a virtual drive that behaves as a motor controller. The function that prepares the mission is the same. The program then unplugs the cable of the drive: the skill fails with a reason and frees the arm. When the cable is back, the arm waits for a new request. To use a real robot, replace the virtual drive by your driver.
+23. [SameMission](23-SameMission.cpp) runs one mission two times: in the simulator, then on a virtual drive that behaves as a motor controller. The function that prepares the mission is the same. The program then unplugs the cable of the drive: the skill fails with a reason and frees the arm. When the cable is back, the arm stays still until a person acknowledges, then it waits for a new request. To use a real robot, replace the virtual drive by your driver.
 
 24. [CompiledRobot](24-CompiledRobot.cpp) reads no file. `robotik-gen` wrote the model of the robot, its actuators and a structure with one typed handle for each joint ([Compile a robot](../doc/guides/compile-a-robot.md)). The program prints four wheel speeds.
 

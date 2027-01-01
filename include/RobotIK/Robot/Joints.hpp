@@ -1200,6 +1200,20 @@ private:
     void place(JointId p_id, double p_position);
 
     // -------------------------------------------------------------------------
+    //! Makes a joint hold a position, at rest: reference and command. What is
+    //! measured stays.
+    //! @param p_id Joint id.
+    //! @param p_position Position to hold (rad or m).
+    // -------------------------------------------------------------------------
+    void rest(JointId p_id, double p_position) noexcept;
+
+    // -------------------------------------------------------------------------
+    //! @ref rest for every joint that is not released.
+    //! @param p_positions One position per joint.
+    // -------------------------------------------------------------------------
+    void holdAt(std::span<double const> p_positions) noexcept;
+
+    // -------------------------------------------------------------------------
     //! Sets the home position of joint @p_id to @p_position (rad or m).
     // -------------------------------------------------------------------------
     void setHome(JointId p_id, double p_position)

@@ -228,6 +228,21 @@ public:
     void deactivate();
 
     // -------------------------------------------------------------------------
+    //! A person says that the robot may move again after a lost link or an
+    //! emergency stop (@ref health). Without it, a real robot whose link is
+    //! back stays still: somebody may have a hand in it. The joints then hold
+    //! the position measured now, and every older command is forgotten.
+    //!
+    //! Call it from a button or a console, after a look at the robot, never
+    //! from a skill nor in a loop: an automatic answer removes the protection.
+    //! A call to @ref deactivate then @ref activate does the same. A simulator
+    //! (@c PhysicsWorld) does not need it: its link comes back alone.
+    //! @return Why the robot cannot move yet: the link is still lost, or a joint
+    //!   has no valid position. Nothing to do is a success.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<void> acknowledge();
+
+    // -------------------------------------------------------------------------
     //! Gives back the memory of the cycle and allows devices again. The
     //! robot must be deactivated first.
     //! @throws std::logic_error if the runtime is active.
@@ -638,7 +653,8 @@ public:
     // -------------------------------------------------------------------------
     //! @return Whether the backend drives the robot, read after the last
     //!   step (see @ref RobotBackend::Health). While it is not, every
-    //!   actuator is in its safe state and its resource is failed.
+    //!   actuator is in its safe state and its resource is failed. On a real
+    //!   robot, a link that is back is not enough: see @ref acknowledge.
     // -------------------------------------------------------------------------
     [[nodiscard]] RobotBackend::Health const& health() const
     {
@@ -714,9 +730,15 @@ private:
 
     // -------------------------------------------------------------------------
     //! Reads the health of the backend: fails the actuator resources when
-    //! it is lost, restores them when it is back.
+    //! it is lost. When it is back, restores them for a simulator, or waits for
+    //! @ref acknowledge.
     // -------------------------------------------------------------------------
     void checkHealth();
+
+    // -------------------------------------------------------------------------
+    //! Fails or restores the actuators for a lost link.
+    // -------------------------------------------------------------------------
+    void setLinkLost(bool p_lost);
 
     // -------------------------------------------------------------------------
     //! Reads the motors in fault (@ref RobotIo::measureFault): fails the
@@ -745,8 +767,13 @@ private:
     //! Health of the backend after the last step.
     RobotBackend::Health m_health;
     //! The backend lost its link: the actuators have a fault of
-    //! @ref FaultCause::LINK until it is back.
+    //! @ref FaultCause::LINK until it is back and acknowledged.
     bool m_link_lost = false;
+    //! The lost link is back: the robot waits for @ref acknowledge.
+    bool m_link_back = false;
+    //! Where the joints are held while @ref m_link_lost: no command of the
+    //! program goes out.
+    std::vector<double> m_held;
     //! A motor is in fault: its actuator has a fault of @ref FaultCause::MOTOR
     //! until the backend says that it works.
     bool m_motor_fault = false;

@@ -134,6 +134,12 @@ void JointSet::place(JointId p_id, double p_position)
     m_positions[p_id] = p_position;
     m_velocities[p_id] = 0.0;
     m_efforts[p_id] = 0.0;
+    rest(p_id, p_position);
+}
+
+// -----------------------------------------------------------------------------
+void JointSet::rest(JointId p_id, double p_position) noexcept
+{
     m_references[p_id] = p_position;
     m_reference_velocities[p_id] = 0.0;
     m_reference_accelerations[p_id] = 0.0;
@@ -160,6 +166,18 @@ JointId JointSet::holdMeasured() noexcept
         }
     }
     return NO_JOINT;
+}
+
+// -----------------------------------------------------------------------------
+void JointSet::holdAt(std::span<double const> p_positions) noexcept
+{
+    for (JointId id = 0; id < countJoints(); ++id)
+    {
+        if (m_modes[id] != JointMode::Disabled)
+        {
+            rest(id, p_positions[id]);
+        }
+    }
 }
 
 // -----------------------------------------------------------------------------

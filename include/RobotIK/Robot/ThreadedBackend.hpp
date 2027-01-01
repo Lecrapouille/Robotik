@@ -48,6 +48,7 @@
 #include "Compages/Core/NotCopiable.hpp"
 
 #include <chrono>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -152,6 +153,8 @@ private:
     {
         std::vector<Command> joints;
         double period = 0.0; //!< Duration of a step of the mission (s).
+        //! Returns of the link that the mission knew (@ref Measures::returns).
+        std::uint32_t returns = 0U;
     };
 
     //! What the motor thread gives at each period.
@@ -166,12 +169,19 @@ private:
         bool base_measured = false;
         double time = 0.0; //!< Clock of the measures (s).
         Health health{};
+        //! How many times a lost link came back since the start.
+        std::uint32_t returns = 0U;
     };
 
     //! Copies the joints and the base of the robot; the thread does not run.
     void copyRobot(RobotIo const& p_robot);
     //! Starts the thread, from the state of the robot.
     void launch();
+    //! The joints keep what they do until the next command.
+    void keep() noexcept;
+    //! After a read: a link that is back holds the joints where they are. The
+    //! commands decided before are then refused.
+    void checkLink() noexcept;
     //! One period of the motors.
     void cycle(Seconds p_elapsed) noexcept;
     //! Reads the commands that came.
@@ -191,12 +201,20 @@ private:
     LatestValue<Commands> m_commands;
     LatestValue<Measures> m_measures;
 
+    // Read and written by the thread of the mission only:
+
+    std::uint32_t m_known_returns = 0U; //!< Returns that the mission knows.
+    bool m_told_lost = false;  //!< The last @ref health said that it is lost.
+    bool m_short_loss = false; //!< Lost and back between two reads: say it once.
+
     // Read and written by the thread only:
 
     std::vector<Command> m_from; //!< Reference when the last command came.
     std::vector<Command> m_to;   //!< The last command.
     double m_age = 0.0;          //!< Time since the last command (s).
     double m_span = 0.0;         //!< Time to go from one to the other (s).
+    bool m_lost = false;         //!< The driver lost the link.
+    std::uint32_t m_returns = 0U; //!< See @ref Measures::returns.
 
     std::chrono::steady_clock::time_point m_start{}; //!< Of the thread.
 

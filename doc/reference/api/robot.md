@@ -292,6 +292,7 @@ auto real = robotik::RobotScene::open(
 | `robot()` | The `Robot` to give to the skills |
 | `connect(backend)`, `step(dt)`, `reset()` | Plug what moves the joints, make time pass (returns a `StepStatus`), start an episode |
 | `prepare()`, `activate()`, `deactivate()`, `cleanup()`, `stage()` | The life of the runtime: fix the devices and reserve the memory, start, stop, allow devices again |
+| `acknowledge()` | A person agrees that the robot moves again after a lost link or an emergency stop. Until then it holds its position |
 | `hold(posture)`, `setStartPose(pose)` | The home position, the start pose of the base |
 | `addSensor<T>(…)`, `addActuator<T>(…)` | The only way to add a device |
 | `measureJoint`, `measureBase`, `measureHolding` | What a backend or a driver writes after each step |

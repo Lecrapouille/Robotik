@@ -15,6 +15,11 @@
 namespace robotik
 {
 
+//! Why a robot whose link works does not move (@ref RobotBackend::Health::why).
+static constexpr char const* NO_POSITION = "a joint has no valid position";
+static constexpr char const* TO_ACKNOWLEDGE =
+    "the link is back: look at the robot, then acknowledge";
+
 // -----------------------------------------------------------------------------
 RobotRuntime::~RobotRuntime() = default;
 
@@ -93,12 +98,38 @@ Result<void> RobotRuntime::synchronize()
     if (wrong != NO_JOINT)
     {
         m_backend->deactivate(*m_io);
-        m_health = { false, "a joint has no valid position" };
+        m_health = { false, NO_POSITION };
         return failure("robot '" + m_robot.id() + "' did not start: joint '" +
                        m_robot.m_joints.name(wrong) +
                        "' has no valid position");
     }
+    if (m_link_lost && m_backend->health().ok)
+    {
+        setLinkLost(false); // To start the robot again is to acknowledge.
+    }
     m_robot.updateKinematics();
+    return {};
+}
+
+// -----------------------------------------------------------------------------
+Result<void> RobotRuntime::acknowledge()
+{
+    if (!m_link_lost)
+    {
+        return {};
+    }
+    auto const refuse = [this](char const* p_why)
+    { return failure("robot '" + m_robot.id() + "' cannot move yet: " + p_why); };
+    if (!m_link_back)
+    {
+        return refuse(m_health.why);
+    }
+    // A person may have moved the arm while it waited.
+    if (m_robot.m_joints.holdMeasured() != NO_JOINT)
+    {
+        return refuse(NO_POSITION);
+    }
+    setLinkLost(false);
     return {};
 }
 
@@ -114,6 +145,7 @@ void RobotRuntime::release()
         m_robot.m_resources->restore(id, FaultCause::MOTOR);
     }
     m_link_lost = false;
+    m_link_back = false;
     m_motor_fault = false;
     m_stage = Stage::CONFIGURED;
 }
@@ -128,6 +160,7 @@ void RobotRuntime::plug(std::unique_ptr<RobotBackend> p_backend)
     {
         // The joints are loaded: their arrays keep their place from now on.
         m_io.emplace(m_robot.m_joints.openIo(m_true_base));
+        m_held = m_robot.m_joints.m_positions;
         m_backend->attach(*m_io);
         m_backend->reset(*m_io);
         takeMeasuredBase();
@@ -261,6 +294,11 @@ void RobotRuntime::write(Seconds p_dt)
 {
     if (m_backend)
     {
+        if (m_link_lost && m_physics == nullptr)
+        {
+            // The program may still give commands: they do not go out.
+            m_robot.m_joints.holdAt(m_held);
+        }
         m_backend->write(*m_io, p_dt);
     }
 }
@@ -287,26 +325,61 @@ void RobotRuntime::read(Seconds p_dt)
 void RobotRuntime::checkHealth()
 {
     m_health = m_backend ? m_backend->health() : RobotBackend::Health{};
-    ResourceManager& resources = *m_robot.m_resources;
-    ActuatorSet const& actuators = m_robot.m_actuators;
-    if (m_health.ok == !m_link_lost)
+    bool const lost = !m_health.ok;
+    if (!m_backend || m_physics != nullptr)
+    {
+        // Nobody can be hurt by a simulator: its link comes back alone.
+        if (lost != m_link_lost)
+        {
+            setLinkLost(lost);
+        }
+        return;
+    }
+    JointSet& joints = m_robot.m_joints;
+    if (lost)
+    {
+        if (!m_link_lost)
+        {
+            std::ranges::copy(joints.m_positions, m_held.begin());
+            setLinkLost(true);
+        }
+        m_link_back = false;
+        return;
+    }
+    if (!m_link_lost)
     {
         return;
     }
+    if (!m_link_back)
+    {
+        // The arm may have moved meanwhile: it does not go back to the target
+        // it had before the loss.
+        if (joints.holdMeasured() != NO_JOINT)
+        {
+            m_health = { false, NO_POSITION };
+            return;
+        }
+        std::ranges::copy(joints.m_positions, m_held.begin());
+        m_link_back = true;
+    }
+    m_health = { false, TO_ACKNOWLEDGE };
+}
+
+// -----------------------------------------------------------------------------
+void RobotRuntime::setLinkLost(bool p_lost)
+{
     // Lost: the actuators are failed resources, so the next secure puts
     // them in their safe state and the skills see a fault. Back: the fault
     // of the link ends; a fault of another cause on the same actuator stays.
-    m_link_lost = !m_health.ok;
-    if (!m_link_lost && m_physics == nullptr)
-    {
-        // The arm may have moved meanwhile: it does not go back to the target
-        // it had before the loss. A position that is not a number keeps it.
-        (void)m_robot.m_joints.holdMeasured();
-    }
+    m_link_lost = p_lost;
+    m_link_back = false;
+    m_health = p_lost ? m_health : RobotBackend::Health{};
+    ResourceManager& resources = *m_robot.m_resources;
+    ActuatorSet const& actuators = m_robot.m_actuators;
     for (std::size_t i = 0; i < actuators.countDevices(); ++i)
     {
         ResourceId const id = actuators.resource(i);
-        if (m_link_lost)
+        if (p_lost)
         {
             resources.fail(id, FaultCause::LINK);
         }

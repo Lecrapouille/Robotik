@@ -61,6 +61,11 @@ void ThreadedBackend::copyRobot(RobotIo const& p_robot)
     measures.base = m_base;
     measures.health = m_driver->health();
     m_measures.fill(measures);
+    m_known_returns = 0U;
+    m_told_lost = false;
+    m_short_loss = false;
+    m_lost = !measures.health.ok;
+    m_returns = 0U;
 }
 
 // -----------------------------------------------------------------------------
@@ -114,7 +119,15 @@ void ThreadedBackend::launch()
 {
     m_age = 0.0;
     m_span = 0.0;
-    // Until the first command, the joints keep what they do.
+    keep(); // Until the first command.
+    m_start = std::chrono::steady_clock::now();
+    m_thread.start({ m_settings.period, m_settings.on_start },
+                   [this](Seconds p_elapsed) noexcept { cycle(p_elapsed); });
+}
+
+// -----------------------------------------------------------------------------
+void ThreadedBackend::keep() noexcept
+{
     for (std::size_t i = 0; i < m_to.size(); ++i)
     {
         m_to[i] = { m_joints.m_modes[i],
@@ -122,11 +135,8 @@ void ThreadedBackend::launch()
                     0.0,
                     0.0,
                     m_joints.m_gains[i] };
+        m_from[i] = m_to[i];
     }
-    m_from = m_to;
-    m_start = std::chrono::steady_clock::now();
-    m_thread.start({ m_settings.period, m_settings.on_start },
-                   [this](Seconds p_elapsed) noexcept { cycle(p_elapsed); });
 }
 
 // -----------------------------------------------------------------------------
@@ -142,13 +152,24 @@ void ThreadedBackend::write(RobotIo& /*p_robot*/, Seconds p_dt) noexcept
                                m_robot_joints.m_gains[i] };
     }
     commands.period = p_dt.value();
+    commands.returns = m_known_returns;
     m_commands.publish();
 }
 
 // -----------------------------------------------------------------------------
 void ThreadedBackend::read(RobotIo& p_robot) noexcept
 {
-    if (!m_measures.take())
+    bool const fresh = m_measures.take();
+    // A link lost and back between two reads: the mission must know it, so the
+    // health says "lost" during one step.
+    std::uint32_t const returns = m_measures.get().returns;
+    m_short_loss = returns != m_known_returns && !m_told_lost;
+    m_told_lost = !health().ok;
+    if (!m_told_lost)
+    {
+        m_known_returns = returns;
+    }
+    if (!fresh)
     {
         return; // Nothing new: the clock does not move either.
     }
@@ -175,7 +196,8 @@ std::optional<Seconds> ThreadedBackend::time() const noexcept
 // -----------------------------------------------------------------------------
 RobotBackend::Health ThreadedBackend::health() const noexcept
 {
-    return m_measures.get().health;
+    return m_short_loss ? Health{ false, "the link was lost for a moment" }
+                        : m_measures.get().health;
 }
 
 // -----------------------------------------------------------------------------
@@ -264,20 +286,41 @@ void ThreadedBackend::publish(double p_time) noexcept
     measures.base = m_base;
     measures.time = p_time;
     measures.health = m_driver->health();
+    if (m_lost && measures.health.ok)
+    {
+        measures.health = { false, "a joint has no valid position" };
+    }
+    measures.returns = m_returns;
     m_measures.publish();
+}
+
+// -----------------------------------------------------------------------------
+void ThreadedBackend::checkLink() noexcept
+{
+    if (!m_driver->health().ok)
+    {
+        m_lost = true;
+    }
+    else if (m_lost && m_joints.holdMeasured() == NO_JOINT)
+    {
+        m_lost = false;
+        ++m_returns;
+        keep();
+    }
 }
 
 // -----------------------------------------------------------------------------
 void ThreadedBackend::cycle(Seconds p_elapsed) noexcept
 {
     m_age += p_elapsed.value();
-    if (m_commands.take())
+    if (m_commands.take() && m_commands.get().returns == m_returns)
     {
         accept(m_commands.get());
     }
     follow();
     m_driver->write(*m_io, m_settings.period);
     m_driver->read(*m_io);
+    checkLink();
     std::optional<Seconds> const stamp = m_driver->time();
     publish(stamp ? stamp->value()
                   : std::chrono::duration<double>(

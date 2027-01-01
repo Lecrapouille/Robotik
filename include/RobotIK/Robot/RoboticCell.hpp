@@ -439,6 +439,14 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! A person says that the robots may move again after a lost link
+    //! (@c RobotRuntime::acknowledge of each one). Call it from a button, after
+    //! a look at the robots.
+    //! @return Why a robot cannot move yet; the others can.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<void> acknowledge();
+
+    // -------------------------------------------------------------------------
     //! Says what is broken on the robots, for an operator or a log. Not in the
     //! cycle: it builds texts.
     //! @return One sentence per lost robot and per motor in fault
