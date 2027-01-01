@@ -39,6 +39,7 @@
 #include "RobotIK/Hal/PhysicsWorld.hpp"
 #include "RobotIK/Hal/RobotBackend.hpp"
 #include "RobotIK/Robot/Calibration.hpp"
+#include "RobotIK/Robot/Hardware.hpp"
 #include "RobotIK/Robot/Motion/MotionMeter.hpp"
 #include "RobotIK/Hal/ToolMount.hpp"
 #include "RobotIK/Robot/Robot.hpp"
@@ -49,6 +50,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace robotik
@@ -202,6 +204,23 @@ public:
     //!   there); the runtime then stays configured.
     // -------------------------------------------------------------------------
     [[nodiscard]] Result<void> prepare();
+
+    // -------------------------------------------------------------------------
+    //! Says what the motors are and what @ref activate asks of a real machine.
+    //! @ref configure calls it with the profile of a @ref RobotSetup.
+    //! @throws std::logic_error once the runtime is prepared.
+    // -------------------------------------------------------------------------
+    void setHardware(HardwareProfile p_profile)
+    {
+        requireConfigured("setHardware");
+        m_hardware = std::move(p_profile);
+    }
+
+    //! @return The motors and the requirements; empty when nobody gave them.
+    [[nodiscard]] HardwareProfile const& hardware() const
+    {
+        return m_hardware;
+    }
 
     // -------------------------------------------------------------------------
     //! Gives the robot the errors of its own encoders, measured on this
@@ -889,6 +908,8 @@ private:
     Link m_link = Link::UP;
     //! The machine that started: another one after a loss is refused.
     RobotBackend::Identity m_machine;
+    //! What a real machine must have to start.
+    HardwareProfile m_hardware;
     //! Of this machine; none for a robot whose encoders have no error.
     std::optional<Calibration> m_calibration;
     //! Where the joints are held while the link is not @c UP: no command of

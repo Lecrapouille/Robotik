@@ -20,6 +20,8 @@ namespace robotik
 //! Why a robot whose link works does not move (@ref RobotBackend::Health::why).
 static constexpr char const* WRONG_MACHINE =
     "the machine is not the one expected";
+static constexpr char const* NOT_CALIBRATED =
+    "the machine has no calibration";
 static constexpr char const* TO_ACKNOWLEDGE =
     "the link is back: look at the robot, then acknowledge";
 
@@ -208,6 +210,28 @@ Result<void> RobotRuntime::checkIdentity()
                        (machine.serial.empty()
                             ? "and this one does not give its number"
                             : "this one is '" + machine.serial + "'"));
+    }
+    if (m_hardware.needs_calibration && !m_calibration)
+    {
+        m_health = { false, NOT_CALIBRATED };
+        return failure("its hardware profile asks for the calibration of this "
+                       "machine (setCalibration)");
+    }
+    if (m_hardware.needs_serial && machine.serial.empty())
+    {
+        m_health = { false, WRONG_MACHINE };
+        return failure("its hardware profile asks for a serial number, and the "
+                       "machine does not give one");
+    }
+    if (!m_hardware.revision.empty() &&
+        machine.revision != m_hardware.revision)
+    {
+        m_health = { false, WRONG_MACHINE };
+        return failure("the program is for the revision '" +
+                       m_hardware.revision + "', " +
+                       (machine.revision.empty()
+                            ? "and the machine does not give its own"
+                            : "the machine is '" + machine.revision + "'"));
     }
     if (m_stage == Stage::ACTIVE && (machine.model != m_machine.model ||
                                      machine.serial != m_machine.serial))

@@ -9,6 +9,7 @@
 
 #include "RobotIK/Robot/Calibration.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
+#include "RobotIK/Robot/RobotSetup.hpp"
 #include "RobotIK/Robot/ThreadedBackend.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
@@ -17,6 +18,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <vector>
 
 using namespace robotik::literals;
 
@@ -80,6 +82,7 @@ public:
 // ****************************************************************************
 struct CalibratedBench
 {
+    // -----------------------------------------------------------------------------
     //! @param p_apart True to drive it from its own thread.
     explicit CalibratedBench(bool p_apart = false)
     {
@@ -202,6 +205,75 @@ TEST(Calibration, AnotherMachineIsRefusedBeforeItHasPower)
     bench.machine->machine = { "simple_revolute_robot", "A0042" };
     robotik::require(bench.runtime.activate());
     EXPECT_TRUE(bench.machine->powered);
+}
+
+// ----------------------------------------------------------------------------
+TEST(Hardware, ARealMachineMustHaveWhatTheProfileAsks)
+{
+    robotik::RobotRuntime runtime(
+        repoFile("tests/data/robots/simple_revolute_robot.urdf"));
+    auto owned = std::make_unique<WrongEncoder>();
+    WrongEncoder& machine = *owned;
+    robotik::RobotSetup setup;
+    setup.hardware.motors.push_back({ "revolute_joint", 7, 100.0, true });
+    setup.hardware.revision = "B";
+    setup.hardware.needs_serial = true;
+    setup.hardware.needs_calibration = true;
+    robotik::require(robotik::configure(runtime, setup));
+    EXPECT_EQ(runtime.hardware().motors.front().id, 7);
+    runtime.connect(std::move(owned));
+
+    auto const why = [&runtime]
+    {
+        robotik::Result<void> const started = runtime.activate();
+        return started ? std::string("started") : started.error();
+    };
+    EXPECT_THAT(why(), HasSubstr("asks for the calibration"));
+    robotik::Calibration calibration =
+        robotik::require(robotik::parseCalibration(FILE_OF_A42));
+    calibration.serial.clear();
+    robotik::require(runtime.setCalibration(calibration));
+    machine.machine = { "", "", "B" };
+    EXPECT_THAT(why(), HasSubstr("asks for a serial number"));
+    machine.machine = { "", "A0042", "" };
+    EXPECT_THAT(why(), HasSubstr("does not give its own"));
+    machine.machine = { "", "A0042", "A" };
+    EXPECT_THAT(why(), HasSubstr("revision 'B', the machine is 'A'"));
+    EXPECT_FALSE(machine.powered);
+    machine.machine.revision = "B";
+    EXPECT_EQ(why(), "started");
+}
+
+// ----------------------------------------------------------------------------
+TEST(Hardware, AProfileThatDoesNotFitIsRefused)
+{
+    robotik::RobotRuntime runtime(
+        repoFile("tests/data/robots/simple_diff_drive_robot.urdf"));
+    std::string const left = runtime.robot().joints().name(0);
+    std::string const right = runtime.robot().joints().name(1);
+    using Motor = robotik::HardwareProfile::Motor;
+    auto const why = [&runtime](std::vector<Motor> p_motors)
+    {
+        robotik::RobotSetup setup;
+        setup.hardware.motors = std::move(p_motors);
+        robotik::Result<void> const fits = robotik::checkSetup(runtime, setup);
+        return fits ? std::string() : fits.error();
+    };
+    EXPECT_EQ(why({ { left, 1 }, { right, 2 } }), "");
+    EXPECT_THAT(why({ { left, 1 }, { right, 1 } }), HasSubstr("another motor"));
+    EXPECT_THAT(why({ { left, 1 }, { left, 2 } }),
+                HasSubstr("has a motor already"));
+    EXPECT_THAT(why({ { "elbow", 1 } }), HasSubstr("unknown joint"));
+    EXPECT_THAT(why({ { left, 1, 0.0 } }), HasSubstr("must be positive"));
+}
+
+// ----------------------------------------------------------------------------
+TEST(Hardware, AGearIsBetweenTheMotorAndItsJoint)
+{
+    robotik::HardwareProfile::Motor const motor{ "j", 1, 100.0, true };
+    EXPECT_DOUBLE_EQ(robotik::toMotor(motor, 0.5_rad).value(), -50.0);
+    EXPECT_DOUBLE_EQ(
+        robotik::toJoint(motor, robotik::Radians(-50.0)).value(), 0.5);
 }
 
 // ----------------------------------------------------------------------------

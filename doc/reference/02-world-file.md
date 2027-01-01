@@ -47,7 +47,7 @@ world:
 
 | Type | What it is | Physics |
 |------|------------|---------|
-| `robot` | A robot you control (one or more, see [Several robots](#-several-robots)). Keys: `home`, `joints`, `sensors`, `actuators`, `groups`, `aliases` | Its chain, fixed at its `pose` |
+| `robot` | A robot you control (one or more, see [Several robots](#-several-robots)). Keys: `home`, `joints`, `sensors`, `actuators`, `groups`, `aliases`, `hardware` | Its chain, fixed at its `pose` |
 | `tool` | A tool. It keeps its identity once mounted and brings its own actuators and sensors | Hangs on the flange |
 | `body` | A simulated rigid body: a URDF model (`physics: free` or `fixed`) or a box (`free`, with `mass`) | Yes: gravity, contacts, friction |
 | `prop` | A kinematic object: it does not move, unless the robot grasps it. Shape `box` or `container` (open box) | No |
@@ -56,6 +56,14 @@ world:
 `home` gives the position held at each reset, joint by joint, in SI units: radians for a joint that turns, metres for a joint that slides. The reader takes the kind of each joint from the URDF of the `model`; a joint that the model does not have is a load error.
 
 `aliases` gives other names to the joints, for the C++ that `robotik-gen` writes: `aliases: { shoulder: joint2 }` ([Compile a robot](../guides/compile-a-robot.md#-choose-better-names)). The simulation, the skills and the trees do not use them. A joint that the model does not have is a load error.
+
+`hardware` describes the motors of the real robot and what its machine must have at the start. The simulation does not use it ([Compile a robot](../guides/compile-a-robot.md#-describe-the-motors)):
+
+| Key | Value |
+|---|---|
+| `motors` | For each joint: `id` (its number on the bus, required), `ratio` (turns of the motor for one turn of the joint, 1 by default), `reversed` |
+| `revision` | Revision of the mechanics that the machine must give |
+| `require` | A list: `serial`, `calibration` |
 
 `joints` gives the largest acceleration and jerk of some joints, for the planner of the moves ([Joint and linear moves](../concepts/06-joint-and-linear-moves.md#-the-time-law-speed-acceleration-and-jerk)). A URDF file gives the speed of a joint, but not these two values. Take them from the data sheet of the motor, or compute them ([Size the motors of an arm](../guides/size-arm-motors.md)). The unit is the unit of the joint: rad/s² and rad/s³ for a joint that turns, m/s² and m/s³ for a joint that slides.
 

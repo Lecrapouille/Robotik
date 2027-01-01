@@ -150,6 +150,8 @@ public:
         std::string model;
         //! Its own number; empty when it has none.
         std::string serial;
+        //! Revision of its mechanics; empty when it cannot say.
+        std::string revision{};
     };
 
     virtual ~RobotBackend() = default;

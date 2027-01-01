@@ -449,7 +449,7 @@ void SimulatedCell::buildDevices(RobotRuntime& p_robot,
     // Robot frames of the attachments are taken at home. The world reader
     // checked the names and the kinds against the model.
     RobotSetup setup{
-        p_spec.home, p_spec.joint_rates, p_spec.actuators, p_spec.groups
+        p_spec.home, p_spec.joint_rates, p_spec.actuators, p_spec.groups, {}, {}
     };
     if (p_tool != nullptr)
     {
@@ -468,40 +468,16 @@ void SimulatedCell::buildDevices(RobotRuntime& p_robot,
             sensors.end(), p_tool->sensors.begin(), p_tool->sensors.end());
     }
     RobotScene const& scene = this->scene(p_robot);
-    auto requireFrame =
-        [&scene](SensorDesc const& p_sensor, std::string const& p_frame)
-    {
-        if (!p_frame.empty() && !scene.link(p_frame))
-        {
-            throw std::runtime_error("Sensor '" + p_sensor.name +
-                                     "': unknown link '" + p_frame + "'");
-        }
-    };
     for (SensorDesc const& spec : sensors)
     {
-        switch (spec.type)
+        // The links of the tool are in the scene, not in the robot model.
+        std::string const link = linkOf(spec);
+        if (!link.empty() && !scene.link(link))
         {
-            case SensorDesc::Type::Imu:
-                requireFrame(spec, spec.imu.parent);
-                p_robot.addSensor<Imu>(spec.name, spec.imu);
-                continue;
-            case SensorDesc::Type::Range:
-                requireFrame(spec, spec.range.parent);
-                p_robot.addSensor<RangeScanner>(spec.name, spec.range);
-                continue;
-            case SensorDesc::Type::ForceTorque:
-                requireFrame(spec, spec.force_torque.link);
-                p_robot.addSensor<ForceTorqueSensor>(spec.name,
-                                                     spec.force_torque);
-                continue;
-            case SensorDesc::Type::Microphone:
-                p_robot.addSensor<Microphone>(spec.name, spec.microphone);
-                continue;
-            case SensorDesc::Type::Camera:
-                break;
+            throw std::runtime_error("Sensor '" + spec.name +
+                                     "': unknown link '" + link + "'");
         }
-        requireFrame(spec, spec.camera.parent);
-        p_robot.addSensor<Camera>(spec.name, spec.camera);
+        addSensor(p_robot, spec);
     }
 }
 

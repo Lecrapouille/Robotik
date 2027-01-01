@@ -53,12 +53,13 @@ struct RobotSource
     //! alone: the model of the robot (@c URDF, for @ref Urdf), the function
     //! @c configure(RobotRuntime&), the structure @c Joints with a typed handle
     //! for each moving joint, and the function @c bind(JointSet const&) that
-    //! fills it. Above them, the class @c View with a method for each joint and
-    //! each actuator, the function @c view(Robot&) that makes it, and the
-    //! function @c create(RoboticCell&, driver) that does all at once.
+    //! fills it. Above them, the class @c View with a method for each joint,
+    //! each device and each link, the structure @c Posture, the function
+    //! @c view(Robot&) that makes the view, @c hardware() for the driver, and
+    //! the function @c create(RoboticCell&, driver) that does all at once.
     std::string text;
-    //! What the description has and the text does not: the sensors, the tool.
-    //! The program of the robot adds them.
+    //! What the description has and the text does not: a tool that cannot be
+    //! written in the model, and its devices. The program of the robot adds them.
     std::vector<std::string> left_out{};
     //! The robot files and the model it comes from: when one of them changes,
     //! the header is old. The world file is not in the list.

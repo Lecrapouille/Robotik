@@ -57,56 +57,6 @@ namespace robotik
 {
 
 // ****************************************************************************
-//! A sensor carried by a robot or a tool.
-//!
-//! @code
-//! sensors:
-//!   wrist_camera: { type: camera, parent: link6, position: [0.05, 0, 0],
-//!                   fov: 70, resolution: [320, 240], frequency: 15, noise:
-//!                   0.01 }
-//!   imu: { type: imu, parent: base_link, frequency: 200, latency: 0.002,
-//!          accelerometer: { sigma: 0.02, bias: 0.05, saturation: [-160, 160]
-//!          }, gyroscope: 0.001 }
-//!   lidar: { type: range, parent: base_link, beams: 180, fov: 360,
-//!            max_range: 10, frequency: 10, noise: { sigma: 0.01, resolution:
-//!            0.001 } }
-//!   wrist_ft: { type: force_torque, link: link6, frequency: 500,
-//!               force: 0.5, torque: 0.02 }
-//! @endcode
-//! A noise channel is a standard deviation, or a @ref NoiseModel map.
-//! Angles are in degrees (fov), times in seconds, lengths in metres.
-// ****************************************************************************
-struct SensorDesc
-{
-    // ------------------------------------------------------------------------
-    //! Kind of sensor (@c type: in the YAML).
-    // ------------------------------------------------------------------------
-    enum class Type : std::uint8_t
-    {
-        Camera,      //!< @c camera: @ref Camera.
-        Imu,         //!< @c imu: @ref Imu.
-        Range,       //!< @c range: @ref RangeScanner.
-        ForceTorque, //!< @c force_torque: @ref ForceTorqueSensor.
-        Microphone,  //!< @c microphone: @ref Microphone.
-    };
-
-    //! Sensor name, also its resource name.
-    std::string name;
-    //! Kind of sensor; only the matching config below is used.
-    Type type = Type::Camera;
-    //! Configuration of a camera.
-    CameraDesc camera;
-    //! Configuration of an IMU.
-    ImuDesc imu;
-    //! Configuration of a range scanner.
-    RangeScannerDesc range;
-    //! Configuration of a force/torque sensor.
-    ForceTorqueDesc force_torque;
-    //! Configuration of a microphone.
-    MicrophoneDesc microphone;
-};
-
-// ****************************************************************************
 //! Primitive geometry of a body or a prop.
 //!
 //! @code
@@ -269,6 +219,9 @@ struct EntityDesc
     //! Other names of its joints, for the C++ that @c robotik-gen writes: "the
     //! shoulder is joint2" (@c aliases:, robot). A simulation does not use them.
     std::map<std::string, std::string> aliases;
+    //! Its motors, and what its program asks of the real machine
+    //! (@c hardware:, robot). A simulation does not use it.
+    HardwareProfile hardware;
     //! Links under a mobile base that slide on the floor, such as a ball
     //! (@c casters: of its actuator): with dynamic locomotion they get a low
     //! friction. The program of the real robot has no use for them.
