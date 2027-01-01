@@ -602,8 +602,11 @@ static int scheduleWithoutAllocation(char const* p_urdf)
     run = skills.request(raise);
     advance(10);
     (void)skills.request(stop);
+    // It waits for the arm (SkillSpec::wait), then starts again and arrives.
+    advance(900);
+    check("a run stopped by another one", robotik::SkillState::Succeeded);
+    run = skills.request(stop);
     advance(300);
-    check("a run stopped by another one", robotik::SkillState::Cancelled);
     run = skills.request(raise);
     advance(10);
     resources.fail(motors);
@@ -653,6 +656,12 @@ static int moveWithoutAllocation(char const* p_urdf)
     std::size_t const again = count(arm, joint, reached);
     std::printf("MoveJoint to another goal: %zu allocations\n", again);
     // For information: a line is planned whole in its first tick.
+    // The arm is bent first: a straight one cannot follow a line.
+    robotik::MoveJointsSkill bend(robotik::JointPosture{}
+                                      .set("joint2", 0.3_rad)
+                                      .set("joint3", 1.3_rad)
+                                      .set("joint5", 1.54_rad));
+    (void)count(arm, bend, reached);
     robotik::Pose lower = robot.requireFramePose(robot.tool());
     lower.position.z -= 0.03;
     robotik::MoveLinearSkill line("", lower);

@@ -238,7 +238,11 @@ SkillId SkillScheduler::add(SkillSpec p_description,
     }
     Entry& entry =
         m_entries.emplace_back(std::move(p_skill), std::move(p_description));
+    // Their memory now: a run then starts and ends without an allocation.
     entry.ended.reserve(KEPT_ENDS);
+    entry.queued.reserve(KEPT_ENDS);
+    m_queue.reserve(m_entries.size());
+    m_victims.reserve(m_entries.size());
     return static_cast<SkillId>(m_entries.size() - 1U);
 }
 

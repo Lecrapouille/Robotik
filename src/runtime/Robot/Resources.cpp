@@ -8,6 +8,7 @@
 #include "RobotIK/Robot/Resources.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <functional>
 #include <stdexcept>
 #include <string>
@@ -337,13 +338,39 @@ ResourceLease
 ResourceManager::acquire(std::span<ResourceRequirement const> p_requirements,
                          Faults p_faults)
 {
+    // As normalize does, but in the memory of the lease: a skill starts in the
+    // control cycle, which allocates nothing.
     ResourceLease lease;
-    std::vector<ResourceRequirement> const requirements =
-        normalize(p_requirements);
-    if (requirements.size() > ResourceLease::CAPACITY ||
-        findConflict(requirements, p_faults))
+    for (ResourceRequirement const& wanted : p_requirements)
     {
-        return lease;
+        auto const end =
+            lease.m_items.begin() + static_cast<std::ptrdiff_t>(lease.m_count);
+        auto const place = std::ranges::lower_bound(lease.m_items.begin(),
+                                                    end,
+                                                    wanted.id,
+                                                    {},
+                                                    &ResourceRequirement::id);
+        if (place != end && place->id == wanted.id)
+        {
+            if (wanted.access == Access::Exclusive)
+            {
+                place->access = Access::Exclusive;
+            }
+            continue;
+        }
+        if (lease.m_count == ResourceLease::CAPACITY)
+        {
+            return {};
+        }
+        std::move_backward(place, end, end + 1);
+        *place = wanted;
+        ++lease.m_count;
+    }
+    std::span<ResourceRequirement const> const requirements(
+        lease.m_items.data(), lease.m_count);
+    if (findConflict(requirements, p_faults))
+    {
+        return {};
     }
     lease.m_manager = this;
     lease.m_owner = ++m_last_owner;
@@ -357,7 +384,6 @@ ResourceManager::acquire(std::span<ResourceRequirement const> p_requirements,
         {
             ++m_users[requirement.id];
         }
-        lease.m_items[lease.m_count++] = requirement;
     }
     return lease;
 }
