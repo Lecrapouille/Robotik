@@ -200,6 +200,36 @@ TEST(RobotSource, AnArmWithItsPostureItsLimitsAndItsDevices)
 }
 
 // -----------------------------------------------------------------------------
+//! The generated handles name the joints of the compiled robot and of the
+//! simulated one; they refuse a robot with other joints.
+TEST(RobotSource, TheJointsHaveTypedHandles)
+{
+    Twins arm(GENERATED, "arm", robots::arm::URDF, robots::arm::configure);
+    Twins cart(
+        GENERATED, "cart-2", robots::cart_2::URDF, robots::cart_2::configure);
+    for (robotik::Robot const* robot : { arm.read, arm.compiled })
+    {
+        robotik::Result<robots::arm::Joints> const axes =
+            robots::arm::bind(robot->joints());
+        ASSERT_TRUE(axes) << axes.error();
+        EXPECT_EQ(robot->joints().name(axes.value().joint1), "joint1");
+        EXPECT_EQ(robot->joints().name(axes.value().joint6), "joint6");
+    }
+    robotik::Result<robots::arm::Joints> const wrong =
+        robots::arm::bind(cart.compiled->joints());
+    ASSERT_FALSE(wrong);
+    EXPECT_NE(wrong.error().find("'joint1' (missing)"), std::string::npos);
+
+    robotik::CellDesc const desc = world(GENERATED);
+    auto const source = robotik::writeRobotSource(desc, "arm", "x").take();
+    EXPECT_NE(source.text.find("    robotik::Revolute joint3;\n"),
+              std::string::npos);
+    EXPECT_NE(source.text.find("setup.home.set(\"joint3\", "
+                               "robotik::Radians(1.2345678901234567));"),
+              std::string::npos);
+}
+
+// -----------------------------------------------------------------------------
 TEST(RobotSource, SaysWhatIsMissing)
 {
     robotik::CellDesc const both = world(GENERATED);

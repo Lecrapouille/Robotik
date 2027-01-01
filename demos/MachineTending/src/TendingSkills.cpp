@@ -76,7 +76,7 @@ static robotik::Quaternion homeOrientation(robotik::Robot const& p_robot)
     robotik::JointPosture home;
     for (robotik::JointId id = 0; id < joints.countJoints(); ++id)
     {
-        home.angles[joints.name(id)] = robotik::Radians(joints.home(id));
+        home.set(joints.name(id), robotik::Radians(joints.home(id)));
     }
     return p_robot.requireFramePose(p_robot.tool(), home).rotation;
 }

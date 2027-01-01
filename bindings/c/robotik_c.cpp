@@ -231,11 +231,11 @@ robotik::JointPosture postureOf(robotik::JointSet const& p_joints,
         }
         if (p_joints.isPrismatic(i))
         {
-            posture.lengths[p_joints.name(i)] = robotik::Length(p_values[i]);
+            posture.set(p_joints.name(i), robotik::Length(p_values[i]));
         }
         else
         {
-            posture.angles[p_joints.name(i)] = robotik::Radians(p_values[i]);
+            posture.set(p_joints.name(i), robotik::Radians(p_values[i]));
         }
     }
     return posture;

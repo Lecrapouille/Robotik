@@ -636,11 +636,11 @@ static Result<void> readHome(EntityDesc& p_spec, ConfigNode const& p_home)
         }
         if (found->second == JointType::Prismatic)
         {
-            p_spec.home.lengths[joint] = Length(*position);
+            p_spec.home.set(joint, Length(*position));
         }
         else
         {
-            p_spec.home.angles[joint] = Radians(*position);
+            p_spec.home.set(joint, Radians(*position));
         }
     }
     return success();

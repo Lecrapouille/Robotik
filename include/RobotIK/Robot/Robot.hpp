@@ -286,12 +286,18 @@ public:
     //! @param p_goal The whole pose, or only its position or orientation.
     //! @return Joint positions indexed by @ref JointId, or nothing if the
     //!   solver does not converge.
+    //! @throws std::invalid_argument when a joint of @p_seed has the wrong unit
+    //!   (an angle for a joint that slides).
     // -------------------------------------------------------------------------
     [[nodiscard]] std::optional<std::vector<double>>
     inverseKinematics(std::string const& p_frame,
                       Pose const& p_target,
                       JointPosture const& p_seed,
-                      IkGoal p_goal = IkGoal::Whole) const;
+                      IkGoal p_goal = IkGoal::Whole) const
+    {
+        checkUnits(p_seed);
+        return solveFrom(p_frame, p_target, p_seed, p_goal);
+    }
 
     // -------------------------------------------------------------------------
     //! Forward kinematics at a posture, not at the measured joints: where a
@@ -301,7 +307,8 @@ public:
     //!   measured value.
     //! @return The pose in the robot base frame.
     //! @throws std::invalid_argument if the frame or a joint of @p_posture
-    //!   is unknown.
+    //!   is unknown, or when a joint has the wrong unit (an angle for a joint
+    //!   that slides).
     // -------------------------------------------------------------------------
     [[nodiscard]] Pose requireFramePose(std::string const& p_frame,
                                         JointPosture const& p_posture) const
@@ -315,6 +322,7 @@ public:
         {
             requireJointOf(name);
         }
+        checkUnits(p_posture);
         return m_kinematics.framePose(frame, configurationAt(p_posture));
     }
 
@@ -541,6 +549,43 @@ private:
     // -------------------------------------------------------------------------
     [[nodiscard]] std::vector<double>
     configurationAt(JointPosture const& p_posture) const;
+
+    // -------------------------------------------------------------------------
+    //! The search of @ref inverseKinematics from a posture whose units are
+    //! checked.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::optional<std::vector<double>>
+    solveFrom(std::string const& p_frame,
+              Pose const& p_target,
+              JointPosture const& p_seed,
+              IkGoal p_goal) const;
+
+    // -------------------------------------------------------------------------
+    //! Raises when a joint that slides has an angle, or a joint that turns has
+    //! a length: both are numbers in the kinematic model, which would read
+    //! 0.1 rad as 10 cm. A name that is not a joint is not checked here.
+    // -------------------------------------------------------------------------
+    void checkUnits(JointPosture const& p_posture) const
+    {
+        for (auto const& [name, angle] : p_posture.angles)
+        {
+            JointId const id = m_joints.find(name);
+            if (id != NO_JOINT && m_joints.isPrismatic(id))
+            {
+                raise<std::invalid_argument>("Joint '" + name +
+                                             "' slides: give it a Length");
+            }
+        }
+        for (auto const& [name, length] : p_posture.lengths)
+        {
+            JointId const id = m_joints.find(name);
+            if (id != NO_JOINT && !m_joints.isPrismatic(id))
+            {
+                raise<std::invalid_argument>("Joint '" + name +
+                                             "' turns: give it Radians");
+            }
+        }
+    }
 
     // -------------------------------------------------------------------------
     //! Raises when @p_name is not a joint of this robot.

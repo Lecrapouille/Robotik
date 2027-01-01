@@ -93,6 +93,10 @@ struct JointHandle
 {
     //! Index in the @ref JointSet, or @ref NO_JOINT.
     JointId id = NO_JOINT;
+    //! Number of the @ref JointSet that made the handle, or zero for a handle
+    //! made from an index. The joint set refuses the handle of another robot:
+    //! the same index may be another joint there.
+    std::uint16_t owner = 0U;
 
     // ------------------------------------------------------------------------
     //! @return True when the handle names a joint.

@@ -50,6 +50,7 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <initializer_list>
 #include <limits>
 #include <optional>
 #include <span>
@@ -214,6 +215,7 @@ struct JointTolerance
 
 // ****************************************************************************
 //! A position of the robot, joint by joint: a home, the targets of a move.
+//! Write it with @ref set: the unit of the value chooses the table.
 //!
 //! Why two tables: the unit of a joint depends on its kind, an angle for a
 //! joint that turns, a length for a joint that slides. One table of
@@ -229,8 +231,8 @@ struct JointTolerance
 //! @code
 //! using namespace robotik::literals;
 //! robotik::JointPosture home;
-//! home.angles["joint2"] = 0.3_rad;     // a joint that turns
-//! home.lengths["finger"] = 0.02_m;     // a joint that slides
+//! home.set("joint2", 0.3_rad);   // a joint that turns
+//! home.set("finger", 0.02_m);    // a joint that slides
 //! runtime.hold(home);
 //! @endcode
 // ****************************************************************************
@@ -240,6 +242,30 @@ struct JointPosture
     std::unordered_map<std::string, Radians> angles{};
     //! Joints that slide (prismatic): name to length.
     std::unordered_map<std::string, Length> lengths{};
+
+    // -------------------------------------------------------------------------
+    //! Gives its angle to a joint that turns. A second call replaces the value.
+    //! @param p_joint Joint name in the URDF.
+    //! @param p_angle Angle.
+    //! @return This posture, to write several joints in one expression.
+    // -------------------------------------------------------------------------
+    JointPosture& set(std::string const& p_joint, Radians p_angle)
+    {
+        lengths.erase(p_joint);
+        angles[p_joint] = p_angle;
+        return *this;
+    }
+
+    // -------------------------------------------------------------------------
+    //! Gives its length to a joint that slides.
+    //! @copydetails set(std::string const&, Radians)
+    // -------------------------------------------------------------------------
+    JointPosture& set(std::string const& p_joint, Length p_length)
+    {
+        angles.erase(p_joint);
+        lengths[p_joint] = p_length;
+        return *this;
+    }
 };
 
 // ----------------------------------------------------------------------------
@@ -298,6 +324,57 @@ struct JointRateLimits
 readJointTypes(std::filesystem::path const& p_urdf);
 
 // ****************************************************************************
+//! The name of a joint and the handle to fill (see @ref bindJoints). The type
+//! of the handle says whether the joint must turn or slide.
+// ****************************************************************************
+struct JointBinding
+{
+    //! @param p_name Joint name in the URDF.
+    //! @param p_handle Filled by @ref bindJoints; it must outlive the call.
+    JointBinding(std::string_view p_name, Revolute& p_handle)
+        : name(p_name), turns(&p_handle)
+    {
+    }
+
+    //! @copydoc JointBinding(std::string_view, Revolute&)
+    JointBinding(std::string_view p_name, Prismatic& p_handle)
+        : name(p_name), slides(&p_handle)
+    {
+    }
+
+    std::string_view name;       //!< Joint name.
+    Revolute* turns = nullptr;   //!< Handle to fill, or null.
+    Prismatic* slides = nullptr; //!< Handle to fill, or null.
+};
+
+class JointSet;
+
+// ----------------------------------------------------------------------------
+//! Finds several joints at once, by their names, before the robot moves.
+//!
+//! Why: a program that looks for its joints one by one stops at the first
+//! wrong name. This function checks them all and says all that is wrong. The
+//! loop then uses the handles, without a name and without a search.
+//! @c robotik-gen writes the call for a robot known at the build
+//! (doc/guides/compile-a-robot.md).
+//!
+//! @code
+//! robotik::Revolute shoulder;
+//! robotik::Prismatic rail;
+//! ROBOTIK_TRY(robotik::bindJoints(robot.joints(),
+//!                                 { { "shoulder", shoulder },
+//!                                   { "rail", rail } }));
+//! @endcode
+//! @param p_joints Joints of the robot.
+//! @param p_bindings Names and handles.
+//! @return Every joint that is missing or of the other kind; no handle is then
+//!   filled.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<void>
+bindJoints(JointSet const& p_joints,
+           std::initializer_list<JointBinding> p_bindings);
+
+// ****************************************************************************
 //! All the joints of a robot: what they measure and what they are told.
 //!
 //! Why: a skill sends commands to the joints and reads what they measure,
@@ -336,6 +413,11 @@ class JointSet
     friend class ThreadedBackend;
     // The actuators say which resource guards their joints.
     friend class Actuator;
+    // What the libraries and the tests use, and a program does not.
+    friend struct JointInternals;
+    // Gives a handle its owner.
+    friend Result<void> bindJoints(JointSet const&,
+                                   std::initializer_list<JointBinding>);
 
 public:
 
@@ -352,7 +434,7 @@ public:
     template <class Position>
     void moveTo(JointHandle<Position> p_joint, Position p_position)
     {
-        moveTo(p_joint.id, p_position.value());
+        moveTo(idOf(p_joint), p_position.value());
     }
 
     // -------------------------------------------------------------------------
@@ -371,7 +453,8 @@ public:
                                   VelocityOf<Position> p_speed =
                                       VelocityOf<Position>(SETTLED_SPEED)) const
     {
-        return hasReached(p_joint.id, p_tolerance.value(), p_speed.value());
+        return hasReached(
+            idOf(p_joint), p_tolerance.value(), p_speed.value());
     }
 
     // -------------------------------------------------------------------------
@@ -383,7 +466,7 @@ public:
     template <class Position>
     void spin(JointHandle<Position> p_joint, VelocityOf<Position> p_velocity)
     {
-        spin(p_joint.id, p_velocity.value());
+        spin(idOf(p_joint), p_velocity.value());
     }
 
     // -------------------------------------------------------------------------
@@ -395,7 +478,49 @@ public:
     template <class Position>
     void push(JointHandle<Position> p_joint, EffortOf<Position> p_effort)
     {
-        push(p_joint.id, p_effort.value());
+        push(idOf(p_joint), p_effort.value());
+    }
+
+    // -------------------------------------------------------------------------
+    //! Follows a reference given at each step (track mode), for a path that
+    //! the program computes. See the version with an index for the details.
+    //! @param p_joint Joint that turns or slides.
+    //! @param p_position Reference position for the end of the step.
+    //! @param p_velocity Reference speed.
+    //! @param p_acceleration Reference acceleration.
+    // -------------------------------------------------------------------------
+    template <class Position>
+    void follow(JointHandle<Position> p_joint,
+                Position p_position,
+                VelocityOf<Position> p_velocity,
+                AccelerationOf<Position> p_acceleration =
+                    AccelerationOf<Position>(0.0))
+    {
+        follow(idOf(p_joint),
+               p_position.value(),
+               p_velocity.value(),
+               p_acceleration.value());
+    }
+
+    // -------------------------------------------------------------------------
+    //! Servos a joint where it is now: the end of a move, a brake.
+    //! @param p_joint Joint that turns or slides.
+    // -------------------------------------------------------------------------
+    template <class Position>
+    void hold(JointHandle<Position> p_joint)
+    {
+        hold(idOf(p_joint));
+    }
+
+    // -------------------------------------------------------------------------
+    //! Removes any effort on a joint: it becomes free and falls with
+    //! gravity.
+    //! @param p_joint Joint that turns or slides.
+    // -------------------------------------------------------------------------
+    template <class Position>
+    void release(JointHandle<Position> p_joint)
+    {
+        release(idOf(p_joint));
     }
 
     // -------------------------------------------------------------------------
@@ -406,7 +531,7 @@ public:
     //! the loop, so the error does not grow with the speed:
     //! effort = M qdd_ref + kp (position - measured) + kd (velocity -
     //! measured speed) + bias, where M is the mass matrix the backend
-    //! measured (@ref inertia) and bias the gravity compensation.
+    //! measured and bias the gravity compensation.
     //! Call it at each step; the reference is for the end of the step.
     //! When no call comes for longer than the time between the last two
     //! calls (a move that ended in its zone, a skill that stopped), the
@@ -558,7 +683,7 @@ public:
             raise<std::invalid_argument>("Joint " + std::to_string(p_id) +
                                          " is not revolute");
         }
-        return { p_id };
+        return { p_id, m_owner };
     }
 
     // -------------------------------------------------------------------------
@@ -574,7 +699,7 @@ public:
             raise<std::invalid_argument>("Joint " + std::to_string(p_id) +
                                          " is not prismatic");
         }
-        return { p_id };
+        return { p_id, m_owner };
     }
 
     // -------------------------------------------------------------------------
@@ -602,66 +727,12 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Appends a joint that turns. The runtime calls it when it loads the
-    //! URDF; a test calls it to build joints without a robot.
-    //! @param p_name Joint name, unique in the robot.
-    //! @param p_limits Position, speed and torque limits.
-    //! @param p_continuous True for a joint without position limits (a
-    //!   wheel).
-    //! @return The handle of the new joint.
-    //! @throws std::invalid_argument if the name is taken.
-    // -------------------------------------------------------------------------
-    Revolute add(std::string p_name,
-                 RevoluteLimits const& p_limits,
-                 bool p_continuous = false)
-    {
-        refuseDuplicate(p_name);
-        return { append(std::move(p_name),
-                        p_continuous ? JointType::Continuous
-                                     : JointType::Revolute,
-                        { p_limits.lower.value(),
-                          p_limits.upper.value(),
-                          p_limits.velocity.value(),
-                          p_limits.acceleration.value(),
-                          p_limits.jerk.value(),
-                          p_limits.effort.value() }) };
-    }
-
-    // -------------------------------------------------------------------------
-    //! Appends a joint that slides (see the other @ref add).
-    //! @param p_name Joint name, unique in the robot.
-    //! @param p_limits Position, speed and force limits.
-    //! @return The handle of the new joint.
-    //! @throws std::invalid_argument if the name is taken.
-    // -------------------------------------------------------------------------
-    Prismatic add(std::string p_name, PrismaticLimits const& p_limits)
-    {
-        refuseDuplicate(p_name);
-        return { append(std::move(p_name),
-                        JointType::Prismatic,
-                        { p_limits.lower.value(),
-                          p_limits.upper.value(),
-                          p_limits.velocity.value(),
-                          p_limits.acceleration.value(),
-                          p_limits.jerk.value(),
-                          p_limits.effort.value() }) };
-    }
-
-    // -------------------------------------------------------------------------
-    //! Runs the loop of every joint once: turns each command into an effort,
-    //! clamped to the limit (see @ref efforts). The backend calls it at
-    //! each physics step, before it moves the joints.
-    //! @param p_dt Duration of the physics step.
-    // -------------------------------------------------------------------------
-    void control(Seconds p_dt);
-
-    // -------------------------------------------------------------------------
     //! @return Where the joint is now, as the encoder measured it.
     // -------------------------------------------------------------------------
     template <class Position>
     [[nodiscard]] Position position(JointHandle<Position> p_joint) const
     {
-        return Position(m_positions[p_joint.id]);
+        return Position(m_positions[idOf(p_joint)]);
     }
 
     // -------------------------------------------------------------------------
@@ -671,7 +742,7 @@ public:
     [[nodiscard]] VelocityOf<Position>
     velocity(JointHandle<Position> p_joint) const
     {
-        return VelocityOf<Position>(m_velocities[p_joint.id]);
+        return VelocityOf<Position>(m_velocities[idOf(p_joint)]);
     }
 
     // -------------------------------------------------------------------------
@@ -682,7 +753,7 @@ public:
     [[nodiscard]] EffortOf<Position>
     effort(JointHandle<Position> p_joint) const
     {
-        return EffortOf<Position>(m_efforts[p_joint.id]);
+        return EffortOf<Position>(m_efforts[idOf(p_joint)]);
     }
 
     // -------------------------------------------------------------------------
@@ -691,7 +762,7 @@ public:
     template <class Position>
     [[nodiscard]] Position home(JointHandle<Position> p_joint) const
     {
-        return Position(m_homes[p_joint.id]);
+        return Position(m_homes[idOf(p_joint)]);
     }
 
     // -------------------------------------------------------------------------
@@ -702,43 +773,13 @@ public:
     [[nodiscard]] JointLimits<Position>
     limits(JointHandle<Position> p_joint) const
     {
-        Bounds const& bounds = m_bounds[p_joint.id];
+        Bounds const& bounds = m_bounds[idOf(p_joint)];
         return { Position(bounds.lower),
                  Position(bounds.upper),
                  VelocityOf<Position>(bounds.velocity),
                  AccelerationOf<Position>(bounds.acceleration),
                  JerkOf<Position>(bounds.jerk),
                  EffortOf<Position>(bounds.effort) };
-    }
-
-    // -------------------------------------------------------------------------
-    //! @return Lowest and highest position of joint @p_id, in its unit (rad or
-    //!   m); infinite for a wheel. For a loop over joints of both kinds: with
-    //!   a typed handle, use @ref limits.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] std::pair<double, double> range(JointId p_id) const
-    {
-        return { m_bounds[p_id].lower, m_bounds[p_id].upper };
-    }
-
-    // -------------------------------------------------------------------------
-    //! Checks a computed position against the limits of a joint. An answer of
-    //! the inverse kinematics may be a rounding error (1e-6) outside: it is
-    //! moved to the limit, not refused.
-    //! @param p_id Joint id.
-    //! @param p_position Position, in the unit of the joint.
-    //! @return The position to use, or nothing when it is outside.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] std::optional<double> fitToRange(JointId p_id,
-                                                   double p_position) const
-    {
-        constexpr double ROUNDING = 1e-6;
-        auto const [lower, upper] = range(p_id);
-        if (p_position < lower - ROUNDING || p_position > upper + ROUNDING)
-        {
-            return std::nullopt;
-        }
-        return std::min(std::max(p_position, lower), upper);
     }
 
     // -------------------------------------------------------------------------
@@ -761,7 +802,7 @@ public:
                                         m_names[p_joint.id] +
                                         "' must be positive");
         }
-        Bounds& bounds = m_bounds[p_joint.id];
+        Bounds& bounds = m_bounds[idOf(p_joint)];
         if (std::isfinite(acceleration))
         {
             bounds.acceleration = acceleration;
@@ -832,24 +873,6 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! @return The resources of the actuators that move joint @p_id: a skill
-    //!   that holds one of them alone may command it. Empty: any writer may.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<ResourceId const> guards(JointId p_id) const
-    {
-        return m_guards[p_id];
-    }
-
-    // -------------------------------------------------------------------------
-    //! Among the actuators that move a joint, the one that moves the fewest
-    //! joints: a fault or a move of the head then leaves the arms free, even
-    //! when a group holds the whole body.
-    //! @param p_id Joint id.
-    //! @return Its resource, or @ref NO_RESOURCE when no actuator moves it.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] ResourceId findNarrowestGuard(JointId p_id) const;
-
-    // -------------------------------------------------------------------------
     //! @return Why the motor of joint @p_id is in fault, in words for the
     //!   operator ("too hot"); empty when it works (@ref RobotIo::measureFault).
     // -------------------------------------------------------------------------
@@ -867,19 +890,20 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! @return The manager of the resources of @ref guards, or null.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] ResourceManager const* arbiter() const
-    {
-        return m_arbiter;
-    }
-
-    // -------------------------------------------------------------------------
     //! @return Joint name from the model file, for messages and saved files.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::string const& name(JointId p_id) const
     {
         return m_names[p_id];
+    }
+
+    // -------------------------------------------------------------------------
+    //! @copydoc name(JointId)
+    // -------------------------------------------------------------------------
+    template <class Position>
+    [[nodiscard]] std::string const& name(JointHandle<Position> p_joint) const
+    {
+        return m_names[idOf(p_joint)];
     }
 
     // -------------------------------------------------------------------------
@@ -928,27 +952,6 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! @return The apparent inertia of joint @p_id (kg·m² or kg): the
-    //!   diagonal term of the mass matrix the backend measured. The track
-    //!   mode adds mass matrix × reference accelerations to its effort.
-    //!   Zero when the backend does not know it.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] double inertia(JointId p_id) const
-    {
-        return m_mass_matrix[p_id * m_names.size() + p_id];
-    }
-
-    // -------------------------------------------------------------------------
-    //! @return The effort the backend measured to hold joint @p_id against
-    //!   gravity, Coriolis and centrifugal effects (N·m or N); every joint
-    //!   loop adds it. Zero when the backend does not compensate.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] double bias(JointId p_id) const
-    {
-        return m_biases[p_id];
-    }
-
-    // -------------------------------------------------------------------------
     //! @return The reference acceleration of joint @p_id in track mode;
     //!   zero in the other modes.
     // -------------------------------------------------------------------------
@@ -966,6 +969,15 @@ public:
     [[nodiscard]] JointGains& gains(JointId p_id)
     {
         return m_gains[p_id];
+    }
+
+    // -------------------------------------------------------------------------
+    //! @copydoc gains(JointId)
+    // -------------------------------------------------------------------------
+    template <class Position>
+    [[nodiscard]] JointGains& gains(JointHandle<Position> p_joint)
+    {
+        return m_gains[idOf(p_joint)];
     }
 
     // -------------------------------------------------------------------------
@@ -991,6 +1003,140 @@ private:
         double jerk;         //!< Largest jerk.
         double effort;       //!< Largest effort.
     };
+
+    // -------------------------------------------------------------------------
+    //! @return The index of a handle, once its owner is checked: an integer
+    //!   compare. A handle made from an index has no owner and is accepted.
+    // -------------------------------------------------------------------------
+    template <class Position>
+    [[nodiscard]] JointId idOf(JointHandle<Position> p_joint) const
+    {
+        if (p_joint.owner != 0U && p_joint.owner != m_owner)
+        {
+            raise<std::logic_error>("This joint handle comes from another "
+                                    "robot: find the joint on this one");
+        }
+        return p_joint.id;
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return A new number for a joint set, never zero. After 65535 sets the
+    //!   numbers start again: a wrong handle may then pass, a good one never
+    //!   fails.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] static std::uint16_t nextOwner() noexcept;
+
+    // -------------------------------------------------------------------------
+    //! Appends a joint that turns. The runtime calls it when it loads the
+    //! URDF; a test calls it to build joints without a robot.
+    //! @param p_name Joint name, unique in the robot.
+    //! @param p_limits Position, speed and torque limits.
+    //! @param p_continuous True for a joint without position limits (a
+    //!   wheel).
+    //! @return The handle of the new joint.
+    //! @throws std::invalid_argument if the name is taken.
+    // -------------------------------------------------------------------------
+    Revolute add(std::string p_name,
+                 RevoluteLimits const& p_limits,
+                 bool p_continuous = false)
+    {
+        refuseDuplicate(p_name);
+        return { append(std::move(p_name),
+                        p_continuous ? JointType::Continuous
+                                     : JointType::Revolute,
+                        { p_limits.lower.value(),
+                          p_limits.upper.value(),
+                          p_limits.velocity.value(),
+                          p_limits.acceleration.value(),
+                          p_limits.jerk.value(),
+                          p_limits.effort.value() }),
+                 m_owner };
+    }
+
+    // -------------------------------------------------------------------------
+    //! Appends a joint that slides (see the other @ref add).
+    //! @param p_name Joint name, unique in the robot.
+    //! @param p_limits Position, speed and force limits.
+    //! @return The handle of the new joint.
+    //! @throws std::invalid_argument if the name is taken.
+    // -------------------------------------------------------------------------
+    Prismatic add(std::string p_name, PrismaticLimits const& p_limits)
+    {
+        refuseDuplicate(p_name);
+        return { append(std::move(p_name),
+                        JointType::Prismatic,
+                        { p_limits.lower.value(),
+                          p_limits.upper.value(),
+                          p_limits.velocity.value(),
+                          p_limits.acceleration.value(),
+                          p_limits.jerk.value(),
+                          p_limits.effort.value() }),
+                 m_owner };
+    }
+
+    // -------------------------------------------------------------------------
+    //! Runs the loop of every joint once: turns each command into an effort,
+    //! clamped to the limit (see @ref efforts). The backend calls it at
+    //! each physics step, before it moves the joints.
+    //! @param p_dt Duration of the physics step.
+    // -------------------------------------------------------------------------
+    void control(Seconds p_dt);
+
+    // -------------------------------------------------------------------------
+    //! @return Lowest and highest position of joint @p_id, in its unit (rad or
+    //!   m); infinite for a wheel. For a loop over joints of both kinds: with
+    //!   a typed handle, use @ref limits.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::pair<double, double> range(JointId p_id) const
+    {
+        return { m_bounds[p_id].lower, m_bounds[p_id].upper };
+    }
+
+    // -------------------------------------------------------------------------
+    //! Checks a computed position against the limits of a joint. An answer of
+    //! the inverse kinematics may be a rounding error (1e-6) outside: it is
+    //! moved to the limit, not refused.
+    //! @param p_id Joint id.
+    //! @param p_position Position, in the unit of the joint.
+    //! @return The position to use, or nothing when it is outside.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::optional<double> fitToRange(JointId p_id,
+                                                   double p_position) const
+    {
+        constexpr double ROUNDING = 1e-6;
+        auto const [lower, upper] = range(p_id);
+        if (p_position < lower - ROUNDING || p_position > upper + ROUNDING)
+        {
+            return std::nullopt;
+        }
+        return std::min(std::max(p_position, lower), upper);
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return The resources of the actuators that move joint @p_id: a skill
+    //!   that holds one of them alone may command it. Empty: any writer may.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] std::span<ResourceId const> guards(JointId p_id) const
+    {
+        return m_guards[p_id];
+    }
+
+    // -------------------------------------------------------------------------
+    //! Among the actuators that move a joint, the one that moves the fewest
+    //! joints: a fault or a move of the head then leaves the arms free, even
+    //! when a group holds the whole body.
+    //! @param p_id Joint id.
+    //! @return Its resource, or @ref NO_RESOURCE when no actuator moves it.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] ResourceId findNarrowestGuard(JointId p_id) const;
+
+    // -------------------------------------------------------------------------
+    //! @return The manager of the resources of @ref guards, or null.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] ResourceManager const* arbiter() const
+    {
+        return m_arbiter;
+    }
 
     // -------------------------------------------------------------------------
     //! Guards a joint by a resource: a command to it is then checked with
@@ -1079,6 +1225,10 @@ private:
     void brakeIfStale(JointId p_id, double p_dt);
 
     // Cold data:
+
+    //! Number that its handles carry (@ref JointHandle::owner). A copy keeps
+    //! it: the same joints, the same handles.
+    std::uint16_t m_owner = nextOwner();
 
     //! Joint names.
     std::vector<std::string> m_names;

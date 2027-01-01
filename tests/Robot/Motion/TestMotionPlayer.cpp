@@ -11,6 +11,7 @@
 #include "RobotIK/Robot/Motion/MotionPlanning.hpp"
 #include "RobotIK/Robot/Motion/MotionPlayer.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
+#include "runtime/Robot/JointInternals.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -31,7 +32,7 @@ static robotik::JointSet threeJoints()
         limits.velocity = robotik::AngularVelocity(1.5);
         limits.acceleration = robotik::AngularAcceleration(4.0);
         limits.jerk = robotik::AngularJerk(40.0);
-        (void)joints.add("joint" + std::to_string(i), limits);
+        (void)robotik::JointInternals::add(joints, "joint" + std::to_string(i), limits);
     }
     return joints;
 }
@@ -101,7 +102,7 @@ TEST(Joints, ATrackedJointWithoutNewReferenceBrakesUnderItsLimit)
     robotik::RevoluteLimits limits;
     limits.velocity = robotik::AngularVelocity(2.0);
     limits.acceleration = robotik::AngularAcceleration(4.0);
-    robotik::Revolute const joint = joints.add("joint", limits);
+    robotik::Revolute const joint = robotik::JointInternals::add(joints, "joint", limits);
     // A reference every 10 ms at 1 rad/s, five control steps each.
     double position = 0.0;
     for (int step = 0; step < 10; ++step)
@@ -110,7 +111,7 @@ TEST(Joints, ATrackedJointWithoutNewReferenceBrakesUnderItsLimit)
         joints.follow(joint.id, position, 1.0);
         for (int k = 0; k < 5; ++k)
         {
-            joints.control(0.002_s);
+            robotik::JointInternals::control(joints, 0.002_s);
         }
     }
     EXPECT_DOUBLE_EQ(joints.referenceVelocity(joint.id), 1.0);
@@ -120,7 +121,7 @@ TEST(Joints, ATrackedJointWithoutNewReferenceBrakesUnderItsLimit)
     double reference = joints.target(joint.id);
     for (int k = 0; k < 200; ++k)
     {
-        joints.control(0.002_s);
+        robotik::JointInternals::control(joints, 0.002_s);
         double const now = joints.referenceVelocity(joint.id);
         EXPECT_LE(speed - now, 4.0 * 0.002 + 1e-12);
         EXPECT_GE(now, 0.0);
@@ -141,13 +142,13 @@ TEST(Joints, ATrackedJointFedAtEachStepDoesNotBrake)
     robotik::JointSet joints;
     robotik::RevoluteLimits limits;
     limits.acceleration = robotik::AngularAcceleration(4.0);
-    robotik::Revolute const joint = joints.add("joint", limits);
+    robotik::Revolute const joint = robotik::JointInternals::add(joints, "joint", limits);
     for (int step = 0; step < 20; ++step)
     {
         joints.follow(joint.id, 0.01 * step, 1.0);
         for (int k = 0; k < 5; ++k)
         {
-            joints.control(0.002_s);
+            robotik::JointInternals::control(joints, 0.002_s);
             ASSERT_DOUBLE_EQ(joints.referenceVelocity(joint.id), 1.0);
             ASSERT_DOUBLE_EQ(joints.target(joint.id), 0.01 * step);
         }

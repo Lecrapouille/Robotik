@@ -125,10 +125,10 @@ Robot::inverseKinematics(std::string const& p_frame,
 
 // -----------------------------------------------------------------------------
 std::optional<std::vector<double>>
-Robot::inverseKinematics(std::string const& p_frame,
-                         Pose const& p_target,
-                         JointPosture const& p_seed,
-                         IkGoal p_goal) const
+Robot::solveFrom(std::string const& p_frame,
+                 Pose const& p_target,
+                 JointPosture const& p_seed,
+                 IkGoal p_goal) const
 {
     std::vector<double> const seed = configurationAt(p_seed);
     auto solution = m_kinematics.solveIK(p_frame, p_target, seed, p_goal);

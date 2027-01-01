@@ -21,7 +21,7 @@ grid_mecanum.world.yaml: sensor floor_camera is not generated, add it in the pro
 
 `--robot` is not needed when the world has one robot. If your robot uses an asset pack of a plugin, add its folder with `--assets`. The world file must be in a package, a folder with a `plugin.yaml`, as for a simulation.
 
-The header holds the model of the robot, `robots::base::URDF`, and one function, `robots::base::configure`. The model is the URDF without its visual and collision shapes: the program computes where the links are, it draws nothing. The function describes the robot as data, then gives it to `robotik::configure`, the function that the simulator calls with what it read in the YAML:
+The header holds the model of the robot, `robots::base::URDF`, the function `robots::base::configure`, and the handles of the joints (`Joints` and `bind`, [see below](#-find-the-joints)). The model is the URDF without its visual and collision shapes: the program computes where the links are, it draws nothing. The function describes the robot as data, then gives it to `robotik::configure`, the function that the simulator calls with what it read in the YAML:
 
 ```cpp
     robotik::RobotSetup setup;
@@ -43,7 +43,7 @@ You can also write this description by hand, without a world file: see [RobotSet
 
 ## 🧱 2. Call it in the program of the robot
 
-`examples/21-CompiledRobot.cpp` is a complete program. This is its main part:
+`examples/24-CompiledRobot.cpp` is a complete program. This is its main part:
 
 ```cpp
     robotik::RoboticCell team;
@@ -52,11 +52,46 @@ You can also write this description by hand, without a world file: see [RobotSet
     if (robotik::Result<void> const done = robots::base::configure(robot); !done)
     {
         std::fprintf(stderr, "%s\n", done.error().c_str());
-        return 1;
+        return EXIT_FAILURE;
     }
     robot.connect(std::make_unique<NoMotor>());
     robotik::require(team.activate());
 ```
+
+### 🔎 Find the joints
+
+The header also holds one typed handle for each joint of the model:
+
+```cpp
+struct Joints
+{
+    robotik::Revolute front_left_joint;
+    robotik::Revolute front_right_joint;
+    robotik::Revolute rear_left_joint;
+    robotik::Revolute rear_right_joint;
+};
+```
+
+A joint that turns gives a `Revolute`, a joint that slides a `Prismatic`. `bind` fills the structure. Call it once, before the robot moves:
+
+```cpp
+    robotik::Result<robots::base::Joints> const bound =
+        robots::base::bind(robot.robot().joints());
+    if (!bound)
+    {
+        std::fprintf(stderr, "%s\n", bound.error().c_str());
+        return EXIT_FAILURE;
+    }
+    robots::base::Joints const& wheels = bound.value();
+```
+
+The loop then uses `wheels.front_left_joint`. It contains no name and makes no search. A spelling mistake or a wrong unit does not compile, and your editor proposes the names. If the robot does not have these joints, `bind` names all those that are missing or of the other kind.
+
+`bind` takes the joints of any robot, so the same code works on the simulated robot: `robots::base::bind(simulation->cell().robot().joints())`.
+
+A name that C++ does not accept changes: `left-wheel` becomes `left_wheel`, and a word of C++ gets a `_` at its end.
+
+### ▶ Run it
 
 Replace `NoMotor` by your driver ([Run a mission without the simulator](run-a-mission-without-the-simulator.md)). The program asks for 0.3 m/s forward and 0.1 m/s to the left, and prints the speed of each wheel:
 
@@ -100,6 +135,7 @@ The fourth argument of `ROBOTIK_GENERATE` gives other options:
 | `home`, `joints` (acceleration, jerk) | Yes |
 | `actuators`: `joint_group`, `motor`, `vacuum`, `speaker`, `mobile_base` | Yes. A mobile base gives one line of numbers per wheel, `reversed` already applied |
 | `groups` | Yes, but not a group that names a device of the tool |
+| The joints of the model | Yes: `Joints`, one typed handle each, and `bind` |
 | `sensors`, a mounted tool | No: `robotik-gen` names them on the console and at the top of the header. A real camera has a driver, not a field of view |
 | `pose`, `casters`, `physics`, other entities | No: only a simulation uses them |
 | The URDF of the robot | Yes, as a text without its shapes. The program reads this text at the start, with the same code as a file |

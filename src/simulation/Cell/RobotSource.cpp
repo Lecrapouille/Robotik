@@ -65,6 +65,48 @@ static std::string identifier(std::string_view p_id)
 }
 
 // -----------------------------------------------------------------------------
+//! The words that C++ keeps for itself: none is a name.
+static constexpr std::string_view WORDS[] = {
+    "alignas",       "alignof",     "and",
+    "and_eq",        "asm",         "auto",
+    "bitand",        "bitor",       "bool",
+    "break",         "case",        "catch",
+    "char",          "char16_t",    "char32_t",
+    "char8_t",       "class",       "co_await",
+    "co_return",     "co_yield",    "compl",
+    "concept",       "const",       "const_cast",
+    "consteval",     "constexpr",   "constinit",
+    "continue",      "decltype",    "default",
+    "delete",        "do",          "double",
+    "dynamic_cast",  "else",        "enum",
+    "explicit",      "export",      "extern",
+    "false",         "float",       "for",
+    "friend",        "goto",        "if",
+    "inline",        "int",         "long",
+    "mutable",       "namespace",   "new",
+    "noexcept",      "not",         "not_eq",
+    "nullptr",       "operator",    "or",
+    "or_eq",         "private",     "protected",
+    "public",        "register",    "reinterpret_cast",
+    "requires",      "return",      "short",
+    "signed",        "sizeof",      "static",
+    "static_assert", "static_cast", "struct",
+    "switch",        "template",    "this",
+    "thread_local",  "throw",       "true",
+    "try",           "typedef",     "typeid",
+    "typename",      "union",       "unsigned",
+    "using",         "virtual",     "void",
+    "volatile",      "wchar_t",     "while",
+    "xor",           "xor_eq"
+};
+
+// -----------------------------------------------------------------------------
+static bool isWord(std::string_view p_name)
+{
+    return std::ranges::find(WORDS, p_name) != std::end(WORDS);
+}
+
+// -----------------------------------------------------------------------------
 //! "{ \"a\", \"b\" }".
 static std::string names(std::vector<std::string> const& p_names)
 {
@@ -93,6 +135,20 @@ perJoint(char const* p_field, Table const& p_table, Write const& p_write)
 }
 
 // -----------------------------------------------------------------------------
+//! One line per joint, "setup.home.set("joint1", <value>);".
+template <class Table, class Write>
+static std::string perHome(Table const& p_table, Write const& p_write)
+{
+    std::string text;
+    for (auto const& [joint, value] : std::map(p_table.begin(), p_table.end()))
+    {
+        text += "    setup.home.set(" + jsonText(joint) + ", " +
+                p_write(value) + ");\n";
+    }
+    return text;
+}
+
+// -----------------------------------------------------------------------------
 //! The posture at the start, and the acceleration and the jerk of the joints.
 static std::string joints(JointPosture const& p_home,
                           JointRateLimits const& p_rates)
@@ -112,8 +168,8 @@ static std::string joints(JointPosture const& p_home,
                    number(p_rate.jerk.value()) + ") }";
         };
     };
-    return perJoint("home.angles", p_home.angles, in("Radians")) +
-           perJoint("home.lengths", p_home.lengths, in("Length")) +
+    return perHome(p_home.angles, in("Radians")) +
+           perHome(p_home.lengths, in("Length")) +
            perJoint("joint_rates.angles", p_rates.angles, rates("Radians")) +
            perJoint("joint_rates.lengths", p_rates.lengths, rates("Length"));
 }
@@ -236,6 +292,82 @@ static Result<std::string> bareUrdf(std::filesystem::path const& p_file)
     return text.str();
 }
 
+// ****************************************************************************
+//! A joint of the model and its field in the generated structure.
+// ****************************************************************************
+struct JointField
+{
+    std::string joint; //!< Name in the URDF.
+    std::string field; //!< Name in C++.
+    bool slides;       //!< True for a joint that slides.
+};
+
+// -----------------------------------------------------------------------------
+//! The moving joints of a model, in the order of the file. A name that C++
+//! refuses, or that another joint has already, gets a @c _ at its end.
+static Result<std::vector<JointField>>
+jointFields(std::filesystem::path const& p_model, std::string const& p_urdf)
+{
+    ROBOTIK_TRY_LET(types, readJointTypes(p_model));
+    pugi::xml_document document;
+    document.load_string(p_urdf.c_str()); // written by bareUrdf
+    std::vector<JointField> fields;
+    for (pugi::xml_node joint : document.child("robot").children("joint"))
+    {
+        std::string const name = joint.attribute("name").as_string();
+        auto const found = types.find(name);
+        if (found == types.end())
+        {
+            continue; // a fixed joint
+        }
+        std::string field = identifier(name);
+        while (isWord(field) || field == "Joints" ||
+               std::ranges::find(fields, field, &JointField::field) !=
+                   fields.end())
+        {
+            field += '_';
+        }
+        fields.push_back(
+            { name, field, found->second == JointType::Prismatic });
+    }
+    return fields;
+}
+
+// -----------------------------------------------------------------------------
+//! The structure of the joints, and the function that fills it.
+static std::string handles(std::vector<JointField> const& p_fields)
+{
+    std::string members;
+    std::string bindings;
+    for (JointField const& one : p_fields)
+    {
+        members += std::string("    robotik::") +
+                   (one.slides ? "Prismatic " : "Revolute ") + one.field +
+                   ";\n";
+        bindings += "            { " + jsonText(one.joint) + ", found." +
+                    one.field + " },\n";
+    }
+    return "//! The joints of the robot, one typed handle each (see bind).\n"
+           "struct Joints\n{\n" +
+           members +
+           "};\n\n"
+           "//! Finds all the joints, once, before the robot moves. A loop\n"
+           "//! then uses the handles: no name, no search, and a wrong unit\n"
+           "//! does not compile.\n"
+           "//! @param p_joints robot.joints(), of a real or simulated robot.\n"
+           "//! @return The handles, or the joints that this robot does not\n"
+           "//!   have: the program was built for another one.\n"
+           "[[nodiscard]] inline robotik::Result<Joints>\n"
+           "bind(robotik::JointSet const& p_joints)\n{\n"
+           "    Joints found;\n"
+           "    ROBOTIK_TRY(robotik::bindJoints(\n"
+           "        p_joints,\n"
+           "        {\n" +
+           bindings +
+           "        }));\n"
+           "    return found;\n}\n\n";
+}
+
 // -----------------------------------------------------------------------------
 //! Refuses a namespace that would not compile, or that two robots would share.
 //! @param p_robots Ids of the robots of the world.
@@ -245,46 +377,13 @@ static Result<void> checkNamespace(std::string const& p_name,
                                    std::string const& p_robot,
                                    bool p_from_id)
 {
-    static constexpr std::string_view WORDS[] = {
-        "alignas",       "alignof",     "and",
-        "and_eq",        "asm",         "auto",
-        "bitand",        "bitor",       "bool",
-        "break",         "case",        "catch",
-        "char",          "char16_t",    "char32_t",
-        "char8_t",       "class",       "co_await",
-        "co_return",     "co_yield",    "compl",
-        "concept",       "const",       "const_cast",
-        "consteval",     "constexpr",   "constinit",
-        "continue",      "decltype",    "default",
-        "delete",        "do",          "double",
-        "dynamic_cast",  "else",        "enum",
-        "explicit",      "export",      "extern",
-        "false",         "float",       "for",
-        "friend",        "goto",        "if",
-        "inline",        "int",         "long",
-        "mutable",       "namespace",   "new",
-        "noexcept",      "not",         "not_eq",
-        "nullptr",       "operator",    "or",
-        "or_eq",         "private",     "protected",
-        "public",        "register",    "reinterpret_cast",
-        "requires",      "return",      "short",
-        "signed",        "sizeof",      "static",
-        "static_assert", "static_cast", "struct",
-        "switch",        "template",    "this",
-        "thread_local",  "throw",       "true",
-        "try",           "typedef",     "typeid",
-        "typename",      "union",       "unsigned",
-        "using",         "virtual",     "void",
-        "volatile",      "wchar_t",     "while",
-        "xor",           "xor_eq"
-    };
     std::string const where = "namespace '" + p_name + "': ";
     if (p_name != identifier(p_name))
     {
         return failure(where +
                        "letters, digits and _ only, and no digit first");
     }
-    if (std::ranges::find(WORDS, p_name) != std::end(WORDS))
+    if (isWord(p_name))
     {
         return failure(where + "a word of C++, give another one");
     }
@@ -329,6 +428,7 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
         p_namespace.empty() ? identifier(robot->id) : std::string(p_namespace);
     ROBOTIK_TRY(checkNamespace(name, known, robot->id, p_namespace.empty()));
     ROBOTIK_TRY_LET(urdf, bareUrdf(robot->model));
+    ROBOTIK_TRY_LET(fields, jointFields(robot->model, urdf));
     RobotSource source;
     source.files = robot->files;
     for (SensorDesc const& sensor : robot->sensors)
@@ -377,6 +477,7 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
     }
     text += "\n#pragma once\n\n"
             "#include \"RobotIK/Common/Result.hpp\"\n"
+            "#include \"RobotIK/Robot/Joints.hpp\"\n"
             "#include \"RobotIK/Robot/RobotSetup.hpp\"\n\n"
             "#include <limits>\n\n"
             "namespace robots::" +
@@ -393,7 +494,8 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
             "//! The links and the joints of this model, without its shapes.\n"
             "inline constexpr char const* URDF = R\"urdf(" +
             urdf +
-            ")urdf\";\n\n"
+            ")urdf\";\n\n" +
+            handles(fields) +
             "//! Gives the robot its posture at the start and its actuators.\n"
             "//! Call it before RoboticCell::activate; on a failure, the robot\n"
             "//! is unchanged.\n"

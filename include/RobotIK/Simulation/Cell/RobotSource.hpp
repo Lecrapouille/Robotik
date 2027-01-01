@@ -50,8 +50,10 @@ namespace robotik
 struct RobotSource
 {
     //! The C++ text, in the namespace @c robots::<id>. It needs librobotik-runtime
-    //! alone: the model of the robot (@c URDF, for @ref Urdf) and the function
-    //! @c configure(RobotRuntime&).
+    //! alone: the model of the robot (@c URDF, for @ref Urdf), the function
+    //! @c configure(RobotRuntime&), the structure @c Joints with a typed handle
+    //! for each moving joint, and the function @c bind(JointSet const&) that
+    //! fills it.
     std::string text;
     //! What the description has and the text does not: the sensors, the tool.
     //! The program of the robot adds them.
