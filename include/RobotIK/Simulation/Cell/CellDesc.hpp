@@ -266,6 +266,9 @@ struct EntityDesc
     //! Names for several actuators of a robot, those of its mounted tool too
     //! (@c groups:).
     std::vector<ResourceGroup> groups;
+    //! Other names of its joints, for the C++ that @c robotik-gen writes: "the
+    //! shoulder is joint2" (@c aliases:, robot). A simulation does not use them.
+    std::map<std::string, std::string> aliases;
     //! Links under a mobile base that slide on the floor, such as a ball
     //! (@c casters: of its actuator): with dynamic locomotion they get a low
     //! friction. The program of the real robot has no use for them.

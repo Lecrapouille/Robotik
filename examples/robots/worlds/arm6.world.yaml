@@ -1,0 +1,14 @@
+# The arm of the first lesson. During the build, robotik-gen writes the C++ class
+# of this robot from this file: robots/Arm6.hpp.
+world:
+  id: arm6
+  entities:
+    - id: arm6
+      type: robot
+      model: robotik.robots.generic.arm6.robot_6axis
+      # The maker of the model calls its joints joint1 to joint6. These names say
+      # what they do: the program writes arm.shoulder().
+      aliases:
+        waist: joint1
+        shoulder: joint2
+        elbow: joint3

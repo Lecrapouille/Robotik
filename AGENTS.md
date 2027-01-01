@@ -173,7 +173,7 @@ apps/sim/  robotik-sim (ImGui host over librobotik-viewer; --headless = robotik-
 apps/run/  robotik-run (CLI host)
 apps/host/  robotik-host, shared by the hosts: command line and printing of the headless run (its loops: Package/Play.hpp),
              TCP socket of another simulator (--external)
-apps/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`, `URDF`, the model as a text without shapes for `Urdf`, and `Joints` + `bind(joints)`, one typed handle per joint) from its world file, during the build;
+apps/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`, `URDF`, the model as a text without shapes for `Urdf`, `Joints` + `bind(joints)`, one typed handle per joint, `View` + `view(robot)`, one method per joint (`robotik::Axis`, `aliases:` of the world) and per actuator, and `create(cell, driver)`) from its world file, during the build;
              the text is `writeRobotSource` (Simulation/Cell/RobotSource.hpp), make rule `ROBOTIK_GENERATE` (gen.mk; the files of a robot come from `EntityDesc::files`, written in a `.d`: a new file read for an entity goes there). No second YAML reader:
              it starts from `loadWorld`. It writes data (`RobotSetup`), no logic: `configure` of Robot/RobotSetup.hpp is the only place that builds an actuator, for the cell too: it checks all (`checkSetup`), then applies all (a new kind: its struct with its WORD, and its function in `configure`, `checkSetup` and RobotSource.cpp: the compiler asks for them; its keys in World.cpp)
 extensions/llm-http/  robotik-llm-http (shared, desktop): language models over HTTP, `addHttpLanguageModels()` in the

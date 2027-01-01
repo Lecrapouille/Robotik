@@ -230,6 +230,133 @@ TEST(RobotSource, TheJointsHaveTypedHandles)
 }
 
 // -----------------------------------------------------------------------------
+//! A wrong unit does not compile.
+template <class Joint, class Unit>
+concept Accepts = requires(Joint p_joint, Unit p_goal) { p_joint.moveTo(p_goal); };
+static_assert(Accepts<robotik::Axis<robotik::Radians>, robotik::Radians>);
+static_assert(!Accepts<robotik::Axis<robotik::Radians>, robotik::Length>);
+static_assert(!Accepts<robotik::Axis<robotik::Length>, robotik::Radians>);
+static_assert(!Accepts<robotik::Axis<robotik::Length>, double>);
+// Two words: an axis is made at each call.
+static_assert(sizeof(robotik::Axis<robotik::Radians>) <= 2U * sizeof(void*));
+
+// -----------------------------------------------------------------------------
+//! The same program names the parts of the compiled robot and of the simulated
+//! one.
+TEST(RobotSource, AViewNamesTheJointsAndTheActuators)
+{
+    using namespace robotik::literals;
+    Twins twins(GENERATED, "arm", robots::arm::URDF, robots::arm::configure);
+    for (robotik::Robot* robot : { twins.read, twins.compiled })
+    {
+        robots::arm::View const arm = robotik::require(robots::arm::view(*robot));
+        arm.joint3().moveTo(0.25_rad);
+        EXPECT_EQ(robot->joints().target(arm.joint3().handle().id()), 0.25);
+        EXPECT_EQ(arm.shoulder().name(), "joint2") << "aliases";
+        EXPECT_EQ(arm.forearm().name(), "joint4");
+        EXPECT_EQ(arm.shoulder().position(),
+                  robot->joints().position(arm.shoulder().handle()));
+        EXPECT_EQ(&arm.cup(),
+                  robot->findActuator<robotik::VacuumGripper>("cup"));
+        EXPECT_EQ(&arm.arm(), robot->findActuator<robotik::JointGroup>("arm"));
+        EXPECT_EQ(arm.wrist().name(), "wrist");
+        EXPECT_EQ(&arm.robot(), robot);
+    }
+}
+
+// -----------------------------------------------------------------------------
+TEST(RobotSource, AViewRefusesAnotherRobot)
+{
+    // The right joints, and no actuator yet.
+    robotik::RoboticCell cell;
+    robotik::RobotRuntime& bare =
+        cell.addRobot("arm", robotik::Urdf{ robots::arm::URDF });
+    auto const refused = robots::arm::view(bare.robot());
+    ASSERT_FALSE(refused);
+    EXPECT_EQ(refused.error(),
+              "robot 'arm' has no actuator 'elbow': call configure first");
+    EXPECT_FALSE(robots::cart_2::view(bare.robot())) << "other joints";
+}
+
+// -----------------------------------------------------------------------------
+TEST(RobotSource, CreateMakesTwoRobotsOfOneKind)
+{
+    using namespace robotik::literals;
+    // ************************************************************************
+    //! A base whose wheels turn at the speed asked.
+    // ************************************************************************
+    class Wheels final: public robotik::RobotBackend
+    {
+    public:
+
+        // -------------------------------------------------------------------------
+        void attach(robotik::RobotIo&) override {}
+        // -------------------------------------------------------------------------
+        void reset(robotik::RobotIo&) override {}
+        // -------------------------------------------------------------------------
+        void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
+        // -------------------------------------------------------------------------
+        void read(robotik::RobotIo& p_io) noexcept override
+        {
+            for (robotik::JointId id = 0; id < p_io.countJoints(); ++id)
+            {
+                bool const turns = p_io.mode(id) == robotik::JointMode::Velocity;
+                p_io.measureJoint(id, 0.0, turns ? p_io.target(id) : 0.0);
+            }
+        }
+    };
+    robotik::RoboticCell cell;
+    robots::cart_2::View const first = robotik::require(
+        robots::cart_2::create(cell, std::make_unique<Wheels>(), "first"));
+    robots::cart_2::View const second = robotik::require(
+        robots::cart_2::create(cell, std::make_unique<Wheels>(), "second"));
+    EXPECT_EQ(first.robot().id(), "first");
+    robotik::require(cell.activate());
+    (void)second.drive().drive({ 0.2_mps, 0.0_mps, 0.0_rad_per_s });
+    EXPECT_EQ(cell.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
+    EXPECT_NEAR(second.left_wheel_joint().velocity().value(), 2.0, 1e-9);
+    EXPECT_EQ(first.left_wheel_joint().velocity().value(), 0.0);
+}
+
+// -----------------------------------------------------------------------------
+TEST(RobotSource, AnAliasIsAFreeNameOfAJoint)
+{
+    auto const error = [](char const* p_alias)
+    {
+        robotik::CellDesc cell = world(GENERATED);
+        cell.entities.front().aliases = { { p_alias, "joint1" } };
+        auto const source = robotik::writeRobotSource(cell, "arm", "x");
+        return source ? "" : source.error();
+    };
+    EXPECT_EQ(error("waist"), "");
+    EXPECT_EQ(error("joint2"),
+              "aliases.joint2: a joint or an actuator has this name already");
+    EXPECT_EQ(error("cup"),
+              "aliases.cup: a joint or an actuator has this name already");
+    EXPECT_EQ(error("my-waist"),
+              "aliases.my-waist: not a name for C++ (letters, digits and _)");
+    EXPECT_EQ(error("class"),
+              "aliases.class: not a name for C++ (letters, digits and _)");
+
+    // A joint that does not exist is found when the world is read.
+    auto const unknown =
+        robotik::readWorld(robotik::ConfigNode::parse(R"(
+id: cell
+entities:
+  - id: robot
+    use: robotik.robots.generic.arm6.arm_6axis
+    aliases: { shoulder: joint9 }
+)")
+                               .take(),
+                           ".",
+                           testAssets());
+    ASSERT_FALSE(unknown);
+    EXPECT_NE(unknown.error().find("no moving joint 'joint9'"),
+              std::string::npos)
+        << unknown.error();
+}
+
+// -----------------------------------------------------------------------------
 TEST(RobotSource, SaysWhatIsMissing)
 {
     robotik::CellDesc const both = world(GENERATED);

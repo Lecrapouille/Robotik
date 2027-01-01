@@ -21,7 +21,7 @@ grid_mecanum.world.yaml: sensor floor_camera is not generated, add it in the pro
 
 `--robot` is not needed when the world has one robot. If your robot uses an asset pack of a plugin, add its folder with `--assets`. The world file must be in a package, a folder with a `plugin.yaml`, as for a simulation.
 
-The header holds the model of the robot, `robots::base::URDF`, the function `robots::base::configure`, and the handles of the joints (`Joints` and `bind`, [see below](#-find-the-joints)). The model is the URDF without its visual and collision shapes: the program computes where the links are, it draws nothing. The function describes the robot as data, then gives it to `robotik::configure`, the function that the simulator calls with what it read in the YAML:
+The header holds the model of the robot, `robots::base::URDF`, the function `robots::base::configure`, and the names of its parts (`View`, [see below](#-use-the-names-of-the-robot)). The model is the URDF without its visual and collision shapes: the program computes where the links are, it draws nothing. The function describes the robot as data, then gives it to `robotik::configure`, the function that the simulator calls with what it read in the YAML:
 
 ```cpp
     robotik::RobotSetup setup;
@@ -46,50 +46,54 @@ You can also write this description by hand, without a world file: see [RobotSet
 `examples/24-CompiledRobot.cpp` is a complete program. This is its main part:
 
 ```cpp
-    robotik::RoboticCell team;
-    robotik::RobotRuntime& robot = team.addRobot(
-        robots::base::ID, robotik::Urdf{ robots::base::URDF });
-    if (robotik::Result<void> const done = robots::base::configure(robot); !done)
+    robotik::RoboticCell cell;
+    robotik::Result<robots::base::View> const made =
+        robots::base::create(cell, std::make_unique<NoMotor>());
+    if (!made)
     {
-        std::fprintf(stderr, "%s\n", done.error().c_str());
+        std::fprintf(stderr, "%s\n", made.error().c_str());
         return EXIT_FAILURE;
     }
-    robot.connect(std::make_unique<NoMotor>());
-    robotik::require(team.activate());
+    robots::base::View const& base = made.value();
+    robotik::require(cell.activate());
 ```
 
-### 🔎 Find the joints
+`create` adds the robot to the cell with its model, its posture, its actuators and your driver. It gives no power: `activate` does. For two robots of one kind, give their names: `create(cell, driver, "left")`. To add a sensor or a calibration, take the robot of the cell before `activate`: `cell.requireRuntime("base").setCalibration(...)`.
 
-The header also holds one typed handle for each joint of the model:
+### 🔎 Use the names of the robot
+
+`create` answers a `View`. It has one method for each joint and one for each actuator:
 
 ```cpp
-struct Joints
-{
-    robotik::Revolute front_left_joint;
-    robotik::Revolute front_right_joint;
-    robotik::Revolute rear_left_joint;
-    robotik::Revolute rear_right_joint;
-};
+    (void)base.drive().drive({ 0.3_mps, 0.1_mps, 0.0_rad_per_s });
+    robotik::AngularVelocity const speed = base.front_left_joint().velocity();
 ```
 
-A joint that turns gives a `Revolute`, a joint that slides a `Prismatic`. `bind` fills the structure. Call it once, before the robot moves:
+A joint is a [`robotik::Axis`](../../include/RobotIK/Robot/Axis.hpp): `moveTo`, `spin`, `push`, `hold`, `release`, `hasReached`, `position`, `velocity`, `effort`. Your editor proposes the names. A spelling mistake does not compile, and neither does an angle for a joint that slides. All the names are found when the view is made: a loop that uses it searches nothing and allocates nothing.
 
-```cpp
-    robotik::Result<robots::base::Joints> const bound =
-        robots::base::bind(robot.robot().joints());
-    if (!bound)
-    {
-        std::fprintf(stderr, "%s\n", bound.error().c_str());
-        return EXIT_FAILURE;
-    }
-    robots::base::Joints const& wheels = bound.value();
+The view also works on a simulated robot that has the same actuators: `robots::base::view(simulation->cell().robot())`. If a joint or an actuator is missing, `view` says which one. The view does not own the robot, which must live longer. For the rest (the pose of a link, a sensor), `base.robot()` gives the robot.
+
+### 🏷 Choose better names
+
+The maker of a model often calls its joints `joint1` to `joint6`. In the world file, `aliases` gives them the names of your application:
+
+```yaml
+      aliases: { waist: joint1, shoulder: joint2, elbow: joint3 }
 ```
 
-The loop then uses `wheels.front_left_joint`. It contains no name and makes no search. A spelling mistake or a wrong unit does not compile, and your editor proposes the names. If the robot does not have these joints, `bind` names all those that are missing or of the other kind.
+The view then has `arm.shoulder()` beside `arm.joint2()`. The [first lesson](../../examples/01-MoveJoint.cpp) does this. An alias that C++ refuses, or that a joint or an actuator has already, stops the build. Only the generated C++ uses these names: the world files, the trees and the skills keep the names of the model.
 
-`bind` takes the joints of any robot, so the same code works on the simulated robot: `robots::base::bind(simulation->cell().robot().joints())`.
+### 🔩 The functions below
 
-A name that C++ does not accept changes: `left-wheel` becomes `left_wheel`, and a word of C++ gets a `_` at its end.
+`create` and `view` call functions that you can call alone:
+
+| Function or type | Does |
+|---|---|
+| `URDF`, `ID`, `MODEL` | The model as a text, the id of the robot, the name of its model |
+| `configure(runtime)` | Gives the posture and the actuators to a robot that you made |
+| `Joints`, `bind(joints)` | One typed handle for each joint (`Revolute` or `Prismatic`), for a program that works with the handles ([Joints](../reference/api/joints.md)) |
+
+A name that C++ does not accept changes: `left-wheel` becomes `left_wheel`, and a word of C++ gets a `_` at its end. An actuator that has the name of a joint gets a `_` too.
 
 ### ▶ Run it
 
@@ -135,7 +139,7 @@ The fourth argument of `ROBOTIK_GENERATE` gives other options:
 | `home`, `joints` (acceleration, jerk) | Yes. A real robot does not go to `home` at its start: it holds the position that it measures |
 | `actuators`: `joint_group`, `motor`, `vacuum`, `speaker`, `mobile_base` | Yes. A mobile base gives one line of numbers per wheel, `reversed` already applied |
 | `groups` | Yes, but not a group that names a device of the tool |
-| The joints of the model | Yes: `Joints`, one typed handle each, and `bind` |
+| The joints of the model, `aliases` | Yes: a method of `View` each, and a typed handle in `Joints` |
 | `sensors`, a mounted tool | No: `robotik-gen` names them on the console and at the top of the header. A real camera has a driver, not a field of view |
 | `pose`, `casters`, `physics`, other entities | No: only a simulation uses them |
 | The URDF of the robot | Yes, as a text without its shapes. The program reads this text at the start, with the same code as a file |

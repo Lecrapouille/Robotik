@@ -321,7 +321,8 @@ jointFields(std::filesystem::path const& p_model, std::string const& p_urdf)
             continue; // a fixed joint
         }
         std::string field = identifier(name);
-        while (isWord(field) || field == "Joints" ||
+        while (isWord(field) || field == "Joints" || field == "View" ||
+               field == "robot" ||
                std::ranges::find(fields, field, &JointField::field) !=
                    fields.end())
         {
@@ -367,6 +368,171 @@ static std::string handles(std::vector<JointField> const& p_fields)
            "        }));\n"
            "    return found;\n}\n\n";
 }
+
+// ****************************************************************************
+//! The class of an actuator, one function per kind: a new kind without its
+//! function does not compile.
+// ****************************************************************************
+struct ClassOf
+{
+    // -----------------------------------------------------------------------------
+    char const* operator()(ActuatorDesc::JointGroup const&) const
+    {
+        return "JointGroup";
+    }
+    // -----------------------------------------------------------------------------
+    char const* operator()(ActuatorDesc::Motor const&) const
+    {
+        return "Motor";
+    }
+    // -----------------------------------------------------------------------------
+    char const* operator()(ActuatorDesc::Vacuum const&) const
+    {
+        return "VacuumGripper";
+    }
+    // -----------------------------------------------------------------------------
+    char const* operator()(ActuatorDesc::Speaker const&) const
+    {
+        return "Speaker";
+    }
+    // -----------------------------------------------------------------------------
+    char const* operator()(ActuatorDesc::MobileBase const&) const
+    {
+        return "MobileBase";
+    }
+};
+
+// -----------------------------------------------------------------------------
+//! Checks that a name written in @c aliases: is free and that C++ accepts it. A
+//! person chose it: an error is better than another name.
+static Result<void> checkAlias(std::string const& p_alias,
+                               std::vector<std::string> const& p_taken)
+{
+    std::string const where = "aliases." + p_alias + ": ";
+    if (p_alias != identifier(p_alias) || isWord(p_alias))
+    {
+        return failure(where + "not a name for C++ (letters, digits and _)");
+    }
+    if (std::ranges::find(p_taken, p_alias) != p_taken.end())
+    {
+        return failure(where + "a joint or an actuator has this name already");
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! The class that gives each part of the robot by its name, the function that
+//! makes it, and the one that adds the robot to a cell.
+static Result<std::string> viewOf(std::vector<JointField> const& p_fields,
+                                  EntityDesc const& p_robot)
+{
+    std::string axes;
+    std::string devices;
+    std::string members;
+    std::string search;
+    std::vector<std::string> taken{ "robot", "Joints", "View" };
+    auto const axis = [&axes](std::string const& p_name, JointField const& p_of)
+    {
+        std::string const unit = p_of.slides ? "Length" : "Radians";
+        axes += "    [[nodiscard]] robotik::Axis<robotik::" + unit + "> " +
+                p_name +
+                "() const\n    {\n        return { "
+                "m_robot->joints(), m_joints." +
+                p_of.field + " };\n    }\n";
+    };
+    for (JointField const& one : p_fields)
+    {
+        axis(one.field, one);
+        taken.push_back(one.field);
+    }
+    for (ActuatorDesc const& one : p_robot.actuators)
+    {
+        std::string name = identifier(one.name);
+        while (isWord(name) || std::ranges::find(taken, name) != taken.end())
+        {
+            name += '_';
+        }
+        taken.push_back(name);
+        std::string const type =
+            std::string("robotik::") + std::visit(ClassOf{}, one.kind);
+        devices += "    //! Actuator " + jsonText(one.name) +
+                   ".\n"
+                   "    [[nodiscard]] " +
+                   type + "& " + name + "() const\n    {\n        return *m_" +
+                   name + ";\n    }\n";
+        members += "    " + type + "* m_" + name + " = nullptr;\n";
+        search += "    made.m_" + name + " =\n        p_robot.findActuator<" +
+                  type + ">(" + jsonText(one.name) +
+                  ");\n"
+                  "    if (made.m_" +
+                  name +
+                  " == nullptr)\n    {\n"
+                  "        return robotik::failure(\n            \"robot '\" + "
+                  "p_robot.id() +\n            \"' has no actuator '" +
+                  one.name + "': call configure first\");\n    }\n";
+    }
+    for (auto const& [alias, joint] : p_robot.aliases)
+    {
+        ROBOTIK_TRY(checkAlias(alias, taken));
+        taken.push_back(alias);
+        auto const found =
+            std::ranges::find(p_fields, joint, &JointField::joint);
+        if (found != p_fields.end())
+        {
+            axes += "    //! Another name of " + jsonText(joint) + ".\n";
+            axis(alias, *found);
+        }
+    }
+    return "//! The robot by the names of its parts: a method for each joint "
+           "and\n"
+           "//! for each actuator. It holds no data of the robot, which must "
+           "live\n"
+           "//! longer. Nothing is searched after view().\n"
+           "class View\n{\n"
+           "    // The only function that fills it.\n"
+           "    friend robotik::Result<View> view(robotik::Robot& p_robot);\n\n"
+           "public:\n\n" +
+           axes + devices +
+           "    //! For what has no name here: poses, sensors, resources.\n"
+           "    [[nodiscard]] robotik::Robot& robot() const\n    {\n"
+           "        return *m_robot;\n    }\n\n"
+           "private:\n\n"
+           "    View(robotik::Robot& p_robot, Joints const& p_joints)\n"
+           "        : m_robot(&p_robot), m_joints(p_joints)\n    {\n    }\n\n"
+           "    robotik::Robot* m_robot;\n"
+           "    Joints m_joints;\n" +
+           members +
+           "};\n\n"
+           "//! Finds all the parts, once, before the robot moves.\n"
+           "//! @param p_robot A real or a simulated robot, with its "
+           "actuators.\n"
+           "//! @return The view, or what this robot does not have.\n"
+           "[[nodiscard]] inline robotik::Result<View>\n"
+           "view(robotik::Robot& p_robot)\n{\n"
+           "    ROBOTIK_TRY_LET(joints, bind(p_robot.joints()));\n"
+           "    View made(p_robot, joints);\n" +
+           search + "    return made;\n}\n\n";
+}
+
+// -----------------------------------------------------------------------------
+//! The function that makes the robot of a program without simulator.
+static constexpr char const* CREATE =
+    "//! Adds the robot to a cell: its model, its posture, its actuators and "
+    "its\n"
+    "//! driver. Then call RoboticCell::activate: nothing has power before.\n"
+    "//! @param p_driver What moves the motors.\n"
+    "//! @param p_id Its name in the cell, for two robots of this kind.\n"
+    "//! @return The robot by the names of its parts.\n"
+    "//! @throws std::invalid_argument when the cell has this name already.\n"
+    "[[nodiscard]] inline robotik::Result<View>\n"
+    "create(robotik::RoboticCell& p_cell,\n"
+    "       std::unique_ptr<robotik::RobotBackend> p_driver,\n"
+    "       std::string const& p_id = ID)\n{\n"
+    "    robotik::RobotRuntime& robot =\n"
+    "        p_cell.addRobot(p_id, robotik::Urdf{ URDF });\n"
+    "    ROBOTIK_TRY(configure(robot));\n"
+    "    robot.connect(std::move(p_driver));\n"
+    "    return view(robot.robot());\n}\n\n";
 
 // -----------------------------------------------------------------------------
 //! Refuses a namespace that would not compile, or that two robots would share.
@@ -429,6 +595,7 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
     ROBOTIK_TRY(checkNamespace(name, known, robot->id, p_namespace.empty()));
     ROBOTIK_TRY_LET(urdf, bareUrdf(robot->model));
     ROBOTIK_TRY_LET(fields, jointFields(robot->model, urdf));
+    ROBOTIK_TRY_LET(view, viewOf(fields, *robot));
     RobotSource source;
     source.files = robot->files;
     for (SensorDesc const& sensor : robot->sensors)
@@ -475,34 +642,37 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
         text += "// Not in this file, add it yourself: " +
                 joined(source.left_out, ", ") + ".\n";
     }
-    text += "\n#pragma once\n\n"
-            "#include \"RobotIK/Common/Result.hpp\"\n"
-            "#include \"RobotIK/Robot/Joints.hpp\"\n"
-            "#include \"RobotIK/Robot/RobotSetup.hpp\"\n\n"
-            "#include <limits>\n\n"
-            "namespace robots::" +
-            name +
-            "\n{\n\n"
-            "//! Id of the robot in its world file.\n"
-            "inline constexpr char const* ID = " +
-            jsonText(robot->id) +
-            ";\n"
-            "//! Its robot model, as the world names it.\n"
-            "inline constexpr char const* MODEL = " +
-            jsonText(robot->model_ref) +
-            ";\n"
-            "//! The links and the joints of this model, without its shapes.\n"
-            "inline constexpr char const* URDF = R\"urdf(" +
-            urdf +
-            ")urdf\";\n\n" +
-            handles(fields) +
-            "//! Gives the robot its posture at the start and its actuators.\n"
-            "//! Call it before RoboticCell::activate; on a failure, the robot\n"
-            "//! is unchanged.\n"
-            "[[nodiscard]] inline robotik::Result<void>\n"
-            "configure(robotik::RobotRuntime& p_robot)\n{\n"
-            "    robotik::RobotSetup setup;\n" +
-            joints(robot->home, robot->joint_rates);
+    text +=
+        "\n#pragma once\n\n"
+        "#include \"RobotIK/Common/Result.hpp\"\n"
+        "#include \"RobotIK/Robot/Axis.hpp\"\n"
+        "#include \"RobotIK/Robot/RoboticCell.hpp\"\n"
+        "#include \"RobotIK/Robot/RobotSetup.hpp\"\n\n"
+        "#include <limits>\n"
+        "#include <memory>\n"
+        "#include <string>\n"
+        "#include <utility>\n\n"
+        "namespace robots::" +
+        name +
+        "\n{\n\n"
+        "//! Id of the robot in its world file.\n"
+        "inline constexpr char const* ID = " +
+        jsonText(robot->id) +
+        ";\n"
+        "//! Its robot model, as the world names it.\n"
+        "inline constexpr char const* MODEL = " +
+        jsonText(robot->model_ref) +
+        ";\n"
+        "//! The links and the joints of this model, without its shapes.\n"
+        "inline constexpr char const* URDF = R\"urdf(" +
+        urdf + ")urdf\";\n\n" + handles(fields) + view +
+        "//! Gives the robot its posture at the start and its actuators.\n"
+        "//! Call it before RoboticCell::activate; on a failure, the robot\n"
+        "//! is unchanged.\n"
+        "[[nodiscard]] inline robotik::Result<void>\n"
+        "configure(robotik::RobotRuntime& p_robot)\n{\n"
+        "    robotik::RobotSetup setup;\n" +
+        joints(robot->home, robot->joint_rates);
     for (ActuatorDesc const& one : robot->actuators)
     {
         text += std::visit(WriteKind{ one.name }, one.kind);
@@ -512,9 +682,8 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
         text += "    setup.groups.push_back({ " + jsonText(group.name) + ", " +
                 names(group.members) + " });\n";
     }
-    text += "    return robotik::configure(p_robot, setup);\n}\n\n} // "
-            "namespace robots::" +
-            name + "\n";
+    text += "    return robotik::configure(p_robot, setup);\n}\n\n" +
+            std::string(CREATE) + "} // namespace robots::" + name + "\n";
     return source;
 }
 

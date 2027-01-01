@@ -40,6 +40,7 @@
 #include "Compages/Core/Units.hpp"
 
 #include <cmath>
+#include <type_traits>
 
 namespace robotik
 {
@@ -175,6 +176,22 @@ using Pose = compages::Posed;
 
 using compages::yaw;          //!< Heading about Z of a rotation.
 using compages::vector::norm; //!< Length of a vector.
+
+// ----------------------------------------------------------------------------
+//! Tells whether two quantities are equal, up to an error that you accept. The
+//! three have the same unit: an angle is not compared with a length.
+//! @code
+//! if (robotik::isNear(angle, 0.3_rad, 0.02_rad)) ...
+//! @endcode
+//! @return True when |p_a - p_b| <= @p p_error; false for a value that is not a
+//!   number.
+// ----------------------------------------------------------------------------
+template <typename Q>
+[[nodiscard]] inline bool
+isNear(Q p_a, std::type_identity_t<Q> p_b, std::type_identity_t<Q> p_error)
+{
+    return std::abs((p_a - p_b).value()) <= p_error.value();
+}
 
 // ----------------------------------------------------------------------------
 //! Straight distance between two points.

@@ -647,6 +647,28 @@ static Result<void> readHome(EntityDesc& p_spec, ConfigNode const& p_home)
 }
 
 // -----------------------------------------------------------------------------
+//! Reads @c aliases: other names of the joints, for the generated C++.
+static Result<void> readAliases(EntityDesc& p_spec, ConfigNode const& p_node)
+{
+    if (p_node.entries().empty())
+    {
+        return success();
+    }
+    ROBOTIK_TRY_LET(types, within("aliases", readJointTypes(p_spec.model)));
+    for (auto const& [alias, joint] : p_node.entries())
+    {
+        if (!types.contains(joint.scalar()))
+        {
+            return failure("aliases." + alias +
+                           ": the model has no moving joint '" +
+                           joint.scalar() + "'");
+        }
+        p_spec.aliases[alias] = joint.scalar();
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
 //! Reads the fields of one entity; errors name the entity.
 static Result<void> readEntity(EntityDesc& p_spec,
                                std::string const& p_where,
@@ -690,6 +712,7 @@ static Result<void> readEntity(EntityDesc& p_spec,
                               "sensors",
                               "actuators",
                               "groups",
+                              "aliases",
                               { "touches", spec.touches },
                               { "words", spec.words },
                               "actor" }));
@@ -735,6 +758,11 @@ static Result<void> readEntity(EntityDesc& p_spec,
     {
         return fail(where, "'groups' is for a robot, or for the cell");
     }
+    if (p_node.has("aliases") && spec.type != Type::Robot)
+    {
+        return fail(where, "'aliases' is for a robot");
+    }
+    ROBOTIK_TRY(readAliases(spec, p_node.at("aliases")));
     return readGroups(where, p_node, spec.groups);
 }
 
@@ -847,7 +875,8 @@ expandRobot(std::filesystem::path const& p_file,
                              "joints",
                              "sensors",
                              "actuators",
-                             "groups" }));
+                             "groups",
+                             "aliases" }));
     if (use.empty() == model.empty())
     {
         return fail(where, "give either a model or a robot to 'use:'");

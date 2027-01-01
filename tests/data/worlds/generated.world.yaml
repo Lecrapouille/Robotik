@@ -16,6 +16,7 @@ world:
         wrist: { type: motor, joint: joint6 }
         arm: { type: joint_group }
       groups: { hand: [cup, wrist] }
+      aliases: { shoulder: joint2, forearm: joint4 }
     - id: cart-2
       type: robot
       model: robots/simple_diff_drive_robot.urdf

@@ -12,11 +12,17 @@
 //! A robot arm is a chain of rigid parts (links) connected by joints. Each
 //! joint of this arm turns, so its position is an angle in radians. You give a
 //! target, the simulated motor goes there, and the encoder measures the result.
+//!
+//! The program calls the joints by what they do: arm.shoulder(). The build writes
+//! these names in robots/Arm6.hpp, from the file
+//! examples/robots/worlds/arm6.world.yaml. Lesson 2 shows how to command a joint
+//! without this file, for a robot that you know only when the program runs.
 // ****************************************************************************
+
+#include "robots/Arm6.hpp"
 
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
-#include <cmath>
 #include <cstdlib>
 #include <exception>
 #include <iostream>
@@ -33,36 +39,36 @@ int main()
         // Step 1: load the arm with its physics. `open` answers a Result: the
         // robot, or the reason of the failure. `require` takes the robot or
         // throws.
-        std::unique_ptr<robotik::RobotScene> arm =
-            robotik::require(robotik::RobotScene::open(
-                "robotik.robots.generic.arm6.robot_6axis"));
-        robotik::JointSet& joints = arm->robot().joints();
+        std::unique_ptr<robotik::RobotScene> scene =
+            robotik::require(robotik::RobotScene::open(robots::arm6::MODEL));
 
-        // Step 2: find the joint by its name, once, before the movement. The
-        // handle replaces the name: it is a small number, without a search.
-        // Revolute means that the joint turns, so its unit is the radian.
-        robotik::Revolute const shoulder = joints.requireRevolute("joint2");
+        // Step 2: get the arm by the names of its joints. `view` finds them once,
+        // before the movement: later, no name is searched.
+        robots::arm6::View const arm =
+            robotik::require(robots::arm6::view(scene->robot()));
 
-        // Step 3: give the target. The compiler checks the unit: 0.3_m does not
-        // compile here. Nothing moves yet, the command is only stored.
+        // Step 3: give the target. This joint turns, so its unit is the radian:
+        // 0.3_m does not compile here, nor a wrong name. Nothing moves yet, the
+        // command is only stored.
         robotik::Radians const target = 0.3_rad;
-        joints.moveTo(shoulder, target);
+        arm.shoulder().moveTo(target);
 
         // Step 4: let 4 s of simulated time pass. The motor goes to the target
         // at a limited speed.
-        if (arm->run(4.0_s) != robotik::RobotRuntime::StepStatus::OK)
+        if (scene->run(4.0_s) != robotik::RobotRuntime::StepStatus::OK)
         {
             std::cerr << "The robot stopped before the end\n";
             return EXIT_FAILURE;
         }
 
         // Step 5: read the encoder. A command is a wish: only the measure says
-        // where the joint is. Accept an error of 0.02 rad (about 1 degree).
-        robotik::Radians const angle = joints.position(shoulder);
-        std::cout << "joint2 measured " << angle.value() << " rad, target "
-                  << target.value() << " rad\n";
-        return std::abs((angle - target).value()) <= 0.02 ? EXIT_SUCCESS
-                                                         : EXIT_FAILURE;
+        // where the joint is. Accept an error of 0.02 rad (about 1 degree). The
+        // unit is printed with the number.
+        robotik::Radians const angle = arm.shoulder().position();
+        std::cout << "shoulder measured " << angle << ", target " << target
+                  << '\n';
+        return robotik::isNear(angle, target, 0.02_rad) ? EXIT_SUCCESS
+                                                        : EXIT_FAILURE;
     }
     catch (std::exception const& p_error)
     {

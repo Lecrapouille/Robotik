@@ -18,6 +18,9 @@ robotik-example-$(1).DESCRIPTION := $(4)
 endef
 
 $(eval $(call ROBOTIK_LESSON,joint,01-MoveJoint,simulation,Command one joint and read its angle))
+# Its names come from examples/robots: arm.shoulder().
+robotik-example-joint.GENERATED_HEADERS := robots/Arm6.hpp
+$(eval $(call ROBOTIK_GENERATE,robots/Arm6.hpp,examples/robots/worlds/arm6.world.yaml,arm6,--strict))
 $(eval $(call ROBOTIK_LESSON,ways,02-CommandJoints,simulation,Command the joints in seven ways))
 $(eval $(call ROBOTIK_LESSON,fk,03-ForwardKinematics,simulation,Predict where an arm and a Cartesian robot go))
 $(eval $(call ROBOTIK_LESSON,ik,04-InverseKinematics,simulation,Solve for a point and check the position error))

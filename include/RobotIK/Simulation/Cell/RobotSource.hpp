@@ -53,7 +53,9 @@ struct RobotSource
     //! alone: the model of the robot (@c URDF, for @ref Urdf), the function
     //! @c configure(RobotRuntime&), the structure @c Joints with a typed handle
     //! for each moving joint, and the function @c bind(JointSet const&) that
-    //! fills it.
+    //! fills it. Above them, the class @c View with a method for each joint and
+    //! each actuator, the function @c view(Robot&) that makes it, and the
+    //! function @c create(RoboticCell&, driver) that does all at once.
     std::string text;
     //! What the description has and the text does not: the sensors, the tool.
     //! The program of the robot adds them.
