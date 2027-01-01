@@ -133,10 +133,7 @@ void JointGroup::disable(Robot& /*p_robot*/) noexcept
 {
     for (JointId const id : m_joints)
     {
-        if (!isPositionMode(m_set->mode(id)))
-        {
-            m_set->hold(id);
-        }
+        m_set->stop(id);
     }
 }
 

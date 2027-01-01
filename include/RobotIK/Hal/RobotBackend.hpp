@@ -230,6 +230,19 @@ public:
     virtual void write(RobotIo& p_robot, Seconds p_dt) noexcept = 0;
 
     // -------------------------------------------------------------------------
+    //! Called in place of @ref write while the runtime has no target that it may
+    //! send: a lost link is back without a valid position, or another machine
+    //! answers. The targets in @p p_robot are old ones: do not read them.
+    //!
+    //! What to do depends on the drive and on the mechanics: brake, hold with
+    //! the loop of the drive, or cut the power. The default does nothing: the
+    //! drive then reacts as when nobody talks to it (its watchdog).
+    //! @param p_robot Robot to drive.
+    //! @param p_dt Duration of the period.
+    // -------------------------------------------------------------------------
+    virtual void standBy(RobotIo& /*p_robot*/, Seconds /*p_dt*/) noexcept {}
+
+    // -------------------------------------------------------------------------
     //! Writes what the robot measures after the period: the joints
     //! (@ref RobotIo::measureJoint), the motors in fault
     //! (@ref RobotIo::measureFault) and the base (@ref RobotIo::measureBase).

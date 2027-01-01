@@ -341,7 +341,9 @@ public:
 
     // -------------------------------------------------------------------------
     //! Second part of @ref step: the backend sends the commands of the
-    //! period (@ref RobotBackend::write).
+    //! period (@ref RobotBackend::write). The last door before the motors: it
+    //! sends nothing for a robot that is not active, the position to hold after
+    //! a lost link, and @ref RobotBackend::standBy when there is none.
     //! @param p_dt Duration of the period.
     // -------------------------------------------------------------------------
     void write(Seconds p_dt);
@@ -572,8 +574,13 @@ public:
     //! mobile robot starts there, an arm is bolted there. Default: the
     //! world origin.
     //! @param p_pose Base pose in the world.
+    //! @throws std::logic_error on a real robot that is active.
     // -------------------------------------------------------------------------
-    void setStartPose(Pose const& p_pose);
+    void setStartPose(Pose const& p_pose)
+    {
+        refuseWhileMoving("setStartPose");
+        placeBase(p_pose);
+    }
 
     // -------------------------------------------------------------------------
     //! Set the robot world name, such as left_arm. This distinguishes robots
@@ -747,9 +754,10 @@ private:
     enum class Link : std::uint8_t
     {
         UP,     //!< The commands of the program go out.
-        LOST,   //!< No link: the joints are asked to stay where they were.
-        BLIND,  //!< Back, and no valid position yet: nothing is sent.
-        WAITING //!< Back, held where it is now, until @ref acknowledge.
+        LOST,    //!< No link: the joints are asked to stay where they were.
+        BLIND,   //!< Back, and no position to hold: no target is sent.
+        WAITING, //!< Back, held where it is now, until @ref acknowledge.
+        REFUSED  //!< Another machine answers: no target is sent.
     };
 
     // -------------------------------------------------------------------------
@@ -766,6 +774,11 @@ private:
                 "' is real and active: it would jump. Ask for a move");
         }
     }
+
+    // -------------------------------------------------------------------------
+    //! @ref setStartPose of a robot that may be placed.
+    // -------------------------------------------------------------------------
+    void placeBase(Pose const& p_pose);
 
     // -------------------------------------------------------------------------
     //! @ref reset of a robot that may be placed.
@@ -824,11 +837,6 @@ private:
     //! that is active, with the machine that started.
     // -------------------------------------------------------------------------
     [[nodiscard]] Result<void> checkIdentity();
-
-    // -------------------------------------------------------------------------
-    //! @return A joint outside its limits, or @ref NO_JOINT.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] JointId findOutside() const;
 
     // -------------------------------------------------------------------------
     //! Reads the health of the backend: fails the actuator resources when

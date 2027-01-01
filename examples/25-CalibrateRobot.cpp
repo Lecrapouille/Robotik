@@ -151,7 +151,15 @@ int main()
                          { 0.02, -0.25, 0.01, 0.0, 0.03, -0.01 } };
         std::filesystem::path const file =
             std::filesystem::temp_directory_path() / "A0042.calibration";
-        std::ofstream(file) << robotik::toText(calibrate(machine));
+        std::filesystem::remove(file); // never the one of another day
+        std::ofstream out(file);
+        out << robotik::toText(calibrate(machine));
+        out.close(); // A full disk is seen here.
+        if (!out)
+        {
+            std::cerr << "Cannot write " << file.string() << '\n';
+            return EXIT_FAILURE;
+        }
         std::cout << "Calibration: " << file.string() << '\n';
 
         // Step 2: another day. The arm was off, and a person moved joint2.

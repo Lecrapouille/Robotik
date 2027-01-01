@@ -18,15 +18,19 @@ namespace robotik
 {
 
 //! Why a robot whose link works does not move (@ref RobotBackend::Health::why).
-static constexpr char const* NO_POSITION = "a joint has no valid position";
 static constexpr char const* WRONG_MACHINE =
     "the machine is not the one expected";
-static constexpr char const* OUT_OF_LIMITS = "a joint is outside its limits";
 static constexpr char const* TO_ACKNOWLEDGE =
     "the link is back: look at the robot, then acknowledge";
 
 // -----------------------------------------------------------------------------
-RobotRuntime::~RobotRuntime() = default;
+RobotRuntime::~RobotRuntime()
+{
+    if (!m_simulated)
+    {
+        deactivate(); // The motors of a real robot do not stay alone.
+    }
+}
 
 // -----------------------------------------------------------------------------
 Result<void> RobotRuntime::prepare()
@@ -218,26 +222,6 @@ Result<void> RobotRuntime::checkIdentity()
 }
 
 // -----------------------------------------------------------------------------
-JointId RobotRuntime::findOutside() const
-{
-    JointSet const& joints = m_robot.m_joints;
-    for (JointId id = 0; id < joints.countJoints(); ++id)
-    {
-        double const margin = joints.isPrismatic(id) ? 0.005 : 0.05;
-        auto const [lower, upper] = joints.range(id);
-        double const position = joints.position(id);
-        // Without limits in the model, both are zero or infinite.
-        bool const bounded = lower < upper;
-        if (bounded &&
-            (position < lower - margin || position > upper + margin))
-        {
-            return id;
-        }
-    }
-    return NO_JOINT;
-}
-
-// -----------------------------------------------------------------------------
 Result<void> RobotRuntime::synchronize()
 {
     // A simulator puts the robot where the program says: nothing to learn.
@@ -263,20 +247,20 @@ Result<void> RobotRuntime::synchronize()
 Result<void> RobotRuntime::holdWhereItIs()
 {
     JointSet& joints = m_robot.m_joints;
-    if (JointId const wrong = joints.holdMeasured(); wrong != NO_JOINT)
+    JointSet::Measured const found = joints.holdMeasured();
+    if (found.placement == JointSet::Placement::GOOD)
     {
-        m_health = { false, NO_POSITION };
-        return failure("joint '" + joints.name(wrong) +
-                       "' has no valid position");
+        return {};
     }
-    if (JointId const outside = findOutside(); outside != NO_JOINT)
+    m_health = { false, JointSet::describe(found.placement) };
+    std::string const who = "joint '" + joints.name(found.joint) + "' ";
+    if (found.placement == JointSet::Placement::UNKNOWN)
     {
-        m_health = { false, OUT_OF_LIMITS };
-        return failure("joint '" + joints.name(outside) +
-                       "' is outside its limits. Move it inside by hand, or check "
-                       "that the calibration is the one of this machine");
+        return failure(who + "has no valid position");
     }
-    return {};
+    return failure(who +
+                   "is outside its limits. Move it inside by hand, or check "
+                   "that the calibration is the one of this machine");
 }
 
 // -----------------------------------------------------------------------------
@@ -288,19 +272,38 @@ Result<void> RobotRuntime::acknowledge()
     }
     auto const refuse = [this](std::string const& p_why)
     { return failure("robot '" + m_robot.id() + "' cannot move yet: " + p_why); };
-    if (m_link != Link::WAITING)
+    if (m_link == Link::LOST || m_link == Link::BLIND)
     {
         return refuse(m_health.why);
     }
     // The same checks as at a start: during the loss, a person may have moved
     // the arm, or plugged another one.
     Result<void> checked = checkIdentity();
-    if (checked)
+    if (!m_backend->health().ok)
     {
-        checked = holdWhereItIs();
+        // Lost again, or the drive did not answer: the agreement was for the
+        // loss before.
+        m_health = m_backend->health();
+        loseLink();
+        return refuse(m_health.why);
     }
     if (!checked)
     {
+        m_link = Link::REFUSED;
+        return refuse(checked.error());
+    }
+    // A new measure: the one of the last step may be old already.
+    checked = synchronize();
+    if (!checked)
+    {
+        if (m_backend->health().ok)
+        {
+            m_link = Link::BLIND;
+        }
+        else
+        {
+            loseLink();
+        }
         return refuse(checked.error());
     }
     setLink(Link::UP);
@@ -376,7 +379,7 @@ void RobotRuntime::holdPosture(JointPosture const& p_posture)
 }
 
 // -----------------------------------------------------------------------------
-void RobotRuntime::setStartPose(Pose const& p_pose)
+void RobotRuntime::placeBase(Pose const& p_pose)
 {
     m_start = p_pose;
     m_robot.m_base = BaseState{ p_pose, {} };
@@ -466,10 +469,15 @@ void RobotRuntime::secure()
 // -----------------------------------------------------------------------------
 void RobotRuntime::write(Seconds p_dt)
 {
-    if (!m_backend || m_link == Link::BLIND)
+    if (!m_backend || m_stage != Stage::ACTIVE)
     {
-        // Blind: the last target is the one of before the loss. Nothing is
-        // better: the drive reacts as when nobody talks to it.
+        return;
+    }
+    if (m_link == Link::BLIND || m_link == Link::REFUSED)
+    {
+        // The only target known is the one of before the loss, or of another
+        // machine: none is better.
+        m_backend->standBy(*m_io, p_dt);
         return;
     }
     if (m_link != Link::UP && !m_simulated)
@@ -517,26 +525,33 @@ void RobotRuntime::checkHealth()
         loseLink();
         return;
     }
-    if (m_link == Link::UP)
-    {
-        return;
-    }
     JointSet& joints = m_robot.m_joints;
-    if (m_link != Link::WAITING)
+    switch (m_link)
     {
-        // The arm may have moved meanwhile: it does not go back to the target
-        // it had before the loss.
-        if (joints.holdMeasured() != NO_JOINT)
-        {
-            m_link = Link::BLIND;
-            m_health = { false, NO_POSITION };
+        case Link::UP:
             return;
-        }
-        std::ranges::copy(joints.m_positions, m_held.begin());
-        m_link = Link::WAITING;
+        case Link::REFUSED:
+            m_health = { false, WRONG_MACHINE };
+            return;
+        case Link::WAITING:
+            break;
+        case Link::LOST:
+        case Link::BLIND:
+            // The arm may have moved meanwhile: it does not go back to the
+            // target it had before the loss. What is held is checked first.
+            JointSet::Measured const found = joints.holdMeasured();
+            if (found.placement != JointSet::Placement::GOOD)
+            {
+                m_link = Link::BLIND;
+                m_health = { false, JointSet::describe(found.placement) };
+                joints.forgetMeasures(); // The next read gives new ones.
+                return;
+            }
+            std::ranges::copy(joints.m_positions, m_held.begin());
+            m_link = Link::WAITING;
+            break;
     }
-    m_health = { false,
-                 findOutside() == NO_JOINT ? TO_ACKNOWLEDGE : OUT_OF_LIMITS };
+    m_health = { false, TO_ACKNOWLEDGE };
 }
 
 // -----------------------------------------------------------------------------

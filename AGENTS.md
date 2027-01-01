@@ -371,7 +371,7 @@ sources. At run time the hosts find the built packages with
   cell logic publishes the counters `factory.parts_in` / `factory.parts_out`.
   The factory never reads the truth of a cell. Not in the simulator.
 - `RobotBackend` (`Hal/`) is the hardware abstraction layer of one robot
-  (`attach`, `reset`, `write`, `read`, `time`, `health`); a simulator also
+  (`attach`, `reset`, `write`, `standBy`, `read`, `time`, `health`); a simulator also
   is a `PhysicsWorld`, advanced once per period by the cell (`advance`)
   between the writes and the reads of all robots. It sees a `RobotIo`, a
   non-virtual view on the joint arrays of the robot (names, commands,
@@ -399,9 +399,9 @@ sources. At run time the hosts find the built packages with
   (all the robots or none) and `SimulatedCell` (builds the physics first).
   A real robot (`!RobotRuntime::isSimulated()`: backend neither a `PhysicsWorld` nor `isSimulated()`) starts where
   it is: `activate` checks `identity`, reads without power (every joint measured, finite, inside its limits), powers,
-  reads again and holds (`RobotRuntime::synchronize`), also when a lost link is back. On it, `reset`, `hold(posture)`
-  and `placeJoint` throw while active. Home is a target to ask for. A lost
-  link that is back moves nothing before `RoboticCell::acknowledge()` (a person, never a loop nor a skill), which makes the checks of the start again (`checkIdentity`, `holdWhereItIs`). One state says where it is: `RobotRuntime::Link` (UP, LOST, BLIND: nothing is written, WAITING). A
+  reads again and holds (`RobotRuntime::synchronize`), also when a lost link is back. On it, `reset`, `hold(posture)`,
+  `placeJoint` and `setStartPose` throw while active. Home is a target to ask for. A lost
+  link that is back moves nothing before `RoboticCell::acknowledge()` (a person, never a loop nor a skill), which makes the checks of the start again (`checkIdentity`, `holdWhereItIs`). One state says where it is: `RobotRuntime::Link` (UP, LOST, BLIND and REFUSED: `standBy`, never `write`, WAITING). Two doors give targets to a driver, `RobotRuntime::write` and `ThreadedBackend::cycle`: a new fault is handled there, tested on what the driver receives (`tests/Robot/TestRecoveryOutputs.cpp`). A measure becomes a target by `JointSet::holdMeasured` alone; a failed actuator calls `JointSet::stop`. A
   constructor leaves an object to activate; an `open` returns an active one
   (devices of a lone robot: `RobotScene::Setup::devices`). A step never
   activates: it answers `NOT_ACTIVE`.

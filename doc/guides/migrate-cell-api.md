@@ -109,8 +109,11 @@ Rebuild the applications and the plugins: the size of `JointHandle` and of `Join
 | A backend without physics was treated as the simulators in some places | It is a real robot, unless `isSimulated()` returns `true` |
 | `read` could measure some joints only | At the start, a real robot is refused if a joint is not measured |
 | `activate(io)` was the first call that used the hardware | `identity()` and `read(io)` come before, without power: open the bus in `attach` |
-| `reset()`, `hold(posture)`, `placeJoint()` on a real robot that is active | `std::logic_error`. Ask for a move |
+| `reset()`, `hold(posture)`, `placeJoint()`, `setStartPose()` on a real robot that is active | `std::logic_error`. Ask for a move |
 | A lost link that came back gave the actuators back | A person agrees: `cell.acknowledge()` |
 | `identity()` was asked at the start only | It is asked again by `acknowledge()`: read the hardware each time |
-| `write` was called at each period | Not between the return of a lost link and the first valid position: the drive needs a watchdog |
+| `write` was called at each period | `standBy` is called in its place while there is no target to send: after a lost link without a valid position, or with another machine. By default it does nothing: the drive needs a watchdog |
+| A failed `JointGroup` went on to its goal, and held a free joint | It holds where it is, and a free joint stays free |
+| `ThreadedBackend` went on to a position when the mission was stuck | The joint holds where it is after `Settings::patience` |
+| The drives kept their power when the program ended without `deactivate()` | The destructor of the runtime stops them |
 | `mover.prepare(joints, ids)` returned nothing | A `Result`: an unknown joint is refused |

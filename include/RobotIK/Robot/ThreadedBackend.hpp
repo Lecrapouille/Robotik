@@ -54,6 +54,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <semaphore>
 #include <utility>
 #include <vector>
 
@@ -97,8 +98,14 @@ public:
         //! Time between two commands to the motors.
         Seconds period{ 0.002 };
         //! Age of a command after which the joints stop: the mission is
-        //! stuck. Longer than its longest step.
+        //! stuck. Longer than its longest step. A wheel gets the speed zero, a
+        //! push ends, a planned move brakes, and a joint that goes to a
+        //! position holds where it is: a program must renew its goal by its
+        //! steps.
         Seconds patience{ 0.1 };
+        //! How long @ref identity waits for the drive. After it, the link counts
+        //! as lost until the answer comes.
+        Seconds answer_patience{ 1.0 };
         //! Called first in the thread: its priority, its processor.
         std::function<void()> on_start{};
     };
@@ -128,7 +135,9 @@ public:
         return m_driver->isSimulated();
     }
     //! The motor thread asks the driver, between two periods: one of them is
-    //! late if the hardware is slow to answer. The caller waits for it.
+    //! late if the hardware is slow to answer. The caller waits for it, @ref
+    //! Settings::answer_patience at most; then the answer is empty and @ref
+    //! health says that the drive does not answer.
     [[nodiscard]] Identity identity() const override;
     //! Starts the drives, then the thread. False, and the drives stopped again,
     //! when the first read after the power gives no valid position.
@@ -136,6 +145,8 @@ public:
     //! Ends the thread, then gives the safe state to the driver.
     void deactivate(RobotIo& p_robot) noexcept override;
     void write(RobotIo& p_robot, Seconds p_dt) noexcept override;
+    //! The thread does the same with the driver, until the next @ref write.
+    void standBy(RobotIo& p_robot, Seconds p_dt) noexcept override;
     //! Takes the last measures; without the thread, asks the driver.
     void read(RobotIo& p_robot) noexcept override;
     [[nodiscard]] std::optional<Seconds> time() const noexcept override;
@@ -148,14 +159,6 @@ public:
     }
 
 private:
-
-    //! Exchange of @ref identity between the two threads.
-    enum class Question : std::uint8_t
-    {
-        NONE,
-        ASKED,
-        ANSWERED
-    };
 
     //! What the mission asks of a joint.
     struct Command
@@ -174,6 +177,7 @@ private:
         double period = 0.0; //!< Duration of a step of the mission (s).
         //! Returns of the link that the mission knew (@ref Measures::returns).
         std::uint32_t returns = 0U;
+        bool silent = false; //!< No target may go out (@ref standBy).
     };
 
     //! What the motor thread gives at each period.
@@ -229,9 +233,14 @@ private:
     bool m_told_lost = false;  //!< The last @ref health said that it is lost.
     bool m_short_loss = false; //!< Lost and back between two reads: say it once.
 
-    mutable std::atomic<Question> m_question{ Question::NONE };
-    //! Written by the thread before @c ANSWERED, read by the mission after.
+    // The question of @ref identity, from one thread to the other:
+
+    mutable std::atomic<bool> m_asked{ false };
+    //! Written by the thread before @ref m_answered, read by the mission after.
     mutable Identity m_machine;
+    mutable std::binary_semaphore m_answered{ 0 };
+    //! Of the mission only: asked, and no answer yet.
+    mutable bool m_pending = false;
 
     // Read and written by the thread only:
 
@@ -239,7 +248,11 @@ private:
     std::vector<Command> m_to;   //!< The last command.
     double m_age = 0.0;          //!< Time since the last command (s).
     double m_span = 0.0;         //!< Time to go from one to the other (s).
-    bool m_lost = false;         //!< The driver lost the link.
+    bool m_lost = false;         //!< No link, or no position to hold yet.
+    //! Why, when the link itself works.
+    char const* m_why = "";
+    bool m_silent = false;  //!< The mission has no target that may go out.
+    bool m_expired = false; //!< The last command is too old: joints stopped.
     std::uint32_t m_returns = 0U; //!< See @ref Measures::returns.
 
     std::chrono::steady_clock::time_point m_start{}; //!< Of the thread.
