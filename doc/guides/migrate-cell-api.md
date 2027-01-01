@@ -86,3 +86,18 @@ configuration use `setup(Simulation&)`. Both are called. Episode callbacks recei
 | A clock that stops during `robotik::run` | The loop throws `std::runtime_error` after 1000 steps without a move. |
 | `mission.stopController()`, `mission.controllerStopped()` | `simulation.finished()` |
 | `simulation.isDialogDone()` | `simulation.outcome() == Simulation::Outcome::DialogDone` |
+
+## 🧮 Typed joint handles
+
+Rebuild the applications and the plugins: the size of `JointHandle` and of `JointSet` changed.
+
+| Previous C++ API | Current API |
+|---|---|
+| `handle.id` | `handle.id()` |
+| `Revolute{ id }`, `Prismatic{ id }` | `joints.requireRevolute(id)`, `joints.requirePrismatic(id)`: they check the kind of the joint |
+| `p_io.measureJoint(Revolute{ id }, Radians(q), AngularVelocity(v))` in a loop | `p_io.measureJoint(id, q, v)`, in the unit of the joint |
+| A handle used on another robot, or never filled | `std::logic_error`. Find the joint on each robot. |
+| `posture.angles["joint2"] = 0.3_rad` | `posture.set("joint2", 0.3_rad)`. The two tables still exist. |
+| An angle for a joint that slides, in `requireFramePose` or `inverseKinematics` | `std::invalid_argument`. It was read as metres. |
+| `JointSet::add`, `control`, `range`, `fitToRange`, `guards`, `arbiter` | Private. A program uses `limits(handle)` and a `RobotSetup`. |
+| `JointSet::bias`, `JointSet::inertia` | Removed |

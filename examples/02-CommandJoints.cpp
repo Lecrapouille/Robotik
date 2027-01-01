@@ -118,8 +118,8 @@ int main()
         // inverse kinematics (lesson 4) gives its solution in this form.
         std::vector<double> targets(joints.positions().begin(),
                                     joints.positions().end());
-        targets[base.id] = 0.2;
-        targets[shoulder.id] = 0.3;
+        targets[base.id()] = 0.2;
+        targets[shoulder.id()] = 0.3;
         joints.moveTo(targets);
         wait(*arm, 4.0_s);
         check(joints, base, 0.2_rad);
