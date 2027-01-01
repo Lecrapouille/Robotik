@@ -9,8 +9,9 @@
 //! @file TestRecoveryOutputs.cpp
 //! What the drive of a real robot really receives during a fault.
 //!
-//! The first ten tests come from an audit of the commit e61eb7e and are not
-//! changed. They read the targets given to the driver, not what the runtime
+//! The first ten tests come from an audit of the commit e61eb7e. One changed:
+//! a program cannot call write() any more, the test uses the door of the
+//! libraries. They read the targets given to the driver, not what the runtime
 //! says of itself. The encoder does not follow the targets. The last tests are
 //! about the thread of the motors, the end of a program and each mode.
 // ****************************************************************************
@@ -20,6 +21,7 @@
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/ThreadedBackend.hpp"
 #include "main.hpp"
+#include "runtime/Robot/RuntimeInternals.hpp"
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -258,7 +260,7 @@ TEST(RecoveryOutputs, RuntimeWriteAfterDeactivateCannotForwardCommands)
     OutputBench b;
     b.runtime.deactivate();
     const int before = b.log->writes.load();
-    b.runtime.write(0.01_s);
+    robotik::RuntimeInternals::write(b.runtime, 0.01_s);
     EXPECT_EQ(b.log->writes.load(), before);
 }
 // -----------------------------------------------------------------------------

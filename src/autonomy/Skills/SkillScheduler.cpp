@@ -13,6 +13,7 @@
 #include "runtime/Common/Text.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -603,6 +604,45 @@ void SkillScheduler::reset()
 }
 
 // -----------------------------------------------------------------------------
+void SkillScheduler::limitTrace(std::size_t p_phases)
+{
+    // At least a phase for each skill and as many to forget.
+    m_trace_limit =
+        p_phases == 0U ? 0U : std::max(p_phases, 2U * m_entries.size() + 2U);
+    m_trace.reserve(m_trace_limit);
+}
+
+// -----------------------------------------------------------------------------
+void SkillScheduler::forgetOldPhases()
+{
+    std::size_t const old = m_trace.size() / 2U;
+    std::size_t kept = 0U;
+    for (std::size_t i = 0; i < m_trace.size(); ++i)
+    {
+        auto const owner = std::ranges::find_if(
+            m_entries,
+            [i](Entry const& p_entry) noexcept
+            { return isActive(p_entry.run.state) && p_entry.run.phase == i; });
+        bool const goes_on = owner != m_entries.end();
+        if (i < old && !goes_on)
+        {
+            continue;
+        }
+        if (goes_on)
+        {
+            owner->run.phase = kept;
+        }
+        if (kept != i)
+        {
+            m_trace[kept] = std::move(m_trace[i]);
+        }
+        ++kept;
+    }
+    m_trace.erase(m_trace.begin() + static_cast<std::ptrdiff_t>(kept),
+                  m_trace.end());
+}
+
+// -----------------------------------------------------------------------------
 void SkillScheduler::record(SkillId p_id, Seconds p_now)
 {
     Run& run = m_entries[p_id].run;
@@ -619,14 +659,14 @@ void SkillScheduler::record(SkillId p_id, Seconds p_now)
     }
     if (!run.phase || waited)
     {
+        if (m_trace_limit != 0U && m_trace.size() >= m_trace_limit)
+        {
+            run.phase.reset(); // Ended: this run begins another one.
+            forgetOldPhases();
+        }
         run.phase = m_trace.size();
-        m_trace.push_back({ p_id,
-                            run.state,
-                            reason,
-                            run.blocker,
-                            run.other,
-                            p_now,
-                            p_now });
+        m_trace.push_back(
+            { p_id, run.state, reason, run.blocker, run.other, p_now, p_now });
         return;
     }
     SkillRun& phase = m_trace[*run.phase];

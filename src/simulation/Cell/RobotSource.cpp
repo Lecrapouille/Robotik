@@ -394,8 +394,8 @@ static Result<BareModel> bareModel(EntityDesc const& p_robot,
 // -----------------------------------------------------------------------------
 //! The names that the generated class has for itself.
 static constexpr std::string_view VIEW_NAMES[] = {
-    "Joints", "Posture", "View",    "hasReached", "hold",
-    "home",   "moveTo",  "posture", "robot",      "tool",
+    "Joints", "Posture", "View",    "hasReached", "hold", "home",
+    "moveTo", "named",   "posture", "robot",      "tool",
 };
 
 // -----------------------------------------------------------------------------
@@ -643,15 +643,24 @@ static std::string hardwareText(HardwareProfile const& p_profile)
 static std::string postureText(std::vector<JointField> const& p_fields)
 {
     std::string members;
+    std::string names;
     for (JointField const& one : p_fields)
     {
         members += std::string("    robotik::") +
                    (one.slides ? "Length " : "Radians ") + one.field + "{};\n";
+        names += "        posture.set(" + jsonText(one.joint) + ", " +
+                 one.field + ");\n";
     }
     return "//! A position of the whole robot, one field per joint (see\n"
            "//! View::posture and View::moveTo).\n"
            "struct Posture\n{\n" +
-           members + "};\n\n";
+           members +
+           "\n    //! @return The same by the names of the joints, for the "
+           "functions\n"
+           "    //!   and the skills that take any robot. It allocates.\n"
+           "    [[nodiscard]] robotik::JointPosture named() const\n    {\n"
+           "        robotik::JointPosture posture;\n" +
+           names + "        return posture;\n    }\n};\n\n";
 }
 
 // ****************************************************************************

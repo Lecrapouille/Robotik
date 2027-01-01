@@ -452,6 +452,8 @@ CORE_WITNESS = r'''
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/RoboticCell.hpp"
 
+#include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdio>
 #include <memory>
@@ -467,6 +469,7 @@ extern "C" void* __libc_realloc(void*, std::size_t);
 
 static bool g_counting = false;      //!< True while the steps are measured.
 static std::size_t g_allocations = 0; //!< Allocations while counting.
+static double g_longest = 0.0;       //!< Longest tick of the last run (us).
 
 //! Called for each allocation of a measured step. To see where a step
 //! allocates: gdb -ex 'break rt_witness_allocated' -ex run -ex bt ...
@@ -521,14 +524,93 @@ static std::size_t count(robotik::RobotRuntime& p_robot, robotik::Skill& p_skill
     g_allocations = 0;
     g_counting = true;
     p_skill.reset();
+    g_longest = 0.0;
     for (int i = 0; i < 1000 && status == robotik::Status::RUNNING; ++i)
     {
+        auto const before = std::chrono::steady_clock::now();
         status = p_skill.tick(context, 0.01_s);
+        std::chrono::duration<double, std::micro> const spent =
+            std::chrono::steady_clock::now() - before;
+        g_longest = std::max(g_longest, spent.count());
         p_robot.step(0.01_s);
     }
     g_counting = false;
     p_reached = p_reached && status == robotik::Status::SUCCESS;
     return g_allocations;
+}
+
+//! Runs of the scheduler: one that ends, one that is cancelled, one stopped by a
+//! more urgent one, and one that loses its motor. Nothing may allocate, from the
+//! request to the end.
+//! @return 0 when it holds.
+static int scheduleWithoutAllocation(char const* p_urdf)
+{
+    robotik::RobotRuntime arm{ std::filesystem::path(p_urdf) };
+    arm.hold(robotik::JointPosture{}.set("joint2", 0.3_rad));
+    arm.addActuator<robotik::JointGroup>("arm");
+    arm.connect(std::make_unique<ServoDriver>());
+    if (!arm.activate())
+    {
+        return 7;
+    }
+    robotik::ResourceManager& resources = arm.resources();
+    robotik::ResourceId const motors = resources.require("arm").id;
+    robotik::SkillScheduler skills(resources);
+    skills.useRobots([&arm](std::string const&) { return &arm.robot(); });
+    robotik::SkillId const raise = skills.add<robotik::MoveJointSkill>(
+        { .name = "Raise" }, "joint2", 1.2_rad);
+    robotik::SkillId const stop = skills.add<robotik::MoveJointSkill>(
+        { .name = "Lower", .priority = robotik::priority::OPERATOR },
+        "joint2", 0.3_rad);
+    skills.limitTrace(16U);
+    robotik::Beliefs beliefs;
+    robotik::RobotContext context{ { beliefs, {}, 0.01_s }, arm.robot() };
+    auto const advance = [&](int p_steps)
+    {
+        for (int i = 0; i < p_steps; ++i)
+        {
+            context.time = arm.time();
+            skills.update(context);
+            arm.step(0.01_s);
+        }
+    };
+    robotik::RunId run{};
+    bool good = true;
+    auto const check = [&](char const* p_what, robotik::SkillState p_wanted)
+    {
+        g_counting = false;
+        std::size_t const made = std::exchange(g_allocations, 0U);
+        bool const as_wanted = skills.state(run) == p_wanted;
+        std::printf("scheduler, %s: %zu allocations%s\n", p_what, made,
+                    as_wanted ? "" : " (NOT the end expected)");
+        good = good && made == 0U && as_wanted;
+        g_counting = true;
+    };
+    g_allocations = 0U;
+    g_counting = true;
+    for (int i = 0; i < 20; ++i)
+    {
+        run = skills.request(i % 2 == 0 ? raise : stop);
+        advance(300);
+    }
+    check("20 runs to their end", robotik::SkillState::Succeeded);
+    run = skills.request(raise);
+    advance(10);
+    skills.cancel(run);
+    advance(10);
+    check("a cancelled run", robotik::SkillState::Cancelled);
+    run = skills.request(raise);
+    advance(10);
+    (void)skills.request(stop);
+    advance(300);
+    check("a run stopped by another one", robotik::SkillState::Cancelled);
+    run = skills.request(raise);
+    advance(10);
+    resources.fail(motors);
+    advance(10);
+    check("a run that loses its motor", robotik::SkillState::Failed);
+    g_counting = false;
+    return good ? 0 : 7;
 }
 
 //! The moves of a six axis arm, prepared before they start.
@@ -563,13 +645,22 @@ static int moveWithoutAllocation(char const* p_urdf)
     for (auto const& [name, skill] : skills)
     {
         std::size_t const made = count(arm, *skill, reached);
-        std::printf("%s prepared: %zu allocations, first tick included\n", name,
-                    made);
+        std::printf("%s prepared: %zu allocations, first tick included; "
+                    "longest tick %.0f us\n", name, made, g_longest);
         total += made;
     }
     joint.setGoal(0.2_rad);
     std::size_t const again = count(arm, joint, reached);
     std::printf("MoveJoint to another goal: %zu allocations\n", again);
+    // For information: a line is planned whole in its first tick.
+    robotik::Pose lower = robot.requireFramePose(robot.tool());
+    lower.position.z -= 0.03;
+    robotik::MoveLinearSkill line("", lower);
+    bool straight = true;
+    std::size_t const planned = count(arm, line, straight);
+    std::printf("MoveLinear (not prepared): %zu allocations; longest tick "
+                "%.0f us%s\n", planned, g_longest,
+                straight ? "" : " (did not arrive)");
     return total + again == 0 && reached ? 0 : 6;
 }
 
@@ -583,6 +674,10 @@ int main(int argc, char** argv)
     if (int const moved = moveWithoutAllocation(argv[2]); moved != 0)
     {
         return moved;
+    }
+    if (int const scheduled = scheduleWithoutAllocation(argv[2]); scheduled != 0)
+    {
+        return scheduled;
     }
     robotik::RoboticCell team; // no physics, no ECS world, no story
     robotik::RobotRuntime& arm = team.addRobot("arm", argv[1]);

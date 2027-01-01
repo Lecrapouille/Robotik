@@ -584,14 +584,27 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! @return Chronological list of runs since the last @ref reset.
+    //! @return Chronological list of runs since the last @ref reset, or the last
+    //!   ones (@ref limitTrace).
     // -------------------------------------------------------------------------
     [[nodiscard]] std::span<SkillRun const> trace() const
     {
         return m_trace;
     }
 
+    // -------------------------------------------------------------------------
+    //! Keeps the last phases only, and takes their memory now. Then a run
+    //! allocates nothing in the scheduler when it starts nor when it ends. For a
+    //! robot in service: without a limit, the trace grows as long as the program
+    //! runs. A simulation keeps the whole trace, for its report.
+    //! @param p_phases Number of phases, two for a run; zero for no limit.
+    // -------------------------------------------------------------------------
+    void limitTrace(std::size_t p_phases);
+
 private:
+
+    //! Forgets the oldest half of @ref m_trace, but not a phase that goes on.
+    void forgetOldPhases();
 
     //! A skill to preempt, and the resource it is preempted for.
     struct Victim
@@ -736,6 +749,8 @@ private:
     CellContext* m_cell = nullptr;
     //! Phases since the last reset.
     std::vector<SkillRun> m_trace;
+    //! See @ref limitTrace; zero: none.
+    std::size_t m_trace_limit = 0U;
     //! See @ref collect.
     std::vector<SkillId> m_queue;
     //! Skills to preempt for the admission in progress.

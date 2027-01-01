@@ -7,6 +7,7 @@
 
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 #include "ModelFile.hpp"
+#include "runtime/Robot/RuntimeInternals.hpp"
 
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
@@ -197,7 +198,7 @@ RobotScene::~RobotScene()
 // -----------------------------------------------------------------------------
 RobotRuntime::StepStatus RobotScene::step(Seconds p_dt)
 {
-    auto const status = m_runtime.move(p_dt);
+    auto const status = RuntimeInternals::move(m_runtime, p_dt);
     if (status != RobotRuntime::StepStatus::OK &&
         status != RobotRuntime::StepStatus::UNHEALTHY)
     {
@@ -205,7 +206,7 @@ RobotRuntime::StepStatus RobotScene::step(Seconds p_dt)
     }
     followRobot();
     m_world.update();
-    m_runtime.sense();
+    RuntimeInternals::sense(m_runtime);
     publishReadings();
     if (m_feed)
     {

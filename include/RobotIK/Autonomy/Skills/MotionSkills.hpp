@@ -32,12 +32,14 @@
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Robot/LinkRef.hpp"
+#include "RobotIK/Robot/Axis.hpp"
 #include "RobotIK/Robot/Motion/JointMover.hpp"
 #include "RobotIK/Robot/Motion/MotionLimits.hpp"
 #include "RobotIK/Robot/Motion/MotionPlayer.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace robotik
@@ -205,6 +207,21 @@ public:
                    Length p_target,
                    Length p_tolerance = Length(0.01),
                    LinearVelocity p_speed = LinearVelocity(SETTLED_SPEED));
+
+    // -------------------------------------------------------------------------
+    //! Same, for a joint that the program has already: no name to write, and the
+    //! compiler checks the unit.
+    //! @code
+    //! skills.add<robotik::MoveJointSkill>(
+    //!     { .name = "Raise" }, arm.shoulder(), 0.5_rad);
+    //! @endcode
+    // -------------------------------------------------------------------------
+    template <class Position>
+    MoveJointSkill(Axis<Position> const& p_joint,
+                   std::type_identity_t<Position> p_target)
+        : MoveJointSkill(p_joint.name(), p_target)
+    {
+    }
 
     // -------------------------------------------------------------------------
     //! Changes the target, used from the next tick. Allocates nothing for a

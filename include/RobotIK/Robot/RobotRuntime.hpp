@@ -116,6 +116,11 @@ namespace robotik
 // ****************************************************************************
 class RobotRuntime final: private compages::NotCopiable
 {
+    // It steps several robots together: the parts of their steps are mixed.
+    friend class RoboticCell;
+    // What the libraries and the tests use, and a program does not.
+    friend struct RuntimeInternals;
+
 public:
 
     // -------------------------------------------------------------------------
@@ -322,10 +327,11 @@ public:
     //! Makes one control period pass: failed actuators go to their safe
     //! state, the backend sends the commands, the physics of the backend (if
     //! it is one) advances, the backend reads the measures, then the robot
-    //! updates its kinematics and its sensors. It is
-    //! @ref secure, @ref write, @c PhysicsWorld::advance, @ref read and
-    //! @ref sense in a row. For a robot alone: the robots of a cell step
-    //! together (@c StepStatus::IN_CELL).
+    //! updates its kinematics and its sensors. For a robot alone: the robots
+    //! of a cell step together (@c StepStatus::IN_CELL).
+    //!
+    //! There is no other door: a program cannot send a command without the
+    //! checks, nor read without the health.
     //!
     //! It does not throw for a problem of the robot nor for a bad period: it
     //! says it in its result. A sensor supplied by a plugin may throw.
@@ -333,54 +339,6 @@ public:
     //! @return What happened (@ref StepStatus).
     // -------------------------------------------------------------------------
     StepStatus step(Seconds p_dt);
-
-    // -------------------------------------------------------------------------
-    //! Runs a single robot through @ref read: @ref secure, @ref write, the
-    //! physics of its backend, @ref read. Call @ref sense next unless the
-    //! period was invalid.
-    //!
-    //! When: a program with one robot and a drawn world (@c RobotScene)
-    //! updates the world between the joint measurements and the sensor
-    //! samples, so that a sensor sees the robot where it is now. Without a
-    //! world, call @ref step.
-    // -------------------------------------------------------------------------
-    StepStatus move(Seconds p_dt);
-
-    // -------------------------------------------------------------------------
-    //! First part of @ref step: puts failed devices in a safe state. With
-    //! shared physics, do the parts for every robot:
-    //!
-    //! @code
-    //! for (auto* r : robots) { r->secure(); r->write(dt); }
-    //! physics.advance(dt);                  // once for every robot
-    //! for (auto* r : robots) { r->read(dt); r->sense(); }
-    //! @endcode
-    // -------------------------------------------------------------------------
-    void secure();
-
-    // -------------------------------------------------------------------------
-    //! Second part of @ref step: the backend sends the commands of the
-    //! period (@ref RobotBackend::write). The last door before the motors: it
-    //! sends nothing for a robot that is not active, the position to hold after
-    //! a lost link, and @ref RobotBackend::standBy when there is none.
-    //! @param p_dt Duration of the period.
-    // -------------------------------------------------------------------------
-    void write(Seconds p_dt);
-
-    // -------------------------------------------------------------------------
-    //! Third part of @ref step, after the physics: the backend writes the
-    //! measures (@ref RobotBackend::read), then the runtime reads its health
-    //! and its clock: the time of the backend when it has one, otherwise
-    //! the clock plus @p p_dt. Updates the link poses.
-    //! @param p_dt Duration of the period.
-    // -------------------------------------------------------------------------
-    void read(Seconds p_dt);
-
-    // -------------------------------------------------------------------------
-    //! Last part of @ref step: reads the sensors. A sensor whose
-    //! resource failed gives no reading (see @ref secure).
-    // -------------------------------------------------------------------------
-    void sense();
 
     // -------------------------------------------------------------------------
     //! Starts a new run: clock at zero, joints at their home position (see
@@ -778,6 +736,54 @@ private:
         WAITING, //!< Back, held where it is now, until @ref acknowledge.
         REFUSED  //!< Another machine answers: no target is sent.
     };
+
+    // -------------------------------------------------------------------------
+    //! Runs a single robot through @ref read: @ref secure, @ref write, the
+    //! physics of its backend, @ref read. Call @ref sense next unless the
+    //! period was invalid.
+    //!
+    //! When: a program with one robot and a drawn world (@c RobotScene)
+    //! updates the world between the joint measurements and the sensor
+    //! samples, so that a sensor sees the robot where it is now. Without a
+    //! world, call @ref step.
+    // -------------------------------------------------------------------------
+    StepStatus move(Seconds p_dt);
+
+    // -------------------------------------------------------------------------
+    //! First part of @ref step: puts failed devices in a safe state. With
+    //! shared physics, do the parts for every robot:
+    //!
+    //! @code
+    //! for (auto* r : robots) { r->secure(); r->write(dt); }
+    //! physics.advance(dt);                  // once for every robot
+    //! for (auto* r : robots) { r->read(dt); r->sense(); }
+    //! @endcode
+    // -------------------------------------------------------------------------
+    void secure();
+
+    // -------------------------------------------------------------------------
+    //! Second part of @ref step: the backend sends the commands of the
+    //! period (@ref RobotBackend::write). The last door before the motors: it
+    //! sends nothing for a robot that is not active, the position to hold after
+    //! a lost link, and @ref RobotBackend::standBy when there is none.
+    //! @param p_dt Duration of the period.
+    // -------------------------------------------------------------------------
+    void write(Seconds p_dt);
+
+    // -------------------------------------------------------------------------
+    //! Third part of @ref step, after the physics: the backend writes the
+    //! measures (@ref RobotBackend::read), then the runtime reads its health
+    //! and its clock: the time of the backend when it has one, otherwise
+    //! the clock plus @p p_dt. Updates the link poses.
+    //! @param p_dt Duration of the period.
+    // -------------------------------------------------------------------------
+    void read(Seconds p_dt);
+
+    // -------------------------------------------------------------------------
+    //! Last part of @ref step: reads the sensors. A sensor whose
+    //! resource failed gives no reading (see @ref secure).
+    // -------------------------------------------------------------------------
+    void sense();
 
     // -------------------------------------------------------------------------
     //! Raises on a real robot that is active: a joint cannot jump.

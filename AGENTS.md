@@ -409,6 +409,7 @@ sources. At run time the hosts find the built packages with
   `SafetyScope` (private to `RobotRuntime`); outside a scope, only what nobody
   holds. The manager numbers the leases; a program that reserves an arm opens a
   scope to command it. Who holds: `skills().holder(resource)`.
+- The parts of a step (`secure`, `write`, `read`, `sense`, `move`) are private in `RobotRuntime`: `RoboticCell` is a friend, the libraries and the tests use `src/runtime/Robot/RuntimeInternals.hpp`.
 - One cycle: `RoboticCell::step`, not virtual. A simulated cell adds its world in
   `syncWorld` (before the sensors) and `updateWorld` (after). A robot of a cell
   never steps alone (`IN_CELL`); one physics per cell (`PhysicsWorld::shared`).

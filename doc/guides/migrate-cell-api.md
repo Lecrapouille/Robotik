@@ -116,4 +116,5 @@ Rebuild the applications and the plugins: the size of `JointHandle` and of `Join
 | A failed `JointGroup` went on to its goal, and held a free joint | It holds where it is, and a free joint stays free |
 | `ThreadedBackend` went on to a position when the mission was stuck | The joint holds where it is after `Settings::patience` |
 | The drives kept their power when the program ended without `deactivate()` | The destructor of the runtime stops them |
+| `secure()`, `write(dt)`, `read(dt)`, `sense()`, `move(dt)` of `RobotRuntime` | Private. Call `step(dt)`, or `RoboticCell::step(dt)` for several robots |
 | `mover.prepare(joints, ids)` returned nothing | A `Result`: an unknown joint is refused |
