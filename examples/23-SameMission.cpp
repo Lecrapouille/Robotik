@@ -206,7 +206,8 @@ int main()
             status == robotik::RobotRuntime::StepStatus::UNHEALTHY &&
             skills.state(lost) == robotik::SkillState::Failed &&
             skills.reason(lost) == robotik::SkillReason::ResourceLost &&
-            skills.holder(broken.resources().require("arm")) == robotik::NO_SKILL;
+            skills.holder(broken.resources().require("arm").id) ==
+                robotik::NO_SKILL;
 
         // Step 4: put the cable back. The arm must not finish the old movement by
         // itself: a person may be near it. It moves when the program asks again.
