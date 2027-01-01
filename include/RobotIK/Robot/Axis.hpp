@@ -66,16 +66,20 @@ public:
     }
 
     //! Goes to a position (@ref JointSet::moveTo).
-    void moveTo(Position p_position) const
+    //! @param p_position An angle for a joint that turns (radians or degrees), a
+    //!   length for one that slides.
+    template <SameQuantity<Position> Quantity>
+    void moveTo(Quantity p_position) const
     {
-        m_joints->moveTo(m_joint, p_position);
+        m_joints->moveTo(m_joint, Position(p_position));
     }
 
     //! @return True when the move is done and the joint is slow
     //!   (@ref JointSet::hasReached).
-    [[nodiscard]] bool hasReached(Position p_tolerance) const
+    template <SameQuantity<Position> Quantity>
+    [[nodiscard]] bool hasReached(Quantity p_tolerance) const
     {
-        return m_joints->hasReached(m_joint, p_tolerance);
+        return m_joints->hasReached(m_joint, Position(p_tolerance));
     }
 
     //! Turns or slides at a constant speed (@ref JointSet::spin).

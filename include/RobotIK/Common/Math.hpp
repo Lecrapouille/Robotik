@@ -177,6 +177,14 @@ using Pose = compages::Posed;
 using compages::yaw;          //!< Heading about Z of a rotation.
 using compages::vector::norm; //!< Length of a vector.
 
+//! True when a value of type @p From may be given where @p To is expected: two
+//! quantities of the same kind, such as degrees and radians. A plain number is
+//! no quantity. For a template that must refuse a wrong unit in its signature:
+//! the compiler then shows the line of the caller.
+template <class From, class To>
+concept SameQuantity = ::units::traits::is_unit_t<From>::value &&
+                       ::units::traits::is_convertible_unit_t<From, To>::value;
+
 // ----------------------------------------------------------------------------
 //! Tells whether two quantities are equal, up to an error that you accept. The
 //! three have the same unit: an angle is not compared with a length.

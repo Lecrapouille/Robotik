@@ -234,6 +234,8 @@ TEST(RobotSource, TheJointsHaveTypedHandles)
 template <class Joint, class Unit>
 concept Accepts = requires(Joint p_joint, Unit p_goal) { p_joint.moveTo(p_goal); };
 static_assert(Accepts<robotik::Axis<robotik::Radians>, robotik::Radians>);
+static_assert(Accepts<robotik::Axis<robotik::Radians>,
+                      decltype(::units::literals::operator""_deg(20.0L))>);
 static_assert(!Accepts<robotik::Axis<robotik::Radians>, robotik::Length>);
 static_assert(!Accepts<robotik::Axis<robotik::Length>, robotik::Radians>);
 static_assert(!Accepts<robotik::Axis<robotik::Length>, double>);
