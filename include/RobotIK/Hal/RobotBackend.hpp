@@ -44,7 +44,11 @@
 //! emergency stop. A skill can request a stop, but must never be the system
 //! that protects people.
 //! - Start and stop: @c activate powers the drives (it may wait for the
-//! hardware; a refusal leaves the runtime not active), @c deactivate gets
+//! hardware; a refusal leaves the runtime not active). The runtime then calls
+//! @c read once, before the first @c write, and holds the positions measured:
+//! a drive must hold its own position until this first @c write, and @c read
+//! must give the real position from the first call. After a lost link, the
+//! driver sends no target before a @c read that says @c ok. @c deactivate gets
 //! the safe state the actuators wrote and stops the drives. A simulator
 //! keeps the defaults, which do nothing.
 // ****************************************************************************
@@ -155,7 +159,9 @@ public:
     // -------------------------------------------------------------------------
     //! Starts the drives (power, enable, release the brakes). Called by
     //! @c RobotRuntime::activate before the first step, not in the cycle: it
-    //! may wait for the hardware. The default does nothing (a simulator).
+    //! may wait for the hardware. The drives hold the position they have: the
+    //! targets in @p p_robot are not valid yet. The runtime calls @ref read
+    //! next, then sets the targets. The default does nothing (a simulator).
     //! @param p_robot Robot to drive.
     //! @return False when the robot cannot start: @ref health says why,
     //!   and the runtime stays not active (its steps move nothing).

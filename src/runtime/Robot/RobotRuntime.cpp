@@ -74,7 +74,31 @@ Result<void> RobotRuntime::activate()
         return failure("robot '" + m_robot.id() +
                        "' did not start: " + m_health.why);
     }
+    ROBOTIK_TRY(synchronize());
     m_stage = Stage::ACTIVE;
+    return {};
+}
+
+// -----------------------------------------------------------------------------
+Result<void> RobotRuntime::synchronize()
+{
+    // A simulator puts the robot where the program says: nothing to learn.
+    if (!m_backend || m_physics != nullptr)
+    {
+        return {};
+    }
+    m_backend->read(*m_io);
+    takeMeasuredBase();
+    JointId const wrong = m_robot.m_joints.holdMeasured();
+    if (wrong != NO_JOINT)
+    {
+        m_backend->deactivate(*m_io);
+        m_health = { false, "a joint has no valid position" };
+        return failure("robot '" + m_robot.id() + "' did not start: joint '" +
+                       m_robot.m_joints.name(wrong) +
+                       "' has no valid position");
+    }
+    m_robot.updateKinematics();
     return {};
 }
 
@@ -273,6 +297,12 @@ void RobotRuntime::checkHealth()
     // them in their safe state and the skills see a fault. Back: the fault
     // of the link ends; a fault of another cause on the same actuator stays.
     m_link_lost = !m_health.ok;
+    if (!m_link_lost && m_physics == nullptr)
+    {
+        // The arm may have moved meanwhile: it does not go back to the target
+        // it had before the loss. A position that is not a number keeps it.
+        (void)m_robot.m_joints.holdMeasured();
+    }
     for (std::size_t i = 0; i < actuators.countDevices(); ++i)
     {
         ResourceId const id = actuators.resource(i);
