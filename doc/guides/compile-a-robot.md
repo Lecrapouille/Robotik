@@ -117,7 +117,7 @@ The header describes the sensors: their link, their place, their rate. On a real
 
 ```cpp
     robotik::RobotRuntime& robot = cell.requireRuntime("arm");
-    robot.sensors().find<robotik::Imu>("imu")->setSource(std::make_unique<MyImu>());
+    robot.sensors().find<robotik::Imu>("imu")->setSource(&bus_imu); // it must live longer
 ```
 
 Without a source, the sensor has no valid reading. The noise of the world file is for the simulation: a source gives its values as they are ([Backends](../architecture/07-backends.md)).
