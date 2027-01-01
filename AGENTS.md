@@ -194,7 +194,9 @@ bindings/c/  robotik-c (shared, desktop): the C interface `robotik_c.h` (`rk_*`,
 demos/<Name>/  a demo plugin: plugin.yaml, <Name>.mk, src/, worlds/, scenarios/, experiments/, factories/, data/
 doc/tutorials/HelloWorld/  the tutorial plugin (read by tutorials 3-6)
 demos/plugin.mk  shared plugin build recipe        data/packs/<id>/  asset packs (URDF)
-examples/    small programs over the libraries, built, not run by the tests (robotik-example-view: a window)
+examples/    small programs over the libraries, run by `make check-examples` (robotik-example-view: a window, not run);
+             a lesson is a `static int example()` called by `lesson::run` (Lesson.hpp); its robot is a world of examples/robots/,
+             its header a `ROBOTIK_LESSON_ROBOT` row of examples.mk; a new lesson goes in examples.mk, the Makefile and README.md
 tests/       GoogleTest; tests/Plugin uses doc/tutorials/HelloWorld as fixture
 external/    third-party sources (do not edit)      build/  outputs (generated)
 external/cmake/  CMake superbuild of MuJoCo + Pinocchio (+Eigen, Boost, urdfdom), desktop and Emscripten;

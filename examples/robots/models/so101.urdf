@@ -1,0 +1,54 @@
+<?xml version="1.0"?>
+<!-- The joints of an SO-101, without the real lengths nor masses: a model to learn
+     with, not the one of the maker. -->
+<robot name="so101">
+  <link name="base"/>
+  <link name="shoulder_pan_link"/>
+  <joint name="shoulder_pan" type="revolute">
+    <parent link="base"/>
+    <child link="shoulder_pan_link"/>
+    <origin xyz="0 0 0.1"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-3" upper="3" velocity="6" effort="3"/>
+  </joint>
+  <link name="shoulder_lift_link"/>
+  <joint name="shoulder_lift" type="revolute">
+    <parent link="shoulder_pan_link"/>
+    <child link="shoulder_lift_link"/>
+    <origin xyz="0 0 0.1"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-3" upper="3" velocity="6" effort="3"/>
+  </joint>
+  <link name="elbow_flex_link"/>
+  <joint name="elbow_flex" type="revolute">
+    <parent link="shoulder_lift_link"/>
+    <child link="elbow_flex_link"/>
+    <origin xyz="0 0 0.1"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-3" upper="3" velocity="6" effort="3"/>
+  </joint>
+  <link name="wrist_flex_link"/>
+  <joint name="wrist_flex" type="revolute">
+    <parent link="elbow_flex_link"/>
+    <child link="wrist_flex_link"/>
+    <origin xyz="0 0 0.1"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-3" upper="3" velocity="6" effort="3"/>
+  </joint>
+  <link name="wrist_roll_link"/>
+  <joint name="wrist_roll" type="revolute">
+    <parent link="wrist_flex_link"/>
+    <child link="wrist_roll_link"/>
+    <origin xyz="0 0 0.1"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-3" upper="3" velocity="6" effort="3"/>
+  </joint>
+  <link name="gripper_link"/>
+  <joint name="gripper" type="revolute">
+    <parent link="wrist_roll_link"/>
+    <child link="gripper_link"/>
+    <origin xyz="0 0 0.1"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-3" upper="3" velocity="6" effort="3"/>
+  </joint>
+</robot>

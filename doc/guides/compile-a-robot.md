@@ -76,7 +76,7 @@ The view also works on a simulated robot that has the same actuators: `robots::b
 | Sensor | The sensor, read only | `arm.imu().reading()` |
 | Link | [`Frame`](../../include/RobotIK/Robot/Frame.hpp) | `arm.flange().pose()` |
 | The link that works | `Frame` | `arm.tool().pose()` |
-| The whole robot | `Posture`, one field per joint | `arm.moveTo(arm.home())` |
+| The whole robot | `Posture`, one field per joint | `arm.moveTo(arm.home())`, `arm.hold()`, `arm.release()` |
 
 A `Posture` knows the unit of each joint:
 

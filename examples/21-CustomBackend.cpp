@@ -14,14 +14,15 @@
 //! the backend changes: this is how a mission goes from simulation to hardware.
 // ****************************************************************************
 
+#include "robots/Arm6.hpp"
+
 #include "RobotIK/Hal/RobotIo.hpp"
 #include "RobotIK/Robot/RoboticCell.hpp"
 
-#include <cmath>
+#include "Lesson.hpp"
+
 #include <cstdlib>
-#include <exception>
 #include <iostream>
-#include <filesystem>
 #include <memory>
 
 using namespace robotik::literals;
@@ -55,42 +56,38 @@ public:
 };
 
 // -----------------------------------------------------------------------------
-int main()
+static int example()
 {
-    try
+    // Step 1: a cell without simulator. `create` adds the robot with its model
+    // and your driver. The model is in the program: it reads no file.
+    robotik::RoboticCell cell;
+    robots::arm6::View const arm = robotik::require(
+        robots::arm6::create(cell, std::make_unique<IdealServo>()));
+
+    // Step 2: start the equipment.
+    robotik::require(cell.activate());
+
+    // Step 3: command the joint exactly as in lesson 1, then make one cycle.
+    // `step` calls `write`, then `read`. It answers a status: a real driver
+    // can lose its link.
+    arm.shoulder().moveTo(0.3_rad);
+    if (cell.step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
     {
-        // Step 1: a cell without simulator, and a robot from its URDF file.
-        robotik::RoboticCell cell;
-        robotik::RobotRuntime& arm = cell.addRobot(
-            "arm",
-            std::filesystem::path(
-                "data/packs/robotik.robots.generic.arm6/robot_6axis.urdf"));
-
-        // Step 2: connect the driver, then start the equipment.
-        arm.connect(std::make_unique<IdealServo>());
-        robotik::require(cell.activate());
-
-        // Step 3: command the joint exactly as in lesson 1, then make one cycle.
-        // `step` calls `write`, then `read`. It answers a status: a real driver
-        // can lose its link.
-        robotik::JointSet& joints = arm.robot().joints();
-        robotik::Revolute const joint = joints.requireRevolute("joint2");
-        joints.moveTo(joint, 0.3_rad);
-        if (cell.step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
-        {
-            std::cerr << "Driver unavailable\n";
-            return EXIT_FAILURE;
-        }
-
-        // Step 4: one cycle is enough, because this servo is ideal. The simulated
-        // motor of lesson 1 needs time.
-        double const measured = joints.position(joint).value();
-        std::cout << "Ideal joint2 measurement: " << measured << " rad\n";
-        return std::abs(measured - 0.3) < 1e-9 ? EXIT_SUCCESS : EXIT_FAILURE;
-    }
-    catch (std::exception const& p_error)
-    {
-        std::cerr << p_error.what() << '\n';
+        std::cerr << "Driver unavailable\n";
         return EXIT_FAILURE;
     }
+
+    // Step 4: one cycle is enough, because this servo is ideal. The simulated
+    // motor of lesson 1 needs time.
+    robotik::Radians const measured = arm.shoulder().position();
+    std::cout << "Ideal shoulder measurement: " << measured << '\n';
+    return robotik::isNear(measured, 0.3_rad, robotik::Radians(1e-9))
+               ? EXIT_SUCCESS
+               : EXIT_FAILURE;
+}
+
+// -----------------------------------------------------------------------------
+int main()
+{
+    return lesson::run(example);
 }

@@ -105,3 +105,5 @@ If a joint is outside its limits and the file is the right one, move the arm by 
 ## 🔗 See also
 
 [Backends](../architecture/07-backends.md#-the-contract-of-a-backend): how a real robot starts, and what its driver must do.
+
+[RecoverHardware](../../examples/26-RecoverHardware.cpp): two arms whose calibrations were exchanged, then one that was replaced while its cable was out.

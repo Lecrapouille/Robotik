@@ -174,7 +174,7 @@ check-examples: robotik-example-joint robotik-example-ways robotik-example-fk \
                 robotik-example-scenario robotik-example-replan robotik-example-learn \
                 robotik-example-ask robotik-example-learning robotik-example-backend \
                 robotik-example-teleop robotik-example-same-mission robotik-example-compiled-robot \
-                robotik-example-calibrate \
+                robotik-example-calibrate robotik-example-recover robotik-example-degraded \
                 robotik_hello_world
 	$(BUILD)/bin/robotik-example-joint
 	$(BUILD)/bin/robotik-example-ways
@@ -202,6 +202,8 @@ check-examples: robotik-example-joint robotik-example-ways robotik-example-fk \
 	$(BUILD)/bin/robotik-example-same-mission
 	$(BUILD)/bin/robotik-example-compiled-robot
 	$(BUILD)/bin/robotik-example-calibrate
+	$(BUILD)/bin/robotik-example-recover
+	$(BUILD)/bin/robotik-example-degraded
 endif
 
 #? Play every scenario of the plugins that are built, without a window

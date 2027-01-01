@@ -450,6 +450,8 @@ TEST(RobotSource, AViewHasThePostureTheSensorsAndTheLinks)
         picker.hold();
         EXPECT_EQ(robot->joints().target(1U),
                   picker.posture().joint2.value());
+        picker.release();
+        EXPECT_EQ(robot->joints().mode(1U), robotik::JointMode::Disabled);
     }
 }
 

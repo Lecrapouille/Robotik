@@ -18,9 +18,6 @@ robotik-example-$(1).DESCRIPTION := $(4)
 endef
 
 $(eval $(call ROBOTIK_LESSON,joint,01-MoveJoint,simulation,Command one joint and read its angle))
-# Its names come from examples/robots: arm.shoulder().
-robotik-example-joint.GENERATED_HEADERS := robots/Arm6.hpp
-$(eval $(call ROBOTIK_GENERATE,robots/Arm6.hpp,examples/robots/worlds/arm6.world.yaml,arm6,--strict))
 $(eval $(call ROBOTIK_LESSON,ways,02-CommandJoints,simulation,Command the joints in seven ways))
 $(eval $(call ROBOTIK_LESSON,fk,03-ForwardKinematics,simulation,Predict where an arm and a Cartesian robot go))
 $(eval $(call ROBOTIK_LESSON,ik,04-InverseKinematics,simulation,Solve for a point and check the position error))
@@ -44,10 +41,27 @@ $(eval $(call ROBOTIK_LESSON,backend,21-CustomBackend,runtime,Test a driver with
 $(eval $(call ROBOTIK_LESSON,teleop,22-Teleoperate,runtime,Copy an arm moved by hand with other gears))
 $(eval $(call ROBOTIK_LESSON,same-mission,23-SameMission,simulation,Run one mission in the simulator then on a driver))
 $(eval $(call ROBOTIK_LESSON,calibrate,25-CalibrateRobot,runtime,Measure the errors of the encoders and start safely))
+$(eval $(call ROBOTIK_LESSON,recover,26-RecoverHardware,runtime,Exchange two arms and unplug one then work again))
+$(eval $(call ROBOTIK_LESSON,degraded,27-DegradedMode,autonomy,Welcome a person without a voice or an eye or an arm))
+
+# The robots of the lessons: robotik-gen writes one header per robot, from the
+# worlds of examples/robots. It gives names to the joints: arm.shoulder().
+#   $(1): header   $(2): world   $(3): id of the robot   $(4): programs that read it
+define ROBOTIK_LESSON_ROBOT
+$(foreach one,$(4),$(eval robotik-example-$(one).GENERATED_HEADERS += robots/$(1).hpp))
+$(eval $(call ROBOTIK_GENERATE,robots/$(1).hpp,examples/robots/worlds/$(2).world.yaml,$(3),--strict))
+endef
+$(call ROBOTIK_LESSON_ROBOT,Arm6,arm6,arm6,joint ways fk ik trajectory sensor straight cell skill two-robots fault backend same-mission calibrate)
+$(call ROBOTIK_LESSON_ROBOT,Gantry,gantry,gantry,fk)
+$(call ROBOTIK_LESSON_ROBOT,Rover,rover,rover,base)
+$(call ROBOTIK_LESSON_ROBOT,SeeingArm,table,seeing_arm,camera)
+$(call ROBOTIK_LESSON_ROBOT,Leader,so101,leader,teleop recover)
+$(call ROBOTIK_LESSON_ROBOT,Follower,so101,follower,teleop recover)
+$(call ROBOTIK_LESSON_ROBOT,Greeter,greeter,greeter,degraded)
 
 TARGETS += robotik-example-view
 robotik-example-view.DESCRIPTION := Shows a scenario of a plugin in a window, with robotik::Viewer
-robotik-example-view.SOURCES := 26-ViewScenario.cpp
+robotik-example-view.SOURCES := 28-ViewScenario.cpp
 robotik-example-view.DEPENDS := robotik-viewer robotik-simulation
 
 # The program of a robot in service: librobotik-runtime alone, no YAML. The tests

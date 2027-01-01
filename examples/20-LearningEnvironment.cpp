@@ -21,11 +21,12 @@
 #include "RobotIK/Simulation/Learning/SimulationEnvironment.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
 
+#include "Lesson.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdlib>
-#include <exception>
 #include <iostream>
 #include <memory>
 #include <span>
@@ -61,18 +62,21 @@ class Observation final: public robotik::ObservationBuilder
 {
 public:
 
+    // -----------------------------------------------------------------------------
     //! The name, the limits and the unit of each value.
     robotik::Space space() const override
     {
         return robotik::Space().add("error", -3.2F, 3.2F, "rad");
     }
 
+    // -----------------------------------------------------------------------------
     //! Called once, when the simulation is ready.
     void setup(robotik::Simulation& p_simulation) override
     {
         m_shoulder = findShoulder(p_simulation);
     }
 
+    // -----------------------------------------------------------------------------
     //! Writes the values in the memory of the caller.
     void observe(robotik::Simulation const& p_simulation,
                  robotik::EpisodeClock const&,
@@ -93,18 +97,21 @@ class Action final: public robotik::ActionAdapter
 {
 public:
 
+    // -----------------------------------------------------------------------------
     //! At most 0.1 rad per action.
     robotik::Space space() const override
     {
         return robotik::Space().add("step", -0.1F, 0.1F, "rad");
     }
 
+    // -----------------------------------------------------------------------------
     //! Called once, when the simulation is ready.
     void setup(robotik::Simulation& p_simulation) override
     {
         m_shoulder = findShoulder(p_simulation);
     }
 
+    // -----------------------------------------------------------------------------
     //! Commands the joint. The environment makes the time pass.
     void apply(std::span<float const> p_action,
                robotik::Simulation& p_simulation) override
@@ -127,14 +134,17 @@ class Reward final: public robotik::RewardEvaluator
 {
 public:
 
+    // -----------------------------------------------------------------------------
     //! Called once, when the simulation is ready.
     void setup(robotik::Simulation const& p_simulation) override
     {
         m_shoulder = findShoulder(p_simulation);
     }
 
+    // -----------------------------------------------------------------------------
     //! The episode ends with a success at 0.02 rad from the goal.
-    robotik::StepResult evaluate(robotik::Simulation const& p_simulation) override
+    robotik::StepResult
+    evaluate(robotik::Simulation const& p_simulation) override
     {
         float const error = std::abs(GOAL - angleOf(p_simulation, m_shoulder));
         if (error <= 0.02F)
@@ -154,14 +164,15 @@ private:
 // ****************************************************************************
 struct Score
 {
-    float total = 0.0F;                                     //!< Sum of the rewards.
+    float total = 0.0F; //!< Sum of the rewards.
     robotik::EpisodeEnd end = robotik::EpisodeEnd::None; //!< Why it ended.
 };
 
 // -----------------------------------------------------------------------------
 //! Plays one episode.
 //! @param p_random If null, the good policy; else random actions.
-static Score play(robotik::Environment& p_environment, robotik::Random* p_random)
+static Score play(robotik::Environment& p_environment,
+                  robotik::Random* p_random)
 {
     std::array<float, 1> observation{};
     std::array<float, 1> action{};
@@ -176,7 +187,8 @@ static Score play(robotik::Environment& p_environment, robotik::Random* p_random
         action[0] = p_random == nullptr
                         ? observation[0]
                         : static_cast<float>(p_random->uniform(-0.1, 0.1));
-        robotik::StepResult const result = p_environment.step(action, observation);
+        robotik::StepResult const result =
+            p_environment.step(action, observation);
         score.total += result.reward;
         score.end = result.end;
     }
@@ -184,51 +196,49 @@ static Score play(robotik::Environment& p_environment, robotik::Random* p_random
 }
 
 // -----------------------------------------------------------------------------
+static int example()
+{
+    // Step 1: give the three parts.
+    robotik::SimulationEnvironment::Parts parts;
+    parts.observation = std::make_unique<Observation>();
+    parts.action = std::make_unique<Action>();
+    parts.reward = std::make_unique<Reward>();
+
+    // Step 2: the time. An action stays active for 0.1 s, that is 10 steps
+    // of the physics. An episode has 50 actions at most.
+    robotik::EnvironmentTiming const timing{ .physics_step = 0.01_s,
+                                             .control_period = 0.1_s,
+                                             .max_steps = 50U };
+
+    // Step 3: make the environment on a simulation. To learn quickly,
+    // EnvironmentPool runs many copies in parallel.
+    std::unique_ptr<robotik::SimulationEnvironment> environment =
+        robotik::require(robotik::SimulationEnvironment::open(
+            robotik::require(robotik::Simulation::openRobot(
+                "robotik.robots.generic.arm6.arm_6axis")),
+            std::move(parts),
+            timing));
+
+    // Step 4: play the good policy two times, then random actions.
+    robotik::Random random(robotik::Seed{ 7U });
+    Score const good = play(*environment, nullptr);
+    Score const again = play(*environment, nullptr);
+    Score const lost = play(*environment, &random);
+    std::cout << "Good policy: " << good.total << " ("
+              << robotik::toString(good.end) << "), again: " << again.total
+              << ", random actions: " << lost.total << " ("
+              << robotik::toString(lost.end) << ")\n";
+
+    // Step 5: check. The good policy succeeds, two times with the same score,
+    // and it is better than random actions.
+    bool const success = good.end == robotik::EpisodeEnd::Success;
+    bool const repeatable = std::abs(good.total - again.total) < 1e-4F;
+    return success && repeatable && good.total > lost.total ? EXIT_SUCCESS
+                                                            : EXIT_FAILURE;
+}
+
+// -----------------------------------------------------------------------------
 int main()
 {
-    try
-    {
-        // Step 1: give the three parts.
-        robotik::SimulationEnvironment::Parts parts;
-        parts.observation = std::make_unique<Observation>();
-        parts.action = std::make_unique<Action>();
-        parts.reward = std::make_unique<Reward>();
-
-        // Step 2: the time. An action stays active for 0.1 s, that is 10 steps
-        // of the physics. An episode has 50 actions at most.
-        robotik::EnvironmentTiming const timing{ .physics_step = 0.01_s,
-                                                 .control_period = 0.1_s,
-                                                 .max_steps = 50U };
-
-        // Step 3: make the environment on a simulation. To learn quickly,
-        // EnvironmentPool runs many copies in parallel.
-        std::unique_ptr<robotik::SimulationEnvironment> environment =
-            robotik::require(robotik::SimulationEnvironment::open(
-                robotik::require(robotik::Simulation::openRobot(
-                    "robotik.robots.generic.arm6.arm_6axis")),
-                std::move(parts),
-                timing));
-
-        // Step 4: play the good policy two times, then random actions.
-        robotik::Random random(robotik::Seed{ 7U });
-        Score const good = play(*environment, nullptr);
-        Score const again = play(*environment, nullptr);
-        Score const lost = play(*environment, &random);
-        std::cout << "Good policy: " << good.total << " ("
-                  << robotik::toString(good.end) << "), again: " << again.total
-                  << ", random actions: " << lost.total << " ("
-                  << robotik::toString(lost.end) << ")\n";
-
-        // Step 5: check. The good policy succeeds, two times with the same score,
-        // and it is better than random actions.
-        bool const success = good.end == robotik::EpisodeEnd::Success;
-        bool const repeatable = std::abs(good.total - again.total) < 1e-4F;
-        return success && repeatable && good.total > lost.total ? EXIT_SUCCESS
-                                                                : EXIT_FAILURE;
-    }
-    catch (std::exception const& p_error)
-    {
-        std::cerr << p_error.what() << '\n';
-        return EXIT_FAILURE;
-    }
+    return lesson::run(example);
 }

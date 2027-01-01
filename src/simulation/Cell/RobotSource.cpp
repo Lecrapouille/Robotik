@@ -394,8 +394,8 @@ static Result<BareModel> bareModel(EntityDesc const& p_robot,
 // -----------------------------------------------------------------------------
 //! The names that the generated class has for itself.
 static constexpr std::string_view VIEW_NAMES[] = {
-    "Joints", "Posture", "View",    "hasReached", "hold", "home",
-    "moveTo", "named",   "posture", "robot",      "tool",
+    "Joints", "Posture", "View",    "hasReached", "hold",  "home",
+    "moveTo", "named",   "posture", "release",    "robot", "tool",
 };
 
 // -----------------------------------------------------------------------------
@@ -722,6 +722,7 @@ static std::string wholeBody(std::vector<JointField> const& p_fields)
     std::string read;
     std::string home;
     std::string move;
+    std::string free;
     for (JointField const& one : p_fields)
     {
         read +=
@@ -730,6 +731,7 @@ static std::string wholeBody(std::vector<JointField> const& p_fields)
                 " = m_robot->joints().home(m_joints." + one.field + ");\n";
         move +=
             "        " + one.field + "().moveTo(p_goal." + one.field + ");\n";
+        free += "        " + one.field + "().release();\n";
     }
     std::string const goal = p_fields.empty() ? "" : " p_goal";
     return "    //! @return Where all the joints are now.\n"
@@ -749,6 +751,12 @@ static std::string wholeBody(std::vector<JointField> const& p_fields)
            "    //! Every joint stays where it is now.\n"
            "    void hold() const\n    {\n"
            "        m_robot->joints().hold();\n    }\n"
+           "    //! Every joint becomes free: a person can move the robot, and "
+           "a\n"
+           "    //! loaded joint falls.\n"
+           "    void release() const\n    {\n" +
+           free +
+           "    }\n"
            "    //! @return True when every joint is at its target, and slow.\n"
            "    [[nodiscard]] bool\n"
            "    hasReached(robotik::JointTolerance const& p_error = {}) const\n"
