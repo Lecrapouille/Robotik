@@ -31,7 +31,7 @@ The first field is the model, as `<robot name="...">` in the URDF. Leave a field
 
 ## 📐 2. Measure the errors
 
-Start the robot without calibration. Put each joint at a position that you know, for example a mark or a mechanical stop. Then read it:
+Start the robot without calibration. Put each joint at a position that you know, for example a mark or a mechanical stop. Then read it. If the error is so large that `activate` refuses the robot (a joint outside its limits), `joints.position()` still gives what was read.
 
 ```math
 offset = q_{known} - q_{read}
@@ -77,8 +77,8 @@ Call `setCalibration` before `activate`. Then the whole program uses the positio
 | A file for another model, an unknown joint, a wrong unit | `setCalibration` | no |
 | A machine of another model | `activate` | no |
 | A machine with another serial number, or that does not give it | `activate` | no |
-| A joint without a valid position | `activate` | the drives start, then stop; no target goes out |
-| A calibrated joint outside its limits by more than 0.05 rad or 5 mm | `activate` | the same |
+| A joint that the driver does not measure, or without a valid position | `activate` | no |
+| A joint outside its limits by more than 0.05 rad or 5 mm | `activate` | no |
 
 If a joint is outside its limits and the file is the right one, move the arm by hand inside its limits, then start again.
 

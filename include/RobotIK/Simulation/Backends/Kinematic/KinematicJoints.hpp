@@ -57,6 +57,10 @@ public:
     void reset(RobotIo& p_robot) override;
     void write(RobotIo& p_robot, Seconds p_dt) noexcept override;
     void read(RobotIo& p_robot) noexcept override;
+    [[nodiscard]] bool isSimulated() const noexcept override
+    {
+        return true;
+    }
 
 private:
 

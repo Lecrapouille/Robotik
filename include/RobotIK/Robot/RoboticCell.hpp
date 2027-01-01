@@ -244,9 +244,24 @@ public:
 
     // -------------------------------------------------------------------------
     //! Starts a new run: every robot and the devices go back to their start
-    //! (@c RobotRuntime::reset), the clock to zero.
+    //! (@c RobotRuntime::reset), the clock to zero. For a simulation.
+    //! @throws std::logic_error when a real robot is active: nothing changed.
     // -------------------------------------------------------------------------
-    void reset();
+    void reset()
+    {
+        for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
+        {
+            if (robot->stage() == RobotRuntime::Stage::ACTIVE &&
+                !robot->isSimulated())
+            {
+                raise<std::logic_error>("RoboticCell::reset: robot '" +
+                                        robot->robot().id() +
+                                        "' is real and active: it would jump to "
+                                        "its home. Ask for a move");
+            }
+        }
+        restart();
+    }
 
     // -------------------------------------------------------------------------
     //! Gives the cell another clock than the simulated one, e.g. a
@@ -456,6 +471,11 @@ public:
     [[nodiscard]] std::vector<std::string> describeFaults() const;
 
 protected:
+
+    // -------------------------------------------------------------------------
+    //! @ref reset once no real robot can jump.
+    // -------------------------------------------------------------------------
+    void restart();
 
     // -------------------------------------------------------------------------
     //! First part of @ref step: every robot puts its failed actuators in

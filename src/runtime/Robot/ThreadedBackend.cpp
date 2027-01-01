@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 namespace robotik
@@ -69,6 +70,20 @@ void ThreadedBackend::copyRobot(RobotIo const& p_robot)
 }
 
 // -----------------------------------------------------------------------------
+void ThreadedBackend::readDriver() noexcept
+{
+    m_joints.forgetMeasures();
+    m_driver->read(*m_io);
+    for (std::size_t i = 0; i < m_joints.m_positions.size(); ++i)
+    {
+        if (m_joints.m_measured[i] == 0U)
+        {
+            m_joints.m_positions[i] = std::numeric_limits<double>::quiet_NaN();
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
 void ThreadedBackend::reset(RobotIo& p_robot)
 {
     bool const running = m_thread.isRunning();
@@ -98,7 +113,7 @@ bool ThreadedBackend::activate(RobotIo& p_robot) noexcept
         return false;
     }
     // Where the joints are, before the thread sends its first command.
-    m_driver->read(*m_io);
+    readDriver();
     bool const valid = m_joints.holdMeasured() == NO_JOINT;
     publish(0.0);
     if (valid)
@@ -165,6 +180,13 @@ void ThreadedBackend::write(RobotIo& /*p_robot*/, Seconds p_dt) noexcept
 // -----------------------------------------------------------------------------
 void ThreadedBackend::read(RobotIo& p_robot) noexcept
 {
+    if (!m_thread.isRunning())
+    {
+        // The start of the robot: where is it, before the drives have power?
+        copyRobot(p_robot);
+        readDriver();
+        publish(0.0);
+    }
     bool const fresh = m_measures.take();
     // A link lost and back between two reads: the mission must know it, so the
     // health says "lost" during one step.
@@ -308,6 +330,7 @@ void ThreadedBackend::checkLink() noexcept
     if (!m_driver->health().ok)
     {
         m_lost = true;
+        m_joints.forgetMeasures(); // Old ones do not say where it is.
     }
     else if (m_lost && m_joints.holdMeasured() == NO_JOINT)
     {

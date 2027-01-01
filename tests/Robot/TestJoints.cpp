@@ -138,7 +138,10 @@ public:
         m_time += m_rate * p_dt.value();
     }
     // -----------------------------------------------------------------------------
-    void read(robotik::RobotIo& /*p_robot*/) noexcept override {}
+    void read(robotik::RobotIo& p_io) noexcept override
+    {
+        p_io.followPositionTargets();
+    }
     // -----------------------------------------------------------------------------
     [[nodiscard]] std::optional<robotik::Seconds> time() const noexcept override
     {

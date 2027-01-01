@@ -208,9 +208,7 @@ public:
     //! driver still works with what its encoders read.
     //!
     //! @ref activate then checks the machine: its serial number is the one of
-    //! the calibration, and each joint is inside its limits. An arm outside its
-    //! limits, by more than 0.05 rad or 5 mm, has most often the calibration of
-    //! another one.
+    //! the calibration.
     //! @param p_calibration From @ref loadCalibration. It replaces the one
     //!   before.
     //! @return Why it does not fit: another model, an unknown joint, a wrong
@@ -229,7 +227,12 @@ public:
     //! reads the encoders once, and every joint that is not released holds the
     //! position measured. A command given before @ref activate is forgotten. To
     //! go home, ask for a move (the skill @c Home). A simulator
-    //! (@c PhysicsWorld) starts in the posture given by @ref hold.
+    //! (@ref isSimulated) starts in the posture given by @ref hold.
+    //!
+    //! The checks come before the drives have power: the right machine, a
+    //! measure of every joint, and each joint inside its limits (0.05 rad or
+    //! 5 mm of margin). After a refusal, @ref JointSet::position still gives
+    //! what was read.
     //! @return Why the robot did not start: a sensor that does not fit
     //!   (@ref prepare), a machine that is not the one expected
     //!   (@ref RobotBackend::identity, before the drives have power), the words
@@ -354,10 +357,16 @@ public:
     // -------------------------------------------------------------------------
     //! Starts a new run: clock at zero, joints at their home position (see
     //! @ref hold), base at its start pose (see @ref setStartPose), sensors
-    //! without old readings. For a simulation: on a real robot that is active,
-    //! the home position becomes the target at once, and the arm jumps to it.
+    //! without old readings. For a simulation: a real robot that is active
+    //! cannot be somewhere else at once, and would jump to its home. Ask for a
+    //! move (the skill @c Home), or call @ref deactivate first.
+    //! @throws std::logic_error on a real robot that is active.
     // -------------------------------------------------------------------------
-    void reset();
+    void reset()
+    {
+        refuseWhileMoving("reset");
+        restart();
+    }
 
     // -------------------------------------------------------------------------
     //! Puts the robot in a posture at once and keeps it there: the motors
@@ -367,9 +376,16 @@ public:
     //!   that slide; a joint not in the posture keeps its position.
     //! @throws std::invalid_argument for an unknown joint name, or a joint
     //!   in the wrong table (an angle for a joint that slides).
+    //! @throws std::logic_error for a posture given to a real robot that is
+    //!   active: it is not there. Without a posture, each joint stays where it
+    //!   is.
     // -------------------------------------------------------------------------
     void hold(JointPosture const& p_posture = {})
     {
+        if (!p_posture.angles.empty() || !p_posture.lengths.empty())
+        {
+            refuseWhileMoving("hold");
+        }
         JointSet const& joints = m_robot.joints();
         for (auto const& [name, angle] : p_posture.angles)
         {
@@ -448,10 +464,12 @@ public:
     //! @ref JointSet::moveTo for that).
     //! @param p_joint Joint that turns or slides.
     //! @param p_position New position (@c Radians or @c Length).
+    //! @throws std::logic_error on a real robot that is active.
     // -------------------------------------------------------------------------
     template <class Position>
     void placeJoint(JointHandle<Position> p_joint, Position p_position)
     {
+        refuseWhileMoving("placeJoint");
         JointSet& joints = m_robot.m_joints;
         joints.place(joints.idOf(p_joint), p_position.value());
     }
@@ -670,6 +688,15 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! @return True when no real machine moves: a simulator, a model
+    //!   (@ref RobotBackend::isSimulated), or no backend at all.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] bool isSimulated() const
+    {
+        return m_simulated;
+    }
+
+    // -------------------------------------------------------------------------
     //! @return Whether the backend drives the robot, read after the last
     //!   step (see @ref RobotBackend::Health). While it is not, every
     //!   actuator is in its safe state and its resource is failed. On a real
@@ -709,6 +736,26 @@ public:
 private:
 
     // -------------------------------------------------------------------------
+    //! Raises on a real robot that is active: a joint cannot jump.
+    //! @param p_what The method called, for the message.
+    // -------------------------------------------------------------------------
+    void refuseWhileMoving(char const* p_what) const
+    {
+        if (m_stage == Stage::ACTIVE && !m_simulated)
+        {
+            raise<std::logic_error>(
+                std::string("RobotRuntime::") + p_what + ": robot '" +
+                m_robot.id() +
+                "' is real and active: it would jump. Ask for a move");
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    //! @ref reset of a robot that may be placed.
+    // -------------------------------------------------------------------------
+    void restart();
+
+    // -------------------------------------------------------------------------
     //! Raises when the devices are fixed (the runtime is prepared).
     //! @param p_what The method called, for the message.
     // -------------------------------------------------------------------------
@@ -740,10 +787,11 @@ private:
     void plug(std::unique_ptr<RobotBackend> p_backend);
 
     // -------------------------------------------------------------------------
-    //! Reads where a real robot is, before the first command, and makes it hold
-    //! this position. Without it, the first command would be the home position:
-    //! a jump, when a person moved the arm while it was off.
-    //! @return Which joint has no valid position; the backend is then stopped.
+    //! Reads where a real robot is, and makes it hold this position. Without
+    //! it, the first command would be the home position: a jump, when a person
+    //! moved the arm while it was off.
+    //! @return Which joint was not measured, has no valid position, or is
+    //!   outside its limits.
     // -------------------------------------------------------------------------
     [[nodiscard]] Result<void> synchronize();
 
@@ -753,8 +801,7 @@ private:
     [[nodiscard]] Result<void> checkIdentity();
 
     // -------------------------------------------------------------------------
-    //! @return A joint outside its limits although the robot is calibrated, or
-    //!   @ref NO_JOINT.
+    //! @return A joint outside its limits, or @ref NO_JOINT.
     // -------------------------------------------------------------------------
     [[nodiscard]] JointId findOutside() const;
 
@@ -794,6 +841,8 @@ private:
     std::unique_ptr<RobotBackend> m_backend;
     //! The same backend seen as a simulated world, or null (hardware).
     PhysicsWorld* m_physics = nullptr;
+    //! No real machine moves (@ref isSimulated).
+    bool m_simulated = true;
     //! Health of the backend after the last step.
     RobotBackend::Health m_health;
     //! The backend lost its link: the actuators have a fault of

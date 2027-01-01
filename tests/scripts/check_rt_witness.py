@@ -137,7 +137,10 @@ public:
     void attach(robotik::RobotIo&) override {}
     void reset(robotik::RobotIo&) override {}
     void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
-    void read(robotik::RobotIo&) noexcept override {}
+    void read(robotik::RobotIo& p_io) noexcept override
+    {
+        p_io.followPositionTargets();
+    }
     [[nodiscard]] Health health() const noexcept override
     {
         // Longer than the small buffer of a std::string (15 characters):
@@ -437,13 +440,7 @@ public:
     void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
     void read(robotik::RobotIo& p_io) noexcept override
     {
-        for (robotik::JointId id = 0; id < p_io.countJoints(); ++id)
-        {
-            if (!p_io.isPrismatic(id))
-            {
-                p_io.measureJoint(id, p_io.target(id), 0.0);
-            }
-        }
+        p_io.followPositionTargets();
     }
     [[nodiscard]] Health health() const noexcept override
     {

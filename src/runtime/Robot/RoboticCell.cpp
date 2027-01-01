@@ -271,7 +271,7 @@ void RoboticCell::sense()
 }
 
 // -----------------------------------------------------------------------------
-void RoboticCell::reset()
+void RoboticCell::restart()
 {
     for (std::unique_ptr<RobotRuntime> const& robot : m_robots)
     {

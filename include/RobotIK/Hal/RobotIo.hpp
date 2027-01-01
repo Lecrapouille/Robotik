@@ -113,6 +113,8 @@ public:
         std::uint32_t owner = 0U;
         //! Errors of the encoders (@c Calibration); empty: none.
         std::span<double const> offsets{};
+        //! Set to 1 for each joint measured; empty: nobody asks.
+        std::span<std::uint8_t> measured{};
     };
 
     //! The joint loops of the robot: efforts from the targets and the last
@@ -160,6 +162,7 @@ public:
     {
         m_joints.positions[p_id] = p_position + offset(p_id);
         m_joints.velocities[p_id] = p_velocity;
+        markMeasured(p_id);
     }
 
     // -------------------------------------------------------------------------
@@ -202,6 +205,7 @@ public:
                 m_joints.positions[id] = m_joints.targets[id];
             }
             m_joints.velocities[id] = 0.0;
+            markMeasured(id);
         }
     }
 
@@ -422,6 +426,17 @@ private:
                                     "another robot: find the joint in attach");
         }
         return p_joint.m_id;
+    }
+
+    // -------------------------------------------------------------------------
+    //! Notes that the driver gave the position of a joint.
+    // -------------------------------------------------------------------------
+    void markMeasured(JointId p_id) noexcept
+    {
+        if (!m_joints.measured.empty())
+        {
+            m_joints.measured[p_id] = 1U;
+        }
     }
 
     //! The arrays of the joints.

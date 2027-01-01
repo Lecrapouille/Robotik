@@ -43,6 +43,7 @@ JointSet::append(std::string p_name, JointType p_type, Bounds const& p_bounds)
     m_gains.emplace_back();
     m_homes.push_back(0.0);
     m_offsets.push_back(0.0);
+    m_measured.push_back(0U);
     m_types.push_back(p_type);
     m_modes.push_back(JointMode::Disabled);
     m_bounds.push_back(p_bounds);
@@ -96,7 +97,8 @@ RobotIo JointSet::openIo(BaseState& p_base)
                          m_biases,
                          m_faults,
                          m_owner,
-                         m_offsets },
+                         m_offsets,
+                         m_measured },
         p_base,
         [](void* p_joints, Seconds p_dt)
         { static_cast<JointSet*>(p_joints)->control(p_dt); },
@@ -152,22 +154,39 @@ void JointSet::rest(JointId p_id, double p_position) noexcept
 }
 
 // -----------------------------------------------------------------------------
+void JointSet::forgetMeasures() noexcept
+{
+    std::ranges::fill(m_measured, std::uint8_t{ 0U });
+}
+
+// -----------------------------------------------------------------------------
 JointId JointSet::holdMeasured() noexcept
 {
-    auto const wrong = std::ranges::find_if_not(
-        m_positions, [](double p_position) { return std::isfinite(p_position); });
-    if (wrong != m_positions.end())
-    {
-        return static_cast<JointId>(wrong - m_positions.begin());
-    }
     for (JointId id = 0; id < countJoints(); ++id)
     {
-        if (m_modes[id] != JointMode::Disabled)
+        if (m_measured[id] == 0U || !std::isfinite(m_positions[id]))
         {
-            place(id, m_positions[id]);
+            return id;
         }
     }
+    holdAt(m_positions);
     return NO_JOINT;
+}
+
+// -----------------------------------------------------------------------------
+void JointSet::stand(JointId p_id, double p_position) noexcept
+{
+    if (m_modes[p_id] == JointMode::Disabled)
+    {
+        return;
+    }
+    bool const wheel = m_modes[p_id] == JointMode::Velocity;
+    rest(p_id, p_position);
+    if (wheel)
+    {
+        m_modes[p_id] = JointMode::Velocity;
+        m_targets[p_id] = 0.0;
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -175,10 +194,7 @@ void JointSet::holdAt(std::span<double const> p_positions) noexcept
 {
     for (JointId id = 0; id < countJoints(); ++id)
     {
-        if (m_modes[id] != JointMode::Disabled)
-        {
-            rest(id, p_positions[id]);
-        }
+        stand(id, p_positions[id]);
     }
 }
 

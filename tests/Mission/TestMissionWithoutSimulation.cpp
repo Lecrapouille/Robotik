@@ -54,14 +54,7 @@ public:
     // -------------------------------------------------------------------------
     void read(robotik::RobotIo& p_io) noexcept override
     {
-        for (robotik::JointId id = 0; id < p_io.countJoints(); ++id)
-        {
-            if (!p_io.isPrismatic(id) &&
-                p_io.mode(id) != robotik::JointMode::Disabled)
-            {
-                p_io.measureJoint(id, p_io.target(id), 0.0);
-            }
-        }
+        p_io.followPositionTargets();
     }
 
     // -------------------------------------------------------------------------

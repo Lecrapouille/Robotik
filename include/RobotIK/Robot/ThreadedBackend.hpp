@@ -121,12 +121,17 @@ public:
 
     void attach(RobotIo& p_robot) override;
     void reset(RobotIo& p_robot) override;
+    [[nodiscard]] bool isSimulated() const noexcept override
+    {
+        return m_driver->isSimulated();
+    }
     [[nodiscard]] Identity identity() const override;
     //! Starts the drives, then the thread.
     [[nodiscard]] bool activate(RobotIo& p_robot) noexcept override;
     //! Ends the thread, then gives the safe state to the driver.
     void deactivate(RobotIo& p_robot) noexcept override;
     void write(RobotIo& p_robot, Seconds p_dt) noexcept override;
+    //! Takes the last measures; without the thread, asks the driver.
     void read(RobotIo& p_robot) noexcept override;
     [[nodiscard]] std::optional<Seconds> time() const noexcept override;
     [[nodiscard]] Health health() const noexcept override;
@@ -176,6 +181,9 @@ private:
 
     //! Copies the joints and the base of the robot; the thread does not run.
     void copyRobot(RobotIo const& p_robot);
+    //! Reads the driver in the thread of the caller, before the thread runs. A
+    //! joint that it does not measure gets no valid position.
+    void readDriver() noexcept;
     //! Starts the thread, from the state of the robot.
     void launch();
     //! The joints keep what they do until the next command.

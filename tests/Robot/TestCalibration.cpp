@@ -217,6 +217,16 @@ TEST(Calibration, AJointOutsideItsLimitsStopsTheStart)
     EXPECT_FALSE(bench.machine->powered);
     EXPECT_EQ(bench.machine->writes, 0);
 
+    // Without a calibration too: the robot is not where its model can be.
+    robotik::RobotRuntime bare(
+        repoFile("tests/data/robots/simple_revolute_robot.urdf"));
+    auto owned = std::make_unique<WrongEncoder>();
+    owned->truth = 12.0;
+    bare.connect(std::move(owned));
+    EXPECT_FALSE(bare.activate());
+    EXPECT_DOUBLE_EQ(bare.robot().joints().position(0), 11.75)
+        << "what was read can be used to calibrate";
+
     // A little further than the limit is not an error.
     bench.machine->truth = 3.16;
     robotik::require(bench.runtime.activate());

@@ -72,6 +72,9 @@ Result<void> RobotRuntime::activate()
         return {};
     }
     ROBOTIK_TRY(checkIdentity());
+    // Without power first: a wrong robot is refused before it can move, and the
+    // drives start with the position that they must hold.
+    ROBOTIK_TRY(synchronize());
     if (m_backend && !m_backend->activate(*m_io))
     {
         // Not started: the steps move nothing, the health says why.
@@ -83,7 +86,27 @@ Result<void> RobotRuntime::activate()
         return failure("robot '" + m_robot.id() +
                        "' did not start: " + m_health.why);
     }
-    ROBOTIK_TRY(synchronize());
+    // Again with power: an arm moves a little when its brakes open.
+    Result<void> held = synchronize();
+    if (held && !m_simulated && !m_backend->health().ok)
+    {
+        m_health = m_backend->health();
+        held = Result<void>(failure("robot '" + m_robot.id() +
+                                    "' did not start: " + m_health.why));
+    }
+    if (!held)
+    {
+        m_backend->deactivate(*m_io);
+        return held;
+    }
+    if (!m_simulated)
+    {
+        m_health = {};
+        if (m_link_lost)
+        {
+            setLinkLost(false); // To start the robot again is to acknowledge.
+        }
+    }
     m_stage = Stage::ACTIVE;
     return {};
 }
@@ -140,7 +163,7 @@ Result<void> RobotRuntime::checkIdentity()
         return {};
     }
     std::string const who = "robot '" + m_robot.id() + "' did not start: ";
-    if (m_physics != nullptr)
+    if (m_simulated)
     {
         if (m_calibration)
         {
@@ -173,12 +196,15 @@ Result<void> RobotRuntime::checkIdentity()
 JointId RobotRuntime::findOutside() const
 {
     JointSet const& joints = m_robot.m_joints;
-    for (JointId id = 0; m_calibration && id < joints.countJoints(); ++id)
+    for (JointId id = 0; id < joints.countJoints(); ++id)
     {
         double const margin = joints.isPrismatic(id) ? 0.005 : 0.05;
         auto const [lower, upper] = joints.range(id);
         double const position = joints.position(id);
-        if (position < lower - margin || position > upper + margin)
+        // Without limits in the model, both are zero or infinite.
+        bool const bounded = lower < upper;
+        if (bounded &&
+            (position < lower - margin || position > upper + margin))
         {
             return id;
         }
@@ -190,36 +216,34 @@ JointId RobotRuntime::findOutside() const
 Result<void> RobotRuntime::synchronize()
 {
     // A simulator puts the robot where the program says: nothing to learn.
-    if (!m_backend || m_physics != nullptr)
+    if (m_simulated)
     {
         return {};
     }
+    JointSet& joints = m_robot.m_joints;
+    std::string const who = "robot '" + m_robot.id() + "' did not start: ";
+    joints.forgetMeasures();
     m_backend->read(*m_io);
     takeMeasuredBase();
-    JointId const wrong = m_robot.m_joints.holdMeasured();
-    if (wrong != NO_JOINT)
+    if (JointId const wrong = joints.holdMeasured(); wrong != NO_JOINT)
     {
-        m_backend->deactivate(*m_io);
+        // A lost link says more than a position that is missing.
+        m_health = m_backend->health();
+        if (!m_health.ok)
+        {
+            return failure(who + m_health.why);
+        }
         m_health = { false, NO_POSITION };
-        return failure("robot '" + m_robot.id() + "' did not start: joint '" +
-                       m_robot.m_joints.name(wrong) +
+        return failure(who + "joint '" + joints.name(wrong) +
                        "' has no valid position");
     }
-    JointId const outside = findOutside();
-    if (outside != NO_JOINT)
+    if (JointId const outside = findOutside(); outside != NO_JOINT)
     {
-        m_backend->deactivate(*m_io);
         m_health = { false, OUT_OF_LIMITS };
-        return failure("robot '" + m_robot.id() + "' did not start: joint '" +
-                       m_robot.m_joints.name(outside) +
-                       "' is outside its limits. Check that the calibration is "
-                       "the one of this machine");
+        return failure(who + "joint '" + joints.name(outside) +
+                       "' is outside its limits. Move it inside by hand, or check "
+                       "that the calibration is the one of this machine");
     }
-    if (m_link_lost && m_backend->health().ok)
-    {
-        setLinkLost(false); // To start the robot again is to acknowledge.
-    }
-    m_health = m_backend->health();
     m_robot.updateKinematics();
     return {};
 }
@@ -268,6 +292,7 @@ void RobotRuntime::plug(std::unique_ptr<RobotBackend> p_backend)
 {
     m_backend = std::move(p_backend);
     m_physics = dynamic_cast<PhysicsWorld*>(m_backend.get());
+    m_simulated = !m_backend || m_physics != nullptr || m_backend->isSimulated();
     m_io.reset();
     if (m_backend)
     {
@@ -306,7 +331,7 @@ void RobotRuntime::holdPosture(JointPosture const& p_posture)
         joints.place(id, length.value());
     }
     m_robot.m_joints.hold();
-    if (m_backend)
+    if (m_backend && (m_simulated || m_stage != Stage::ACTIVE))
     {
         m_backend->reset(*m_io);
         takeMeasuredBase();
@@ -329,7 +354,7 @@ void RobotRuntime::setStartPose(Pose const& p_pose)
 }
 
 // -----------------------------------------------------------------------------
-void RobotRuntime::reset()
+void RobotRuntime::restart()
 {
     m_time = Seconds{};
     m_motion_meter.reset();
@@ -407,7 +432,7 @@ void RobotRuntime::write(Seconds p_dt)
 {
     if (m_backend)
     {
-        if (m_link_lost && m_physics == nullptr)
+        if (m_link_lost && !m_simulated)
         {
             // The program may still give commands: they do not go out.
             m_robot.m_joints.holdAt(m_held);
@@ -439,7 +464,7 @@ void RobotRuntime::checkHealth()
 {
     m_health = m_backend ? m_backend->health() : RobotBackend::Health{};
     bool const lost = !m_health.ok;
-    if (!m_backend || m_physics != nullptr)
+    if (m_simulated)
     {
         // Nobody can be hurt by a simulator: its link comes back alone.
         if (lost != m_link_lost)
@@ -457,6 +482,7 @@ void RobotRuntime::checkHealth()
             setLinkLost(true);
         }
         m_link_back = false;
+        joints.forgetMeasures(); // Old ones do not say where it is.
         return;
     }
     if (!m_link_lost)

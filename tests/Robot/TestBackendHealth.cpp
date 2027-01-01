@@ -38,6 +38,7 @@ public:
     // -----------------------------------------------------------------------------
     void read(robotik::RobotIo& p_io) noexcept override
     {
+        p_io.followPositionTargets();
         p_io.measureFault(broken, why);
     }
 
@@ -220,7 +221,10 @@ public:
         ++writes;
     }
     // -----------------------------------------------------------------------------
-    void read(robotik::RobotIo&) noexcept override {}
+    void read(robotik::RobotIo& p_io) noexcept override
+    {
+        p_io.followPositionTargets();
+    }
 
     // -----------------------------------------------------------------------------
     [[nodiscard]] bool activate(robotik::RobotIo&) noexcept override
@@ -652,4 +656,128 @@ TEST(RealStart, AnEncoderWithoutAValueRefusesTheStart)
         robotik::require(bench.runtime.activate());
         bench.runtime.deactivate();
     }
+}
+
+// ----------------------------------------------------------------------------
+TEST(RealStart, ALinkLostAtTheStartRefusesIt)
+{
+    for (bool const apart : { false, true })
+    {
+        PushedBench bench(apart);
+        bench.arm->link = false;
+        robotik::Result<void> const started = bench.runtime.activate();
+        ASSERT_FALSE(started);
+        EXPECT_NE(started.error().find("link lost"), std::string::npos)
+            << started.error();
+        EXPECT_EQ(bench.arm->writes, 0);
+
+        // Repaired: the health is good at once, before the first step.
+        bench.arm->link = true;
+        robotik::require(bench.runtime.activate());
+        EXPECT_TRUE(bench.runtime.health().ok);
+        bench.runtime.deactivate();
+    }
+}
+
+// ****************************************************************************
+//! A driver that forgets to give the positions.
+// ****************************************************************************
+class SilentDriver final: public robotik::RobotBackend
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    void attach(robotik::RobotIo&) override {}
+    // -----------------------------------------------------------------------------
+    void reset(robotik::RobotIo&) override {}
+    // -----------------------------------------------------------------------------
+    bool activate(robotik::RobotIo&) noexcept override
+    {
+        ADD_FAILURE() << "no power for a robot that is somewhere unknown";
+        return true;
+    }
+    // -----------------------------------------------------------------------------
+    void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
+    // -----------------------------------------------------------------------------
+    void read(robotik::RobotIo&) noexcept override {}
+};
+
+// ----------------------------------------------------------------------------
+TEST(RealStart, ADriverThatMeasuresNothingIsRefused)
+{
+    for (bool const apart : { false, true })
+    {
+        robotik::RobotRuntime runtime(
+            repoFile("tests/data/robots/simple_revolute_robot.urdf"));
+        std::unique_ptr<robotik::RobotBackend> driver =
+            std::make_unique<SilentDriver>();
+        if (apart)
+        {
+            driver = std::make_unique<robotik::ThreadedBackend>(
+                runtime.robot().joints(), std::move(driver));
+        }
+        runtime.connect(std::move(driver));
+        robotik::Result<void> const started = runtime.activate();
+        ASSERT_FALSE(started);
+        EXPECT_NE(started.error().find("has no valid position"),
+                  std::string::npos)
+            << started.error();
+    }
+}
+
+// ----------------------------------------------------------------------------
+TEST(RealStart, ARealRobotIsNeverThrownToAPosture)
+{
+    for (bool const apart : { false, true })
+    {
+        PushedBench bench(apart);
+        robotik::RobotRuntime& runtime = bench.runtime;
+        EXPECT_FALSE(runtime.isSimulated());
+        robotik::require(runtime.activate());
+        robotik::JointPosture posture;
+        posture.set("revolute_joint", 0.3_rad);
+        EXPECT_THROW(runtime.reset(), std::logic_error);
+        EXPECT_THROW(runtime.hold(posture), std::logic_error);
+        EXPECT_THROW(
+            runtime.placeJoint(
+                runtime.robot().joints().requireRevolute(0), 0.3_rad),
+            std::logic_error);
+        runtime.hold(); // stay here: this is always allowed
+        runtime.step(0.01_s);
+        EXPECT_DOUBLE_EQ(bench.arm->angle, -0.4);
+
+        // Stopped, its posture is a data of the program.
+        runtime.deactivate();
+        EXPECT_NO_THROW(runtime.reset());
+        EXPECT_DOUBLE_EQ(bench.arm->angle, -0.4);
+    }
+
+    robotik::RoboticCell cell;
+    cell.addRobot("arm", repoFile("tests/data/robots/simple_revolute_robot.urdf"))
+        .connect(std::make_unique<PushedArm>());
+    robotik::require(cell.activate());
+    EXPECT_THROW(cell.reset(), std::logic_error);
+}
+
+// ----------------------------------------------------------------------------
+//! A wheel driven in speed stops, and keeps its mode and the speed measured.
+TEST(RealStart, AWheelStaysAWheelAfterALostLink)
+{
+    robotik::RobotRuntime runtime(
+        repoFile("tests/data/robots/simple_diff_drive_robot.urdf"));
+    auto owned = std::make_unique<FakeDriver>();
+    FakeDriver& driver = *owned;
+    runtime.connect(std::move(owned));
+    robotik::JointSet& joints = runtime.robot().joints();
+    robotik::Revolute const wheel = joints.requireRevolute(0);
+    robotik::require(runtime.activate());
+    joints.spin(wheel, robotik::AngularVelocity(2.0));
+    runtime.step(0.01_s);
+    driver.link = false;
+    runtime.step(0.01_s);
+    driver.link = true;
+    runtime.step(0.01_s);
+    robotik::require(runtime.acknowledge());
+    EXPECT_EQ(joints.mode(0), robotik::JointMode::Velocity);
+    EXPECT_DOUBLE_EQ(joints.target(0), 0.0);
 }
