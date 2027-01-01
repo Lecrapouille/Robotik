@@ -22,7 +22,6 @@ classDiagram
         +trueBase() BaseState
         +physics() PhysicsWorld*
         +time() Seconds
-        +move(dt)
     }
     class RobotScene {
         +open(model)$
@@ -50,6 +49,9 @@ classDiagram
         <<interface>>
         +attach(RobotIo)
         +reset(RobotIo)
+        +write(RobotIo, dt)
+        +standBy(RobotIo, dt)
+        +read(RobotIo)
         +time()
         +health() Health
     }
