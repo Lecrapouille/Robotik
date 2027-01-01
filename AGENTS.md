@@ -395,7 +395,9 @@ sources. At run time the hosts find the built packages with
   actuator fails, `FaultCause::MOTOR`; `RoboticCell::describeFaults` for a person).
 - Devices of a type: `sensors.each<Camera>()`, no loop with `dynamic_cast`.
 - Start: one word, `activate()`, a `Result`, on `RobotRuntime`, `RoboticCell`
-  (all the robots or none) and `SimulatedCell` (builds the physics first). A
+  (all the robots or none) and `SimulatedCell` (builds the physics first).
+  A real robot (backend not a `PhysicsWorld`) starts where it is: `activate` reads once, holds the measured
+  positions (`RobotRuntime::synchronize`), also when a lost link is back. Home is a target to ask for. A
   constructor leaves an object to activate; an `open` returns an active one
   (devices of a lone robot: `RobotScene::Setup::devices`). A step never
   activates: it answers `NOT_ACTIVE`.

@@ -144,6 +144,25 @@ void JointSet::place(JointId p_id, double p_position)
 }
 
 // -----------------------------------------------------------------------------
+JointId JointSet::holdMeasured() noexcept
+{
+    auto const wrong = std::ranges::find_if_not(
+        m_positions, [](double p_position) { return std::isfinite(p_position); });
+    if (wrong != m_positions.end())
+    {
+        return static_cast<JointId>(wrong - m_positions.begin());
+    }
+    for (JointId id = 0; id < countJoints(); ++id)
+    {
+        if (m_modes[id] != JointMode::Disabled)
+        {
+            place(id, m_positions[id]);
+        }
+    }
+    return NO_JOINT;
+}
+
+// -----------------------------------------------------------------------------
 void JointSet::moveTo(JointId p_id, double p_position)
 {
     checkWrite(p_id);

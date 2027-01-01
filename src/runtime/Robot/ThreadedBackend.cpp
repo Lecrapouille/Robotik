@@ -86,8 +86,15 @@ bool ThreadedBackend::activate(RobotIo& p_robot) noexcept
         (void)m_measures.take(); // health says why.
         return false;
     }
-    launch();
-    return true;
+    // Where the joints are, before the thread sends its first command.
+    m_driver->read(*m_io);
+    bool const valid = m_joints.holdMeasured() == NO_JOINT;
+    publish(0.0);
+    if (valid)
+    {
+        launch();
+    }
+    return true; // The runtime reads the wrong position, and refuses it.
 }
 
 // -----------------------------------------------------------------------------

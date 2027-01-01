@@ -207,9 +207,16 @@ public:
     //! @ref step. Does nothing when already active. Call it again after a
     //! refusal, when the drives are ready: a @ref step of a runtime that is
     //! not active moves nothing and answers @c StepStatus::NOT_ACTIVE.
+    //!
+    //! A real robot starts where it is, not at its home position: the runtime
+    //! reads the encoders once, and every joint that is not released holds the
+    //! position measured. A command given before @ref activate is forgotten. To
+    //! go home, ask for a move (the skill @c Home). A simulator
+    //! (@c PhysicsWorld) starts in the posture given by @ref hold.
     //! @return Why the robot did not start: a sensor that does not fit
-    //!   (@ref prepare), or the words of the backend that refused (also in
-    //!   @ref health); the runtime then stays prepared.
+    //!   (@ref prepare), the words of the backend that refused, or a joint
+    //!   without a valid position (also in @ref health); the runtime then stays
+    //!   prepared.
     // -------------------------------------------------------------------------
     [[nodiscard]] Result<void> activate();
 
@@ -313,7 +320,8 @@ public:
     // -------------------------------------------------------------------------
     //! Starts a new run: clock at zero, joints at their home position (see
     //! @ref hold), base at its start pose (see @ref setStartPose), sensors
-    //! without old readings.
+    //! without old readings. For a simulation: on a real robot that is active,
+    //! the home position becomes the target at once, and the arm jumps to it.
     // -------------------------------------------------------------------------
     void reset();
 
@@ -695,6 +703,14 @@ private:
     //! @ref connect of a runtime still configured.
     // -------------------------------------------------------------------------
     void plug(std::unique_ptr<RobotBackend> p_backend);
+
+    // -------------------------------------------------------------------------
+    //! Reads where a real robot is, before the first command, and makes it hold
+    //! this position. Without it, the first command would be the home position:
+    //! a jump, when a person moved the arm while it was off.
+    //! @return Which joint has no valid position; the backend is then stopped.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<void> synchronize();
 
     // -------------------------------------------------------------------------
     //! Reads the health of the backend: fails the actuator resources when

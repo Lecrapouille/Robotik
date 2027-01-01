@@ -132,7 +132,7 @@ The fourth argument of `ROBOTIK_GENERATE` gives other options:
 
 | In the world file | In the header |
 |-------------------|---------------|
-| `home`, `joints` (acceleration, jerk) | Yes |
+| `home`, `joints` (acceleration, jerk) | Yes. A real robot does not go to `home` at its start: it holds the position that it measures |
 | `actuators`: `joint_group`, `motor`, `vacuum`, `speaker`, `mobile_base` | Yes. A mobile base gives one line of numbers per wheel, `reversed` already applied |
 | `groups` | Yes, but not a group that names a device of the tool |
 | The joints of the model | Yes: `Joints`, one typed handle each, and `bind` |

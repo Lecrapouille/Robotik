@@ -10,10 +10,14 @@
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/RoboticCell.hpp"
+#include "RobotIK/Robot/ThreadedBackend.hpp"
 
+#include <atomic>
+#include <chrono>
 #include <limits>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace robotik::literals;
@@ -371,4 +375,174 @@ TEST(RuntimeLifecycle, ACellStartsAllItsRobotsOrNone)
     robotik::require(cell.activate());
     EXPECT_EQ(cell.step(0.01_s), Status::OK);
     EXPECT_NEAR(cell.time().value(), 0.02, 1e-12);
+}
+
+// ****************************************************************************
+//! An arm that a person can push. Its motor goes to its target at once, and
+//! the driver keeps the first target that it got.
+// ****************************************************************************
+class PushedArm final: public robotik::RobotBackend
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    void attach(robotik::RobotIo&) override {}
+    // -----------------------------------------------------------------------------
+    void reset(robotik::RobotIo&) override {}
+    // -----------------------------------------------------------------------------
+    void write(robotik::RobotIo& p_io, robotik::Seconds) noexcept override
+    {
+        if (link && p_io.mode(0U) == robotik::JointMode::Position)
+        {
+            angle = p_io.target(0U);
+            if (writes == 0)
+            {
+                first = p_io.target(0U);
+            }
+            ++writes;
+        }
+    }
+    // -----------------------------------------------------------------------------
+    void read(robotik::RobotIo& p_io) noexcept override
+    {
+        if (link)
+        {
+            p_io.measureJoint(0U, angle, 0.0);
+        }
+    }
+    // -----------------------------------------------------------------------------
+    void deactivate(robotik::RobotIo&) noexcept override
+    {
+        writes = 0;
+    }
+    // -----------------------------------------------------------------------------
+    [[nodiscard]] Health health() const noexcept override
+    {
+        return link ? Health{} : Health{ false, "link lost" };
+    }
+
+    std::atomic<double> angle = -0.4; //!< Where the arm is.
+    std::atomic<double> first = 99.0; //!< First target since the start.
+    std::atomic<int> writes = 0;      //!< Targets since the start.
+    std::atomic<bool> link = true;    //!< The test cuts it.
+};
+
+// ****************************************************************************
+//! The arm was pushed to -0.4 rad while it was off; its home is 0.3 rad.
+// ****************************************************************************
+struct PushedBench
+{
+    //! @param p_apart True to drive the arm from its own thread.
+    explicit PushedBench(bool p_apart = false)
+    {
+        robotik::JointPosture home;
+        runtime.hold(home.set("revolute_joint", 0.3_rad));
+        auto owned = std::make_unique<PushedArm>();
+        arm = owned.get();
+        if (p_apart)
+        {
+            runtime.connect(std::make_unique<robotik::ThreadedBackend>(
+                runtime.robot().joints(),
+                std::move(owned),
+                robotik::ThreadedBackend::Settings{ .period = 0.002_s }));
+        }
+        else
+        {
+            runtime.connect(std::move(owned));
+        }
+    }
+
+    robotik::RobotRuntime runtime{ repoFile(
+        "tests/data/robots/simple_revolute_robot.urdf") };
+    PushedArm* arm = nullptr;
+};
+
+// ----------------------------------------------------------------------------
+TEST(RealStart, TheFirstCommandIsThePositionMeasuredNotHome)
+{
+    PushedBench bench;
+    robotik::JointSet& joints = bench.runtime.robot().joints();
+    robotik::require(bench.runtime.activate());
+    EXPECT_EQ(bench.arm->writes, 0);
+    EXPECT_DOUBLE_EQ(joints.position(0), -0.4) << "known before the first step";
+    EXPECT_DOUBLE_EQ(joints.home(0), 0.3) << "home stays a place to go";
+
+    bench.runtime.step(0.01_s);
+    EXPECT_DOUBLE_EQ(bench.arm->first, -0.4);
+
+    // The arm goes home when the program asks.
+    joints.moveTo(0, joints.home(0));
+    bench.runtime.step(0.01_s);
+    EXPECT_DOUBLE_EQ(bench.arm->angle, 0.3);
+}
+
+// ----------------------------------------------------------------------------
+TEST(RealStart, ADriverInItsOwnThreadDoesTheSame)
+{
+    PushedBench bench(true);
+    robotik::require(bench.runtime.activate());
+    for (int i = 0; i < 5000 && bench.arm->writes < 5; ++i)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    bench.runtime.step(0.01_s);
+    EXPECT_GE(bench.arm->writes, 5);
+    EXPECT_DOUBLE_EQ(bench.arm->first, -0.4);
+    EXPECT_DOUBLE_EQ(bench.arm->angle, -0.4);
+    bench.runtime.deactivate();
+}
+
+// ----------------------------------------------------------------------------
+TEST(RealStart, AnOldTargetIsForgottenAtTheNextStart)
+{
+    PushedBench bench;
+    robotik::JointSet& joints = bench.runtime.robot().joints();
+    robotik::require(bench.runtime.activate());
+    joints.moveTo(0, 1.0);
+    bench.runtime.deactivate();
+    robotik::require(bench.runtime.activate());
+    bench.runtime.step(0.01_s);
+    EXPECT_DOUBLE_EQ(bench.arm->first, -0.4);
+}
+
+// ----------------------------------------------------------------------------
+TEST(RealStart, AnArmPushedDuringALostLinkStaysWhereItIs)
+{
+    PushedBench bench;
+    robotik::require(bench.runtime.activate());
+    bench.runtime.step(0.01_s);
+    bench.arm->link = false;
+    bench.runtime.step(0.01_s);
+    bench.arm->angle = -0.9;
+
+    // The read that finds the link comes before the next command.
+    robotik::RobotRuntime& runtime = bench.runtime;
+    runtime.write(0.01_s);
+    bench.arm->link = true;
+    runtime.read(0.01_s);
+    EXPECT_TRUE(runtime.health().ok);
+    runtime.step(0.01_s);
+    EXPECT_DOUBLE_EQ(bench.arm->angle, -0.9);
+}
+
+// ----------------------------------------------------------------------------
+TEST(RealStart, AnEncoderWithoutAValueRefusesTheStart)
+{
+    for (bool const apart : { false, true })
+    {
+        PushedBench bench(apart);
+        bench.arm->angle = std::numeric_limits<double>::quiet_NaN();
+        robotik::Result<void> const started = bench.runtime.activate();
+        ASSERT_FALSE(started);
+        EXPECT_NE(started.error().find("'revolute_joint' has no valid position"),
+                  std::string::npos)
+            << started.error();
+        EXPECT_EQ(bench.arm->writes, 0);
+        EXPECT_FALSE(bench.runtime.health().ok);
+
+        // The encoder works again: the same call starts the robot.
+        bench.arm->angle = -0.4;
+        robotik::require(bench.runtime.activate());
+        bench.runtime.deactivate();
+    }
 }

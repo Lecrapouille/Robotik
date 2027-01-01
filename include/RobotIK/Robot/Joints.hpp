@@ -1172,6 +1172,15 @@ private:
     }
 
     // -------------------------------------------------------------------------
+    //! Makes every joint hold the position that was measured: the old targets
+    //! are forgotten. For the start of a real robot, which a person may have
+    //! moved while it was off. A released joint stays free.
+    //! @return The first joint whose position is not a number, and then nothing
+    //!   changed; @ref NO_JOINT when all is good.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] JointId holdMeasured() noexcept;
+
+    // -------------------------------------------------------------------------
     //! Writes a measurement (see @ref RobotRuntime::measureJoint).
     //! @param p_id Joint id.
     //! @param p_position Measured position (rad or m).
