@@ -10,7 +10,7 @@
 //! What a real robot refuses at its start and when its link comes back.
 //!
 //! The first five tests come from an audit of the commit 315197d and are not
-//! changed. The last ones do the same with a driver in its own thread, and with
+//! changed. Only their bench is: it holds the joint. The last ones do the same with a driver in its own thread, and with
 //! a robot without calibration. During a reconnection, the driver waits for one
 //! successful read before it writes; its encoder does not follow the targets.
 // ****************************************************************************
@@ -97,6 +97,7 @@ struct BoundaryBench
     // -----------------------------------------------------------------------------
     explicit BoundaryBench(bool threaded = false)
     {
+        robot.hold(); // A free joint gets no target: nothing to check.
         robot.addActuator<robotik::JointGroup>("arm");
         auto driver = std::make_unique<BoundaryDriver>();
         bus = driver.get();
