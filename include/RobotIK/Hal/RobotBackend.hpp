@@ -234,7 +234,8 @@ public:
     // -------------------------------------------------------------------------
     //! Called in place of @ref write while the runtime has no target that it may
     //! send: a lost link is back and its position is not read yet or not
-    //! valid, or another machine answers. The targets in @p p_robot are old ones: do not read them.
+    //! valid, or another machine answers. The targets in @p p_robot are old
+    //! ones: do not read them.
     //!
     //! What to do depends on the drive and on the mechanics: brake, hold with
     //! the loop of the drive, or cut the power. The default does nothing: the
