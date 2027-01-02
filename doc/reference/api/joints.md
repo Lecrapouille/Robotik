@@ -4,6 +4,8 @@
 
 Use an [`Axis`](../../../include/RobotIK/Robot/Axis.hpp) to command one joint. Use a posture to give several joints a target. Controllers that process a whole array can work with the [`JointSet`](../../../include/RobotIK/Robot/Joints.hpp) directly.
 
+For a working example, [use the same controller with two different setups](../../guides/command-a-joint.md). A view selects the axis. A command determines what the controller receives. A skill decides when to send commands and when to finish.
+
 ## 🦾 Get an axis
 
 Both examples below select the same joint on the six-axis arm. They use `robotik::literals` for the units.
@@ -31,6 +33,17 @@ shoulder.moveTo(0.3_rad);
 
 The scene owns the robot. Keep it alive while using its view or axes. An axis stores a handle to the joint. Reading or commanding it needs no further name lookup.
 
+### 🧭 Where the other interfaces fit
+
+| What you already have | How to use it |
+|---|---|
+| A [motor](actuators.md) | `motor.axis()` gives the same axis interface. |
+| A typed handle and its joint set | Construct `robotik::Axis(joints, handle)`. [Lesson 20](../../../examples/20-LearningEnvironment.cpp) keeps the handle across calls to the policy. |
+| A joint group | The group identifies the resource a skill reserves. Command the axes belonging to that group. |
+| A driver implementing `RobotBackend` | Read commands and report measurements through [RobotIo](../../architecture/07-backends.md#-what-a-backend-sees-robotio). The application uses the axes. |
+
+Binding an axis resolves its identity. It does not reserve the actuator. A write can throw `std::logic_error` if another skill owns the resource. When a [skill](../../concepts/07-skills-and-behavior-trees.md#-resources) controls the arm, let it issue the commands.
+
 ## 🎛 Choose a command
 
 | Call on an axis | What the controller receives | When to use it |
@@ -41,6 +54,8 @@ The scene owns the robot. Keep it alive while using its view or axes. An axis st
 | `push(effort)` | A torque or force | Compute the effort in your own controller. |
 
 `hold()` keeps the joint at its measured position. `release()` removes the effort. A loaded arm can fall when released.
+
+Use `moveTo` for a single destination. Repeating it with sampled positions makes the position controller apply its rate limit to each new target. For a trajectory that already respects the limits, `follow` passes the reference through without that rate limit. Supply a fresh reference each period. If updates stop, the controller brakes the reference. See [how the joint follows its plan](../../concepts/06-joint-and-linear-moves.md#-how-a-joint-follows-its-plan).
 
 A command changes a target. The robot moves when the program advances time. [Lesson 01](../../../examples/01-MoveJoint.cpp) compares the encoder reading with the target after four simulated seconds. [Lesson 02](../../../examples/02-CommandJoints.cpp) also tests speed and effort.
 

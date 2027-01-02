@@ -166,6 +166,16 @@ A `Motor` and a `MobileBase` that fail release their wheels. A joint that holds 
 
 When a `RobotRuntime` of a real robot is destroyed while it is active, it stops its drives (`deactivate`). Call `deactivate` yourself on the normal path: you then choose the moment.
 
+## 🧪 Compare the software drivers
+
+Follow the same quantity, the joint angle, through these examples.
+
+- **Where does the measurement come from?** In [01](../../examples/01-MoveJoint.cpp) the physics advances the motor over time. In [21](../../examples/21-CustomBackend.cpp) an ideal servo copies the target into the measurement in one cycle. This lets you test the wiring of the program. A physical driver must read its encoder.
+- **Who knows the gear ratio?** In [22](../../examples/22-Teleoperate.cpp) the same hand torque moves the two wrists by different amounts. The application still copies joint angles. Each driver converts between motor and joint coordinates. The example uses illustrative gear and motor data.
+- **Who starts the next move?** In [23](../../examples/23-SameMission.cpp) the same mission runs in simulation and with a virtual drive. Disconnecting the drive fails the skill. Reconnecting restores feedback. Acknowledgement permits a new request. The failed skill does not resume automatically.
+
+In [26](../../examples/26-RecoverHardware.cpp), the follower moves by hand while disconnected. Replaying the leader's angle on the first cycle would request a jump of 1.2 rad. The example checks the machine identity again, rejects a replacement and waits for acknowledgement on the original machine. It then changes the follower target by at most 0.003 rad per 10 ms step until the arms agree. This ramp belongs to the example's application. The runtime cannot decide how two arms should meet.
+
 ## 🚧 Limits
 
 - RobotIK does not acknowledge the faults inside the drives: the driver, or the tool of the maker of the drives, does it.

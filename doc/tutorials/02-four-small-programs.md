@@ -74,6 +74,8 @@ If you know the robot at build time, [lesson 01](../../examples/01-MoveJoint.cpp
 
 `moveTo` stores a target. `run` advances the physics in steps of 0.01 s. After four simulated seconds the measured angle should be within 0.02 rad of the target. For a controller that reads a sensor between steps, call `step(dt)` in a loop.
 
+**Try it.** Reduce the duration in [01](../../examples/01-MoveJoint.cpp) to one step of 0.01 s. The step can succeed while the position check fails. Restore the duration, then [change how the program obtains the shoulder](../guides/command-a-joint.md). Which lines of the movement have to change?
+
 ## 🏭 2. Robots and objects in one physics: the Cell layer
 
 The second program puts the arm and a cube in one world. The cube is a free body 1 m above the floor, and the physics is `rigid`: MuJoCo moves the arm and the cube together. There is no skill and no controller: the program commands the joint itself, as in the first program.
