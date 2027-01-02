@@ -189,6 +189,39 @@ The fourth argument of `ROBOTIK_GENERATE` gives other options:
 | `--strict` | Stops the build when something of the robot is not in the header. Without it, `robotik-gen` names it on the console |
 | `--namespace left_arm` | The functions are in `robots::left_arm`, not in the namespace of the id. You need it when the id is a word of C++ (`class`), when two ids give one name (`cart-2` and `cart_2`), or when a program includes two robots with one id. The first two cases stop the build with a message |
 
+## 🏢 4. Several robots in one header
+
+With `--cell`, `robotik-gen` writes all the robots of a world. In a `.mk` file:
+
+```makefile
+app.GENERATED_HEADERS := cells/TwoArms.hpp
+$(eval $(call ROBOTIK_GENERATE_CELL,cells/TwoArms.hpp,worlds/two_arms.world.yaml,--strict))
+```
+
+The namespace is `cells::<id of the world>`. `View` has one field per robot, and each field is the view of its robot. In the simulator, one call opens the world ([lesson 13](../../examples/13-TwoRobots.cpp)):
+
+```cpp
+    auto const [simulation, arms] =
+        robotik::require(robotik::simulate<cells::two_arms::View>());
+    arms.left.shoulder().moveTo(0.3_rad);
+```
+
+The program reads the world file again at its start, for the objects and the physics. Run it from the folder where `robotik-gen` ran, or give an absolute path to `robotik-gen`. The ids of the objects are in `cells::two_arms::objects`.
+
+On real robots, `create` makes the cell, with one driver per robot:
+
+```cpp
+    cells::two_arms::Drivers drivers;
+    drivers.left = std::make_unique<MyDriver>("/dev/ttyUSB0");
+    drivers.right = std::make_unique<MyDriver>("/dev/ttyUSB1");
+    robotik::RoboticCell cell;
+    auto const arms = robotik::require(
+        cells::two_arms::create(cell, std::move(drivers)));
+    robotik::require(cell.activate());
+```
+
+`create` also puts each robot at its `pose`, fixes a robot on a robot (`attach`), and adds the devices of the `cell:` section. It does not write the `groups` of the cell: `robotik-gen` says it. If `create` fails, the cell may have some of the robots: do not use this cell.
+
 ## 📋 What is in the header
 
 | In the world file | In the header |
@@ -200,7 +233,8 @@ The fourth argument of `ROBOTIK_GENERATE` gives other options:
 | `sensors` | Yes. A real robot also needs their source |
 | A mounted tool (`attach`) | Yes: its links and joints are in the model, with its devices. Not a tool held by another link than its first one, or that has a name of the robot: `robotik-gen` says it |
 | `hardware` | Yes: `hardware()` |
-| `pose`, `casters`, `physics`, other entities | No: only a simulation uses them |
+| `pose`, a robot on a robot, `cell:` | With `--cell` only |
+| `casters`, `physics`, other entities | No: only a simulation uses them |
 | The URDF of the robot | Yes, as a text without its shapes. The program reads this text at the start, with the same code as a file |
 
 The numbers are the same as those of the simulation to the last bit. `tests/Cell/TestRobotSource.cpp` sets up three robots twice, from the YAML and from the generated C++, and compares the joints, the poses of the links, the devices and the wheel speeds.

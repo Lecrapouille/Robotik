@@ -258,7 +258,7 @@ measured angle separately.
 | Program | What decides the next action? | Observable result |
 |---|---|---|
 | 12. [WriteSkill](12-WriteSkill.cpp) | [Wave](Wave.hpp) changes direction when the joint reaches its target. | Two runs of the same skill finish near −0.5 rad. |
-| 13. [TwoRobots](13-TwoRobots.cpp) | Two skills run together, one for each arm. Then the right arm reads the left one and copies it. At the end the left arm breaks, and the right one stops too. | The two angles are opposite and the arms do not touch. |
+| 13. [TwoRobots](13-TwoRobots.cpp) | One generated structure for the two arms: `arms.left.shoulder()`. Two skills run together, one for each arm. Then the right arm reads the left one and copies it. At the end the left arm breaks, and the right one stops too. | The two angles are opposite and the arms do not touch. |
 | 14. [RecoverFromFault](14-RecoverFromFault.cpp) | The scheduler stops the skill when the arm fails. Your code starts it again after the repair. | The run fails with a reason, then the next one succeeds. |
 | 15. [BehaviorTree](15-BehaviorTree.cpp) | The [HelloWorld sequence](../doc/tutorials/HelloWorld/scenarios/skills.bt.yaml) chooses Home, Wave, Home. | The tree succeeds and Wave actually ran. |
 | 16. [RunScenario](16-RunScenario.cpp) | The scenario file of a plugin. Your code gives its path. | HelloWorld prints `PASS` after about 2 s. The example stops any run at 60 s. |
