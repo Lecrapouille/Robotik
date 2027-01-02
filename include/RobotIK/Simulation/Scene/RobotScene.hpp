@@ -124,7 +124,7 @@ public:
     //! commands that hold its home position, then start it. The robot returned
     //! is active: call @ref step, nothing else.
     //!
-    //! From examples/06-ReadSensor.cpp:
+    //! From doc/examples/06-ReadSensor.cpp:
     //! @code
     //! std::unique_ptr<robotik::RobotScene> arm =
     //!     robotik::require(robotik::RobotScene::open(
@@ -330,7 +330,7 @@ private:
 //! that @c robotik-gen wrote for it. The robot has the posture, the actuators and
 //! the sensors of its world file, and MuJoCo for its physics.
 //!
-//! From examples/01-MoveJoint.cpp:
+//! From doc/examples/01-MoveJoint.cpp:
 //! @code
 //! // scene: std::unique_ptr<robotik::RobotScene>, arm: robots::arm6::View
 //! auto const [scene, arm] =

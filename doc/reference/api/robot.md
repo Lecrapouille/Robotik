@@ -235,10 +235,10 @@ The runtime has a life in three stages. It is `CONFIGURED` when it is built: dev
 
 | What the program needs | Entry point | Example |
 |---|---|---|
-| A robot with generated names | `simulate<robots::arm6::View>()` returns the scene and a view | [MoveJoint](../../../examples/01-MoveJoint.cpp) |
-| A model chosen at startup | `RobotScene::open(model)` returns the scene. Bind an [axis](joints.md#-get-an-axis) once. | [CommandJoints](../../../examples/02-CommandJoints.cpp) |
-| A skill with a deadline | `Simulation::openRobot(...)` provides a cell and a mission | [RunSkill](../../../examples/11-RunSkill.cpp) |
-| A generated cell with several robots | `simulate<cells::two_arms::View>()` returns the simulation and a view of its robots | [TwoRobots](../../../examples/13-TwoRobots.cpp) |
+| A robot with generated names | `simulate<robots::arm6::View>()` returns the scene and a view | [MoveJoint](../../examples/01-MoveJoint.cpp) |
+| A model chosen at startup | `RobotScene::open(model)` returns the scene. Bind an [axis](joints.md#-get-an-axis) once. | [CommandJoints](../../examples/02-CommandJoints.cpp) |
+| A skill with a deadline | `Simulation::openRobot(...)` provides a cell and a mission | [RunSkill](../../examples/11-RunSkill.cpp) |
+| A generated cell with several robots | `simulate<cells::two_arms::View>()` returns the simulation and a view of its robots | [TwoRobots](../../examples/13-TwoRobots.cpp) |
 
 Each call returns a [`Result`](result.md). The scene or simulation owns the robot. Keep the owner alive as long as you use the view.
 

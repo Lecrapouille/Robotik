@@ -394,9 +394,10 @@ TEST(TrajectoryPlayer, AMoveWithoutDurationUsesTheSpeedLimits)
     robotik::Robot& robot = arm->robot();
     robotik::JointTrajectory move;
     move.waypoints.push_back(
-        { "turn", { .angles = { { "joint1", 0.5_rad } } }, std::nullopt });
+        { "turn", { .angles = { { "joint1", 0.5_rad } } } });
     robotik::TrajectoryPlayer player;
-    ASSERT_TRUE(player.play(robot, move, false));
+    // The default plays once. The loop below would time out on repeat.
+    ASSERT_TRUE(player.play(robot, move));
     double time = 0.0;
     while (player.isPlaying() && time < 60.0)
     {

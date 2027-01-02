@@ -11,7 +11,7 @@
 #include "cells/TestCarrier.hpp"
 #include "cells/TestPair.hpp"
 #include "main.hpp"
-#include "robots/MecanumBase.hpp"
+#include "generated/MecanumBase.hpp"
 #include "robots/TestArm.hpp"
 #include "robots/TestCart.hpp"
 #include "robots/TestPicker.hpp"

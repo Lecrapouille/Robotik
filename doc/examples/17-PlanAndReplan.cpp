@@ -38,7 +38,7 @@ static int example()
     std::string place = "a";
     robotik::RoboticCell cell;
     robotik::MissionSpec spec;
-    spec.knowledge.domain = "examples/walk.domain.pddl";
+    spec.knowledge.domain = "doc/examples/walk.domain.pddl";
     // Pretend that the search takes 100 ms, to have time to change the world.
     spec.planner.latency = 0.1_s;
     robotik::require(cell.activate());

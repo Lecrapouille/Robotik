@@ -14,7 +14,7 @@
 //! the backend changes: this is how a mission goes from simulation to hardware.
 // ****************************************************************************
 
-#include "robots/Arm6.hpp"
+#include "generated/Arm6.hpp"
 
 #include "RobotIK/Hal/RobotIo.hpp"
 #include "RobotIK/Robot/RoboticCell.hpp"

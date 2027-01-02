@@ -14,7 +14,7 @@
 //! time. The scheduler sees the same thing as with a real fault.
 // ****************************************************************************
 
-#include "robots/Arm6.hpp"
+#include "generated/Arm6.hpp"
 
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Mission/Run.hpp"

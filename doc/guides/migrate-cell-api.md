@@ -32,7 +32,7 @@ Pass `*simulation` to a function that borrows a simulation and
 `std::move(simulation)` to transfer ownership to a learning environment.
 
 See [the lifetime rules](../reference/api/robotic-cell.md#-opening-and-owning-a-world)
-and [the complete examples](../../examples/README.md).
+and [the complete examples](../examples/README.md).
 
 
 ## 🔄 One mission on both targets

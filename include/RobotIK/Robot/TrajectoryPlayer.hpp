@@ -100,7 +100,7 @@ public:
     //!   does not fit the robot (unknown joint, link or frame), or a move
     //!   cannot be planned (a pose out of reach); the robot does not move.
     // -------------------------------------------------------------------------
-    bool play(Robot& p_robot, Trajectory p_trajectory, bool p_loop);
+    bool play(Robot& p_robot, Trajectory p_trajectory, bool p_loop = false);
 
     // -------------------------------------------------------------------------
     //! Goes to one waypoint only, then stops.

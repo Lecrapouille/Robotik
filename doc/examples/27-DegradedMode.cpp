@@ -23,7 +23,7 @@
 //! The motors and the pictures are simulated in common/SimulatedGreeter.hpp.
 // ****************************************************************************
 
-#include "robots/Greeter.hpp"
+#include "generated/Greeter.hpp"
 
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Mission/Mission.hpp"

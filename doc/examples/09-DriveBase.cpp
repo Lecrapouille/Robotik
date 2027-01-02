@@ -14,7 +14,7 @@
 //! lidar measures the distance of the obstacles around the robot.
 // ****************************************************************************
 
-#include "robots/Rover.hpp"
+#include "generated/Rover.hpp"
 
 #include "RobotIK/Robot/Mobility/MobileBase.hpp"
 #include "RobotIK/Robot/Mobility/WheelOdometry.hpp"
@@ -34,8 +34,8 @@ using namespace robotik::literals;
 
 //! The base and the wall. In lesson 8 the world was a text in the program. Here
 //! it is a file, for two readers: this program opens it, and during the build
-//! robotik-gen wrote robots/Rover.hpp from it, with `drive()` and `lidar()`.
-static constexpr char const* WORLD = "examples/robots/worlds/rover.world.yaml";
+//! robotik-gen wrote generated/Rover.hpp from it, with `drive()` and `lidar()`.
+static constexpr char const* WORLD = "doc/examples/robots/worlds/rover.world.yaml";
 
 // -----------------------------------------------------------------------------
 //! @return The distance in front of the robot: the beam at the angle zero.

@@ -14,7 +14,7 @@
 //! the two arms can both have a joint named `joint1`.
 // ****************************************************************************
 
-#include "cells/TwoArms.hpp"
+#include "generated/TwoArms.hpp"
 
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
@@ -153,7 +153,7 @@ static bool runBoth(robotik::Simulation& p_simulation,
 static int example()
 {
     // Step 1: open the cell. The build wrote one structure for the whole world
-    // examples/robots/worlds/two_arms.world.yaml, with one field per robot. The
+    // doc/examples/robots/worlds/two_arms.world.yaml, with one field per robot. The
     // types are std::unique_ptr<robotik::Simulation> and cells::two_arms::View.
     auto const [simulation, arms] =
         robotik::require(robotik::simulate<cells::two_arms::View>());

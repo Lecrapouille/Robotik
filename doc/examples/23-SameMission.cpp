@@ -19,7 +19,7 @@
 //! it by your driver (lesson 21).
 // ****************************************************************************
 
-#include "robots/Arm6.hpp"
+#include "generated/Arm6.hpp"
 
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Hal/RobotIo.hpp"

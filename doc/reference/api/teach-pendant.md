@@ -65,7 +65,7 @@ classDiagram
 
 | Method | Does |
 |--------|------|
-| `play(robot, trajectory, loop)` | Starts a move through all the waypoints, in order |
+| `play(robot, trajectory, loop = false)` | Plays all waypoints once. Pass `true` to repeat. |
 | `goTo(robot, trajectory, index)` | Starts a move to one waypoint |
 | `update(robot, dt)` | Gives the motors the targets of this step; call it at each step while `isPlaying()` |
 | `stop(robot)` | Stops a replay where the arm is |
