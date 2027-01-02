@@ -51,7 +51,10 @@ define ROBOTIK_LESSON_ROBOT
 $(foreach one,$(4),$(eval robotik-example-$(one).GENERATED_HEADERS += robots/$(1).hpp))
 $(eval $(call ROBOTIK_GENERATE,robots/$(1).hpp,examples/robots/worlds/$(2).world.yaml,$(3),--strict))
 endef
-$(call ROBOTIK_LESSON_ROBOT,Arm6,arm6,arm6,joint fk ik trajectory sensor straight cell skill two-robots fault backend same-mission calibrate)
+$(call ROBOTIK_LESSON_ROBOT,Arm6,arm6,arm6,joint fk ik trajectory sensor straight cell skill fault backend same-mission calibrate)
+# One header for the two arms of a world.
+robotik-example-two-robots.GENERATED_HEADERS := cells/TwoArms.hpp
+$(eval $(call ROBOTIK_GENERATE_CELL,cells/TwoArms.hpp,examples/robots/worlds/two_arms.world.yaml,--strict))
 $(call ROBOTIK_LESSON_ROBOT,Gantry,gantry,gantry,fk)
 $(call ROBOTIK_LESSON_ROBOT,Rover,rover,rover,base)
 $(call ROBOTIK_LESSON_ROBOT,SeeingArm,table,seeing_arm,camera)

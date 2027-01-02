@@ -8,6 +8,8 @@
 // The C++ that robotik-gen writes during the build, against the robot that the
 // simulation reads from the same world file.
 
+#include "cells/TestCarrier.hpp"
+#include "cells/TestPair.hpp"
 #include "main.hpp"
 #include "robots/MecanumBase.hpp"
 #include "robots/TestArm.hpp"
@@ -17,6 +19,7 @@
 #include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Simulation/Cell/RobotSource.hpp"
 #include "RobotIK/Simulation/Cell/SimulatedCell.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
@@ -290,6 +293,95 @@ TEST(RobotSource, SimulateOpensTheGeneratedRobot)
 
     // The tool of this robot is another entity: say it, do not forget it.
     EXPECT_FALSE(robotik::simulate<robots::picker::View>());
+}
+
+// -----------------------------------------------------------------------------
+//! One call opens every robot of a world, its objects and its physics.
+TEST(CellSource, SimulateOpensTheGeneratedCell)
+{
+    using namespace robotik::literals;
+    // The world file is read from the folder where robotik-gen ran.
+    std::filesystem::path const before = std::filesystem::current_path();
+    std::filesystem::current_path(repoFile("demos").parent_path());
+    auto opened = robotik::simulate<cells::pair::View>();
+    std::filesystem::current_path(before);
+    ASSERT_TRUE(opened) << opened.error();
+    auto const& [simulation, pair] = opened.value();
+    robotik::SimulatedCell& cell = simulation->cell();
+    EXPECT_EQ(&pair.left.robot(), &cell.requireRobot("left"));
+    EXPECT_EQ(&pair.right_2.robot(), &cell.requireRobot("right-2"));
+    EXPECT_NEAR(
+        cell.requirePose(cells::pair::objects::cube).position.x, 1.0, 1e-6);
+    double const still = pair.right_2.joint2().position().value();
+    pair.left.shoulder().moveTo(0.3_rad);
+    (void)simulation->run(3.0_s);
+    EXPECT_NEAR(pair.left.joint2().position().value(), 0.3, 0.02);
+    EXPECT_NEAR(pair.right_2.joint2().position().value(), still, 0.02);
+}
+
+// ****************************************************************************
+//! A driver without hardware: each joint is where it is told to be.
+// ****************************************************************************
+class StillDriver final: public robotik::RobotBackend
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    void attach(robotik::RobotIo&) override {}
+    // -----------------------------------------------------------------------------
+    void reset(robotik::RobotIo&) override {}
+    // -----------------------------------------------------------------------------
+    void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
+    // -----------------------------------------------------------------------------
+    void read(robotik::RobotIo& p_io) noexcept override
+    {
+        p_io.followPositionTargets();
+    }
+};
+
+// -----------------------------------------------------------------------------
+//! The same header makes the cell of real robots.
+TEST(CellSource, CreateMakesARealCellAtItsPlaces)
+{
+    robotik::RoboticCell cell;
+    EXPECT_FALSE(cells::pair::create(cell, {})) << "no driver";
+    EXPECT_TRUE(cell.robots().empty());
+    cells::pair::Drivers drivers;
+    drivers.left = std::make_unique<StillDriver>();
+    drivers.right_2 = std::make_unique<StillDriver>();
+    cells::pair::View const pair =
+        robotik::require(cells::pair::create(cell, std::move(drivers)));
+    EXPECT_EQ(pair.right_2.robot().id(), "right-2");
+    EXPECT_NE(cell.devices().robot().findSensor<robotik::Camera>("top_camera"),
+              nullptr);
+    robotik::require(cell.activate());
+    EXPECT_EQ(cell.step(robotik::Seconds(0.01)),
+              robotik::RobotRuntime::StepStatus::OK);
+    EXPECT_NEAR(
+        cell.requireRuntime("left").trueBase().pose.position.y, 0.6, 1e-12);
+
+    // A robot on a robot.
+    robotik::RoboticCell mobile;
+    cells::carrier::Drivers two;
+    two.base = std::make_unique<StillDriver>();
+    two.arm = std::make_unique<StillDriver>();
+    (void)robotik::require(cells::carrier::create(mobile, std::move(two)));
+    robotik::require(mobile.activate());
+    EXPECT_NEAR(
+        mobile.requireRuntime("arm").trueBase().pose.position.z, 0.22, 1e-12);
+}
+
+// -----------------------------------------------------------------------------
+TEST(CellSource, RefusesTwoPartsWithOneName)
+{
+    robotik::CellDesc pair = world("tests/data/worlds/pair.world.yaml");
+    EXPECT_TRUE(robotik::writeCellSource(pair, "pair.world.yaml"));
+    pair.entities[1].id = "left";
+    EXPECT_FALSE(robotik::writeCellSource(pair, "pair.world.yaml"));
+    pair.entities[1].id = "view";
+    EXPECT_FALSE(robotik::writeCellSource(pair, "pair.world.yaml"));
+    pair.entities.clear();
+    EXPECT_FALSE(robotik::writeCellSource(pair, "pair.world.yaml"));
 }
 
 // -----------------------------------------------------------------------------

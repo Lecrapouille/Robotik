@@ -348,6 +348,7 @@ private:
 //!   parts, which must not live longer than the scene; or why not.
 // ----------------------------------------------------------------------------
 template <class View>
+    requires requires { View::Source::model(); }
 [[nodiscard]] Result<std::pair<std::unique_ptr<RobotScene>, View>> simulate()
 {
     RobotScene::Setup setup;

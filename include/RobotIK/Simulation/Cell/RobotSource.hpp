@@ -83,6 +83,25 @@ writeRobotSource(CellDesc const& p_world,
                  std::string_view p_namespace = {});
 
 // ----------------------------------------------------------------------------
+//! Writes the C++ of all the robots of a world: the ones of a real cell, and the
+//! view of the same cell in a simulation.
+//!
+//! In the namespace @c cells::<id>: one namespace per robot, with what
+//! @ref writeRobotSource writes; the structure @c View with one field per robot;
+//! the function @c create(RoboticCell&, Drivers) that makes them on hardware; the
+//! ids of the objects (@c objects::cube); and @c WORLD, the file that
+//! @c robotik::simulate reads.
+//! @param p_world The world.
+//! @param p_path Its file, as the program will read it.
+//! @param p_namespace Its namespace in @c cells; empty: the id of the world.
+//! @return The header; fails without a robot, or when two parts have one name.
+// ----------------------------------------------------------------------------
+[[nodiscard]] Result<RobotSource>
+writeCellSource(CellDesc const& p_world,
+                std::string_view p_path,
+                std::string_view p_namespace = {});
+
+// ----------------------------------------------------------------------------
 //! Writes the rule that tells make when a file is old, as a compiler does with
 //! its option @c -MMD.
 //! @param p_target The file made.
