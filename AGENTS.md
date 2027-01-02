@@ -195,7 +195,7 @@ demos/<Name>/  a demo plugin: plugin.yaml, <Name>.mk, src/, worlds/, scenarios/,
 doc/tutorials/HelloWorld/  the tutorial plugin (read by tutorials 3-6)
 demos/plugin.mk  shared plugin build recipe        data/packs/<id>/  asset packs (URDF)
 examples/    small programs over the libraries, run by `make check-examples` (robotik-example-view: a window, not run);
-             a lesson is a `static int example()` called by `lesson::run` (Lesson.hpp); its robot is a world of examples/robots/,
+             a lesson is a `static int example()` called by `lesson::run` (Lesson.hpp); an invented machine goes in examples/common/; its robot is a world of examples/robots/,
              its header a `ROBOTIK_LESSON_ROBOT` row of examples.mk; a new lesson goes in examples.mk, the Makefile and README.md
 tests/       GoogleTest; tests/Plugin uses doc/tutorials/HelloWorld as fixture
 external/    third-party sources (do not edit)      build/  outputs (generated)

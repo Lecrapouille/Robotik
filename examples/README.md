@@ -49,6 +49,8 @@ You do not need all of them. To drive motors, read lessons 1 to 7, then 21 to 26
 
 Three files have no number because they are not programs. [Lesson.hpp](Lesson.hpp) calls the function of a lesson and prints why it failed. [Wave.hpp](Wave.hpp) is the skill shared by lessons 12 and 15. [walk.domain.pddl](walk.domain.pddl) is the planning domain of lesson 17.
 
+The folder [common](common) has the machines that lessons 22, 26 and 27 invent: servomotors, a bus with its cable, a camera that freezes. Read the lesson first, then these files when you write your own driver.
+
 ## 🏷 Where `arm.shoulder()` comes from
 
 The folder [robots](robots) describes the robots of the lessons. During the build, `robotik-gen` reads these files and writes a C++ class for each robot, with a method for each joint, each device and each link. A wrong name or a wrong unit does not compile. Open `build/linux-gcc-debug/gen/robots/Arm6.hpp` to read one.
@@ -323,7 +325,7 @@ extends the task with rules and dialogue.
 
 25. [CalibrateRobot](25-CalibrateRobot.cpp) measures the errors of the encoders of one machine and keeps them in a file. The next start uses the file: the arm knows its real position and does not move. With another machine, the start is refused before the motors have power.
 
-26. [RecoverHardware](26-RecoverHardware.cpp) does the work of lesson 22 on a bad day: two calibrations exchanged, a cable unplugged, an arm moved by hand, another machine at the end of the cable. Each time, the motors get no target until a person has looked at the right machine. The program prints one line per check.
+26. [RecoverHardware](26-RecoverHardware.cpp) does the work of lesson 22 on a bad day: two calibrations exchanged, a cable unplugged, an arm moved by hand, another machine at the end of the cable. Each time, the motors get no target until a person has looked at the right machine. At the end the two arms are 1.2 rad apart, so the program does not copy at once: it brings them together at 0.3 rad/s first. It prints one line per check.
 
 27. [DegradedMode](27-DegradedMode.cpp) welcomes people with a head, a voice and an arm. Each device can fail alone. Before each welcome, the program asks which devices work, and chooses its skills: a large gesture without the voice, other words without the arm, an invitation without the camera. After the repair the first choice is back.
 

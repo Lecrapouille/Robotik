@@ -7,7 +7,7 @@ world:
       type: robot
       model: models/so101.urdf
       hardware:
-        require: [serial, calibration]
+        require: [serial, calibration, motors]
         motors:
           shoulder_pan: { id: 1, ratio: 191.0 }
           shoulder_lift: { id: 2, ratio: 345.0 }
@@ -20,7 +20,7 @@ world:
       model: models/so101.urdf
       pose: { position: [0.0, 0.5, 0.0] }
       hardware:
-        require: [serial, calibration]
+        require: [serial, calibration, motors]
         motors:
           shoulder_pan: { id: 1, ratio: 345.0 }
           shoulder_lift: { id: 2, ratio: 345.0 }

@@ -20,20 +20,19 @@
 //! | The loudspeaker is silent | The program that speaks | It greets with a large gesture |
 //! | A motor of the arm is too hot | The driver | It lets its arm rest, and says so |
 //!
-//! The driver, the pictures and the loudspeaker are simulated in this file.
+//! The motors and the pictures are simulated in common/SimulatedGreeter.hpp.
 // ****************************************************************************
 
 #include "robots/Greeter.hpp"
 
-#include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
-#include "RobotIK/Autonomy/Skills/Skill.hpp"
-#include "RobotIK/Hal/RobotIo.hpp"
 #include "RobotIK/Mission/Mission.hpp"
 #include "RobotIK/Mission/Run.hpp"
 #include "RobotIK/Robot/RoboticCell.hpp"
 
 #include "Lesson.hpp"
+#include "common/Say.hpp"
+#include "common/SimulatedGreeter.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -44,146 +43,6 @@
 #include <vector>
 
 using namespace robotik::literals;
-
-// ****************************************************************************
-//! The motors: each joint goes to its target at 1.5 rad/s at most. The one of
-//! the shoulder can be too hot.
-// ****************************************************************************
-class Motors final: public robotik::RobotBackend
-{
-public:
-
-    // -----------------------------------------------------------------------------
-    //! Heats the motor of the shoulder, or lets it cool.
-    void heat(bool p_hot)
-    {
-        m_hot = p_hot;
-    }
-
-    // -----------------------------------------------------------------------------
-    void attach(robotik::RobotIo& p_io) override
-    {
-        m_shoulder = p_io.requireRevolute("shoulder");
-    }
-
-    // -----------------------------------------------------------------------------
-    void reset(robotik::RobotIo&) override {}
-
-    // -----------------------------------------------------------------------------
-    void write(robotik::RobotIo&, robotik::Seconds p_dt) noexcept override
-    {
-        m_dt = p_dt.value();
-    }
-
-    // -----------------------------------------------------------------------------
-    // The fault is said for one motor. `health` would say that the whole robot is
-    // lost, and its voice and its neck would stop too.
-    void read(robotik::RobotIo& p_io) noexcept override
-    {
-        for (robotik::JointId id = 0; id < p_io.countJoints(); ++id)
-        {
-            double const angle = p_io.position(id);
-            double step = 0.0;
-            if (robotik::isPositionMode(p_io.mode(id)))
-            {
-                double const most = 1.5 * m_dt;
-                step = std::clamp(p_io.target(id) - angle, -most, most);
-            }
-            p_io.measureJoint(id, angle + step, m_dt > 0.0 ? step / m_dt : 0.0);
-        }
-        p_io.measureFault(m_shoulder.id(), m_hot ? "too hot" : "");
-    }
-
-private:
-
-    robotik::Revolute m_shoulder; //!< Joint of the motor that heats.
-    double m_dt = 0.0;            //!< Duration of the period (s).
-    bool m_hot = false;           //!< True while the motor is too hot.
-};
-
-// ****************************************************************************
-//! The camera driver. It gives a grey picture, or none when it is frozen.
-// ****************************************************************************
-class Pictures final: public robotik::FrameSource
-{
-public:
-
-    // -----------------------------------------------------------------------------
-    //! Stops the pictures, or starts them again.
-    void freeze(bool p_frozen)
-    {
-        m_frozen = p_frozen;
-    }
-
-    // -----------------------------------------------------------------------------
-    // False says that there is no new picture: the camera keeps the last one, with
-    // its time. Never give an old picture as a new one.
-    bool capture(robotik::Camera const&,
-                 robotik::CameraFrame& p_frame) noexcept override
-    {
-        if (!m_frozen)
-        {
-            p_frame.rgb.resize(p_frame.intrinsics.width,
-                               p_frame.intrinsics.height,
-                               robotik::PixelFormat::RGB8);
-        }
-        return !m_frozen;
-    }
-
-private:
-
-    bool m_frozen = false;
-};
-
-// ****************************************************************************
-//! Says a sentence, and ends with its last word.
-// ****************************************************************************
-class Say final: public robotik::Skill
-{
-public:
-
-    // -----------------------------------------------------------------------------
-    //! @param p_voice Loudspeaker. It must live longer than the skill.
-    //! @param p_text The words.
-    Say(robotik::Speaker& p_voice, std::string p_text)
-        : m_voice(p_voice), m_text(std::move(p_text))
-    {
-    }
-
-    // -----------------------------------------------------------------------------
-    //! Before each run.
-    void reset() override
-    {
-        m_started = false;
-    }
-
-    // -----------------------------------------------------------------------------
-    //! One step: start to speak, then wait for the end.
-    robotik::Status tick(robotik::RobotContext& p_context,
-                         robotik::Seconds) override
-    {
-        if (!m_started)
-        {
-            m_started = true;
-            m_voice.say("sentence", m_text, "", p_context.time);
-        }
-        return m_voice.isSpeaking(p_context.time) ? robotik::Status::RUNNING
-                                                  : robotik::Status::SUCCESS;
-    }
-
-    // -----------------------------------------------------------------------------
-    //! The words stop at once.
-    void cancel(robotik::RobotContext& p_context) override
-    {
-        m_voice.disable(p_context.robot);
-    }
-
-private:
-
-    robotik::Speaker& m_voice;
-    std::string m_text;
-    bool m_started = false; //!< True after the first step of a run.
-};
 
 // ****************************************************************************
 //! What the robot can do. Each skill needs one device only: this is why a fault
