@@ -346,6 +346,12 @@ The generated tree is the tree of the run: the **Execution graph** panel shows i
 
 **Unknown is not false.** For the planner, an atom that is not true is false (PDDL works like that). But when the executor checks an effect or the goal, `Unknown` is accepted: "not seen" does not mean "false". In the fault scenario the camera is down at the end, so the robot cannot see that the cube is in the box: `in` says `Unknown`, the plan ends, and the **assertions** (ground truth) say whether it really worked.
 
+### 🧪 A change of starting point
+
+[PlanAndReplan](../../examples/17-PlanAndReplan.cpp) asks the robot to go from `a` to `b`. While the planner searches, the observed position changes to `c`. Both plans end at `b`. The accepted action `(go c b)` shows that the executor used the latest observation.
+
+Try removing `place = "c";` from the example. Rebuild with `make robotik-example-replan` and run it again. The action becomes `(go a b)`. The example reports a failure because it checks the departure too. Restore the assignment after the test.
+
 ### 👯 Steps that run together
 
 The planner gives a list of actions. Many of them do not depend on each other: the conveyor can bring the next part while an arm carries the last one. The executor finds these steps alone; the domain says nothing about parallelism.

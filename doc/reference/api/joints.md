@@ -1,70 +1,130 @@
-# 🧮 Joints: `JointSet` and `JointPosture`
+# 🧮 Joint commands and measurements
 
 [⏫ API reference](README.md)
 
-Header: `RobotIK/Robot/Joints.hpp`. The joints of one robot, one array per quantity, indexed by `JointId`. A skill gets them with `robot.joints()`.
+Use an [`Axis`](../../../include/RobotIK/Robot/Axis.hpp) to command one joint. Use a posture to give several joints a target. Controllers that process a whole array can work with the [`JointSet`](../../../include/RobotIK/Robot/Joints.hpp) directly.
 
-Find the joints once, by their names, before the robot moves. Then use the handles:
+For a working example, [use the same controller with two different setups](../../guides/command-a-joint.md). A view selects the axis. A command determines what the controller receives. A skill decides when to send commands and when to finish.
+
+## 🦾 Get an axis
+
+Both examples below select the same joint on the six-axis arm. They use `robotik::literals` for the units.
+
+**With a generated view.** The [arm model](../../../examples/robots/worlds/arm6.world.yaml) gives `joint2` the alias `shoulder`. The [generator](../../guides/compile-a-robot.md) writes the accessor in `robots/Arm6.hpp`.
 
 ```cpp
-robotik::Revolute const j = joints.requireRevolute("joint1");  // typed handle, Radians; throws if absent
-robotik::Prismatic const k = joints.requirePrismatic("rail");  // typed handle, Length
-robotik::JointId const id = joints.find("joint1");             // index, doubles; NO_JOINT if absent
+auto const [scene, arm] =
+    robotik::require(robotik::simulate<robots::arm6::View>());
+auto const shoulder = arm.shoulder();
+shoulder.moveTo(0.3_rad);
 ```
 
-A handle belongs to the robot that gave it. Another robot refuses it with `std::logic_error`, because the same index may be another joint there. An empty handle (`robotik::Revolute j;`, never filled) is refused too. A program cannot make a handle from a number: in a loop over the joints, `joints.requireRevolute(id)` checks that the joint turns. `j.id()` gives the index back.
+**With a name from the model.** If the program discovers the model at startup, resolve the name before the first step.
 
-For several joints, `bindJoints` checks all the names and the kinds, then says all that is wrong in one message:
+```cpp
+auto scene = robotik::require(
+    robotik::RobotScene::open("robotik.robots.generic.arm6.robot_6axis"));
+auto const shoulder = robotik::require(
+    robotik::axis<robotik::Radians>(scene->robot().joints(), "joint2"));
+shoulder.moveTo(0.3_rad);
+```
+
+`axis<Radians>` accepts a joint that turns. Use `axis<Length>` for one that slides. A missing name or a wrong unit gives a failed [`Result`](result.md). The examples use `require` to report this at startup. A function that returns a `Result` can propagate the error with `ROBOTIK_TRY_LET`.
+
+The scene owns the robot. Keep it alive while using its view or axes. An axis stores a handle to the joint. Reading or commanding it needs no further name lookup.
+
+### 🧭 Where the other interfaces fit
+
+| What you already have | How to use it |
+|---|---|
+| A [motor](actuators.md) | `motor.axis()` gives the same axis interface. |
+| A typed handle and its joint set | Construct `robotik::Axis(joints, handle)`. [Lesson 20](../../../examples/20-LearningEnvironment.cpp) keeps the handle across calls to the policy. |
+| A joint group | The group identifies the resource a skill reserves. Command the axes belonging to that group. |
+| A driver implementing `RobotBackend` | Read commands and report measurements through [RobotIo](../../architecture/07-backends.md#-what-a-backend-sees-robotio). The application uses the axes. |
+
+Binding an axis resolves its identity. It does not reserve the actuator. A write can throw `std::logic_error` if another skill owns the resource. When a [skill](../../concepts/07-skills-and-behavior-trees.md#-resources) controls the arm, let it issue the commands.
+
+## 🎛 Choose a command
+
+| Call on an axis | What the controller receives | When to use it |
+|---|---|---|
+| `moveTo(position)` | A position target | Move to an angle or distance at a limited speed. |
+| `follow(position, velocity, acceleration)` | A reference for the end of the next step | Supply a smooth path at each step. Acceleration defaults to zero. |
+| `spin(velocity)` | A speed | Drive a wheel or slide at a requested speed. |
+| `push(effort)` | A torque or force | Compute the effort in your own controller. |
+
+`hold()` keeps the joint at its measured position. `release()` removes the effort. A loaded arm can fall when released.
+
+Use `moveTo` for a single destination. Repeating it with sampled positions makes the position controller apply its rate limit to each new target. For a trajectory that already respects the limits, `follow` passes the reference through without that rate limit. Supply a fresh reference each period. If updates stop, the controller brakes the reference. See [how the joint follows its plan](../../concepts/06-joint-and-linear-moves.md#-how-a-joint-follows-its-plan).
+
+A command changes a target. The robot moves when the program advances time. [Lesson 01](../../../examples/01-MoveJoint.cpp) compares the encoder reading with the target after four simulated seconds. [Lesson 02](../../../examples/02-CommandJoints.cpp) also tests speed and effort.
+
+| Measurement | Joint that turns | Joint that slides |
+|---|---|---|
+| `position()` | Radians | Metres |
+| `velocity()` | Radians per second | Metres per second |
+| `effort()` | Newton metres | Newtons |
+
+`hasReached(tolerance)` checks the position error and speed. Use `position()` when you need the actual reading. The driver supplies measurements through [`RobotIo`](robot.md#-robotbackend-robotio-and-physicsworld).
+
+## 🧷 `JointPosture`
+
+A generated posture has one field per joint with its unit. To change two targets, start from the measured posture. The other joints receive their measured positions as targets.
+
+```cpp
+auto goal = arm.posture();
+goal.joint2 = 0.3_rad;
+goal.joint3 = 0.5_rad;
+arm.moveTo(goal);
+```
+
+| Operation | Effect |
+|---|---|
+| `arm.hold()` | Hold the current positions. |
+| `arm.moveTo(arm.home())` | Command a move to the stored home posture. |
+| `scene->runtime().hold(goal.named())` | Place the simulated robot immediately and change its home posture. An active physical robot refuses this operation. |
+
+For a partial posture or an unknown model, `JointPosture` stores values by name. The unit selects the `angles` or `lengths` table.
+
+```cpp
+robotik::JointPosture home;
+home.set("joint2", 0.3_rad);
+home.set("finger", 0.02_m);
+```
+
+The robot checks each name and unit when it uses the posture. `RobotRuntime::hold`, `Robot::requireFramePose` and `Robot::inverseKinematics` throw on a unit mismatch. `MoveJointsSkill` reports `wrong_unit`.
+
+`goal.named()` converts a generated posture to a `JointPosture`. `postureOf(joints, positions)` converts an array in joint order. Both build tables by name. Keep these conversions outside the control loop.
+
+## 🔢 Indexed access for controllers
+
+`robot.joints()` stores one array per quantity. A `JointId` is an index in this robot. Position values are in radians or metres, according to the joint. An index carries no unit.
+
+| Call on `joints` | Contract |
+|---|---|
+| `countJoints()` | Valid indices start at zero and end before this count. |
+| `positions()`, `velocities()`, `efforts()` | Read the current arrays in joint order. |
+| `moveTo(positions)` | Give one value per joint, for example a solution from inverse kinematics. A size mismatch throws. |
+| `moveTo(id, value)`, `hasReached(id, tolerance)` | Command a position or check arrival by index. |
+| `follow(id, position, velocity, acceleration)`, `spin(id, speed)`, `push(id, effort)` | Supply references or commands in SI units. |
+| `hold(id)`, `hold()`, `release(id)` | Hold one joint, hold all joints or release one. |
+| `target(id)`, `mode(id)` | Inspect the command. |
+| `name(id)`, `type(id)`, `isPrismatic(id)` | Identify the joint and its kind. |
+| `find(name)`, `require(name)` | Return an index. A missing name gives `NO_JOINT` or throws, respectively. |
+
+[Lesson 04](../../../examples/04-InverseKinematics.cpp) calculates a solution. [Lesson 20](../../../examples/20-LearningEnvironment.cpp) shows how a policy supplies commands.
+
+### 🏷 Typed handles
+
+`requireRevolute(name)` and `requirePrismatic(name)` return a typed handle. Both also accept an index. They throw for a missing joint or the wrong kind. To check several names together, use `bindJoints`.
 
 ```cpp
 robotik::Revolute shoulder;
 robotik::Prismatic rail;
-robotik::Result<void> const bound =
-    robotik::bindJoints(joints, { { "shoulder", shoulder }, { "rail", rail } });
+auto const bound = robotik::bindJoints(
+    joints, { { "shoulder", shoulder }, { "rail", rail } });
 ```
 
-`robotik::Axis` keeps a handle with its robot. It is the way to command one joint:
+The set throws `std::logic_error` for an empty handle or a handle from another robot. `handle.id()` returns the raw index without that ownership check.
 
-```cpp
-robotik::Axis<robotik::Radians> const shoulder =
-    robotik::require(robotik::axis<robotik::Radians>(joints, "joint2"));
-shoulder.moveTo(0.3_rad);
-```
-
-`robotik::axis` checks the name and the unit, and answers a `Result`. For a robot known at the build, `robotik-gen` writes a method that returns the axis of each joint, `arm.shoulder()`, and the structure of the handles ([Compile a robot](../../guides/compile-a-robot.md)).
-
-| Method | Does |
-|--------|------|
-| `moveTo(j, position)` | **Position command** (a target; the controller moves toward it) |
-| `moveTo(positions)` | Position command for every joint at once: one value per joint in `JointId` order, as `Robot::inverseKinematics` returns them; a list of another size throws |
-| `hasReached(j, tolerance)` | In position mode and close to the target |
-| `spin(id, velocity)` | Velocity command |
-| `push(id, effort)` | Effort (torque or force) command |
-| `follow(id, position, velocity, acceleration)` | Reference given at each step, for a path that the program computes |
-| `hold(id)`, `hold()` | Stay where you are |
-| `release(id)` | Stop commanding (no effort) |
-| `requireRevolute(name or id)`, `requirePrismatic(name or id)` | Typed handle; throws if absent or of the other kind |
-| `find(name)` / `require(name)` | Id, or `NO_JOINT` / throws |
-| `position(j)`, `velocity(j)`, `effort(j)` | Measured state |
-| `home(j)` | Home position (written by `RobotRuntime::hold`) |
-| `limits(handle)` | `lower`, `upper`, `velocity`, `effort`; `isBounded(limits)` |
-| `name(j)`, `type(id)`, `isPrismatic(id)` | Name and kind of joint (`JointType`: `Revolute`, `Continuous`, `Prismatic`) |
-| `target(id)`, `mode(id)` | Current command |
-| `gains(j)` | Tuning of the loop of the joint, writable |
-| `countJoints()` | Number of joints; ids are `0 … countJoints()-1` |
-
-A method with `j` takes a typed handle, or an index and plain numbers in the unit of the joint. A method with `id` takes an index only, for a loop over the joints or a controller: to command one joint, use its `Axis`.
-
-A skill writes commands only. The measures are written by the backend or the driver (`RobotIo::measureJoint`). The functions that only the libraries need (add a joint, run the loops, find the resource that guards a joint) are not in this class: they are in the private header `src/runtime/Robot/JointInternals.hpp`.
-
-## 🧷 `JointPosture`
-
-A position of the robot, joint by joint: a home, the targets of a move. The unit of the value says whether the joint turns or slides:
-
-```cpp
-robotik::JointPosture home;
-home.set("joint2", 0.3_rad);    // a joint that turns
-home.set("finger", 0.02_m);     // a joint that slides
-```
-
-The values are in two tables, `angles` and `lengths`, for the code that reads them all. That a joint has the right unit is checked when the robot is known: `RobotRuntime::hold`, `Robot::requireFramePose` and `Robot::inverseKinematics` throw, `MoveJointsSkill` fails with `wrong_unit`, and the world file reader classes each number of `home:` by the kind of its joint in the URDF (`readJointTypes(urdf)`, a `Result`). `isEmpty(posture)` tells if it names no joint. `postureOf(joints, positions)` names a list of positions in `JointId` order (an answer of the inverse kinematics, `positions()`): an angle for a joint that turns, a length for a joint that slides.
+Use a handle for typed reads through `position`, `velocity`, `effort`, `home` and `limits`. The first four also accept an index. `gains(handle)` gives access to the controller settings. A [motor](actuators.md) exposes its axis through `motor.axis()`. A joint group names the joints that a skill reserves.

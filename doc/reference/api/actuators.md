@@ -10,7 +10,7 @@ auto* group = p_cell.robot().actuators().findFirst<robotik::JointGroup>();
 
 | Class | YAML `type` | Main methods |
 |-------|-------------|--------------|
-| `JointGroup` | `joint_group` | `joints()`, `hasJoint(id)`: the joints that one name reserves; command them in the `JointSet` |
+| `JointGroup` | `joint_group` | `joints()` and `hasJoint(id)` describe the reservation. Command the [axes](joints.md) of the group. |
 | `Motor` | `motor` | `axis()`: the joint, a `robotik::Axis` (`moveTo`, `spin`, `push`, `position`…); `stop()` |
 | `VacuumGripper` | `vacuum` | `setSuction(bool)`, `isHolding()`, `setLabel(name)`, `label()`, `tip(robot)` (see `demos/PickAndPlace`) |
 | `Speaker` | `speaker` | `say(id, text, to, now)`, `isSpeaking(now)` |

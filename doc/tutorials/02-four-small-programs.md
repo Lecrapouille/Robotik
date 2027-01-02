@@ -28,12 +28,9 @@ A robotic cell (cell) is the robots and the objects that share a world. A missio
 
 ## ▶ Run the four programs
 
-For standalone executables with their own `main`, see [the C++ examples](../../examples/README.md).
-On Linux, `make check-examples` runs these four programs and ten more, including kinematics, replanning and dialogue.
-The fourth executable opens the built HelloWorld plugin. The test below supplies the
-same behavior in C++ so it can run without loading a plugin.
+For a standalone program, choose a [C++ example](../../examples/README.md). Lessons [01](../../examples/01-MoveJoint.cpp), [08](../../examples/08-DropCube.cpp), [11](../../examples/11-RunSkill.cpp) and [16](../../examples/16-RunScenario.cpp) illustrate the four layers below. Lesson 16 opens the HelloWorld plugin. The corresponding test supplies the behavior in C++.
 
-The four snippets below come from regression tests. Build RobotIK and its tests as [Getting started](01-getting-started.md#-build) shows. Then run this command from the root of the repository:
+Build RobotIK and its tests as [Getting started](01-getting-started.md#-build) shows. Then run this command from the root of the repository:
 
 ```bash
 ./build/linux-gcc-debug/bin/RobotIK-tests --gtest_filter='OpenRobotScene.MovesAJointInAFewLines:OpenSimulatedCell.RobotsAndObjectsMoveWithoutAJob:LayerExamples.TaskRunsOneSkill:LayerExamples.PackageScenarioFile'
@@ -48,7 +45,7 @@ The last lines of the output are:
 
 No window opens: the four programs run without a display. Each test reads the joint positions or the state of the world to know what happened.
 
-The code below comes from [TestOpenRobotScene.cpp](../../tests/Robot/TestOpenRobotScene.cpp), [TestOpenSimulatedCell.cpp](../../tests/Cell/TestOpenSimulatedCell.cpp) and [TestLayerExamples.cpp](../../tests/Examples/TestLayerExamples.cpp). Open these files to see the includes. Three names come from the tests and not from RobotIK:
+The examples use code from [TestOpenRobotScene.cpp](../../tests/Robot/TestOpenRobotScene.cpp), [TestOpenSimulatedCell.cpp](../../tests/Cell/TestOpenSimulatedCell.cpp) and [TestLayerExamples.cpp](../../tests/Examples/TestLayerExamples.cpp). Open these files to see the includes. The tests provide these helpers.
 
 - `repoFile` makes a path from the root of the repository.
 - `EXPECT_EQ` and `EXPECT_NEAR` compare a result with the expected value.
@@ -59,28 +56,25 @@ A function that loads a file returns a `Result`: the value, or a message that te
 
 ![Robot layer: command joint2, step the physics, then read its measured position.](images/robot-joint-loop.svg)
 
-The first program has one robot, no object and no controller. A [URDF](../reference/glossary.md#-robot) file describes the links and the joints of the robot. `RobotScene::open` reads this file and gives a `RobotScene`: the robot, its world and its physics. `robot()` is the robot as a skill sees it (joints, sensors, commands); `runtime()` is what runs it (`step`, `reset`).
+A [URDF](../reference/glossary.md#-robot) file describes the links and joints of the arm. Open the model and bind the shoulder once. This version of the first test uses the same `axis` function as [lesson 02](../../examples/02-CommandJoints.cpp).
 
 ```cpp
-// Load the robot model, its world and its physics.
-auto arm = robotik::require(
-    robotik::RobotScene::open(repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string()));
+using namespace robotik::literals;
+auto scene = robotik::require(robotik::RobotScene::open(
+    repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string()));
+auto const shoulder = robotik::require(
+    robotik::axis<robotik::Radians>(scene->robot().joints(), "joint2"));
 
-// Find joint2 and set its target to 0.3 radians.
-robotik::JointSet& joints = arm->robot().joints();
-robotik::Revolute const joint = joints.requireRevolute("joint2");
-robotik::Axis(joints, joint).moveTo(robotik::Radians(0.3));
-
-// Simulate four seconds, then check the measured angle.
-arm->run(robotik::Seconds(4.0));
-EXPECT_NEAR(joints.position(joint).value(), 0.3, 0.02);
+shoulder.moveTo(0.3_rad);
+EXPECT_EQ(scene->run(4.0_s), robotik::RobotRuntime::StepStatus::OK);
+EXPECT_NEAR(shoulder.position().value(), 0.3, 0.02);
 ```
 
-`requireRevolute` finds the joint `joint2` in the model and returns a handle. Keep the handle: the next calls use it without a search by name. If the name is wrong, `requireRevolute` throws, because a name written in the code is a mistake of the programmer.
+If you know the robot at build time, [lesson 01](../../examples/01-MoveJoint.cpp) gets the same axis from `arm.shoulder()`. Compare the [two setup options](../reference/api/joints.md#-get-an-axis). The command and the measurement stay the same.
 
-`moveTo` gives the joint a target of 0.3 radians and returns at once. The motor needs time to move the joint. `run` advances the physics in steps of 0.01 s and measures the joints after each step. Four seconds of simulated time take less than a second on a computer. To read or to command something between two steps, call `step(dt)` in your own loop. At the end, the measured position is at 0.3 rad, within 0.02 rad.
+`moveTo` stores a target. `run` advances the physics in steps of 0.01 s. After four simulated seconds the measured angle should be within 0.02 rad of the target. For a controller that reads a sensor between steps, call `step(dt)` in a loop.
 
-Use this layer if your program already has its own control loop. You decide when to send a command, when to step, and what to read.
+**Try it.** Reduce the duration in [01](../../examples/01-MoveJoint.cpp) to one step of 0.01 s. The step can succeed while the position check fails. Restore the duration, then [change how the program obtains the shoulder](../guides/command-a-joint.md). Which lines of the movement have to change?
 
 ## 🏭 2. Robots and objects in one physics: the Cell layer
 
@@ -90,14 +84,15 @@ The second program puts the arm and a cube in one world. The cube is a free body
 auto opened =
     robotik::require(robotik::SimulatedCell::open(armAndCube()));
 robotik::SimulatedCell& cell = *opened;
-robotik::JointSet& joints = cell.robot().joints();
-robotik::Revolute const joint = joints.requireRevolute("joint2");
-robotik::Axis(joints, joint).moveTo(0.3_rad);
+auto const shoulder = robotik::require(
+    robotik::axis<robotik::Radians>(cell.robot().joints(), "joint2"));
+shoulder.moveTo(0.3_rad);
 opened->run(3.0_s);
-// The physics moved the arm and dropped the cube; no skill ran.
-EXPECT_NEAR(joints.position(joint).value(), 0.3, 0.02);
+EXPECT_NEAR(shoulder.position().value(), 0.3, 0.02);
 EXPECT_NEAR(cell.requirePose("cube").position.z, 0.02, 0.005); // on the floor
 ```
+
+[DropCube](../../examples/08-DropCube.cpp) builds the same world twice. Compare `worldInCpp()` with the YAML beside it. Both descriptions feed the same `drop` function. The cube should reach the floor in both runs.
 
 `armAndCube()` returns a `CellDesc`: the description of what exists. `parseWorld` reads it from a text, with the words of a [world file](../reference/02-world-file.md) and the key `physics` of a [scenario](../reference/04-scenario-file.md):
 
@@ -142,7 +137,10 @@ auto opened = robotik::require(
 robotik::Mission& mission = opened->mission();
 
 // Register Raise and run it with a ten-second limit.
-auto const raise = mission.skills().add<robotik::MoveJointSkill>({ .name = "Raise" }, "joint2", robotik::Radians(0.5));
+auto const shoulder = robotik::require(
+    robotik::axis<robotik::Radians>(opened->cell().robot().joints(), "joint2"));
+auto const raise = mission.skills().add<robotik::MoveJointSkill>(
+    { .name = "Raise" }, shoulder, robotik::Radians(0.5));
 EXPECT_EQ(robotik::run(*opened, raise, robotik::Seconds(10.0)), robotik::SkillState::Succeeded);
 ```
 
@@ -157,6 +155,8 @@ The ten seconds are a limit of simulated time. If the skill has not ended at the
 Use this layer without a controller if your C++ code chooses the next skill. A behavior tree or a plan uses the same scheduler to run its skills.
 
 A mission can also receive a goal instead of a skill, with `robotik::run(*opened, "(sorted apple)", 60.0_s)`: a planner then chooses the skills. [A robot that reasons](13-a-robot-that-reasons.md#-the-same-robot-without-a-plugin) shows such a program.
+
+Compare [lesson 01](../../examples/01-MoveJoint.cpp) with [lesson 11](../../examples/11-RunSkill.cpp). In the first, your program chooses how long to advance the scene. In the second, the skill can finish before the deadline. Both programs check the measured angle.
 
 ## 📦 4. Load a scenario: the Package layer
 

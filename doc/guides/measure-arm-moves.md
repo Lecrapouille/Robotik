@@ -4,7 +4,30 @@
 
 An arm reaches its goal, and the scenario passes. Yet the arm can still shake, lag behind its plan, or ask its motors for more than they can give. This guide shows how to measure the acceleration, the jerk and the tracking error of the joints. It tells where to write a limit on them, and how to find the cause of a peak.
 
-Read [Joint and linear moves](../concepts/06-joint-and-linear-moves.md) first: it explains the time law, the track mode and the feedforward that this guide measures. The example is the `pick_and_place` scenario of the PickAndPlace demo.
+Read [Joint and linear moves](../concepts/06-joint-and-linear-moves.md) first: it explains the time law, the track mode and the feedforward that this guide measures. Start with two recordings from a C++ program. Then use the `pick_and_place` scenario to check a limit automatically.
+
+## 🧪 Compare two moves
+
+[FollowTrajectory](../../examples/05-FollowTrajectory.cpp) plays the same path with two sets of limits and gains. From the repository root, use a Linux GCC debug build.
+
+```bash
+make robotik-example-trajectory
+mkdir -p build/records
+build/linux-gcc-debug/bin/robotik-example-trajectory build/records
+```
+
+Open `trajectory_soft.csv` and `trajectory_quick.csv` in `build/records`. Plot `acceleration_rad_s2` against `time_s` for both runs. The quicker run should finish earlier and reach a higher peak acceleration.
+
+The presets change several settings together. To isolate one effect, copy the soft settings into the quick preset and change one value. Keep the preset names distinct.
+
+| Change | Compare in the two recordings |
+|---|---|
+| Acceleration limit | Peak acceleration and duration |
+| Jerk limit | How quickly acceleration rises at the start |
+| Position gain `kp` | Gap between `reference_rad` and `angle_rad` |
+| Damping gain `kd` | Oscillations as the arm reaches its target |
+
+The program checks that the quick run finishes sooner with a larger peak acceleration. A single change may fail this check. Restore both presets after the experiment.
 
 ## 📐 The metrics
 

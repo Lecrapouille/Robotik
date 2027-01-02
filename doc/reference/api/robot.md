@@ -206,7 +206,7 @@ sequenceDiagram
     participant Sensors
     Mission->>Sched: update(contexts)
     Sched->>Skill: tick(RobotContext)
-    Skill->>Robot: joints().moveTo(joint, target)
+    Skill->>Robot: shoulder.moveTo(target)
     Cell->>RT: secure()
     Note over RT: failed actuators go to their safe state
     Cell->>RT: write(dt)
@@ -233,17 +233,24 @@ The runtime has a life in three stages. It is `CONFIGURED` when it is built: dev
 
 ## 🧳 Get a robot in one call
 
-```cpp
-// In a function that returns a robotik::Result (see Errors: result.md)
-ROBOTIK_TRY_LET(arm, robotik::RobotScene::open("robotik.robots.generic.arm6.robot_6axis"));  // a missing model goes up as a message
-robotik::RobotRuntime& runtime = arm->runtime();              // what runs it
-robotik::Robot& robot = runtime.robot();                      // what a skill gets
-robotik::JointSet& joints = robot.joints();
-robotik::Axis(joints, joints.requireRevolute("joint2")).moveTo(0.3_rad);
-arm->step(0.01_s);                                             // makes time pass: open started the robot
-```
+| What the program needs | Entry point | Example |
+|---|---|---|
+| A robot with generated names | `simulate<robots::arm6::View>()` returns the scene and a view | [MoveJoint](../../../examples/01-MoveJoint.cpp) |
+| A model chosen at startup | `RobotScene::open(model)` returns the scene. Bind an [axis](joints.md#-get-an-axis) once. | [CommandJoints](../../../examples/02-CommandJoints.cpp) |
+| A skill with a deadline | `Simulation::openRobot(...)` provides a cell and a mission | [RunSkill](../../../examples/11-RunSkill.cpp) |
+| A generated cell with several robots | `simulate<cells::two_arms::View>()` returns the simulation and a view of its robots | [TwoRobots](../../../examples/13-TwoRobots.cpp) |
 
-`RobotScene::open(model, setup)` returns a [`Result`](result.md) and takes a URDF file or an asset id ([Assets](assets.md)). Its `RobotScene::Setup` has five fields, all with a default: `tool` (a `ToolMount { urdf, flange = "flange", mount = "tool_mount" }`; no URDF for a robot without tool), `home` (a [`JointPosture`](joints.md#-jointposture)), `physics` (`std::optional<MujocoOptions>`; `std::nullopt` for no physics), and `backend` (a function that builds another backend from the URDF and the tool: a driver of real motors, a kinematic model; when given, `physics` is not used), and `devices` (a function that adds the sensors and the actuators; nothing can be added after `open`, because the robot is then active):
+Each call returns a [`Result`](result.md). The scene or simulation owns the robot. Keep the owner alive as long as you use the view.
+
+For a URDF file or an [asset id](assets.md), `RobotScene::open(model, setup)` accepts these optional settings.
+
+| `RobotScene::Setup` field | Effect |
+|---|---|
+| `tool` | Mount a tool on the flange. By default the robot has no extra tool. |
+| `home` | Set the initial [posture](joints.md#-jointposture). |
+| `physics` | Set the MuJoCo options. Use `std::nullopt` to omit the physics backend. |
+| `backend` | Build a custom backend from the model path and tool. This overrides `physics`. |
+| `devices` | Add sensors and actuators before the backend connects. The robot is active when `open` returns. |
 
 ```cpp
 auto legs = robotik::RobotScene::open(

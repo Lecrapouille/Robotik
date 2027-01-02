@@ -66,7 +66,8 @@ static int example()
     // Step 4: check. The solution has one value for each joint, in the order
     // of the JointId. `postureOf` gives the names back. Different postures
     // can reach the same point, so compare positions, not angles.
-    // To move the arm there, use way 4 of lesson 2: joints.moveTo(*solution).
+    // To command this whole array, use robot.joints().moveTo(*solution).
+    // See doc/reference/api/joints.md for the order and units.
     robotik::JointPosture const posture =
         robotik::postureOf(robot.joints(), *solution);
     robotik::Pose const reached = robot.requireFramePose(tool, posture);
