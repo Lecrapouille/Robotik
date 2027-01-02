@@ -482,7 +482,7 @@ entities:
     EXPECT_THAT(error("{ motors: { joint1: { id: 1, gear: 2.0 } } }"),
                 HasSubstr("gear"));
     EXPECT_THAT(error("{ require: [luck] }"),
-                HasSubstr("'luck' is not serial nor calibration"));
+                HasSubstr("'luck' is not serial, calibration nor motors"));
 }
 
 // -----------------------------------------------------------------------------
