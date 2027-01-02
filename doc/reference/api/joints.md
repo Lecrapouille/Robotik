@@ -48,7 +48,8 @@ Binding an axis resolves its identity. It does not reserve the actuator. A write
 
 | Call on an axis | What the controller receives | When to use it |
 |---|---|---|
-| `moveTo(position)` | A position target | Move to an angle or distance at a limited speed. |
+| `moveTo(position)` | A position target | Move to an angle or distance, at half of the largest speed that the model gives to this joint (`JointGains::speed_ratio`). |
+| `moveTo(position, speed)` | A position target and its largest speed | The same, slower. For a duration or a soft start, use a [trajectory](teach-pendant.md#-trajectoryplayer). |
 | `follow(position, velocity, acceleration)` | A reference for the end of the next step | Supply a smooth path at each step. Acceleration defaults to zero. |
 | `spin(velocity)` | A speed | Drive a wheel or slide at a requested speed. |
 | `push(effort)` | A torque or force | Compute the effort in your own controller. |
@@ -105,7 +106,7 @@ The robot checks each name and unit when it uses the posture. `RobotRuntime::hol
 | `countJoints()` | Valid indices start at zero and end before this count. |
 | `positions()`, `velocities()`, `efforts()` | Read the current arrays in joint order. |
 | `moveTo(positions)` | Give one value per joint, for example a solution from inverse kinematics. A size mismatch throws. |
-| `moveTo(id, value)`, `hasReached(id, tolerance)` | Command a position or check arrival by index. |
+| `moveTo(id, value, speed)`, `hasReached(id, tolerance)` | Command a position or check arrival by index. |
 | `follow(id, position, velocity, acceleration)`, `spin(id, speed)`, `push(id, effort)` | Supply references or commands in SI units. |
 | `hold(id)`, `hold()`, `release(id)` | Hold one joint, hold all joints or release one. |
 | `target(id)`, `mode(id)` | Inspect the command. |

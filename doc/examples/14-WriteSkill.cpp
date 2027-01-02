@@ -17,7 +17,6 @@
 #include "RobotIK/Mission/Run.hpp"
 #include "Wave.hpp"
 
-#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <memory>
@@ -49,9 +48,9 @@ static int example()
         }
 
         // The last swing goes to -0.5 rad: the arm must be there.
-        double const angle = joints.position(base).value();
-        std::cout << "Wave " << run << " ended at " << angle << " rad\n";
-        if (std::abs(angle + 0.5) > 0.03)
+        robotik::Radians const angle = joints.position(base);
+        std::cout << "Wave " << run << " ended at " << angle << '\n';
+        if (!robotik::isNear(angle, -0.5_rad, 0.03_rad))
         {
             return EXIT_FAILURE;
         }

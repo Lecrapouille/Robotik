@@ -124,7 +124,7 @@ public:
     //! commands that hold its home position, then start it. The robot returned
     //! is active: call @ref step, nothing else.
     //!
-    //! From examples/06-ReadSensor.cpp:
+    //! From doc/examples/10-ReadSensor.cpp:
     //! @code
     //! std::unique_ptr<robotik::RobotScene> arm =
     //!     robotik::require(robotik::RobotScene::open(
@@ -148,20 +148,17 @@ public:
     [[nodiscard]] static Result<std::unique_ptr<RobotScene>>
     open(std::string const& p_model);
 
-    //! Run the scene for a duration, stopping on the first driver error.
-    RobotRuntime::StepStatus run(Seconds p_duration,
-                                 Seconds p_dt = Seconds(0.01))
-    {
-        for (std::size_t left = countSteps(p_duration, p_dt); left > 0U; --left)
-        {
-            if (auto const status = step(p_dt);
-                status != RobotRuntime::StepStatus::OK)
-            {
-                return status;
-            }
-        }
-        return RobotRuntime::StepStatus::OK;
-    }
+    // -------------------------------------------------------------------------
+    //! Makes a duration of simulated time pass: @ref step, as many times as
+    //! necessary. It does not wait for the clock of the computer, so 4 s of
+    //! simulation take some milliseconds. To read a sensor or to give a command
+    //! between two steps, call @ref step in a loop of your own.
+    //! @param p_duration Simulated time.
+    //! @param p_dt Time of one step.
+    //! @return Why the robot stopped before the end, if it did.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Result<void> run(Seconds p_duration,
+                                   Seconds p_dt = Seconds(0.01));
 
     //! The robot and driver bound to this scene.
     [[nodiscard]] Robot& robot()
@@ -330,34 +327,39 @@ private:
 //! that @c robotik-gen wrote for it. The robot has the posture, the actuators and
 //! the sensors of its world file, and MuJoCo for its physics.
 //!
-//! From examples/01-MoveJoint.cpp:
+//! From doc/examples/02-MoveJoint.cpp:
 //! @code
 //! // scene: std::unique_ptr<robotik::RobotScene>, arm: robots::arm6::View
 //! auto const [scene, arm] =
 //!     robotik::require(robotik::simulate<robots::arm6::View>());
 //! arm.shoulder().moveTo(0.3_rad);
-//! scene->run(4.0_s);
+//! robotik::require(scene->run(4.0_s));
 //! @endcode
 //!
 //! Limits: one robot alone, whose model is in an asset pack. Its tool, if it is
 //! another entity of the world file, is refused: open the world instead
-//! (@c Simulation::openWorld). For other options (a tool, no physics), call
-//! @ref RobotScene::open, then the generated @c view.
+//! (@c Simulation::openWorld).
 //! @tparam View The generated class.
+//! @param p_setup What changes for this program: no physics, one more sensor.
+//!   Its @c devices are added after those of the world file.
 //! @return The scene, which owns the robot, and the robot by the names of its
 //!   parts, which must not live longer than the scene; or why not.
 // ----------------------------------------------------------------------------
 template <class View>
     requires requires { View::Source::model(); }
-[[nodiscard]] Result<std::pair<std::unique_ptr<RobotScene>, View>> simulate()
+[[nodiscard]] Result<std::pair<std::unique_ptr<RobotScene>, View>>
+simulate(RobotScene::Setup p_setup = {})
 {
-    RobotScene::Setup setup;
-    setup.devices = [](RobotRuntime& p_robot)
+    p_setup.devices = [more = std::move(p_setup.devices)](RobotRuntime& p_robot)
     {
         // open() turns what is thrown here into its own failure.
         require(View::Source::configure(p_robot));
+        if (more)
+        {
+            more(p_robot);
+        }
     };
-    ROBOTIK_TRY_LET(scene, RobotScene::open(View::Source::model(), setup));
+    ROBOTIK_TRY_LET(scene, RobotScene::open(View::Source::model(), p_setup));
     ROBOTIK_TRY_LET(view, View::Source::view(scene->robot()));
     return std::pair<std::unique_ptr<RobotScene>, View>(std::move(scene), view);
 }

@@ -196,6 +196,29 @@ RobotScene::~RobotScene()
 }
 
 // -----------------------------------------------------------------------------
+Result<void> RobotScene::run(Seconds p_duration, Seconds p_dt)
+{
+    for (std::size_t left = countSteps(p_duration, p_dt); left > 0U; --left)
+    {
+        switch (step(p_dt))
+        {
+            case RobotRuntime::StepStatus::OK:
+                break;
+            case RobotRuntime::StepStatus::UNHEALTHY:
+                return failure(std::string("the robot is lost: ") +
+                               m_runtime.health().why);
+            case RobotRuntime::StepStatus::INVALID_PERIOD:
+                return failure("the time of a step must be positive");
+            case RobotRuntime::StepStatus::NOT_ACTIVE:
+                return failure("the robot is not active");
+            case RobotRuntime::StepStatus::IN_CELL:
+                return failure("the robot is in a cell: step the cell");
+        }
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
 RobotRuntime::StepStatus RobotScene::step(Seconds p_dt)
 {
     auto const status = RuntimeInternals::move(m_runtime, p_dt);

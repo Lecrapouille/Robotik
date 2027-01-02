@@ -70,7 +70,7 @@ pendant.record(robot, "turned", 1.0_s);
 
 // Replay the two positions, again and again.
 robotik::TrajectoryPlayer player;
-player.play(robot, pendant.trajectory(), true);
+robotik::require(player.play(robot, pendant.trajectory(), true));
 while (player.isPlaying()) {
     player.update(robot, dt);    // next targets of the move
     runtime.step(dt);            // the physics moves the arm

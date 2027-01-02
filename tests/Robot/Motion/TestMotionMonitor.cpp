@@ -7,7 +7,7 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Robot/Motion/MotionMeter.hpp"
+#include "RobotIK/Robot/Motion/MotionMonitor.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
@@ -20,12 +20,12 @@ using namespace robotik::literals;
 //! The arm of the motion tests, with its physics.
 static std::unique_ptr<robotik::RobotScene> openArm()
 {
-    return robotik::require(robotik::RobotScene::open(
-        "robotik.robots.generic.arm6.robot_6axis"));
+    return robotik::require(
+        robotik::RobotScene::open("robotik.robots.generic.arm6.robot_6axis"));
 }
 
 // -----------------------------------------------------------------------------
-TEST(MotionMeter, ConstantSpeedHasNoJerkAwayFromTheEnds)
+TEST(MotionMonitor, ConstantSpeedHasNoJerkAwayFromTheEnds)
 {
     auto arm = openArm();
     robotik::JointSet& joints = arm->robot().joints();
@@ -34,7 +34,7 @@ TEST(MotionMeter, ConstantSpeedHasNoJerkAwayFromTheEnds)
     // A ramp of the base joint at constant speed, for 2 s.
     double worst = 0.0;
     double worst_error = 0.0;
-    robotik::MotionMeter meter;
+    robotik::MotionMonitor meter;
     for (int i = 1; i <= 200; ++i)
     {
         double const t = 0.01 * i;
@@ -56,7 +56,7 @@ TEST(MotionMeter, ConstantSpeedHasNoJerkAwayFromTheEnds)
 }
 
 // -----------------------------------------------------------------------------
-TEST(MotionMeter, RuntimeMeasuresEachStepAndForgetsAtReset)
+TEST(MotionMonitor, RuntimeMeasuresEachStepAndForgetsAtReset)
 {
     auto arm = openArm();
     robotik::JointSet& joints = arm->robot().joints();
@@ -65,7 +65,7 @@ TEST(MotionMeter, RuntimeMeasuresEachStepAndForgetsAtReset)
     {
         arm->step(0.01_s);
     }
-    robotik::MotionMeter const& meter = arm->runtime().motionMeter();
+    robotik::MotionMonitor const& meter = arm->runtime().motionMonitor();
     EXPECT_GT(meter.maxAcceleration(), 0.1);
     EXPECT_GT(meter.maxJerk(), 1.0);
     // moveTo is a position step, not a tracked move.

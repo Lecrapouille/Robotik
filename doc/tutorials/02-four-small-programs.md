@@ -66,7 +66,7 @@ auto const shoulder = robotik::require(
     robotik::axis<robotik::Radians>(scene->robot().joints(), "joint2"));
 
 shoulder.moveTo(0.3_rad);
-EXPECT_EQ(scene->run(4.0_s), robotik::RobotRuntime::StepStatus::OK);
+robotik::require(scene->run(4.0_s));
 EXPECT_NEAR(shoulder.position().value(), 0.3, 0.02);
 ```
 

@@ -449,7 +449,7 @@ d.save()
 # Robot
 # ************************************************************************
 d = Uml("Robot", "Robot: the robots, on hardware or in a simulator",
-        "UML class diagram. RoboticCell owns its RobotRuntime objects, a ResourceManager and a Clock. A RobotRuntime owns the Robot that skills see, the RobotBackend and a MotionMeter, and knows the PhysicsWorld. A Robot owns a JointSet, a Kinematics, a SensorSet and an ActuatorSet, and shares the ResourceManager. TeachPendant, TrajectoryPlayer and MotionPlayer write joint targets to a Robot.")
+        "UML class diagram. RoboticCell owns its RobotRuntime objects, a ResourceManager and a Clock. A RobotRuntime owns the Robot that skills see, the RobotBackend and a MotionMonitor, and knows the PhysicsWorld. A Robot owns a JointSet, a Kinematics, a SensorSet and an ActuatorSet, and shares the ResourceManager. TeachPendant, TrajectoryPlayer and MotionPlayer write joint targets to a Robot.")
 d.row(C("RoboticCell", ["+ step(dt)", "+ requireRobot(id)", "+ requireRuntime(id)", "+ devices()", "+ now()"]),
       C("ResourceManager", ["+ acquire(...)", "+ isAvailable(id)", "+ fail(id)"]),
       C("Clock", [], kind="box", stereo="interface", abstract=True, id="Clock"))
@@ -481,7 +481,7 @@ d.save()
 
 # Robot/Motion
 d = Uml("Robot/Motion", "Robot/Motion: plan a move once, play it at each step",
-        "UML class diagram. planJointMove and planLinearMove read the MotionLimits and fill a Motion, a table of MotionState samples, before the robot moves. A MotionPlayer holds a Motion and gives the joint targets at each step. A LinePlanner calls planLinearMove in its own thread, on its own copy of the robot model. A JointMover does joint moves without a table. A MotionMeter measures the acceleration, the jerk and the error to the reference. Only the private Ruckig code includes the Ruckig library.")
+        "UML class diagram. planJointMove and planLinearMove read the MotionLimits and fill a Motion, a table of MotionState samples, before the robot moves. A MotionPlayer holds a Motion and gives the joint targets at each step. A LinePlanner calls planLinearMove in its own thread, on its own copy of the robot model. A JointMover does joint moves without a table. A MotionMonitor measures the acceleration, the jerk and the error to the reference. Only the private Ruckig code includes the Ruckig library.")
 d.row(C("MotionPlanning", ["+ planJointMove(...): Result<Motion>", "+ planLinearMove(...): Result<Motion>"], stereo="free functions"),
       C("MotionLimits", ["velocity, acceleration, jerk", "speed_scale"], stereo="struct"),
       C("Ruckig", [], kind="lib", stereo="library"))
@@ -490,7 +490,7 @@ d.row(C("Motion", ["step, duration", "positions, velocities", "accelerations"], 
       C("LinePlanner", ["+ ask(joints, link, goal)", "+ poll(ticket): Progress", "+ takeLine(player)"]))
 d.row(C("JointMover", ["+ prepare(joints, ids)", "+ start(joints, goal)", "+ update(joints, dt)"]),
       C("MotionPlayer", ["+ start(motion)", "+ update(dt)", "+ stop()", "+ isPlaying()"]),
-      C("MotionMeter", ["+ update(joints, dt)", "+ maxJerk()", "+ maxTrackingError()"]),
+      C("MotionMonitor", ["+ update(joints, dt)", "+ maxJerk()", "+ maxTrackingError()"]),
       C("JointSet", ["Robot/Joints.hpp"]))
 d.link("MotionPlanning", "MotionLimits", "use", "reads")
 d.link("MotionPlanning", "Motion", "use", "fills")
@@ -500,7 +500,7 @@ d.link("MotionPlayer", "Motion", "compose")
 d.link("LinePlanner", "MotionPlayer", "use", "gives a line")
 d.link("MotionPlayer", "JointSet", "use", "writes targets")
 d.link("JointMover", "JointSet", "use")
-d.link("MotionMeter", "JointSet", "use", "reads")
+d.link("MotionMonitor", "JointSet", "use", "reads")
 d.save()
 
 # Robot/Sensors

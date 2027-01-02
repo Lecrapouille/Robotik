@@ -76,10 +76,7 @@ using namespace robotik::literals;
 auto const [scene, arm] =
     robotik::require(robotik::simulate<robots::arm6::View>());
 arm.shoulder().moveTo(0.3_rad);
-if (scene->run(4.0_s) != robotik::RobotRuntime::StepStatus::OK)
-{
-    return EXIT_FAILURE;
-}
+robotik::require(scene->run(4.0_s));
 return robotik::isNear(arm.shoulder().position(), 0.3_rad, 0.02_rad)
            ? EXIT_SUCCESS
            : EXIT_FAILURE;
@@ -88,6 +85,10 @@ return robotik::isNear(arm.shoulder().position(), 0.3_rad, 0.02_rad)
 `scene` owns the robot. Keep it alive while using `arm`. This form opens one robot whose model is in an asset pack. If the tool is a separate entity, open the world with `Simulation::openWorld`. For several robots, [generate a cell](#-4-several-robots-in-one-header). If the model is only known at startup, use [lesson 03](../examples/03-CommandJoints.cpp).
 
 If a simulation already owns the robot, bind the view once with `robots::arm6::view(simulation->cell().robot())`. [Lesson 13](../examples/13-RunSkill.cpp) passes the resulting axis to a skill. A missing joint or actuator gives a failed `Result`.
+
+`View` is the class that `robotik-gen` wrote for this robot. It is a view because it owns nothing: it keeps the place of each joint, device and link of a robot that the scene, or the cell, owns. On a real robot there is no scene: `create` gives the same `View` ([the ways to open a robot](../examples/04-OpenRobot.cpp)).
+
+The file is in the folder of the build: `build/linux-gcc-debug/gen/generated/robots/Arm6.hpp`. The word `generated` in the `#include` says that nobody writes it by hand.
 
 ### 🔎 Read the generated names
 
@@ -111,7 +112,7 @@ A `Posture` knows the unit of each joint:
     arm.moveTo(goal);
 ```
 
-`poseAt` predicts the place of a link and allocates nothing: a program can check a posture at each step.
+`poseAt` predicts the place of a link and allocates nothing: a program can check a posture at each step. `postureAt` does the opposite (inverse kinematics): it finds a posture that puts a link at a pose, near one that you give. It answers a `std::optional`, empty when no posture is found.
 
 A joint and its link often have one name. The joint keeps it, and the link gets a `_` at its end: `gripper()` and `gripper_()`.
 

@@ -7,7 +7,7 @@
 
 // ****************************************************************************
 //! @file 06-InverseKinematics.cpp
-//! Find joint angles for a reachable point, then verify the solution by FK.
+//! Find joint angles for a point, verify them by calculation, then go there.
 //!
 //! Inverse kinematics is the opposite of lesson 5: the tool must be at this
 //! point, which angles put it there? The solver searches from a first guess
@@ -16,29 +16,21 @@
 
 #include "generated/robots/Arm6.hpp"
 
-#include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include "Lesson.hpp"
 
 #include <cstdlib>
 #include <iostream>
-#include <memory>
 #include <optional>
-#include <string>
-#include <vector>
 
 using namespace robotik::literals;
 
 // -----------------------------------------------------------------------------
 static int example()
 {
-    // Load the arm with its physics (see lesson 2).
     auto const [scene, arm] =
         robotik::require(robotik::simulate<robots::arm6::View>());
-
-    robotik::Robot const& robot = arm.robot();
-    std::string const& tool = robot.tool();
 
     // Step 1: choose a target. Forward kinematics gives the tool pose of a
     // known posture, so we are sure that the arm can reach this point.
@@ -47,33 +39,37 @@ static int example()
     robotik::Pose const target = arm.poseAt(arm.tool(), reference);
 
     // Step 2: choose the seed, near the solution. The solver goes from it to
-    // a solution that is close, so the arm keeps a similar shape. The solver
-    // takes any robot, so `named` gives it the names of the joints.
+    // a solution that is close, so the arm keeps a similar shape.
     robots::arm6::Posture seed;
     seed.joint2 = 0.25_rad;
 
-    // Step 3: solve. IkGoal::Position asks for the point only: the tool can
-    // have any orientation. IkGoal::Whole asks for both. The answer is empty
-    // when no solution is found: always test it.
-    std::optional<std::vector<double>> const solution = robot.inverseKinematics(
-        tool, target, seed.named(), robotik::IkGoal::Position);
+    // Step 3: solve. `postureAt` is the opposite of `poseAt`. IkGoal::Position
+    // asks for the point only: the tool can have any orientation. IkGoal::Whole
+    // asks for both. The answer is empty when no solution is found: always test
+    // it. Until here the arm did not move: these are calculations.
+    std::optional<robots::arm6::Posture> const solution =
+        arm.postureAt(arm.tool(), target, seed, robotik::IkGoal::Position);
     if (!solution)
     {
         std::cerr << "No joint solution for the target\n";
         return EXIT_FAILURE;
     }
 
-    // Step 4: check. The solution has one value for each joint, in the order
-    // of the JointId. `postureOf` gives the names back. Different postures
+    // Step 4: check by calculation, before the arm moves. Different postures
     // can reach the same point, so compare positions, not angles.
-    // To command this whole array, use robot.joints().moveTo(*solution).
-    // See doc/reference/api/joints.md for the order and units.
-    robotik::JointPosture const posture =
-        robotik::postureOf(robot.joints(), *solution);
-    robotik::Pose const reached = robot.requireFramePose(tool, posture);
-    double const error = robotik::distance(target, reached).value();
-    std::cout << "Position error: " << error << " m\n";
-    return error < 0.001 ? EXIT_SUCCESS : EXIT_FAILURE;
+    robotik::Length const calculated =
+        robotik::distance(target, arm.poseAt(arm.tool(), *solution));
+    std::cout << "Error of the calculation: " << calculated << '\n';
+
+    // Step 5: go there. Now the motors need time, as in lesson 2. The measured
+    // error is larger: it contains the one of the motors.
+    arm.moveTo(*solution);
+    robotik::require(scene->run(4.0_s));
+    robotik::Length const measured =
+        robotik::distance(target, arm.tool().pose());
+    std::cout << "Error of the arm: " << measured << '\n';
+    return calculated < 0.001_m && measured < 0.02_m ? EXIT_SUCCESS
+                                                     : EXIT_FAILURE;
 }
 
 // -----------------------------------------------------------------------------

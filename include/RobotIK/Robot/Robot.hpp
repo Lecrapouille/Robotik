@@ -326,6 +326,30 @@ public:
         return solveFrom(p_frame, p_target, seed.value(), p_goal);
     }
 
+    //! @copydoc inverseKinematics(std::string const&, Pose const&, JointPosture const&, IkGoal) const
+    //! @throws std::logic_error when the link was found on another robot.
+    [[nodiscard]] std::optional<std::vector<double>>
+    inverseKinematics(LinkRef const& p_link,
+                      Pose const& p_target,
+                      JointPosture const& p_seed,
+                      IkGoal p_goal = IkGoal::Whole) const
+    {
+        checkLink(p_link);
+        Result<std::vector<double>> const seed = configurationAt(p_seed, false);
+        if (!seed)
+        {
+            raise<std::invalid_argument>(seed.error());
+        }
+        std::vector<double> q(m_kinematics.countQ());
+        if (p_link.m_frame == LinkRef::BASE ||
+            !m_kinematics.solveIK(
+                p_link.m_frame, p_target, seed.value(), q, p_goal))
+        {
+            return std::nullopt;
+        }
+        return jointsOf(q);
+    }
+
     // -------------------------------------------------------------------------
     //! Forward kinematics at a posture, not at the measured joints: where a
     //! link would be (a waypoint not reached yet). The robot does not move.

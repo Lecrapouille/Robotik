@@ -394,8 +394,9 @@ static Result<BareModel> bareModel(EntityDesc const& p_robot,
 // -----------------------------------------------------------------------------
 //! The names that the generated class has for itself.
 static constexpr std::string_view VIEW_NAMES[] = {
-    "Joints", "Posture", "View",    "hasReached", "hold",  "home",   "moveTo",
-    "named",  "poseAt",  "posture", "release",    "robot", "Source", "tool",
+    "Joints",    "Posture", "View",  "hasReached", "hold",
+    "home",      "moveTo",  "named", "poseAt",     "posture",
+    "postureAt", "release", "robot", "Source",     "tool",
 };
 
 // -----------------------------------------------------------------------------
@@ -727,10 +728,14 @@ static std::string wholeBody(std::vector<JointField> const& p_fields)
     std::string free;
     std::string ids;
     std::string positions;
+    std::string solved;
     for (JointField const& one : p_fields)
     {
         ids += "            m_joints." + one.field + ".id(),\n";
         positions += "            p_posture." + one.field + ".value(),\n";
+        solved += "        found." + one.field + " = decltype(found." +
+                  one.field + ")(\n            (*solution)[m_joints." +
+                  one.field + ".id()]);\n";
         read +=
             "        now." + one.field + " = " + one.field + "().position();\n";
         home += "        rest." + one.field +
@@ -758,7 +763,33 @@ static std::string wholeBody(std::vector<JointField> const& p_fields)
                   size + "> const positions{\n" + positions +
                   "        };\n"
                   "        return m_robot->framePose(p_link.link(), ids, "
-                  "positions);\n    }\n";
+                  "positions);\n    }\n"
+                  "    //! The opposite of poseAt: finds a posture that puts a "
+                  "link at a pose\n"
+                  "    //! (inverse kinematics). Nothing moves. Not for a "
+                  "control "
+                  "loop: it allocates.\n"
+                  "    //! @param p_link The link, e.g. tool().\n"
+                  "    //! @param p_pose Where it must be, in the base of the "
+                  "robot.\n"
+                  "    //! @param p_near Where the search starts: the answer "
+                  "has a similar shape.\n"
+                  "    //! @param p_goal Position for the point only, the "
+                  "orientation being free.\n"
+                  "    //! @return Empty when no posture is found.\n"
+                  "    [[nodiscard]] std::optional<Posture>\n"
+                  "    postureAt(robotik::Frame const& p_link,\n"
+                  "              robotik::Pose const& p_pose,\n"
+                  "              Posture const& p_near,\n"
+                  "              robotik::IkGoal p_goal = "
+                  "robotik::IkGoal::Whole) const\n    {\n"
+                  "        auto const solution = m_robot->inverseKinematics(\n"
+                  "            p_link.link(), p_pose, p_near.named(), "
+                  "p_goal);\n"
+                  "        if (!solution)\n        {\n"
+                  "            return std::nullopt;\n        }\n"
+                  "        Posture found;\n" +
+                  solved + "        return found;\n    }\n";
     return "    //! @return Where all the joints are now.\n"
            "    [[nodiscard]] Posture posture() const\n    {\n"
            "        Posture now;\n" +
@@ -1170,6 +1201,7 @@ static std::string heading(std::string_view p_origin,
                   "#include <array>\n"
                   "#include <limits>\n"
                   "#include <memory>\n"
+                  "#include <optional>\n"
                   "#include <string>\n"
                   "#include <utility>\n\n";
 }

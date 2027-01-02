@@ -171,18 +171,21 @@ static int example()
     robotik::require(cell.activate());
     robotik::Axis<robotik::Radians> const shoulder =
         robotik::require(robots::arm6::view(arm.robot())).shoulder();
-    double const believed = shoulder.position().value();
+    robotik::Radians const believed = shoulder.position();
     cell.step(0.01_s);
-    std::cout << "joint2 believed at " << believed << " rad, really at "
+    std::cout << "joint2 believed at " << believed << ", really at "
               << machine.angles[1] << " rad\n";
-    bool const started = std::abs(believed - 0.4) <= 1e-9 &&
-                         std::abs(machine.angles[1] - 0.4) <= 1e-9;
+    robotik::Radians const error(1e-9);
+    bool const started =
+        robotik::isNear(believed, 0.4_rad, error) &&
+        robotik::isNear(robotik::Radians(machine.angles[1]), 0.4_rad, error);
 
     // Step 4: a target is an angle of the model. The arm really goes there.
     shoulder.moveTo(0.1_rad);
     cell.step(0.01_s);
     std::cout << "Target 0.1 rad, really at " << machine.angles[1] << " rad\n";
-    bool const moved = std::abs(machine.angles[1] - 0.1) <= 1e-9;
+    bool const moved =
+        robotik::isNear(robotik::Radians(machine.angles[1]), 0.1_rad, error);
 
     // Step 5: the same file with another machine. The robot does not start,
     // and its motors never had power.

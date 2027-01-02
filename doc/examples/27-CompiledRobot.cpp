@@ -21,7 +21,6 @@
 
 #include "generated/robots/MecanumBase.hpp"
 
-#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -94,17 +93,22 @@ int main()
     // Step 4: read the speed of each wheel. The actuator calculated them from the
     // velocity of the base. To go to the left, the wheels of a diagonal turn
     // faster than the two others.
-    double const front_left = base.front_left_joint().velocity().value();
-    double const front_right = base.front_right_joint().velocity().value();
-    double const rear_left = base.rear_left_joint().velocity().value();
-    double const rear_right = base.rear_right_joint().velocity().value();
+    robotik::AngularVelocity const front_left =
+        base.front_left_joint().velocity();
+    robotik::AngularVelocity const front_right =
+        base.front_right_joint().velocity();
+    robotik::AngularVelocity const rear_left =
+        base.rear_left_joint().velocity();
+    robotik::AngularVelocity const rear_right =
+        base.rear_right_joint().velocity();
     std::printf("%.2f rad/s\n%.2f rad/s\n%.2f rad/s\n%.2f rad/s\n",
-                front_left,
-                front_right,
-                rear_left,
-                rear_right);
-    bool const diagonal = std::abs(front_left - rear_right) < 1e-9 &&
-                          std::abs(front_right - rear_left) < 1e-9 &&
+                front_left.value(),
+                front_right.value(),
+                rear_left.value(),
+                rear_right.value());
+    robotik::AngularVelocity const error(1e-9);
+    bool const diagonal = robotik::isNear(front_left, rear_right, error) &&
+                          robotik::isNear(front_right, rear_left, error) &&
                           front_right > front_left;
     cell.deactivate(); // The motors lose their power at a moment that you choose.
     return diagonal ? EXIT_SUCCESS : EXIT_FAILURE;

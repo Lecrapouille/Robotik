@@ -689,7 +689,7 @@ void Mission::measure(Metrics& p_metrics) const
         {
             continue;
         }
-        MotionMeter const& meter = runtime->motionMeter();
+        MotionMonitor const& meter = runtime->motionMonitor();
         std::string const prefix = "motion." + runtime->robot().id() + ".";
         metrics.set(prefix + "max_acceleration", meter.maxAcceleration());
         metrics.set(prefix + "max_jerk", meter.maxJerk());

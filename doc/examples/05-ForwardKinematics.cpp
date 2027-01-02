@@ -28,72 +28,76 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
-#include <memory>
 #include <optional>
-#include <string>
 
 using namespace robotik::literals;
 
 // -----------------------------------------------------------------------------
-//! Prints how far a link would go.
-//! @param p_now Where it is. A Pose is a position in metres and a rotation,
-//!   relative to the base of the robot.
+//! Prints how a link would move: how far, and how much it would turn.
+//! @param p_now Where it is. A Pose is a position in metres and an orientation (a
+//!   quaternion), relative to the base of the robot.
 //! @param p_then Where it would be.
-//! @return The displacement, in metres.
-static robotik::Vector3 compare(char const* p_link,
-                                robotik::Pose const& p_now,
-                                robotik::Pose const& p_then)
+static void printMove(char const* p_link,
+                      robotik::Pose const& p_now,
+                      robotik::Pose const& p_then)
 {
     robotik::Vector3 const move = p_then.position - p_now.position;
     std::cout << p_link << " would move by " << move.x << ", " << move.y << ", "
-              << move.z << " m\n";
-    return move;
+              << move.z << " m and turn by "
+              << robotik::angleBetween(p_now.rotation, p_then.rotation) << '\n';
 }
 
 // -----------------------------------------------------------------------------
 static int example()
 {
-    // Step 1: the arm. The build wrote a structure with one field per joint,
+    // Step 1: open the two robots. We only calculate, so they need no physics: the
+    // option is the same for both.
+    robotik::RobotScene::Setup const still{ .physics = std::nullopt };
+    auto const [arm_scene, arm] =
+        robotik::require(robotik::simulate<robots::arm6::View>(still));
+    auto const [gantry_scene, gantry] =
+        robotik::require(robotik::simulate<robots::gantry::View>(still));
+
+    // Step 2: the arm. The build wrote a structure with one field per joint,
     // `Posture`, from the model of the robot. Start from where the arm is, then
     // change the joint to test.
-    auto const [scene, arm] =
-        robotik::require(robotik::simulate<robots::arm6::View>());
     robots::arm6::Posture turned = arm.posture();
     turned.joint2 = 0.3_rad;
     // `tool` is the link at the end of the arm. `pose` comes from the measured
     // joints, `poseAt` from a posture: it calculates, and nothing moves.
-    robotik::Vector3 const curve =
-        compare("The tool", arm.tool().pose(), arm.poseAt(arm.tool(), turned));
+    robotik::Pose const tool_now = arm.tool().pose();
+    robotik::Pose const tool_then = arm.poseAt(arm.tool(), turned);
+    printMove("The tool of the arm", tool_now, tool_then);
 
-    // Step 2: the Cartesian robot. Its joints slide, so the fields of its posture
+    // Step 3: the Cartesian robot. Its joints slide, so the fields of its posture
     // are lengths: 0.2_rad for joint_x does not compile, a slide has no angle.
-    // This robot needs no physics here: we only calculate.
-    std::unique_ptr<robotik::RobotScene> gantry =
-        robotik::require(robotik::RobotScene::open(
-            robots::gantry::MODEL, { .physics = std::nullopt }));
-    robots::gantry::View const slides =
-        robotik::require(robots::gantry::view(gantry->robot()));
     robots::gantry::Posture moved;
     moved.joint_x = 0.2_m;
     moved.joint_y = 0.1_m;
     moved.joint_z = -0.05_m;
-    robotik::Vector3 const line =
-        compare("link_z",
-                slides.link_z().pose(),
-                slides.poseAt(slides.link_z(), moved));
+    robotik::Pose const slide_now = gantry.link_z().pose();
+    robotik::Pose const slide_then = gantry.poseAt(gantry.link_z(), moved);
+    printMove("The last link of the gantry", slide_now, slide_then);
 
-    // Step 3: compare. For the Cartesian robot, the movement of the link is
-    // the movement of the joints: one joint for each axis. For the arm, one
-    // joint moves the tool on a circle: X and Z change together.
-    bool const same = std::abs(line.x - 0.2) < 1e-9 &&
-                      std::abs(line.y - 0.1) < 1e-9 &&
-                      std::abs(line.z + 0.05) < 1e-9;
+    // Step 4: compare. For the Cartesian robot, the movement of the link is the
+    // movement of the joints, one joint for each axis, and the link does not
+    // turn. For the arm, one joint moves the tool on a circle: X and Z change
+    // together, and the tool turns by the angle of the joint.
+    // Never compare two calculated numbers with ==: `isNear` accepts an error.
+    robotik::Vector3 const slide = slide_then.position - slide_now.position;
+    robotik::Vector3 const curve = tool_then.position - tool_now.position;
+    bool const same = robotik::isNear(
+        slide, robotik::Vector3(0.2, 0.1, -0.05), robotik::Length(1e-9));
+    bool const straight = robotik::isNear(
+        robotik::angleBetween(slide_now.rotation, slide_then.rotation),
+        0.0_rad,
+        1e-9_rad);
     bool const circle = std::abs(curve.x) > 0.01 && std::abs(curve.z) > 0.01;
-
-    // Step 4: the real joint did not move, because we only calculated.
-    robotik::Radians const angle = arm.shoulder().position();
-    bool const still = std::abs(angle.value()) < 1e-9;
-    return same && circle && still ? EXIT_SUCCESS : EXIT_FAILURE;
+    bool const turns = robotik::isNear(
+        robotik::angleBetween(tool_now.rotation, tool_then.rotation),
+        0.3_rad,
+        1e-9_rad);
+    return same && straight && circle && turns ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 // -----------------------------------------------------------------------------

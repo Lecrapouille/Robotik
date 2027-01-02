@@ -26,12 +26,10 @@
 
 #include "Lesson.hpp"
 
-#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <memory>
 
 using namespace robotik::literals;
 
@@ -46,17 +44,17 @@ static int example(int p_argc, char* p_argv[])
     config.latency = 0.02_s;
 
     // Step 2: open the robot with this sensor. You cannot add a device to an
-    // active robot, so `open` calls the `devices` function before the start.
-    std::unique_ptr<robotik::RobotScene> scene =
-        robotik::require(robotik::RobotScene::open(
-            robots::arm6::MODEL,
-            { .devices = [&config](robotik::RobotRuntime& p_robot)
-              { p_robot.addSensor<robotik::Imu>("imu", config); } }));
+    // active robot, so `simulate` calls the `devices` function before the start.
+    robotik::RobotScene::Setup options;
+    options.devices = [&config](robotik::RobotRuntime& p_robot)
+    { p_robot.addSensor<robotik::Imu>("imu", config); };
+    auto const [scene, arm] =
+        robotik::require(robotik::simulate<robots::arm6::View>(options));
 
     // Step 3: find the sensor by its type and its name. It is read only. When the
     // sensor is in the world file of the robot, the build gives it a name as it
     // does for a joint: see lesson 11.
-    robotik::Imu const& imu = scene->robot().requireSensor<robotik::Imu>("imu");
+    robotik::Imu const& imu = arm.robot().requireSensor<robotik::Imu>("imu");
 
     // Step 4: wait for the first value. The sensor measures at 10 ms, and the
     // value arrives 20 ms later, at 30 ms. Before that, `valid` is false:
@@ -79,16 +77,15 @@ static int example(int p_argc, char* p_argv[])
     // both conditions: a controller that accepts 10 ms must refuse it.
     robotik::Seconds const start = scene->runtime().time();
     robotik::Seconds const age = robotik::age(imu.reading(), start);
-    bool const delayed = std::abs(age.value() - 0.02) < 1e-9 &&
+    bool const delayed = robotik::isNear(age, 0.02_s, robotik::Seconds(1e-9)) &&
                          !robotik::isFresh(imu.reading(), start, 0.01_s);
-    std::cout << "Age of the first value: " << age.value() << " s\n";
+    std::cout << "Age of the first value: " << age << '\n';
 
     // Step 6: turn the base of the arm by 0.6 rad. The arm points up, so the
     // axis of the base and the Z axis of the IMU are parallel: the turn rate
     // of the IMU about Z must be the speed of joint1.
-    robotik::Axis<robotik::Radians> const base =
-        robotik::require(robots::arm6::view(scene->robot())).waist();
-    double const from = base.position().value();
+    robotik::Axis<robotik::Radians> const base = arm.waist();
+    robotik::Radians const from = base.position();
     base.moveTo(0.6_rad);
 
     std::filesystem::path const folder =
@@ -102,7 +99,7 @@ static int example(int p_argc, char* p_argv[])
     // Step 7: add the turn rates to find the angle. Each value is a rate
     // during the time since the value before. The stamp gives this time: do
     // not use the time of arrival.
-    double turned = 0.0;
+    robotik::Radians turned = 0.0_rad;
     robotik::Seconds last = imu.reading().stamp;
     for (int tick = 0; tick < 300; ++tick)
     {
@@ -111,27 +108,29 @@ static int example(int p_argc, char* p_argv[])
             return EXIT_FAILURE;
         }
         robotik::ImuReading const& reading = imu.reading();
-        double const rate = reading.angular_velocity.z.value();
-        turned += rate * (reading.stamp - last).value();
+        robotik::AngularVelocity const rate = reading.angular_velocity.z;
+        turned += rate * (reading.stamp - last);
         last = reading.stamp;
         csv << scene->runtime().time().value() << ',' << base.position().value()
             << ',' << base.velocity().value() << ',' << reading.stamp.value()
-            << ',' << rate << ',' << turned << ','
+            << ',' << rate.value() << ',' << turned.value() << ','
             << reading.acceleration.z.value() << '\n';
     }
 
     // Step 8: check. The movement is finished for a long time, so the delay
     // of 20 ms has no effect on the sum. On a real IMU the noise makes this
     // sum drift slowly: this is why a robot combines several sensors.
-    double const measured = base.position().value() - from;
+    robotik::Radians const measured = base.position() - from;
     // An IMU at rest feels its support: +9.81 m/s² to the top, not zero.
-    double const gravity = imu.reading().acceleration.z.value();
-    std::cout << "Encoder: " << measured << " rad, IMU: " << turned
-              << " rad, acceleration Z at rest: " << gravity << " m/s^2\n"
+    robotik::LinearAcceleration const gravity = imu.reading().acceleration.z;
+    std::cout << "Encoder: " << measured << ", IMU: " << turned
+              << ", acceleration Z at rest: " << gravity << '\n'
               << "Record: " << file.string() << '\n';
-    bool const moved = std::abs(measured - 0.6) <= 0.02;
-    bool const agree = std::abs(measured - turned) <= 0.01;
-    bool const still = std::abs(gravity - 9.81) <= 0.1;
+    bool const moved = robotik::isNear(measured, 0.6_rad, 0.02_rad);
+    bool const agree = robotik::isNear(measured, turned, 0.01_rad);
+    bool const still = robotik::isNear(gravity,
+                                       robotik::LinearAcceleration(9.81),
+                                       robotik::LinearAcceleration(0.1));
     return delayed && moved && agree && still ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 

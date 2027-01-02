@@ -24,7 +24,7 @@
 
 #include "generated/robots/Arm6.hpp"
 
-#include "RobotIK/Robot/Motion/MotionMeter.hpp"
+#include "RobotIK/Robot/Motion/MotionMonitor.hpp"
 #include "RobotIK/Robot/TrajectoryPlayer.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
@@ -36,7 +36,6 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <memory>
 #include <stdexcept>
 #include <string>
 
@@ -69,39 +68,36 @@ struct Measures
 static Measures play(Settings const& p_settings,
                      std::filesystem::path const& p_csv)
 {
-    std::unique_ptr<robotik::RobotScene> arm =
-        robotik::require(robotik::RobotScene::open(robots::arm6::MODEL));
-    robotik::Robot& robot = arm->robot();
-    robotik::JointSet& joints = robot.joints();
-    // The settings of a joint need its handle: a small number, found once.
-    robotik::Revolute const joint =
-        robotik::require(robots::arm6::view(robot)).shoulder().handle();
+    auto const [scene, arm] =
+        robotik::require(robotik::simulate<robots::arm6::View>());
+    robotik::Axis<robotik::Radians> const shoulder = arm.shoulder();
+    robotik::Robot& robot = arm.robot();
 
     // Step 1: the limits. The URDF file gives the largest speed of a joint, but
     // not its acceleration nor its jerk. Take them from the data sheet of the
     // motor. Without them, RobotIK uses cautious values made from the speed.
-    joints.setRateLimits(joint, p_settings.acceleration, p_settings.jerk);
+    robot.joints().setRateLimits(
+        shoulder.handle(), p_settings.acceleration, p_settings.jerk);
 
     // Step 2: the gains. Change them before the first step.
-    joints.gains(joint) = p_settings.gains;
+    robot.joints().gains(shoulder.handle()) = p_settings.gains;
 
-    // Step 3: the trajectory. A waypoint has a label for messages, a posture and
-    // a duration. Here there is no duration: the arm goes as fast as the limits
-    // allow. With a duration, for example 2.0_s, the move is slower.
-    robotik::JointTrajectory path;
-    robotik::JointPosture raise;
-    raise.set("joint2", 0.3_rad);
-    robotik::JointPosture lower;
-    lower.set("joint2", 0.1_rad);
-    path.waypoints = { { "raise", raise, {} }, { "lower", lower, {} } };
+    // Step 3: the trajectory. A waypoint has a label for messages and a posture.
+    // The arm goes from one to the next as fast as the limits allow. To make a
+    // move last longer, add a duration: { "raise", high.named(), 2.0_s }.
+    // `named` gives the joints their names: a trajectory can also come from a
+    // file, or from a robot that the build does not know.
+    robots::arm6::Posture high = arm.posture();
+    high.joint2 = 0.3_rad;
+    robots::arm6::Posture low = high;
+    low.joint2 = 0.1_rad;
+    robotik::JointTrajectory const path{ { { "raise", high.named() },
+                                           { "lower", low.named() } } };
 
     // Plan all the moves now, before the loop: the calculation is long compared
-    // with a step. `false` means: do not start again after the last waypoint.
+    // with a step. A posture that the robot cannot take is refused here.
     robotik::TrajectoryPlayer player;
-    if (!player.play(robot, path, false))
-    {
-        throw std::runtime_error(player.error());
-    }
+    robotik::require(player.play(robot, path));
 
     // Step 4: open the file. The names of the columns contain the units.
     std::ofstream csv(p_csv);
@@ -112,9 +108,11 @@ static Measures play(Settings const& p_settings,
     csv << "time_s,reference_rad,angle_rad,speed_rad_s,acceleration_rad_s2,"
            "jerk_rad_s3,torque_nm\n";
 
-    // The meter derives the acceleration and the jerk from the measured speed.
-    // The robot updates it at each step, so it costs nothing here.
-    robotik::MotionMeter const& meter = arm->runtime().motionMeter();
+    // An encoder gives the angle and the speed. The monitor derives the
+    // acceleration and the jerk from this speed. Each robot has one and updates
+    // it at each step. A scenario reads it too, to refuse a move that shakes.
+    robotik::MotionMonitor const& monitor = scene->runtime().motionMonitor();
+    robotik::JointId const id = shoulder.handle().id();
 
     // Step 5: the control loop, 10 ms per turn, 10 s at most. First the player
     // writes a reference, as base.follow() does in lesson 3. The robot
@@ -123,20 +121,19 @@ static Measures play(Settings const& p_settings,
     for (int tick = 0; tick < 1000; ++tick)
     {
         player.update(robot, 0.01_s);
-        if (arm->step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
+        if (scene->step(0.01_s) != robotik::RobotRuntime::StepStatus::OK)
         {
             throw std::runtime_error("The robot stopped before the end");
         }
 
         // Step 6: record what was asked and what was measured.
-        robotik::Seconds const now = arm->runtime().time();
-        double const reference = joints.target(joint.id());
-        double const angle = joints.position(joint).value();
-        double const acceleration = meter.acceleration(joint.id());
+        robotik::Seconds const now = scene->runtime().time();
+        double const reference = robot.joints().target(id);
+        double const angle = shoulder.position().value();
+        double const acceleration = monitor.acceleration(id);
         csv << now.value() << ',' << reference << ',' << angle << ','
-            << joints.velocity(joint).value() << ',' << acceleration << ','
-            << meter.jerk(joint.id()) << ',' << joints.effort(joint).value()
-            << '\n';
+            << shoulder.velocity().value() << ',' << acceleration << ','
+            << monitor.jerk(id) << ',' << shoulder.effort().value() << '\n';
 
         measures.peak_angle = std::max(measures.peak_angle, angle);
         measures.peak_acceleration =
@@ -146,7 +143,7 @@ static Measures play(Settings const& p_settings,
 
         // The player stops after its last reference. The motor is a little late:
         // wait until the measured angle is also at the target.
-        if (!player.isPlaying() && std::abs(angle - 0.1) <= 0.02)
+        if (!player.isPlaying() && shoulder.hasReached(0.02_rad))
         {
             measures.duration = now;
             return measures;

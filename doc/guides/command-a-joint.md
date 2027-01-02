@@ -19,10 +19,7 @@ int raiseShoulder(robotik::RobotScene& scene,
                   robotik::Axis<robotik::Radians> shoulder)
 {
     shoulder.moveTo(0.3_rad);
-    if (scene.run(4.0_s) != robotik::RobotRuntime::StepStatus::OK)
-    {
-        return EXIT_FAILURE;
-    }
+    robotik::require(scene.run(4.0_s));
     return robotik::isNear(shoulder.position(), 0.3_rad, 0.02_rad)
                ? EXIT_SUCCESS
                : EXIT_FAILURE;

@@ -17,8 +17,10 @@ robotik-example-$(1).DEPENDS := robotik-$(3)
 robotik-example-$(1).DESCRIPTION := $(4)
 endef
 
+$(eval $(call ROBOTIK_LESSON,inspect,01-InspectRobot,simulation,Read the joints and the links of a robot and see where their names come from))
 $(eval $(call ROBOTIK_LESSON,joint,02-MoveJoint,simulation,Command one joint and read its angle))
 $(eval $(call ROBOTIK_LESSON,ways,03-CommandJoints,simulation,Find a joint by its name and give it the four commands))
+$(eval $(call ROBOTIK_LESSON,open,04-OpenRobot,simulation,Open a robot in four ways and choose))
 $(eval $(call ROBOTIK_LESSON,fk,05-ForwardKinematics,simulation,Predict where an arm and a Cartesian robot go))
 $(eval $(call ROBOTIK_LESSON,ik,06-InverseKinematics,simulation,Solve for a point and check the position error))
 $(eval $(call ROBOTIK_LESSON,trajectory,07-FollowTrajectory,simulation,Tune a trajectory and record it in a CSV file))
@@ -51,7 +53,7 @@ define ROBOTIK_LESSON_ROBOT
 $(foreach one,$(4),$(eval robotik-example-$(one).GENERATED_HEADERS += generated/robots/$(1).hpp))
 $(eval $(call ROBOTIK_GENERATE,generated/robots/$(1).hpp,doc/examples/robots/worlds/$(2).world.yaml,$(3),--strict))
 endef
-$(call ROBOTIK_LESSON_ROBOT,Arm6,arm6,arm6,joint fk ik trajectory sensor straight cell skill fault backend same-mission calibrate)
+$(call ROBOTIK_LESSON_ROBOT,Arm6,arm6,arm6,inspect joint open fk ik trajectory sensor straight cell skill fault backend same-mission calibrate)
 # One header for the two arms of a world.
 robotik-example-two-robots.GENERATED_HEADERS := generated/cells/TwoArms.hpp
 $(eval $(call ROBOTIK_GENERATE_CELL,generated/cells/TwoArms.hpp,doc/examples/robots/worlds/two_arms.world.yaml,--strict))

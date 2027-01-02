@@ -7,9 +7,9 @@
 
 #pragma once
 
+#include "Display/CameraPictures.hpp"
 #include "Display/SimFrame.hpp"
 #include "Display/SimulatorDisplay.hpp"
-#include "Display/CameraPictures.hpp"
 #include "RobotIK/Viewer/RenderedScene.hpp"
 
 #include "Compages/Renderer/Render/RenderTarget.hpp"
@@ -18,20 +18,20 @@
 using RenderTarget = compages::renderer::RenderTarget;
 
 #include "RobotIK/Hal/Pacer.hpp"
+#include "RobotIK/Robot/TeachPendant.hpp"
+#include "RobotIK/Robot/TrajectoryPlayer.hpp"
 #include "RobotIK/Simulation/Package/ExternalRuns.hpp"
 #include "RobotIK/Simulation/Package/ExternalSession.hpp"
 #include "RobotIK/Simulation/Package/Plugin/PluginSession.hpp"
-#include "RobotIK/Simulation/Scenario/Experiment.hpp"
 #include "RobotIK/Simulation/Package/ScenarioLogic.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
-#include "RobotIK/Robot/TeachPendant.hpp"
-#include "RobotIK/Robot/TrajectoryPlayer.hpp"
+#include "RobotIK/Simulation/Scenario/Experiment.hpp"
 
 #include "Compages/Renderer/Scene/Scene.hpp"
 #include "Compages/World/World.hpp"
 
 #ifdef ROBOTIK_HAS_HOST
-#include "ExternalServer.hpp"
+#    include "ExternalServer.hpp"
 #endif
 
 #include <array>
@@ -49,10 +49,10 @@ using RenderTarget = compages::renderer::RenderTarget;
 // ****************************************************************************
 enum class Workspace : std::uint8_t
 {
-    Plugin, //!< What is loaded: package, scenarios, world, assertions, files.
-    Robot,  //!< Joints, limits, plots, teach pendant, cameras.
-    Mission,          //!< Execution, planning, timeline, resources.
-    Autonomy,         //!< Beliefs against truth, perception.
+    Plugin,   //!< What is loaded: package, scenarios, world, assertions, files.
+    Robot,    //!< Joints, limits, plots, teach pendant, cameras.
+    Mission,  //!< Execution, planning, timeline, resources.
+    Autonomy, //!< Beliefs against truth, perception.
 };
 
 inline constexpr std::size_t WORKSPACE_COUNT = 4U;
@@ -124,8 +124,9 @@ struct JointHistory
     [[nodiscard]] std::size_t latest() const;
     //! Writes the samples, oldest first, in SI units, one column per joint
     //! and quantity. @return An error message, empty on success.
-    [[nodiscard]] std::string saveCsv(robotik::JointSet const& p_joints,
-                                      std::filesystem::path const& p_path) const;
+    [[nodiscard]] std::string
+    saveCsv(robotik::JointSet const& p_joints,
+            std::filesystem::path const& p_path) const;
 };
 
 // ****************************************************************************
@@ -521,6 +522,8 @@ struct TeachWatch
     robotik::TeachPendant pendant;
     //! Replays the waypoints of the pendant.
     robotik::TrajectoryPlayer player;
+    //! Why the last move was refused; empty after one that started.
+    std::string refusal;
     //! File written by the Save button of the Teach Pendant panel.
     std::string save_path = "taught.trajectory.yaml";
     //! What the last save did.

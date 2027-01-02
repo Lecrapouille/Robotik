@@ -5,7 +5,7 @@
 // for users who cannot use the GPL, under a commercial license.
 // See LICENSING.md for details.
 
-#include "RobotIK/Robot/Motion/MotionMeter.hpp"
+#include "RobotIK/Robot/Motion/MotionMonitor.hpp"
 
 #include "RobotIK/Robot/Joints.hpp"
 
@@ -16,7 +16,7 @@ namespace robotik
 {
 
 // ----------------------------------------------------------------------------
-void MotionMeter::reset()
+void MotionMonitor::reset()
 {
     m_velocity.clear();
     m_acceleration.clear();
@@ -30,7 +30,7 @@ void MotionMeter::reset()
 }
 
 // ----------------------------------------------------------------------------
-void MotionMeter::reserve(std::size_t p_joints)
+void MotionMonitor::reserve(std::size_t p_joints)
 {
     m_velocity.reserve(p_joints);
     m_acceleration.reserve(p_joints);
@@ -39,7 +39,7 @@ void MotionMeter::reserve(std::size_t p_joints)
 }
 
 // ----------------------------------------------------------------------------
-void MotionMeter::update(JointSet const& p_joints, Seconds p_time)
+void MotionMonitor::update(JointSet const& p_joints, Seconds p_time)
 {
     std::size_t const size = p_joints.countJoints();
     double const now = p_time.value();
@@ -75,9 +75,8 @@ void MotionMeter::update(JointSet const& p_joints, Seconds p_time)
         m_velocity[id] = velocity;
         bool const tracked = p_joints.mode(id) == JointMode::Track;
         m_tracking_error[id] =
-            tracked
-                ? std::abs(p_joints.target(id) - p_joints.position(id))
-                : 0.0;
+            tracked ? std::abs(p_joints.target(id) - p_joints.position(id))
+                    : 0.0;
         m_max_tracking_error =
             std::max(m_max_tracking_error, m_tracking_error[id]);
         if (count)

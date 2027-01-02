@@ -6,7 +6,7 @@
 // See LICENSING.md for details.
 
 // ****************************************************************************
-//! @file MotionMeter.hpp
+//! @file MotionMonitor.hpp
 //! Measures how smoothly the joints of a robot move: acceleration, jerk and
 //! the error to the reference of a planned move, with their largest values
 //! since the last reset.
@@ -19,10 +19,10 @@
 //! Each robot runtime owns one and updates it at each step.
 //!
 //! @par Contract
-//! - Promises: @ref robotik::MotionMeter::update reads the measured speeds
+//! - Promises: @ref robotik::MotionMonitor::update reads the measured speeds
 //!   of the joints, never the commands; the acceleration and the jerk are
 //!   finite differences smoothed by a low-pass filter of time constant
-//!   @ref robotik::MotionMeter::FILTER. The two first updates after a reset
+//!   @ref robotik::MotionMonitor::FILTER. The two first updates after a reset
 //!   only fill the filters: their maxima stay zero. The tracking error is
 //!   counted on joints in track mode only (@ref robotik::JointSet::follow): a
 //!   position step (@c moveTo) is not a tracked move. No allocation after
@@ -54,13 +54,13 @@ class JointSet;
 //! (@c motion.<robot>.max_jerk) for the scenario assertions.
 //!
 //! When: the @ref RobotRuntime updates one meter per robot after each step;
-//! read it with @ref RobotRuntime::motionMeter.
+//! read it with @ref RobotRuntime::motionMonitor.
 //!
 //! Why a filter: two finite differences of a simulated speed amplify the
 //! noise of each contact; 20 ms keeps the shape of a 0.4 s ramp.
 //!
 //! @code
-//! robotik::MotionMeter meter;
+//! robotik::MotionMonitor meter;
 //! for (int i = 1; i <= 100; ++i)
 //! {
 //!     arm.step(0.01_s);
@@ -69,7 +69,7 @@ class JointSet;
 //! double const jerk = meter.maxJerk(); // largest of all joints
 //! @endcode
 // ****************************************************************************
-class MotionMeter
+class MotionMonitor
 {
 public:
 
