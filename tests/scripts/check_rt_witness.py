@@ -680,7 +680,14 @@ static int moveWithoutAllocation(char const* p_urdf)
     std::size_t const played = count(arm, line, reached);
     std::printf("MoveLinear planned before: %zu allocations; longest tick "
                 "%.0f us\n", played, g_longest);
-    return total + again + played == 0 && reached ? 0 : 6;
+    // The two refusals: the arm is at the end of the line, then another goal.
+    bool arrived = false;
+    std::size_t refused = count(arm, line, arrived);
+    line.setGoal(lower);
+    refused += count(arm, line, arrived);
+    std::printf("MoveLinear refused: %zu allocations\n", refused);
+    reached = reached && line.failure().code == "not_planned";
+    return total + again + played + refused == 0 && reached ? 0 : 6;
 }
 
 int main(int argc, char** argv)

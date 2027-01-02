@@ -30,9 +30,9 @@
 
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Common/Math.hpp"
+#include "RobotIK/Robot/Axis.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Robot/LinkRef.hpp"
-#include "RobotIK/Robot/Axis.hpp"
 #include "RobotIK/Robot/Motion/JointMover.hpp"
 #include "RobotIK/Robot/Motion/MotionLimits.hpp"
 #include "RobotIK/Robot/Motion/MotionPlayer.hpp"
@@ -416,12 +416,13 @@ public:
 
     // -------------------------------------------------------------------------
     //! Plans the line now, from a posture at rest. Each run then plays this
-    //! line, until @ref setGoal. It takes long and allocates: call it in the
-    //! setup or between two steps without a deadline, not in a skill. Not while
-    //! the line is played.
+    //! line. It takes long and allocates: call it in the setup or between two
+    //! steps without a deadline, not in a skill. Not while the line is played.
     //!
-    //! A run fails with the code @c not_at_start, before the arm moves, when the
-    //! arm is not at this posture: it does not plan another line by itself.
+    //! From the first call on, this skill never plans in a step. A run fails
+    //! before the arm moves, without an allocation, with the code
+    //! @c not_at_start when the arm is not at this posture, and @c not_planned
+    //! after @ref setGoal, or after a plan that failed: call @ref plan again.
     //! @param p_robot The robot.
     //! @param p_from Where the line starts. A joint that is not there starts
     //!   where it is commanded now; empty for the whole posture of now.
@@ -448,7 +449,7 @@ public:
     void prepare(Robot const& p_robot) override;
     //! Starts again at the next tick: the line of @ref plan, or a new one.
     void reset() override;
-    //! Plays the line of @ref plan. Without it, plans the line once, from where
+    //! Plays the line of @ref plan. Without this call, plans the line once, from where
     //! the joints are commanded; fails with the code of @ref planLinearMove if
     //! the line cannot be done.
     Status tick(RobotContext& p_context, Seconds p_dt) override;
@@ -474,6 +475,8 @@ private:
     //! Position of every joint at the start of the line of @ref plan; empty
     //! without it.
     std::vector<double> m_start;
+    //! @ref plan was called: no step plans any more.
+    bool m_ahead = false;
     //! The line is planned, and this run plays it.
     bool m_planned = false;
 };

@@ -10,10 +10,10 @@
 #include "RobotIK/Autonomy/Beliefs.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
-#include "RobotIK/Simulation/Assets/AssetResolver.hpp"
-#include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
+#include "RobotIK/Simulation/Assets/AssetResolver.hpp"
+#include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include "Compages/World/World.hpp"
@@ -38,7 +38,8 @@ TEST(Kinematics, NeutralPoseOfRevoluteArm)
 // -----------------------------------------------------------------------------
 TEST(RobotRuntime, LoadsJointsFromUrdf)
 {
-    robotik::RobotRuntime robot(assetFile("robotik.robots.generic.arm6.robot_6axis"));
+    robotik::RobotRuntime robot(
+        assetFile("robotik.robots.generic.arm6.robot_6axis"));
     EXPECT_EQ(robot.robot().joints().countJoints(), 6U);
     EXPECT_EQ(robot.robot().joints().find("joint3"), 2U);
     EXPECT_EQ(robot.robot().joints().find("nope"), robotik::NO_JOINT);
@@ -52,8 +53,9 @@ TEST(RobotRuntime, LoadsJointsFromUrdf)
 // -----------------------------------------------------------------------------
 TEST(RobotRuntime, GripperJointsJoinTheArm)
 {
-    robotik::RobotRuntime robot(assetFile("robotik.robots.generic.arm6.robot_6axis"),
-                                { .urdf = assetFile("robotik.tools.gripper") });
+    robotik::RobotRuntime robot(
+        assetFile("robotik.robots.generic.arm6.robot_6axis"),
+        { .urdf = assetFile("robotik.tools.gripper") });
     EXPECT_EQ(robot.robot().joints().countJoints(), 8U);
     EXPECT_NE(robot.robot().joints().find("gripper_finger_left_joint"),
               robotik::NO_JOINT);
@@ -66,8 +68,9 @@ TEST(RobotRuntime, GripperJointsJoinTheArm)
 TEST(RobotRuntime, GripperJointsJoinTheArmInTheScene)
 {
     compages::world::World world;
-    robotik::RobotRuntime robot(assetFile("robotik.robots.generic.arm6.robot_6axis"),
-                                { .urdf = assetFile("robotik.tools.gripper") });
+    robotik::RobotRuntime robot(
+        assetFile("robotik.robots.generic.arm6.robot_6axis"),
+        { .urdf = assetFile("robotik.tools.gripper") });
     robotik::RobotScene drawn(world, robot);
     // The fingers hang in the scene, under the flange.
     EXPECT_TRUE(drawn.jointLink(
@@ -91,7 +94,8 @@ TEST(MujocoBackend, AttachesAndDetachesAToolChain)
     physics->attach(arm, "flange", tool, "tool_mount");
     robotik::MujocoBackend* const backend = physics.get();
 
-    robotik::RobotRuntime robot(assetFile("robotik.robots.generic.arm6.robot_6axis"));
+    robotik::RobotRuntime robot(
+        assetFile("robotik.robots.generic.arm6.robot_6axis"));
     robot.connect(std::move(physics));
     ASSERT_TRUE(robot.physics()->wrench("tcp").has_value());
     ASSERT_TRUE(robot.physics()->wrench("flange").has_value());
@@ -114,8 +118,9 @@ TEST(MujocoBackend, FindsTheMeshesOfARosPackage)
     // ros_arm/urdf/ros_arm.urdf names package://ros_arm/meshes/link.stl, as a
     // ROS package does.
     // AssetResolver::prepareModel finds the meshes, once, for every reader.
-    std::filesystem::path const urdf = robotik::require(robotik::AssetResolver().prepareModel(
-        repoFile("tests/data/robots/ros_arm/urdf/ros_arm.urdf")));
+    std::filesystem::path const urdf =
+        robotik::require(robotik::AssetResolver().prepareModel(
+            repoFile("tests/data/robots/ros_arm/urdf/ros_arm.urdf")));
     auto physics = std::make_unique<robotik::MujocoBackend>();
     EXPECT_NO_THROW((void)physics->load(urdf));
     robotik::RobotRuntime robot(urdf);
@@ -161,7 +166,7 @@ TEST(RobotRuntime, FailedActuatorIsDisabled)
         "left_motor", robot.robot().joints().name(0));
     EXPECT_TRUE(robot.resources().isAvailable("left_motor"));
 
-    motor.spin(robotik::AngularVelocity(2.0));
+    motor.axis().spin(robotik::AngularVelocity(2.0));
     EXPECT_EQ(robot.robot().joints().mode(motor.joint().id()),
               robotik::JointMode::Velocity);
     robot.resources().fail("left_motor");

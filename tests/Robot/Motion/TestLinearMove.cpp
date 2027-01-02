@@ -26,7 +26,7 @@ using namespace robotik::literals;
 //! The arm with six joints, without physics, at a posture of work; @p_wrist
 //! is the angle of joint 5 (0: the wrist is aligned, a singular posture).
 static std::unique_ptr<robotik::RobotScene> armAt(robotik::Radians p_wrist,
-                                      bool p_physics = false)
+                                                  bool p_physics = false)
 {
     robotik::RobotScene::Setup setup;
     if (!p_physics)
@@ -45,8 +45,7 @@ static std::unique_ptr<robotik::RobotScene> armAt(robotik::Radians p_wrist,
 static std::vector<double> modelQ(robotik::Robot const& p_robot,
                                   std::span<double const> p_joints)
 {
-    std::span<double const> const now =
-        p_robot.kinematics().configuration();
+    std::span<double const> const now = p_robot.kinematics().configuration();
     std::vector<double> q(now.begin(), now.end());
     std::vector<int> const& indices = p_robot.model().q_indices;
     for (std::size_t id = 0; id < p_joints.size(); ++id)
@@ -86,7 +85,7 @@ static robotik::Pose toolAt(robotik::Robot const& p_robot,
         joints[p_motion.ids[i]] = p_state.position[i];
     }
     return p_robot.kinematics().requireFramePose(p_robot.tool(),
-                                                    modelQ(p_robot, joints));
+                                                 modelQ(p_robot, joints));
 }
 
 // -----------------------------------------------------------------------------
@@ -135,8 +134,8 @@ TEST(LinearMove, ALineAcrossTheAlignedWristIsRefused)
     std::vector<double> other(joints.positions().begin(),
                               joints.positions().end());
     other[joints.require("joint5")] = -0.3;
-    robotik::Pose const goal = robot.kinematics().requireFramePose(
-        robot.tool(), modelQ(robot, other));
+    robotik::Pose const goal =
+        robot.kinematics().requireFramePose(robot.tool(), modelQ(robot, other));
 
     auto const motion = robotik::planLinearMove(robot,
                                                 robotik::restingState(joints),
@@ -245,9 +244,13 @@ TEST(MoveLinearSkill, ALinePlannedBeforeStartsOnlyWhereItWasPlanned)
     EXPECT_EQ(skill.failure().code, "not_at_start");
     EXPECT_DOUBLE_EQ(robot.joints().target(1U), target);
 
-    // Another goal forgets the line: the next run plans its own.
+    // Another goal forgets the line. No step plans: the program does it.
     goal.position.z += 0.02;
     skill.setGoal(goal);
+    EXPECT_EQ(run(), robotik::Status::FAILURE);
+    EXPECT_EQ(skill.failure().code, "not_planned");
+    EXPECT_DOUBLE_EQ(robot.joints().target(1U), target);
+    robotik::require(skill.plan(robot));
     EXPECT_EQ(run(), robotik::Status::SUCCESS) << skill.failure().why;
     EXPECT_FALSE(skill.plan(
         robot, robotik::JointPosture{ .angles = { { "elbow", 0.1_rad } } }));
@@ -270,11 +273,11 @@ TEST(MoveLinearSkill, TheArmGoesDownStraightWithPhysics)
     {
         status = skill.tick(context, 0.01_s);
         arm->step(0.01_s);
-        worst = std::max(
-            worst,
-            toSegment(robot.requireFramePose(robot.tool()).position,
-                      start.position,
-                      goal.position));
+        worst =
+            std::max(worst,
+                     toSegment(robot.requireFramePose(robot.tool()).position,
+                               start.position,
+                               goal.position));
     }
     ASSERT_EQ(status, robotik::Status::SUCCESS) << skill.failure().why;
     EXPECT_LT(robotik::distance(robot.requireFramePose(robot.tool()).position,

@@ -7,7 +7,8 @@
 
 // ****************************************************************************
 //! @file RuntimeInternals.hpp
-//! The parts of a step of a robot, for the libraries and the tests.
+//! The parts of a step of a robot, and what a simulation writes in it, for the
+//! libraries and the tests.
 //!
 //! A program calls @c RobotRuntime::step or @c RoboticCell::step. The drawn
 //! world of a simulation must act between the measures and the sensors, and a
@@ -52,6 +53,30 @@ struct RuntimeInternals
     static void read(RobotRuntime& p_robot, Seconds p_dt)
     {
         p_robot.read(p_dt);
+    }
+
+    //! Writes what the encoder of a joint reads.
+    template <class Position>
+    static void measureJoint(RobotRuntime& p_robot,
+                             JointHandle<Position> p_joint,
+                             Position p_position,
+                             VelocityOf<Position> p_velocity)
+    {
+        p_robot.measureJoint(p_joint, p_position, p_velocity);
+    }
+
+    //! Writes what the vacuum sensor of a cup reads.
+    static void measureHolding(RobotRuntime& p_robot,
+                               VacuumGripper& p_gripper,
+                               bool p_holding)
+    {
+        p_robot.measureHolding(p_gripper, p_holding);
+    }
+
+    //! The tool on the robot, to draw it.
+    static ToolMount const& toolMount(RobotRuntime const& p_robot)
+    {
+        return p_robot.toolMount();
     }
 
     //! Reads the sensors.

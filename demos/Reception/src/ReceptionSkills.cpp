@@ -118,8 +118,8 @@ void LookAtSkill::cancel(robotik::RobotContext& p_context)
 {
     if (m_bound)
     {
-        p_context.robot.joints().hold(m_yaw);
-        p_context.robot.joints().hold(m_pitch);
+        p_context.robot.joints().hold(m_yaw.id());
+        p_context.robot.joints().hold(m_pitch.id());
     }
 }
 
@@ -129,7 +129,10 @@ SaySkill::SaySkill(robotik::Speaker* p_voice,
                    Attention const& p_attention,
                    std::string p_id,
                    std::string p_text)
-    : m_voice(p_voice), m_attention(p_attention), m_id(std::move(p_id)), m_text(std::move(p_text))
+    : m_voice(p_voice),
+      m_attention(p_attention),
+      m_id(std::move(p_id)),
+      m_text(std::move(p_text))
 {
 }
 
@@ -154,7 +157,7 @@ robotik::Status SaySkill::tick(robotik::RobotContext& p_context,
         return robotik::Status::RUNNING;
     }
     return m_voice->isSpeaking(p_context.time) ? robotik::Status::RUNNING
-                                             : robotik::Status::SUCCESS;
+                                               : robotik::Status::SUCCESS;
 }
 
 // -----------------------------------------------------------------------------
@@ -195,8 +198,9 @@ void CheckInSkill::reset()
 
 // -----------------------------------------------------------------------------
 //! The latest reply wins. Borrow its text only until this tick ends.
-std::string const* CheckInSkill::lastReply(robotik::RobotContext const& p_context,
-                                          char const* p_slot) const
+std::string const*
+CheckInSkill::lastReply(robotik::RobotContext const& p_context,
+                        char const* p_slot) const
 {
     if (m_ear == nullptr)
     {
@@ -257,8 +261,8 @@ robotik::Status CheckInSkill::checkAppointment(robotik::RobotContext& p_context)
 {
     // Missing and explicitly empty answers differ. In particular a visitor
     // can leave the time empty and let the agenda supply it.
-    auto const fill = [&](char const* p_slot, char const* p_question,
-                          std::string& p_value)
+    auto const fill =
+        [&](char const* p_slot, char const* p_question, std::string& p_value)
     {
         if (auto const* reply = lastReply(p_context, p_slot))
         {

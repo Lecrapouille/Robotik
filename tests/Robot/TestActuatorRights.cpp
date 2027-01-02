@@ -58,7 +58,7 @@ protected:
     std::map<std::string, std::function<void()>> commands{
         { "body", [this] { device<robotik::JointGroup>("body").hold(); } },
         { "motor",
-          [this] { device<robotik::Motor>("motor").moveTo(0.1_rad); } },
+          [this] { device<robotik::Motor>("motor").axis().moveTo(0.1_rad); } },
         { "cup",
           [this] { device<robotik::VacuumGripper>("cup").setSuction(true); } },
         { "voice",

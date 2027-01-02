@@ -329,7 +329,7 @@ TEST(ThreadedBackend, AWheelStopsWhenNobodyDecides)
 {
     Bench bench;
     robotik::JointSet& joints = bench.arm.robot().joints();
-    joints.spin(bench.joint, robotik::AngularVelocity(1.0));
+    robotik::Axis(joints, bench.joint).spin(robotik::AngularVelocity(1.0));
     (void)bench.team.step(0.01_s);
     // A slow computer may need several steps.
     ASSERT_TRUE(waitFor(
@@ -380,8 +380,7 @@ TEST(ThreadedBackend, ALostLinkIsSeenByTheMission)
 TEST(ThreadedBackend, AMotorInFaultIsSeenByTheMission)
 {
     Bench bench;
-    robotik::ResourceManager const& resources =
-        bench.arm.robot().resources();
+    robotik::ResourceManager const& resources = bench.arm.robot().resources();
     auto const available = [&]
     {
         bench.team.step(0.01_s);

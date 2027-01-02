@@ -47,45 +47,9 @@ void Motor::disable(Robot& /*p_robot*/) noexcept
 }
 
 // -----------------------------------------------------------------------------
-void Motor::moveTo(Radians p_position)
-{
-    m_joints->moveTo(m_joint, p_position);
-}
-
-// -----------------------------------------------------------------------------
-void Motor::spin(AngularVelocity p_velocity)
-{
-    m_joints->spin(m_joint, p_velocity);
-}
-
-// -----------------------------------------------------------------------------
-void Motor::push(Torque p_effort)
-{
-    m_joints->push(m_joint, p_effort);
-}
-
-// -----------------------------------------------------------------------------
 void Motor::stop()
 {
-    m_joints->spin(m_joint, AngularVelocity(0.0));
-}
-
-// -----------------------------------------------------------------------------
-Radians Motor::position() const
-{
-    return m_joints->position(m_joint);
-}
-
-// -----------------------------------------------------------------------------
-AngularVelocity Motor::velocity() const
-{
-    return m_joints->velocity(m_joint);
-}
-
-// -----------------------------------------------------------------------------
-Torque Motor::effort() const
-{
-    return m_joints->effort(m_joint);
+    m_joints->spin(m_joint.id(), 0.0);
 }
 
 // -----------------------------------------------------------------------------
@@ -113,8 +77,8 @@ Result<void> JointGroup::bind(Robot& p_robot)
             JointId const id = m_set->find(joint);
             if (id == NO_JOINT)
             {
-                return failure("Joint group '" + name() +
-                               "': unknown joint '" + joint + "'");
+                return failure("Joint group '" + name() + "': unknown joint '" +
+                               joint + "'");
             }
             m_joints.push_back(id);
         }

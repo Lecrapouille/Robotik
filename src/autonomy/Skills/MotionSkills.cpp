@@ -601,6 +601,7 @@ Result<void> MoveLinearSkill::plan(Robot const& p_robot,
                                    JointPosture const& p_from)
 {
     prepare(p_robot);
+    m_ahead = true;
     JointSet const& joints = p_robot.joints();
     MotionState from = commandedState(joints, allJoints(joints));
     std::ranges::fill(from.velocity, 0.0);
@@ -663,7 +664,13 @@ Status MoveLinearSkill::tick(RobotContext& p_context, Seconds p_dt)
 {
     Robot& robot = p_context.robot;
     JointSet& joints = robot.joints();
-    if (!m_planned && !m_start.empty())
+    // The two failures below are short words, which need no memory: this skill
+    // is then in a loop that must be on time.
+    if (!m_planned && m_ahead && m_start.empty())
+    {
+        return fail("not_planned", "call plan first");
+    }
+    if (!m_planned && m_ahead)
     {
         for (JointId id = 0; id < m_start.size(); ++id)
         {
@@ -675,9 +682,7 @@ Status MoveLinearSkill::tick(RobotContext& p_context, Seconds p_dt)
                   (slides ? m_tolerance.linear_speed.value()
                           : m_tolerance.angular_speed.value())))
             {
-                return fail("not_at_start",
-                            "joint " + joints.name(id) +
-                                " is not where the planned line starts");
+                return fail("not_at_start", "arm elsewhere");
             }
         }
         m_player.restart();

@@ -386,7 +386,7 @@ bindJoints(JointSet const& p_joints,
 //! How: a skill writes commands (@ref moveTo, @ref spin, @ref push). At each
 //! physics step the backend runs @ref control, which turns each command
 //! into a motor effort, then writes the measurements with
-//! @ref RobotRuntime::measureJoint.
+//! @c RobotIo::measureJoint.
 //!
 //! Fast data: one array per quantity (structure of arrays), so a loop over
 //! all the joints reads memory in order. Find a handle once by its name,
@@ -396,23 +396,24 @@ bindJoints(JointSet const& p_joints,
 //! robotik::JointSet& joints = robot.joints();
 //! // Once: find the joints by their names.
 //! robotik::Revolute const elbow = joints.requireRevolute("joint3");
-//! robotik::Revolute const wheel = joints.requireRevolute("left_wheel_joint");
 //! // At each step: send the commands, then read when the move is done.
 //! joints.moveTo(elbow, Radians(0.8));
-//! joints.spin(wheel, AngularVelocity(3.0));
 //! if (joints.hasReached(elbow, Radians(0.01))) { ... }
 //! @endcode
 // ****************************************************************************
 class JointSet
 {
     // The runtime writes what is measured (the backend through
-    // RobotRuntime::measureJoint, the reset); a skill only commands.
+    // RobotIo::measureJoint, the reset); a skill only commands.
     friend class Robot;
     friend class RobotRuntime;
     // Runs the joint loops on a copy, in the thread of the motors.
     friend class ThreadedBackend;
     // The actuators say which resource guards their joints.
     friend class Actuator;
+    // Its commands check that the handle is one of this set, then use the index.
+    template <class Position>
+    friend class Axis;
     // What the libraries and the tests use, and a program does not.
     friend struct JointInternals;
 
@@ -452,72 +453,6 @@ public:
     {
         return hasReached(
             idOf(p_joint), p_tolerance.value(), p_speed.value());
-    }
-
-    // -------------------------------------------------------------------------
-    //! Turns a joint at a constant speed (velocity mode), for example a
-    //! wheel. The joint keeps the speed until the next command.
-    //! @param p_joint Joint that turns or slides.
-    //! @param p_velocity Target speed.
-    // -------------------------------------------------------------------------
-    template <class Position>
-    void spin(JointHandle<Position> p_joint, VelocityOf<Position> p_velocity)
-    {
-        spin(idOf(p_joint), p_velocity.value());
-    }
-
-    // -------------------------------------------------------------------------
-    //! Applies a torque or a force with no loop (effort mode): for a learned
-    //! policy, or a joint that must give way.
-    //! @param p_joint Joint that turns or slides.
-    //! @param p_effort Torque or force; @ref control clamps it to the limit.
-    // -------------------------------------------------------------------------
-    template <class Position>
-    void push(JointHandle<Position> p_joint, EffortOf<Position> p_effort)
-    {
-        push(idOf(p_joint), p_effort.value());
-    }
-
-    // -------------------------------------------------------------------------
-    //! Follows a reference given at each step (track mode), for a path that
-    //! the program computes. See the version with an index for the details.
-    //! @param p_joint Joint that turns or slides.
-    //! @param p_position Reference position for the end of the step.
-    //! @param p_velocity Reference speed.
-    //! @param p_acceleration Reference acceleration.
-    // -------------------------------------------------------------------------
-    template <class Position>
-    void follow(JointHandle<Position> p_joint,
-                Position p_position,
-                VelocityOf<Position> p_velocity,
-                AccelerationOf<Position> p_acceleration =
-                    AccelerationOf<Position>(0.0))
-    {
-        follow(idOf(p_joint),
-               p_position.value(),
-               p_velocity.value(),
-               p_acceleration.value());
-    }
-
-    // -------------------------------------------------------------------------
-    //! Servos a joint where it is now: the end of a move, a brake.
-    //! @param p_joint Joint that turns or slides.
-    // -------------------------------------------------------------------------
-    template <class Position>
-    void hold(JointHandle<Position> p_joint)
-    {
-        hold(idOf(p_joint));
-    }
-
-    // -------------------------------------------------------------------------
-    //! Removes any effort on a joint: it becomes free and falls with
-    //! gravity.
-    //! @param p_joint Joint that turns or slides.
-    // -------------------------------------------------------------------------
-    template <class Position>
-    void release(JointHandle<Position> p_joint)
-    {
-        release(idOf(p_joint));
     }
 
     // -------------------------------------------------------------------------
@@ -1222,7 +1157,7 @@ private:
     [[nodiscard]] Measured holdMeasured() noexcept;
 
     // -------------------------------------------------------------------------
-    //! Writes a measurement (see @ref RobotRuntime::measureJoint).
+    //! Writes a measurement (see @c RobotIo::measureJoint).
     //! @param p_id Joint id.
     //! @param p_position Measured position (rad or m).
     //! @param p_velocity Measured speed.

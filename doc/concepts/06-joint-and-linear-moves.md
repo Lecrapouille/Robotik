@@ -61,7 +61,7 @@ while (skill.tick(context, 0.01_s) == robotik::Status::RUNNING)
 
 This code comes from `tests/Robot/Motion/TestLinearMove.cpp`.
 
-The calculation of the whole line takes much longer than a control period. If you know the posture where the line starts, do it before the movement with `skill.plan(robot, start)`. Each run then plays the line that is ready. If the arm is not at the start, the run fails with the code `not_at_start` and the arm does not move.
+The calculation of the whole line takes much longer than a control period. If you know the posture where the line starts, do it before the movement with `skill.plan(robot, start)`. Each run then plays the line that is ready. If the arm is not at the start, the run fails with the code `not_at_start` and the arm does not move. After `skill.setGoal(...)`, call `plan` again: the run fails with the code `not_planned` until then.
 
 ## 🎯 How a joint follows its plan
 

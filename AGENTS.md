@@ -290,7 +290,7 @@ sources. At run time the hosts find the built packages with
   `RobotRuntime.hpp`. A vacuum cup measures
   `isHolding()`; what it holds is the `label` the grasp skill wrote (the
   entity is truth: `SimulatedCell::held`). What is measured is written by
-  the runtime only (`measureJoint`, `measureHolding`, `measureBase`,
+  the runtime only (`RobotIo::measureJoint`, `measureBase`,
   faults, `addSensor`, `addActuator`). Devices and the backend are added
   while the runtime is `CONFIGURED` (a logic's `setup`, before
   `SimulatedCell::activate`); later they throw
@@ -420,7 +420,7 @@ sources. At run time the hosts find the built packages with
 - A skill finds its joints and links, and takes its memory, in `Skill::prepare(Robot const&)`: once, called by
   `SkillScheduler::add`; a child ticked by hand is prepared by its parent, or at its first tick. Then `reset` and `tick`
   of `Home`, `MoveJoint(s)`, `MoveTCP` allocate nothing (`make rt-witness`): they use `JointMover`, no table.
-  `MoveLinear` plans its line in its first tick (it starts where the robot is), unless `plan(robot, start)` did it before the movement: then no allocation, and `not_at_start` if the arm is elsewhere.
+  `MoveLinear` plans its line in its first tick (it starts where the robot is), unless `plan(robot, start)` was called: then no step plans nor allocates, a run fails with `not_at_start` if the arm is elsewhere and `not_planned` after `setGoal`.
 - A tick that fails is stopped as a cancelled run (`cancel`, `stopping`).
 - What needs longer than a step (a learned model, a server) never blocks `tick`:
   the pattern is `tests/Runtime/TestSlowModelSkill.cpp`.
@@ -537,7 +537,7 @@ sources. At run time the hosts find the built packages with
   their methods. Events are `Signal`s (`SkillScheduler::changed`,
   `Simulation::ended`), not polling.
 - Hot loops use handles found once (`Revolute`, `Prismatic`, `JointId`, `LinkRef`, `ResourceId`),
-  never a name. One joint of a robot not known at the build: `robotik::axis<Radians>(joints, name)`. Several joints: `bindJoints`, or `bind` of a generated header. A typed handle belongs to
+  never a name. One joint of a robot not known at the build: `robotik::axis<Radians>(joints, name)`. One joint is commanded by its `Axis` alone: `JointSet` keeps the commands by index (loops, controllers), `Motor` gives `axis()`. Several joints: `bindJoints`, or `bind` of a generated header. A typed handle belongs to
   its robot (private index + 32-bit owner): another `JointSet`, or an empty handle, throws. Nobody builds
   one from an index: `requireRevolute(id)` checks the kind, a backend loop writes `measureJoint(id, q, v)`. A posture: `posture.set("joint", 0.3_rad)`.
   What the libraries alone do with the joints is in `src/runtime/Robot/JointInternals.hpp`. Measure before changing a storage

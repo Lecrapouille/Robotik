@@ -453,7 +453,7 @@ d = Uml("Robot", "Robot: the robots, on hardware or in a simulator",
 d.row(C("RoboticCell", ["+ step(dt)", "+ requireRobot(id)", "+ requireRuntime(id)", "+ devices()", "+ now()"]),
       C("ResourceManager", ["+ acquire(...)", "+ isAvailable(id)", "+ fail(id)"]),
       C("Clock", [], kind="box", stereo="interface", abstract=True, id="Clock"))
-d.row(C("RobotRuntime", ["+ activate()", "+ addSensor<T>(...)", "+ addActuator<T>(...)", "+ measureJoint(...)", "+ trueBase()"]),
+d.row(C("RobotRuntime", ["+ activate()", "+ addSensor<T>(...)", "+ addActuator<T>(...)", "+ step(dt)", "+ trueBase()"]),
       C("RobotBackend", [], stereo="interface", abstract=True),
       C("PhysicsWorld", [], stereo="interface", abstract=True))
 d.row(C("TeachPendant", ["+ jogJoint(...)", "+ record(name)"]),

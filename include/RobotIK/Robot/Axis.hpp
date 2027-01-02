@@ -94,31 +94,34 @@ public:
                 AccelerationOf<Position> p_acceleration =
                     AccelerationOf<Position>(0.0)) const
     {
-        m_joints->follow(m_joint, p_position, p_velocity, p_acceleration);
+        m_joints->follow(m_joints->idOf(m_joint),
+                         p_position.value(),
+                         p_velocity.value(),
+                         p_acceleration.value());
     }
 
     //! Turns or slides at a constant speed (@ref JointSet::spin).
     void spin(VelocityOf<Position> p_velocity) const
     {
-        m_joints->spin(m_joint, p_velocity);
+        m_joints->spin(m_joints->idOf(m_joint), p_velocity.value());
     }
 
     //! Applies a torque or a force (@ref JointSet::push).
     void push(EffortOf<Position> p_effort) const
     {
-        m_joints->push(m_joint, p_effort);
+        m_joints->push(m_joints->idOf(m_joint), p_effort.value());
     }
 
     //! Stays where it is now.
     void hold() const
     {
-        m_joints->hold(m_joint);
+        m_joints->hold(m_joints->idOf(m_joint));
     }
 
     //! Becomes free: a loaded joint falls.
     void release() const
     {
-        m_joints->release(m_joint);
+        m_joints->release(m_joints->idOf(m_joint));
     }
 
     //! @return The measured position.

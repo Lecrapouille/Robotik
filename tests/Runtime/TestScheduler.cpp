@@ -231,9 +231,9 @@ TEST_F(SchedulerTest, RunsUntilSuccessAndReleases)
 //! A robot in service runs for months: its scheduler keeps the last phases.
 TEST_F(SchedulerTest, ALimitedTraceForgetsWhatEnded)
 {
-    robotik::SkillId const brief = skills.add(
-        describe("Brief", { { robot.resources().require("arm") } }),
-        std::make_unique<CountdownSkill>(1));
+    robotik::SkillId const brief =
+        skills.add(describe("Brief", { { robot.resources().require("arm") } }),
+                   std::make_unique<CountdownSkill>(1));
     robotik::SkillId const endless = skills.add(
         describe("Endless", { { robot.resources().require("camera") } }),
         std::make_unique<SlowStopSkill>(1));
@@ -252,10 +252,7 @@ TEST_F(SchedulerTest, ALimitedTraceForgetsWhatEnded)
     // The run that goes on is still there, once, since its start.
     auto const phases = skills.trace();
     auto const isEndless = [endless](robotik::SkillRun const& p_run)
-    {
-        return p_run.skill == endless &&
-               p_run.state == SkillState::Running;
-    };
+    { return p_run.skill == endless && p_run.state == SkillState::Running; };
     EXPECT_EQ(std::ranges::count_if(phases, isEndless), 1);
     auto const kept = std::ranges::find_if(phases, isEndless);
     ASSERT_NE(kept, phases.end());
@@ -441,8 +438,7 @@ TEST_F(SchedulerTest, PreemptionIsAllOrNothing)
     auto const hold =
         skills.add<CountdownSkill>(std::move(hold_description), 100);
     auto const grasp = skills.add<CountdownSkill>(
-        describe(
-            "Grasp", { arm(), robot.resources().require("gripper") }, 50),
+        describe("Grasp", { arm(), robot.resources().require("gripper") }, 50),
         1);
     skills.request(wave);
     skills.request(hold);
@@ -466,8 +462,7 @@ TEST_F(SchedulerTest, LeaseOutsideTheSchedulerIsNotPreempted)
         { robot.resources().require("camera", robotik::Access::Shared) });
     ASSERT_TRUE(logic);
     auto const urgent = skills.add<CountdownSkill>(
-        describe("Urgent", { robot.resources().require("camera") }, 900),
-        1);
+        describe("Urgent", { robot.resources().require("camera") }, 900), 1);
     skills.request(urgent);
     update();
     EXPECT_EQ(skills.state(urgent), SkillState::Waiting);
@@ -1189,15 +1184,18 @@ TEST_F(SchedulerTest, MoveJointWaitsForTheJointToSlowDown)
         robotik::AngularVelocity(std::numeric_limits<double>::infinity()));
     settle.reset();
     pass.reset();
-    robot.measureJoint(
+    robotik::RuntimeInternals::measureJoint(
+        robot,
         robot.robot().joints().requireRevolute(0),
         robotik::Radians(0.5),
         robotik::AngularVelocity(1.0)); // on the target, still at 1 rad/s
     EXPECT_EQ(settle.tick(context, context.dt), Status::RUNNING);
     EXPECT_EQ(pass.tick(context, context.dt), Status::SUCCESS);
-    robot.measureJoint(robot.robot().joints().requireRevolute(0),
-                       robotik::Radians(0.5),
-                       robotik::AngularVelocity(0.01));
+    robotik::RuntimeInternals::measureJoint(
+        robot,
+        robot.robot().joints().requireRevolute(0),
+        robotik::Radians(0.5),
+        robotik::AngularVelocity(0.01));
     EXPECT_EQ(settle.tick(context, context.dt), Status::SUCCESS);
 }
 

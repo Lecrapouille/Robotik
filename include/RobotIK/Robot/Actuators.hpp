@@ -28,6 +28,7 @@
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
+#include "RobotIK/Robot/Axis.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 
 #include <functional>
@@ -177,7 +178,7 @@ private:
 //! @code
 //! auto& left = runtime.addActuator<robotik::Motor>("left_motor",
 //!                                                    "left_wheel_joint");
-//! left.spin(AngularVelocity(4.0));
+//! left.axis().spin(AngularVelocity(4.0));
 //! @endcode
 // ****************************************************************************
 class Motor final: public Actuator
@@ -191,19 +192,19 @@ public:
     Motor(std::string p_name, std::string p_joint);
 
     // -------------------------------------------------------------------------
-    //! Servos the joint to an angle (see @ref JointSet::moveTo).
+    //! @return The joint, to command and to read it: the same object as the one
+    //!   of a generated class. It is still reserved by the name of the motor.
+    //!   The robot must live longer.
+    //! @throws std::logic_error for a motor that no robot has.
     // -------------------------------------------------------------------------
-    void moveTo(Radians p_position);
-
-    // -------------------------------------------------------------------------
-    //! Turns the joint at a constant speed until the next command.
-    // -------------------------------------------------------------------------
-    void spin(AngularVelocity p_velocity);
-
-    // -------------------------------------------------------------------------
-    //! Applies a torque with no loop (see @ref JointSet::push).
-    // -------------------------------------------------------------------------
-    void push(Torque p_effort);
+    [[nodiscard]] Axis<Radians> axis() const
+    {
+        if (m_joints == nullptr)
+        {
+            raise<std::logic_error>("Motor '" + name() + "' is on no robot");
+        }
+        return { *m_joints, m_joint };
+    }
 
     // -------------------------------------------------------------------------
     //! Commands a zero speed: the joint brakes and stays where it stops.
@@ -220,21 +221,6 @@ public:
     //! Removes the torque: a failed motor lets its joint turn freely.
     // -------------------------------------------------------------------------
     void disable(Robot& p_robot) noexcept override;
-
-    // -------------------------------------------------------------------------
-    //! @return The angle of the joint, as measured.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] Radians position() const;
-
-    // -------------------------------------------------------------------------
-    //! @return The speed of the joint, as measured.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] AngularVelocity velocity() const;
-
-    // -------------------------------------------------------------------------
-    //! @return The torque that the last control step asked of the motor.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] Torque effort() const;
 
     // -------------------------------------------------------------------------
     //! @return The joint that the motor turns, to read it in the
@@ -371,7 +357,7 @@ private:
 // ****************************************************************************
 class VacuumGripper final: public Actuator
 {
-    // The runtime writes the measured vacuum (RobotRuntime::measureHolding).
+    // The runtime writes the measured vacuum (the grasp of a simulation, a driver).
     friend class RobotRuntime;
 
 public:
@@ -411,7 +397,7 @@ public:
     //!   frame (m).
     // -------------------------------------------------------------------------
     [[nodiscard]] Vector3 tip(Robot const& p_robot,
-                                 Length p_extra = Length(0.0)) const;
+                              Length p_extra = Length(0.0)) const;
 
     // -------------------------------------------------------------------------
     //! @return True when the vacuum sensor says that an object is held.
