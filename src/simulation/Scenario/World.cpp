@@ -647,6 +647,84 @@ static Result<void> readHome(EntityDesc& p_spec, ConfigNode const& p_home)
 }
 
 // -----------------------------------------------------------------------------
+//! Reads @c aliases: other names of the joints, for the generated C++.
+static Result<void> readAliases(EntityDesc& p_spec, ConfigNode const& p_node)
+{
+    if (p_node.entries().empty())
+    {
+        return success();
+    }
+    ROBOTIK_TRY_LET(types, within("aliases", readJointTypes(p_spec.model)));
+    for (auto const& [alias, joint] : p_node.entries())
+    {
+        if (!types.contains(joint.scalar()))
+        {
+            return failure("aliases." + alias +
+                           ": the model has no moving joint '" +
+                           joint.scalar() + "'");
+        }
+        p_spec.aliases[alias] = joint.scalar();
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! Reads @c hardware: the motors, and what a real machine must have.
+static Result<void> readHardware(EntityDesc& p_spec, ConfigNode const& p_node)
+{
+    if (p_node.entries().empty())
+    {
+        return success();
+    }
+    HardwareProfile& profile = p_spec.hardware;
+    ROBOTIK_TRY(p_node.read(
+        "hardware", { { "revision", profile.revision }, "require", "motors" }));
+    for (ConfigNode const& need : p_node.at("require").items())
+    {
+        if (need.scalar() == "serial")
+        {
+            profile.needs_serial = true;
+        }
+        else if (need.scalar() == "calibration")
+        {
+            profile.needs_calibration = true;
+        }
+        else if (need.scalar() == "motors")
+        {
+            profile.needs_motors = true;
+        }
+        else
+        {
+            return failure("hardware.require: '" + need.scalar() +
+                           "' is not serial, calibration nor motors");
+        }
+    }
+    ROBOTIK_TRY_LET(types, within("hardware", readJointTypes(p_spec.model)));
+    for (auto const& [joint, node] : p_node.at("motors").entries())
+    {
+        std::string const where = "hardware.motors." + joint;
+        HardwareProfile::Motor motor;
+        motor.joint = joint;
+        std::optional<double> const id = node.at("id").asNumber();
+        ROBOTIK_TRY(node.read(where,
+                              { "id",
+                                { "ratio", motor.ratio },
+                                { "reversed", motor.reversed } }));
+        if (!types.contains(joint))
+        {
+            return failure(where + ": the model has no such moving joint");
+        }
+        if (!id || *id != std::floor(*id) || *id < 0.0 || *id > 1e6)
+        {
+            return failure(where + ": give its number on the bus, id: 1");
+        }
+        motor.id = static_cast<int>(*id);
+        profile.motors.push_back(std::move(motor));
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
 //! Reads the fields of one entity; errors name the entity.
 static Result<void> readEntity(EntityDesc& p_spec,
                                std::string const& p_where,
@@ -690,6 +768,8 @@ static Result<void> readEntity(EntityDesc& p_spec,
                               "sensors",
                               "actuators",
                               "groups",
+                              "aliases",
+                              "hardware",
                               { "touches", spec.touches },
                               { "words", spec.words },
                               "actor" }));
@@ -735,6 +815,13 @@ static Result<void> readEntity(EntityDesc& p_spec,
     {
         return fail(where, "'groups' is for a robot, or for the cell");
     }
+    if ((p_node.has("aliases") || p_node.has("hardware")) &&
+        spec.type != Type::Robot)
+    {
+        return fail(where, "'aliases' and 'hardware' are for a robot");
+    }
+    ROBOTIK_TRY(readAliases(spec, p_node.at("aliases")));
+    ROBOTIK_TRY(readHardware(spec, p_node.at("hardware")));
     return readGroups(where, p_node, spec.groups);
 }
 
@@ -847,7 +934,9 @@ expandRobot(std::filesystem::path const& p_file,
                              "joints",
                              "sensors",
                              "actuators",
-                             "groups" }));
+                             "groups",
+                             "aliases",
+                             "hardware" }));
     if (use.empty() == model.empty())
     {
         return fail(where, "give either a model or a robot to 'use:'");

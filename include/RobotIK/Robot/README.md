@@ -19,6 +19,9 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../doc/tools/hea
 | [Robot.hpp](Robot.hpp) | what a skill sees of one robot: joints, base estimate, sensors, actuators, frame poses |
 | [Joints.hpp](Joints.hpp) | `JointSet`: one array per quantity (position, target, effort), indexed by `JointId` |
 | [Kinematics.hpp](Kinematics.hpp) | frame poses and inverse kinematics (IK) with Pinocchio |
+| [Axis.hpp](Axis.hpp) | one joint with its robot: `shoulder.moveTo(0.3_rad)` |
+| [Frame.hpp](Frame.hpp) | one link with its robot: `flange.pose()` |
+| [Hardware.hpp](Hardware.hpp) | the motors behind the joints, and what a real machine must have to start |
 | [LinkRef.hpp](LinkRef.hpp) | a link found once by name, then read without a search |
 | [Devices.hpp](Devices.hpp) | `DeviceSet`: the named sensors or actuators of a robot, each one a resource |
 | [Actuators.hpp](Actuators.hpp) | `Motor`, `JointGroup`, `VacuumGripper`, `Speaker` |

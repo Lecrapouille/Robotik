@@ -319,7 +319,8 @@ public:
     [[nodiscard]] Result<void> bind(Robot& p_robot) override;
 
     // -------------------------------------------------------------------------
-    //! Holds every joint where it is: a failed group brakes.
+    //! Holds every joint where it is: a failed group brakes, and forgets where
+    //! it was going. A joint that was free stays free (@ref JointSet::stop).
     // -------------------------------------------------------------------------
     void disable(Robot& p_robot) noexcept override;
 

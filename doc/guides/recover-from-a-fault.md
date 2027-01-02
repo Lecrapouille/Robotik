@@ -73,3 +73,5 @@ make robotik_hello_world
 Look at what you did **not** write: no `if (arm_broken)` in the skill, no special code in the scenario logic. The **fault** is a fact (the scheduler sees it); the **reaction** is a decision (the tree makes it). Two separate jobs.
 
 The HelloWorld experiment compares both trees on the same faulty scenario: see [The experiment file](../reference/08-experiment-file.md).
+
+To replace the action that is not possible by another one, see [DegradedMode](../../examples/27-DegradedMode.cpp): a robot without its voice, its camera or its arm still welcomes people. For a cable unplugged or a machine replaced, see [RecoverHardware](../../examples/26-RecoverHardware.cpp).

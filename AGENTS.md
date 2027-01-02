@@ -173,9 +173,9 @@ apps/sim/  robotik-sim (ImGui host over librobotik-viewer; --headless = robotik-
 apps/run/  robotik-run (CLI host)
 apps/host/  robotik-host, shared by the hosts: command line and printing of the headless run (its loops: Package/Play.hpp),
              TCP socket of another simulator (--external)
-apps/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`, `URDF`, the model as a text without shapes for `Urdf`, and `Joints` + `bind(joints)`, one typed handle per joint) from its world file, during the build;
+apps/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`, `URDF`, the model as a text without shapes for `Urdf`, `Joints` + `bind(joints)`, one typed handle per joint, `View` + `view(robot)`, one method per joint (`robotik::Axis`, `aliases:` of the world), per device and per link (`robotik::Frame`), `Posture`, `hardware()` (`hardware:` of the world: `HardwareProfile`, checked by `activate` on a real robot), and `create(cell, driver)`) from its world file, during the build;
              the text is `writeRobotSource` (Simulation/Cell/RobotSource.hpp), make rule `ROBOTIK_GENERATE` (gen.mk; the files of a robot come from `EntityDesc::files`, written in a `.d`: a new file read for an entity goes there). No second YAML reader:
-             it starts from `loadWorld`. It writes data (`RobotSetup`), no logic: `configure` of Robot/RobotSetup.hpp is the only place that builds an actuator, for the cell too: it checks all (`checkSetup`), then applies all (a new kind: its struct with its WORD, and its function in `configure`, `checkSetup` and RobotSource.cpp: the compiler asks for them; its keys in World.cpp)
+             it starts from `loadWorld`. It writes data (`RobotSetup`), no logic: `configure` of Robot/RobotSetup.hpp is the only place that builds an actuator, for the cell too: it checks all (`checkSetup`), then applies all (a new kind: its struct with its WORD, and its function in `configure`, `checkSetup` and RobotSource.cpp: the compiler asks for them; its keys in World.cpp); a sensor is built by `addSensor(runtime, SensorDesc)` alone, a new field of a sensor goes in `sensorText` (RobotSource.cpp)
 extensions/llm-http/  robotik-llm-http (shared, desktop): language models over HTTP, `addHttpLanguageModels()` in the
              hosts' main; a plugin never picks the transport (`addLanguageModelProvider`, LanguageModel.hpp)
 extensions/prolog/  robotik-prolog (shared, desktop, only when `pkg-config swipl` answers: `ROBOTIK_PROLOG` in prolog.mk,
@@ -194,7 +194,9 @@ bindings/c/  robotik-c (shared, desktop): the C interface `robotik_c.h` (`rk_*`,
 demos/<Name>/  a demo plugin: plugin.yaml, <Name>.mk, src/, worlds/, scenarios/, experiments/, factories/, data/
 doc/tutorials/HelloWorld/  the tutorial plugin (read by tutorials 3-6)
 demos/plugin.mk  shared plugin build recipe        data/packs/<id>/  asset packs (URDF)
-examples/    small programs over the libraries, built, not run by the tests (robotik-example-view: a window)
+examples/    small programs over the libraries, run by `make check-examples` (robotik-example-view: a window, not run);
+             a lesson is a `static int example()` called by `lesson::run` (Lesson.hpp); an invented machine goes in examples/common/; its robot is a world of examples/robots/,
+             its header a `ROBOTIK_LESSON_ROBOT` row of examples.mk; a new lesson goes in examples.mk, the Makefile and README.md
 tests/       GoogleTest; tests/Plugin uses doc/tutorials/HelloWorld as fixture
 external/    third-party sources (do not edit)      build/  outputs (generated)
 external/cmake/  CMake superbuild of MuJoCo + Pinocchio (+Eigen, Boost, urdfdom), desktop and Emscripten;
@@ -371,7 +373,7 @@ sources. At run time the hosts find the built packages with
   cell logic publishes the counters `factory.parts_in` / `factory.parts_out`.
   The factory never reads the truth of a cell. Not in the simulator.
 - `RobotBackend` (`Hal/`) is the hardware abstraction layer of one robot
-  (`attach`, `reset`, `write`, `read`, `time`, `health`); a simulator also
+  (`attach`, `reset`, `write`, `standBy`, `read`, `time`, `health`); a simulator also
   is a `PhysicsWorld`, advanced once per period by the cell (`advance`)
   between the writes and the reads of all robots. It sees a `RobotIo`, a
   non-virtual view on the joint arrays of the robot (names, commands,
@@ -399,9 +401,9 @@ sources. At run time the hosts find the built packages with
   (all the robots or none) and `SimulatedCell` (builds the physics first).
   A real robot (`!RobotRuntime::isSimulated()`: backend neither a `PhysicsWorld` nor `isSimulated()`) starts where
   it is: `activate` checks `identity`, reads without power (every joint measured, finite, inside its limits), powers,
-  reads again and holds (`RobotRuntime::synchronize`), also when a lost link is back. On it, `reset`, `hold(posture)`
-  and `placeJoint` throw while active. Home is a target to ask for. A lost
-  link that is back moves nothing before `RoboticCell::acknowledge()` (a person, never a loop nor a skill), which makes the checks of the start again (`checkIdentity`, `holdWhereItIs`). One state says where it is: `RobotRuntime::Link` (UP, LOST, BLIND: nothing is written, WAITING). A
+  reads again and holds (`RobotRuntime::synchronize`), also when a lost link is back. On it, `reset`, `hold(posture)`,
+  `placeJoint` and `setStartPose` throw while active. Home is a target to ask for. A lost
+  link that is back moves nothing before `RoboticCell::acknowledge()` (a person, never a loop nor a skill), which makes the checks of the start again (`checkIdentity`, `holdWhereItIs`). One state says where it is: `RobotRuntime::Link` (UP, LOST, BLIND and REFUSED: `standBy`, never `write`, WAITING). Two doors give targets to a driver, `RobotRuntime::write` and `ThreadedBackend::cycle`: a new fault is handled there, tested on what the driver receives (`tests/Robot/TestRecoveryOutputs.cpp`). A measure becomes a target by `JointSet::holdMeasured` alone; a failed actuator calls `JointSet::stop`. A
   constructor leaves an object to activate; an `open` returns an active one
   (devices of a lone robot: `RobotScene::Setup::devices`). A step never
   activates: it answers `NOT_ACTIVE`.
@@ -409,6 +411,7 @@ sources. At run time the hosts find the built packages with
   `SafetyScope` (private to `RobotRuntime`); outside a scope, only what nobody
   holds. The manager numbers the leases; a program that reserves an arm opens a
   scope to command it. Who holds: `skills().holder(resource)`.
+- The parts of a step (`secure`, `write`, `read`, `sense`, `move`) are private in `RobotRuntime`: `RoboticCell` is a friend, the libraries and the tests use `src/runtime/Robot/RuntimeInternals.hpp`.
 - One cycle: `RoboticCell::step`, not virtual. A simulated cell adds its world in
   `syncWorld` (before the sensors) and `updateWorld` (after). A robot of a cell
   never steps alone (`IN_CELL`); one physics per cell (`PhysicsWorld::shared`).
@@ -417,7 +420,7 @@ sources. At run time the hosts find the built packages with
 - A skill finds its joints and links, and takes its memory, in `Skill::prepare(Robot const&)`: once, called by
   `SkillScheduler::add`; a child ticked by hand is prepared by its parent, or at its first tick. Then `reset` and `tick`
   of `Home`, `MoveJoint(s)`, `MoveTCP` allocate nothing (`make rt-witness`): they use `JointMover`, no table.
-  `MoveLinear` still plans its line in its first tick (it starts where the robot is).
+  `MoveLinear` plans its line in its first tick (it starts where the robot is), unless `plan(robot, start)` did it before the movement: then no allocation, and `not_at_start` if the arm is elsewhere.
 - A tick that fails is stopped as a cancelled run (`cancel`, `stopping`).
 - What needs longer than a step (a learned model, a server) never blocks `tick`:
   the pattern is `tests/Runtime/TestSlowModelSkill.cpp`.

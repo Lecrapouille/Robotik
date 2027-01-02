@@ -34,8 +34,8 @@ static constexpr char const* USAGE =
     "  --namespace <name>   its namespace in robots::, in place of its id\n"
     "  --depfile <file.d>   the files it comes from, as a rule for make\n"
     "  --assets <folder>    one more folder of asset packs\n"
-    "  --strict             refuse a robot with a sensor or a tool, which the\n"
-    "                       header does not have\n";
+    "  --strict             refuse a robot with a part that the header does not\n"
+    "                       have\n";
 
 // ****************************************************************************
 //! What the command line asks for.

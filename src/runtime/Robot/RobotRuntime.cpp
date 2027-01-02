@@ -18,15 +18,20 @@ namespace robotik
 {
 
 //! Why a robot whose link works does not move (@ref RobotBackend::Health::why).
-static constexpr char const* NO_POSITION = "a joint has no valid position";
 static constexpr char const* WRONG_MACHINE =
     "the machine is not the one expected";
-static constexpr char const* OUT_OF_LIMITS = "a joint is outside its limits";
+static constexpr char const* NOT_CALIBRATED = "the machine has no calibration";
 static constexpr char const* TO_ACKNOWLEDGE =
     "the link is back: look at the robot, then acknowledge";
 
 // -----------------------------------------------------------------------------
-RobotRuntime::~RobotRuntime() = default;
+RobotRuntime::~RobotRuntime()
+{
+    if (!m_simulated)
+    {
+        deactivate(); // The motors of a real robot do not stay alone.
+    }
+}
 
 // -----------------------------------------------------------------------------
 Result<void> RobotRuntime::prepare()
@@ -74,9 +79,7 @@ Result<void> RobotRuntime::activate()
         return {};
     }
     auto const refuse = [this](std::string const& p_why)
-    {
-        return failure("robot '" + m_robot.id() + "' did not start: " + p_why);
-    };
+    { return failure("robot '" + m_robot.id() + "' did not start: " + p_why); };
     // Without power first: a wrong robot is refused before it can move, and the
     // drives start with the position that they must hold.
     Result<void> held = checkIdentity();
@@ -173,6 +176,40 @@ Result<void> RobotRuntime::setCalibration(Calibration p_calibration)
 }
 
 // -----------------------------------------------------------------------------
+//! Compares the motors that answer with those of the profile.
+static Result<void> checkMotorsOf(HardwareProfile const& p_profile,
+                                  RobotBackend::Identity const& p_machine)
+{
+    if (p_machine.motors.empty())
+    {
+        return p_profile.needs_motors
+                   ? failure("its hardware profile asks which motors answer, "
+                             "and the driver does not say it")
+                   : success();
+    }
+    for (HardwareProfile::Motor const& wanted : p_profile.motors)
+    {
+        std::string const which = "the motor " + std::to_string(wanted.id) +
+                                  " (" + wanted.joint + ") ";
+        auto const found = std::ranges::find(
+            p_machine.motors, wanted.id, &RobotBackend::Identity::Motor::id);
+        if (found == p_machine.motors.end())
+        {
+            return failure(which + "does not answer");
+        }
+        // A wrong ratio moves the joint to a wrong angle, without an error.
+        if (found->ratio != 0.0 &&
+            !(std::abs(found->ratio - wanted.ratio) <= 1e-3 * wanted.ratio))
+        {
+            return failure(
+                which + "has a gearbox of " + std::to_string(found->ratio) +
+                ", the program is for " + std::to_string(wanted.ratio));
+        }
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
 Result<void> RobotRuntime::checkIdentity()
 {
     if (!m_backend)
@@ -205,6 +242,41 @@ Result<void> RobotRuntime::checkIdentity()
                             ? "and this one does not give its number"
                             : "this one is '" + machine.serial + "'"));
     }
+    if (m_hardware.needs_calibration && !m_calibration)
+    {
+        m_health = { false, NOT_CALIBRATED };
+        return failure("its hardware profile asks for the calibration of this "
+                       "machine (setCalibration)");
+    }
+    if (m_hardware.needs_serial && machine.serial.empty())
+    {
+        m_health = { false, WRONG_MACHINE };
+        return failure("its hardware profile asks for a serial number, and the "
+                       "machine does not give one");
+    }
+    if (m_hardware.needs_serial && m_hardware.needs_calibration &&
+        m_calibration->serial.empty())
+    {
+        m_health = { false, NOT_CALIBRATED };
+        return failure(
+            "its calibration has no serial number: nothing says that "
+            "it is the one of the machine '" +
+            machine.serial + "'");
+    }
+    if (Result<void> const motors = checkMotorsOf(m_hardware, machine); !motors)
+    {
+        m_health = { false, WRONG_MACHINE };
+        return motors;
+    }
+    if (!m_hardware.revision.empty() && machine.revision != m_hardware.revision)
+    {
+        m_health = { false, WRONG_MACHINE };
+        return failure("the program is for the revision '" +
+                       m_hardware.revision + "', " +
+                       (machine.revision.empty()
+                            ? "and the machine does not give its own"
+                            : "the machine is '" + machine.revision + "'"));
+    }
     if (m_stage == Stage::ACTIVE && (machine.model != m_machine.model ||
                                      machine.serial != m_machine.serial))
     {
@@ -215,26 +287,6 @@ Result<void> RobotRuntime::checkIdentity()
     }
     m_machine = std::move(machine);
     return {};
-}
-
-// -----------------------------------------------------------------------------
-JointId RobotRuntime::findOutside() const
-{
-    JointSet const& joints = m_robot.m_joints;
-    for (JointId id = 0; id < joints.countJoints(); ++id)
-    {
-        double const margin = joints.isPrismatic(id) ? 0.005 : 0.05;
-        auto const [lower, upper] = joints.range(id);
-        double const position = joints.position(id);
-        // Without limits in the model, both are zero or infinite.
-        bool const bounded = lower < upper;
-        if (bounded &&
-            (position < lower - margin || position > upper + margin))
-        {
-            return id;
-        }
-    }
-    return NO_JOINT;
 }
 
 // -----------------------------------------------------------------------------
@@ -263,20 +315,20 @@ Result<void> RobotRuntime::synchronize()
 Result<void> RobotRuntime::holdWhereItIs()
 {
     JointSet& joints = m_robot.m_joints;
-    if (JointId const wrong = joints.holdMeasured(); wrong != NO_JOINT)
+    JointSet::Measured const found = joints.holdMeasured();
+    if (found.placement == JointSet::Placement::GOOD)
     {
-        m_health = { false, NO_POSITION };
-        return failure("joint '" + joints.name(wrong) +
-                       "' has no valid position");
+        return {};
     }
-    if (JointId const outside = findOutside(); outside != NO_JOINT)
+    m_health = { false, JointSet::describe(found.placement) };
+    std::string const who = "joint '" + joints.name(found.joint) + "' ";
+    if (found.placement == JointSet::Placement::UNKNOWN)
     {
-        m_health = { false, OUT_OF_LIMITS };
-        return failure("joint '" + joints.name(outside) +
-                       "' is outside its limits. Move it inside by hand, or check "
-                       "that the calibration is the one of this machine");
+        return failure(who + "has no valid position");
     }
-    return {};
+    return failure(who +
+                   "is outside its limits. Move it inside by hand, or check "
+                   "that the calibration is the one of this machine");
 }
 
 // -----------------------------------------------------------------------------
@@ -287,20 +339,44 @@ Result<void> RobotRuntime::acknowledge()
         return {};
     }
     auto const refuse = [this](std::string const& p_why)
-    { return failure("robot '" + m_robot.id() + "' cannot move yet: " + p_why); };
-    if (m_link != Link::WAITING)
+    {
+        return failure("robot '" + m_robot.id() +
+                       "' cannot move yet: " + p_why);
+    };
+    if (m_link == Link::LOST || m_link == Link::BLIND)
     {
         return refuse(m_health.why);
     }
     // The same checks as at a start: during the loss, a person may have moved
-    // the arm, or plugged another one.
+    // the arm, or plugged another one. From here no target goes out, whatever
+    // the link does, before a check that is complete.
+    m_unchecked = true;
     Result<void> checked = checkIdentity();
-    if (checked)
+    if (!m_backend->health().ok)
     {
-        checked = holdWhereItIs();
+        // Lost again, or the drive did not answer: the agreement was for the
+        // loss before.
+        m_health = m_backend->health();
+        loseLink();
+        return refuse(m_health.why);
     }
     if (!checked)
     {
+        m_link = Link::REFUSED;
+        return refuse(checked.error());
+    }
+    // A new measure: the one of the last step may be old already.
+    checked = synchronize();
+    if (!checked)
+    {
+        if (m_backend->health().ok)
+        {
+            m_link = Link::BLIND;
+        }
+        else
+        {
+            loseLink();
+        }
         return refuse(checked.error());
     }
     setLink(Link::UP);
@@ -319,6 +395,7 @@ void RobotRuntime::release()
         m_robot.m_resources->restore(id, FaultCause::MOTOR);
     }
     m_link = Link::UP;
+    m_unchecked = false;
     m_motor_fault = false;
     m_stage = Stage::CONFIGURED;
 }
@@ -328,7 +405,8 @@ void RobotRuntime::plug(std::unique_ptr<RobotBackend> p_backend)
 {
     m_backend = std::move(p_backend);
     m_physics = dynamic_cast<PhysicsWorld*>(m_backend.get());
-    m_simulated = !m_backend || m_physics != nullptr || m_backend->isSimulated();
+    m_simulated =
+        !m_backend || m_physics != nullptr || m_backend->isSimulated();
     m_io.reset();
     if (m_backend)
     {
@@ -376,7 +454,7 @@ void RobotRuntime::holdPosture(JointPosture const& p_posture)
 }
 
 // -----------------------------------------------------------------------------
-void RobotRuntime::setStartPose(Pose const& p_pose)
+void RobotRuntime::placeBase(Pose const& p_pose)
 {
     m_start = p_pose;
     m_robot.m_base = BaseState{ p_pose, {} };
@@ -466,10 +544,19 @@ void RobotRuntime::secure()
 // -----------------------------------------------------------------------------
 void RobotRuntime::write(Seconds p_dt)
 {
-    if (!m_backend || m_link == Link::BLIND)
+    if (!m_backend || m_stage != Stage::ACTIVE)
     {
-        // Blind: the last target is the one of before the loss. Nothing is
-        // better: the drive reacts as when nobody talks to it.
+        return;
+    }
+    // The link is back, and no read has said yet where the robot is.
+    bool const unread =
+        m_link == Link::LOST && !m_simulated && m_backend->health().ok;
+    if (unread || m_unchecked || m_link == Link::BLIND ||
+        m_link == Link::REFUSED)
+    {
+        // The only target known is the one of before the loss, or of a machine
+        // that is not the right one, or not known: none is better.
+        m_backend->standBy(*m_io, p_dt);
         return;
     }
     if (m_link != Link::UP && !m_simulated)
@@ -517,26 +604,33 @@ void RobotRuntime::checkHealth()
         loseLink();
         return;
     }
-    if (m_link == Link::UP)
-    {
-        return;
-    }
     JointSet& joints = m_robot.m_joints;
-    if (m_link != Link::WAITING)
+    switch (m_link)
     {
-        // The arm may have moved meanwhile: it does not go back to the target
-        // it had before the loss.
-        if (joints.holdMeasured() != NO_JOINT)
-        {
-            m_link = Link::BLIND;
-            m_health = { false, NO_POSITION };
+        case Link::UP:
             return;
-        }
-        std::ranges::copy(joints.m_positions, m_held.begin());
-        m_link = Link::WAITING;
+        case Link::REFUSED:
+            m_health = { false, WRONG_MACHINE };
+            return;
+        case Link::WAITING:
+            break;
+        case Link::LOST:
+        case Link::BLIND:
+            // The arm may have moved meanwhile: it does not go back to the
+            // target it had before the loss. What is held is checked first.
+            JointSet::Measured const found = joints.holdMeasured();
+            if (found.placement != JointSet::Placement::GOOD)
+            {
+                m_link = Link::BLIND;
+                m_health = { false, JointSet::describe(found.placement) };
+                joints.forgetMeasures(); // The next read gives new ones.
+                return;
+            }
+            std::ranges::copy(joints.m_positions, m_held.begin());
+            m_link = Link::WAITING;
+            break;
     }
-    m_health = { false,
-                 findOutside() == NO_JOINT ? TO_ACKNOWLEDGE : OUT_OF_LIMITS };
+    m_health = { false, TO_ACKNOWLEDGE };
 }
 
 // -----------------------------------------------------------------------------
@@ -567,6 +661,7 @@ void RobotRuntime::setLink(Link p_link)
     m_link = p_link;
     bool const up = p_link == Link::UP;
     m_health = up ? RobotBackend::Health{} : m_health;
+    m_unchecked = m_unchecked && !up;
     ResourceManager& resources = *m_robot.m_resources;
     ActuatorSet const& actuators = m_robot.m_actuators;
     for (std::size_t i = 0; i < actuators.countDevices(); ++i)

@@ -44,6 +44,7 @@ JointSet::append(std::string p_name, JointType p_type, Bounds const& p_bounds)
     m_homes.push_back(0.0);
     m_offsets.push_back(0.0);
     m_measured.push_back(0U);
+    m_stopped.push_back(0U);
     m_types.push_back(p_type);
     m_modes.push_back(JointMode::Disabled);
     m_bounds.push_back(p_bounds);
@@ -151,6 +152,7 @@ void JointSet::rest(JointId p_id, double p_position) noexcept
     m_track_periods[p_id] = 0.0;
     m_targets[p_id] = p_position;
     m_modes[p_id] = JointMode::Position;
+    m_stopped[p_id] = 0U;
 }
 
 // -----------------------------------------------------------------------------
@@ -160,17 +162,41 @@ void JointSet::forgetMeasures() noexcept
 }
 
 // -----------------------------------------------------------------------------
-JointId JointSet::holdMeasured() noexcept
+JointSet::Measured JointSet::holdMeasured() noexcept
 {
     for (JointId id = 0; id < countJoints(); ++id)
     {
-        if (m_measured[id] == 0U || !std::isfinite(m_positions[id]))
+        double const position = m_positions[id];
+        if (m_measured[id] == 0U || !std::isfinite(position))
         {
-            return id;
+            return { Placement::UNKNOWN, id };
+        }
+        double const margin = isPrismatic(id) ? 0.005 : 0.05;
+        auto const [lower, upper] = range(id);
+        // Without limits in the model, both are zero or infinite.
+        if (lower < upper &&
+            (position < lower - margin || position > upper + margin))
+        {
+            return { Placement::OUTSIDE, id };
         }
     }
     holdAt(m_positions);
-    return NO_JOINT;
+    return {};
+}
+
+// -----------------------------------------------------------------------------
+char const* JointSet::describe(Placement p_placement) noexcept
+{
+    switch (p_placement)
+    {
+        case Placement::UNKNOWN:
+            return "a joint has no valid position";
+        case Placement::OUTSIDE:
+            return "a joint is outside its limits";
+        case Placement::GOOD:
+            break;
+    }
+    return "";
 }
 
 // -----------------------------------------------------------------------------
@@ -202,6 +228,7 @@ void JointSet::holdAt(std::span<double const> p_positions) noexcept
 void JointSet::moveTo(JointId p_id, double p_position)
 {
     checkWrite(p_id);
+    m_stopped[p_id] = 0U;
     if (m_modes[p_id] == JointMode::Track)
     {
         // The rate limiter starts from the last reference: no jump.
@@ -221,6 +248,7 @@ void JointSet::follow(JointId p_id,
                       double p_acceleration)
 {
     checkWrite(p_id);
+    m_stopped[p_id] = 0U;
     if (m_modes[p_id] == JointMode::Track && m_track_ages[p_id] > 0.0)
     {
         // The time between two references: past it, the joint brakes.
@@ -242,6 +270,7 @@ void JointSet::follow(JointId p_id,
 void JointSet::spin(JointId p_id, double p_velocity)
 {
     checkWrite(p_id);
+    m_stopped[p_id] = 0U;
     m_modes[p_id] = JointMode::Velocity;
     m_targets[p_id] = p_velocity;
 }
@@ -250,6 +279,7 @@ void JointSet::spin(JointId p_id, double p_velocity)
 void JointSet::push(JointId p_id, double p_effort)
 {
     checkWrite(p_id);
+    m_stopped[p_id] = 0U;
     m_modes[p_id] = JointMode::Effort;
     m_targets[p_id] = p_effort;
 }
@@ -258,6 +288,19 @@ void JointSet::push(JointId p_id, double p_effort)
 void JointSet::hold(JointId p_id)
 {
     moveTo(p_id, m_positions[p_id]);
+}
+
+// -----------------------------------------------------------------------------
+void JointSet::stop(JointId p_id) noexcept
+{
+    JointMode const mode = m_modes[p_id];
+    if (m_stopped[p_id] != 0U || mode == JointMode::Disabled ||
+        mode == JointMode::Track || !std::isfinite(m_positions[p_id]))
+    {
+        return;
+    }
+    rest(p_id, m_positions[p_id]);
+    m_stopped[p_id] = 1U;
 }
 
 // -----------------------------------------------------------------------------
@@ -273,6 +316,7 @@ void JointSet::hold()
 void JointSet::release(JointId p_id)
 {
     checkWrite(p_id);
+    m_stopped[p_id] = 0U;
     m_modes[p_id] = JointMode::Disabled;
     m_targets[p_id] = 0.0;
 }

@@ -1,0 +1,4 @@
+# Marks the root of a package: the paths of worlds/ start here. No plugin is
+# built from this folder.
+plugin:
+  id: examples.robots

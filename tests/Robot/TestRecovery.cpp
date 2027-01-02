@@ -19,6 +19,7 @@
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/ThreadedBackend.hpp"
 #include "main.hpp"
+#include "runtime/Robot/RuntimeInternals.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -293,7 +294,7 @@ TEST(Recovery, LinkLossBetweenTwoMissionStepsCannotReplayTheTarget)
     b.bus->link = true;
     ASSERT_TRUE(
         waitForDriver([&] { return b.bus->recovered_reads.load() >= 4; }));
-    b.robot.read(0.01_s);
+    robotik::RuntimeInternals::read(b.robot, 0.01_s);
     EXPECT_EQ(b.bus->replayed.load(), 0);
     EXPECT_FALSE(b.robot.robot().resources().isAvailable("arm"));
     for (int step = 0; step < 8; ++step)

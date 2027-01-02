@@ -126,6 +126,37 @@ struct Check
 };
 
 // -----------------------------------------------------------------------------
+//! One motor for a joint, and one number for a motor.
+static Result<void> checkHardware(JointSet const& p_joints,
+                                  HardwareProfile const& p_profile)
+{
+    std::set<std::string_view> moved;
+    std::set<int> ids;
+    for (HardwareProfile::Motor const& motor : p_profile.motors)
+    {
+        std::string const where = "hardware, motor of '" + motor.joint + "': ";
+        if (p_joints.find(motor.joint) == NO_JOINT)
+        {
+            return failure(where + "unknown joint");
+        }
+        if (!moved.insert(motor.joint).second)
+        {
+            return failure(where + "this joint has a motor already");
+        }
+        if (!ids.insert(motor.id).second)
+        {
+            return failure(where + "the id " + std::to_string(motor.id) +
+                           " is the one of another motor");
+        }
+        if (!(motor.ratio > 0.0) || !std::isfinite(motor.ratio))
+        {
+            return failure(where + "the ratio must be positive");
+        }
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
 Result<void> checkSetup(RobotRuntime const& p_robot, RobotSetup const& p_setup)
 {
     if (p_robot.stage() != RobotRuntime::Stage::CONFIGURED)
@@ -183,7 +214,22 @@ Result<void> checkSetup(RobotRuntime const& p_robot, RobotSetup const& p_setup)
         }
         names.insert(group.name);
     }
-    return success();
+    for (SensorDesc const& sensor : p_setup.sensors)
+    {
+        std::string const link = linkOf(sensor);
+        if (sensor.name.empty() || isTaken(sensor.name))
+        {
+            return failure("sensor '" + sensor.name +
+                           "': it needs a name that no device has");
+        }
+        if (!link.empty() && !robot.kinematics().hasFrame(link))
+        {
+            return failure("sensor '" + sensor.name + "': unknown link '" +
+                           link + "'");
+        }
+        names.insert(sensor.name);
+    }
+    return checkHardware(joints, p_setup.hardware);
 }
 
 } // namespace robotik

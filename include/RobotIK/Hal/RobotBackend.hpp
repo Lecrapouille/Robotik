@@ -62,6 +62,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace robotik
 {
@@ -145,11 +146,22 @@ public:
     // ************************************************************************
     struct Identity
     {
+        //! A motor that answers on the bus.
+        struct Motor
+        {
+            int id = 0;         //!< Its number.
+            double ratio = 0.0; //!< Of its gearbox; 0 when it cannot say.
+        };
+
         //! Model that the machine says it is, as @c <robot name="..."> of the
         //! URDF; empty when it cannot say.
         std::string model;
         //! Its own number; empty when it has none.
         std::string serial;
+        //! Revision of its mechanics; empty when it cannot say.
+        std::string revision{};
+        //! The motors that answer now; empty when the driver did not look.
+        std::vector<Motor> motors{};
     };
 
     virtual ~RobotBackend() = default;
@@ -228,6 +240,20 @@ public:
     //!   period asked (hardware).
     // -------------------------------------------------------------------------
     virtual void write(RobotIo& p_robot, Seconds p_dt) noexcept = 0;
+
+    // -------------------------------------------------------------------------
+    //! Called in place of @ref write while the runtime has no target that it may
+    //! send: a lost link is back and its position is not read yet or not
+    //! valid, or another machine answers. The targets in @p p_robot are old
+    //! ones: do not read them.
+    //!
+    //! What to do depends on the drive and on the mechanics: brake, hold with
+    //! the loop of the drive, or cut the power. The default does nothing: the
+    //! drive then reacts as when nobody talks to it (its watchdog).
+    //! @param p_robot Robot to drive.
+    //! @param p_dt Duration of the period.
+    // -------------------------------------------------------------------------
+    virtual void standBy(RobotIo& /*p_robot*/, Seconds /*p_dt*/) noexcept {}
 
     // -------------------------------------------------------------------------
     //! Writes what the robot measures after the period: the joints

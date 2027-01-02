@@ -123,7 +123,7 @@ This contract is written for the first hardware driver. The header of `RobotBack
 - **Time.** At each period the runtime calls `write(dt)`, which sends the commands, then `read`, which writes the measures. In simulation, the physics advances by `dt` between the two. On hardware, time moves alone: `write` and `read` are two exchanges on the bus, and `time()` gives the time of the reading. A late step sends the last commands once; it does not run twice to catch up ([Time](04-time.md)).
 - **Real time.** `write`, `read`, `time` and `health` run at every period. They must not allocate memory, search a joint by its name, wait on a lock or throw. Do these things in `attach` ([The real-time core](14-the-real-time-core.md)).
 - **Start.** A person can move an arm while it is off. So the first target of a real robot is the position measured, never the home position. `RobotRuntime::activate` works in this order: `identity()`, then `read(io)` while the drives have no power, then `activate(io)`, then `read(io)` again because an arm moves a little when its brakes open. Each joint holds the position that was read. The first `write` comes after. So the driver opens its bus in `attach`, and its first `read` gives the real position of every joint. The robot does not start when the link is lost, when a joint was not measured, when a position is not a number, or when a joint is outside its limits by more than 0.05 rad or 5 mm. The health is read after each of these reads, before the position: a drive that is cut may still give its last position. The same rules apply when the robot starts again and when a person agrees after a lost link: an old target is forgotten. Home is a place to go: the program asks for it (the skill `Home`). A joint holds its position only if the program gave the robot a posture before (`hold`, or `configure` with a home); without it, the joint starts released. With `ThreadedBackend`, the thread of the motors holds the joints as soon as the link is back, and refuses the commands that the mission decided before.
-- **A real robot does not jump.** `reset`, `hold(posture)` and `placeJoint` put a robot in a posture at once. Only a simulation can do it: on a real robot that is active they throw `std::logic_error`. A backend is real by default. A simulator is a `PhysicsWorld`; a model without physics (`KinematicBase`) overrides `isSimulated()`.
+- **A real robot does not jump.** `reset`, `hold(posture)` and `placeJoint` put a robot in a posture at once. Only a simulation can do it: on a real robot that is active they, and `setStartPose`, throw `std::logic_error`. A backend is real by default. A simulator is a `PhysicsWorld`; a model without physics (`KinematicBase`) overrides `isSimulated()`.
 - **Errors.** A lost link or an emergency stop is reported by `health()`, never thrown inside `write` or `read`. While the backend is not healthy, the runtime marks every actuator resource failed: the actuators go to their safe state, and the skills and the tree see a fault (`resource lost`). While the link is lost, the joints hold their last position, and no command of the program goes out. When the backend is healthy again, a real robot still does not move: somebody may have a hand in it. A person looks at the robot, then the program calls `RoboticCell::acknowledge()` (behind a button, never in a loop). `acknowledge` makes the checks of the start again: the machine, a valid position, the limits. So another machine plugged during the loss is refused, even without a calibration. The joints hold the position measured at this instant, and the runtime ends the faults of the link only (`FaultCause::LINK`). To call `deactivate` then `activate` does the same. A simulator does not need this agreement. A fault of the scenario on the same actuator stays, whether it came before or during the loss.
 - **One motor in fault.** In `read`, the driver writes `io.measureFault(joint, "too hot")`. Only the actuator of this joint fails (`FaultCause::MOTOR`): a broken wrist stops the skills that need the wrist, and the wheels still work. When several actuators move the joint, the one with the fewest joints fails; the larger ones that contain it cannot be reserved. The fault ends when the driver writes an empty text. Many drives keep a fault until a person acknowledges it: the driver repeats what the drive says, and the robot does not move again by surprise. `RoboticCell::describeFaults()` gives the sentences for the operator (`arm: joint5: too hot`), and the simulator writes the joint in red.
 - **Safety.** The emergency stop and the hardware limits are in the driver and in the robot controller, never in the skills. A skill can ask for a stop, but it must never be the thing that protects people.
@@ -141,16 +141,37 @@ stateDiagram-v2
     BLIND --> LOST : health() says no
     WAITING --> LOST : health() says no
     WAITING --> UP : acknowledge(), checks passed
+    WAITING --> REFUSED : acknowledge(), another machine
+    REFUSED --> UP : acknowledge(), checks passed
+    REFUSED --> LOST : health() says no
 ```
 
-In `BLIND`, the runtime does not call `write`: the only target it knows is the one of before the loss. The drive then reacts as when nobody talks to it. So give it a watchdog, and choose its reaction (brake, hold, slow stop) for the mechanics of the robot.
+A position is held only if it was measured, is a number and is inside the limits. Until then the state is `BLIND`. `JointSet::holdMeasured` makes this check, for the runtime and for the thread of the motors: there is no other way for a measure to become a target. `acknowledge` reads the robot again, because the measure of the last step may be old.
+
+When `acknowledge` refuses, no target goes out before an `acknowledge` that succeeds, even if the link is lost and comes back in between. With `ThreadedBackend`, the thread of the motors stops its targets by itself as soon as `acknowledge` asks which machine answers: the program does not have to make another step. It sends targets again with the first command that follows the agreement.
+
+In `BLIND` and `REFUSED`, the runtime does not call `write`: the only target it knows is the one of before the loss, or the one of another machine. It calls `standBy(io, dt)` instead. By default this method does nothing, and the drive reacts as when nobody talks to it. So give the drive a watchdog, or override `standBy`, and choose the reaction (brake, hold, slow stop) for the mechanics of the robot.
+
+## 🛑 What a joint does in each fault
+
+| Mode of the joint | Its actuator fails (`JointGroup`) | The link is lost | The mission is stuck (`ThreadedBackend`, after `patience`) |
+|---|---|---|---|
+| `Position` | holds where it is, forgets its goal | holds where it was | holds where it is |
+| `Track` (planned move) | brakes along its path | holds where it was | brakes along its path |
+| `Velocity` | holds where it is | speed zero | speed zero |
+| `Effort` | holds where it is | holds where it was | effort zero |
+| `Disabled` (free) | stays free | stays free | stays free |
+
+A `Motor` and a `MobileBase` that fail release their wheels. A joint that holds a load with its motor needs this motor: choose a brake for it. The mission renews its goal by its steps: a program that gives a position and then stops its steps does not reach this position with `ThreadedBackend`.
+
+When a `RobotRuntime` of a real robot is destroyed while it is active, it stops its drives (`deactivate`). Call `deactivate` yourself on the normal path: you then choose the moment.
 
 ## 🚧 Limits
 
 - RobotIK does not acknowledge the faults inside the drives: the driver, or the tool of the maker of the drives, does it.
 - The runtime checks that a position is a number. With a [calibration](../guides/calibrate-a-robot.md), it also checks the number of the machine. Without a number given by `identity()`, a machine replaced during a loss is not seen. It cannot see a small error of an encoder, nor a gearbox with another ratio.
 - The agreement of a person is asked for a lost link and an emergency stop, not for one motor in fault: the actuator works again when the driver says so.
-- After a loss, the first `write` can come before the first good `read`. The driver must not send its target (see **Start**): only the driver knows at this instant that the link is back.
+- When the cable comes back between two periods, the runtime asks `health()` before it sends a target: if the answer is good, it calls `standBy` until a `read` has given the position. A driver whose `health()` changes only in `read` still says that the link is lost, and the runtime calls `write` with the position held before the loss. Such a driver must not send this target.
 - The runtime knows that a joint was measured at the start, not that a later measure is fresh. A driver that gets nothing new for too long must say it in `health()`.
 - No hardware driver is written yet: neither for the motors nor for the sensors.
 - No network transport runs next to the cycle yet: the real-time and non-real-time threads, and their SPSC queues, are planned.

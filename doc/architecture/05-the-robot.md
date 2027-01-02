@@ -67,7 +67,7 @@ A runtime is not ready to run as soon as it is built. It goes through stages, so
 
 A cell does the same for all its robots. `RoboticCell::activate()` starts every robot and the devices fixed to the cell, or none: when one driver refuses, the robots already started stop again. A `SimulatedCell` builds its physics first, in the same call. `deactivate()` stops them all, and a second `activate()` starts them again. The rule is the same everywhere: a constructor leaves you a robot to configure and to activate, an `open` returns one that runs. No step starts a robot by itself. Adding a robot or a device after this throws `std::logic_error`: it is a mistake in the program, found the first time it runs.
 
-One step has five parts, always in this order: `secure` puts the failed actuators in their safe state, `write` sends the commands, the physics advances (only in a simulation), `read` takes the measures, the health of the driver and the clock, and `sense` samples the sensors. `step(dt)` runs the five parts for one robot and returns a `StepStatus`:
+One step has five parts, always in this order: `secure` puts the failed actuators in their safe state, `write` sends the commands, the physics advances (only in a simulation), `read` takes the measures, the health of the driver and the clock, and `sense` samples the sensors. A program cannot call one part alone: it would skip the checks of the others. `step(dt)` runs the five parts for one robot and returns a `StepStatus`:
 
 | `StepStatus` | Meaning | What the program does |
 |--------------|---------|-----------------------|

@@ -12,6 +12,7 @@
 #include "robots/MecanumBase.hpp"
 #include "robots/TestArm.hpp"
 #include "robots/TestCart.hpp"
+#include "robots/TestPicker.hpp"
 
 #include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Simulation/Cell/RobotSource.hpp"
@@ -61,14 +62,18 @@ public:
 private:
 
     // -----------------------------------------------------------------------------
-    //! The world with this robot only: the default physics takes no arm beside
+    //! The world with this robot and its tool only: the default physics takes no arm beside
     //! a mobile base.
     static robotik::CellDesc alone(char const* p_file, std::string const& p_id)
     {
         robotik::CellDesc one = world(p_file);
         std::erase_if(one.entities,
                       [&p_id](robotik::EntityDesc const& p_entity)
-                      { return p_entity.id != p_id; });
+                      {
+                          bool const held =
+                              p_entity.attach && p_entity.attach->parent == p_id;
+                          return p_entity.id != p_id && !held;
+                      });
         return one;
     }
 
@@ -230,14 +235,273 @@ TEST(RobotSource, TheJointsHaveTypedHandles)
 }
 
 // -----------------------------------------------------------------------------
+//! A wrong unit does not compile.
+template <class Joint, class Unit>
+concept Accepts = requires(Joint p_joint, Unit p_goal) { p_joint.moveTo(p_goal); };
+static_assert(Accepts<robotik::Axis<robotik::Radians>, robotik::Radians>);
+static_assert(Accepts<robotik::Axis<robotik::Radians>,
+                      decltype(::units::literals::operator""_deg(20.0L))>);
+static_assert(!Accepts<robotik::Axis<robotik::Radians>, robotik::Length>);
+static_assert(!Accepts<robotik::Axis<robotik::Length>, robotik::Radians>);
+static_assert(!Accepts<robotik::Axis<robotik::Length>, double>);
+// Two words: an axis is made at each call.
+static_assert(sizeof(robotik::Axis<robotik::Radians>) <= 2U * sizeof(void*));
+
+// -----------------------------------------------------------------------------
+//! The same program names the parts of the compiled robot and of the simulated
+//! one.
+TEST(RobotSource, AViewNamesTheJointsAndTheActuators)
+{
+    using namespace robotik::literals;
+    Twins twins(GENERATED, "arm", robots::arm::URDF, robots::arm::configure);
+    for (robotik::Robot* robot : { twins.read, twins.compiled })
+    {
+        robots::arm::View const arm = robotik::require(robots::arm::view(*robot));
+        arm.joint3().moveTo(0.25_rad);
+        EXPECT_EQ(robot->joints().target(arm.joint3().handle().id()), 0.25);
+        EXPECT_EQ(arm.shoulder().name(), "joint2") << "aliases";
+        EXPECT_EQ(arm.forearm().name(), "joint4");
+        EXPECT_EQ(arm.shoulder().position(),
+                  robot->joints().position(arm.shoulder().handle()));
+        EXPECT_EQ(&arm.cup(),
+                  robot->findActuator<robotik::VacuumGripper>("cup"));
+        EXPECT_EQ(&arm.arm(), robot->findActuator<robotik::JointGroup>("arm"));
+        EXPECT_EQ(arm.wrist().name(), "wrist");
+        EXPECT_EQ(&arm.robot(), robot);
+    }
+}
+
+// -----------------------------------------------------------------------------
+TEST(RobotSource, AViewRefusesAnotherRobot)
+{
+    // The right joints, and no actuator yet.
+    robotik::RoboticCell cell;
+    robotik::RobotRuntime& bare =
+        cell.addRobot("arm", robotik::Urdf{ robots::arm::URDF });
+    auto const refused = robots::arm::view(bare.robot());
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().find("robot 'arm' has no actuator 'arm'"),
+              std::string::npos)
+        << refused.error();
+    EXPECT_NE(refused.error().find("sensor 'wrist_camera': call configure"),
+              std::string::npos)
+        << "all that is missing: " << refused.error();
+    EXPECT_FALSE(robots::cart_2::view(bare.robot())) << "other joints";
+}
+
+// -----------------------------------------------------------------------------
+TEST(RobotSource, CreateMakesTwoRobotsOfOneKind)
+{
+    using namespace robotik::literals;
+    // ************************************************************************
+    //! A base whose wheels turn at the speed asked.
+    // ************************************************************************
+    class Wheels final: public robotik::RobotBackend
+    {
+    public:
+
+        // -------------------------------------------------------------------------
+        void attach(robotik::RobotIo&) override {}
+        // -------------------------------------------------------------------------
+        void reset(robotik::RobotIo&) override {}
+        // -------------------------------------------------------------------------
+        void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
+        // -------------------------------------------------------------------------
+        void read(robotik::RobotIo& p_io) noexcept override
+        {
+            for (robotik::JointId id = 0; id < p_io.countJoints(); ++id)
+            {
+                bool const turns = p_io.mode(id) == robotik::JointMode::Velocity;
+                p_io.measureJoint(id, 0.0, turns ? p_io.target(id) : 0.0);
+            }
+        }
+    };
+    robotik::RoboticCell cell;
+    robots::cart_2::View const first = robotik::require(
+        robots::cart_2::create(cell, std::make_unique<Wheels>(), "first"));
+    robots::cart_2::View const second = robotik::require(
+        robots::cart_2::create(cell, std::make_unique<Wheels>(), "second"));
+    EXPECT_EQ(first.robot().id(), "first");
+    // A refusal leaves the cell as it was: the same name is still free.
+    EXPECT_FALSE(robots::cart_2::create(cell, nullptr, "third"));
+    EXPECT_EQ(cell.robots().size(), 2U);
+    robotik::require(cell.activate());
+    (void)second.drive().drive({ 0.2_mps, 0.0_mps, 0.0_rad_per_s });
+    EXPECT_EQ(cell.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
+    EXPECT_NEAR(second.left_wheel_joint().velocity().value(), 2.0, 1e-9);
+    EXPECT_EQ(first.left_wheel_joint().velocity().value(), 0.0);
+}
+
+// -----------------------------------------------------------------------------
+TEST(RobotSource, AnAliasIsAFreeNameOfAJoint)
+{
+    auto const error = [](char const* p_alias)
+    {
+        robotik::CellDesc cell = world(GENERATED);
+        cell.entities.front().aliases = { { p_alias, "joint1" } };
+        auto const source = robotik::writeRobotSource(cell, "arm", "x");
+        return source ? "" : source.error();
+    };
+    EXPECT_EQ(error("waist"), "");
+    EXPECT_EQ(error("joint2"),
+              "aliases.joint2: a part of the robot has this name already");
+    EXPECT_EQ(error("cup"),
+              "aliases.cup: a part of the robot has this name already");
+    EXPECT_EQ(error("my-waist"),
+              "aliases.my-waist: not a name for C++ (letters, digits and _)");
+    EXPECT_EQ(error("class"),
+              "aliases.class: not a name for C++ (letters, digits and _)");
+
+    // A joint that does not exist is found when the world is read.
+    auto const unknown =
+        robotik::readWorld(robotik::ConfigNode::parse(R"(
+id: cell
+entities:
+  - id: robot
+    use: robotik.robots.generic.arm6.arm_6axis
+    aliases: { shoulder: joint9 }
+)")
+                               .take(),
+                           ".",
+                           testAssets());
+    ASSERT_FALSE(unknown);
+    EXPECT_NE(unknown.error().find("no moving joint 'joint9'"),
+              std::string::npos)
+        << unknown.error();
+}
+
+// -----------------------------------------------------------------------------
+//! The tool is in the model of the program: its joints, its tip, its devices.
+TEST(RobotSource, ARobotWithItsToolItsSensorsAndItsMotors)
+{
+    Twins twins(
+        GENERATED, "picker", robots::picker::URDF, robots::picker::configure);
+    robotik::JointSet const& read = twins.read->joints();
+    robotik::JointSet const& compiled = twins.compiled->joints();
+    ASSERT_EQ(read.countJoints(), 8U);
+    ASSERT_EQ(compiled.countJoints(), 8U);
+    for (robotik::JointId id = 0; id < 8U; ++id)
+    {
+        EXPECT_EQ(read.name(id), compiled.name(id));
+        EXPECT_EQ(read.isPrismatic(id), compiled.isPrismatic(id));
+    }
+    // The tip of the tool is at the same place.
+    EXPECT_EQ(twins.read->tool(), "tcp");
+    EXPECT_EQ(twins.compiled->tool(), "tcp");
+    robotik::Pose const a = twins.read->requireFramePose("tcp");
+    robotik::Pose const b = twins.compiled->requireFramePose("tcp");
+    EXPECT_LT(robotik::norm(a.position - b.position), 1e-12);
+
+    robotik::ImuDesc const& left =
+        twins.read->requireSensor<robotik::Imu>("imu").config();
+    robotik::ImuDesc const& right =
+        twins.compiled->requireSensor<robotik::Imu>("imu").config();
+    EXPECT_EQ(right.parent, "link3");
+    EXPECT_EQ(left.parent, right.parent);
+    EXPECT_EQ(left.mount.position.z, right.mount.position.z);
+    EXPECT_EQ(left.frequency.value(), right.frequency.value());
+    EXPECT_EQ(left.latency.value(), right.latency.value());
+    EXPECT_EQ(left.accelerometer.bias.value(),
+              right.accelerometer.bias.value());
+    EXPECT_EQ(left.accelerometer.max.value(), right.accelerometer.max.value());
+    EXPECT_EQ(left.gyroscope.sigma.value(), right.gyroscope.sigma.value());
+    EXPECT_EQ(left.gyroscope.max.value(), right.gyroscope.max.value());
+    robotik::RangeScannerDesc const& scan =
+        twins.compiled->requireSensor<robotik::RangeScanner>("lidar").config();
+    EXPECT_EQ(scan.beams, 90U);
+    EXPECT_EQ(scan.field_of_view.value(),
+              twins.read->requireSensor<robotik::RangeScanner>("lidar")
+                  .config()
+                  .field_of_view.value());
+
+    robotik::HardwareProfile const profile = robots::picker::hardware();
+    ASSERT_EQ(profile.motors.size(), 2U);
+    EXPECT_EQ(profile.motors[1].joint, "joint2");
+    EXPECT_EQ(profile.motors[1].id, 2);
+    EXPECT_TRUE(profile.motors[1].reversed);
+    EXPECT_EQ(profile.revision, "B");
+    EXPECT_TRUE(profile.needs_serial);
+    EXPECT_TRUE(profile.needs_calibration);
+    EXPECT_TRUE(profile.needs_motors);
+}
+
+// -----------------------------------------------------------------------------
+TEST(RobotSource, AViewHasThePostureTheSensorsAndTheLinks)
+{
+    using namespace robotik::literals;
+    Twins twins(
+        GENERATED, "picker", robots::picker::URDF, robots::picker::configure);
+    for (robotik::Robot* robot : { twins.read, twins.compiled })
+    {
+        robots::picker::View const picker =
+            robotik::require(robots::picker::view(*robot));
+        EXPECT_EQ(&picker.imu(), robot->findSensor<robotik::Imu>("imu"));
+        EXPECT_EQ(&picker.gripper(),
+                  robot->findActuator<robotik::JointGroup>("gripper"));
+        EXPECT_EQ(picker.link3().pose().position.z,
+                  robot->requireFramePose("link3").position.z);
+        EXPECT_EQ(picker.tool().pose().position.x,
+                  picker.tcp().pose().position.x);
+
+        robots::picker::Posture goal = picker.home();
+        EXPECT_EQ(goal.joint2.value(), 0.3);
+        goal.joint2 = 0.5_rad;
+        goal.gripper_finger_left_joint = 0.01_m;
+        picker.moveTo(goal);
+        EXPECT_EQ(robot->joints().target(1U), 0.5);
+        EXPECT_EQ(robot->joints().target(6U), 0.01);
+        EXPECT_FALSE(picker.hasReached());
+        picker.hold();
+        EXPECT_EQ(robot->joints().target(1U),
+                  picker.posture().joint2.value());
+        picker.release();
+        EXPECT_EQ(robot->joints().mode(1U), robotik::JointMode::Disabled);
+    }
+}
+
+// -----------------------------------------------------------------------------
+TEST(RobotSource, AWrongHardwareIsFoundWhenTheWorldIsRead)
+{
+    auto const error = [](std::string const& p_hardware)
+    {
+        auto const read =
+            robotik::readWorld(robotik::ConfigNode::parse(R"(
+id: cell
+entities:
+  - id: robot
+    use: robotik.robots.generic.arm6.arm_6axis
+    hardware: )" + p_hardware + "\n")
+                                   .take(),
+                               ".",
+                               testAssets());
+        return read ? "" : read.error();
+    };
+    EXPECT_EQ(error("{ motors: { joint1: { id: 1 } } }"), "");
+    EXPECT_THAT(error("{ motors: { elbow: { id: 1 } } }"),
+                HasSubstr("motors.elbow: the model has no such moving joint"));
+    EXPECT_THAT(error("{ motors: { joint1: { ratio: 2.0 } } }"),
+                HasSubstr("give its number on the bus"));
+    EXPECT_THAT(error("{ motors: { joint1: { id: 1, gear: 2.0 } } }"),
+                HasSubstr("gear"));
+    EXPECT_THAT(error("{ require: [luck] }"),
+                HasSubstr("'luck' is not serial, calibration nor motors"));
+}
+
+// -----------------------------------------------------------------------------
 TEST(RobotSource, SaysWhatIsMissing)
 {
     robotik::CellDesc const both = world(GENERATED);
     auto const source = robotik::writeRobotSource(both, "arm", "x").take();
-    EXPECT_EQ(source.left_out,
-              (std::vector<std::string>{ "sensor wrist_camera" }));
-    EXPECT_NE(source.text.find("Not in this file, add it yourself: "
-                               "sensor wrist_camera."),
+    EXPECT_TRUE(source.left_out.empty());
+    EXPECT_EQ(source.text.find("Not in this file"), std::string::npos);
+    // A tool held by another link than its first one.
+    robotik::CellDesc turned = world(GENERATED);
+    turned.entities.back().attach->frame = "tcp";
+    auto const without =
+        robotik::writeRobotSource(turned, "picker", "x").take();
+    EXPECT_EQ(without.left_out, (std::vector<std::string>{ "tool fingers" }));
+    EXPECT_NE(without.text.find("Not in this file, add it yourself: "
+                                "tool fingers."),
               std::string::npos);
     EXPECT_EQ(source.text.find("<visual"), std::string::npos);
     EXPECT_NE(source.text.find("<inertial"), std::string::npos);
@@ -251,9 +515,9 @@ TEST(RobotSource, SaysWhatIsMissing)
               robotik::writeRobotSource(both, "arm", "x").take().text);
 
     EXPECT_EQ(robotik::writeRobotSource(both, "", "x").error(),
-              "which robot: arm or cart-2?");
+              "which robot: arm, cart-2 or picker?");
     EXPECT_EQ(robotik::writeRobotSource(both, "leg", "x").error(),
-              "no robot 'leg': arm or cart-2?");
+              "no robot 'leg': arm, cart-2 or picker?");
     EXPECT_TRUE(robotik::writeRobotSource(world(MECANUM), "", "x"));
     EXPECT_EQ(robotik::writeRobotSource({}, "", "x").error(),
               "the world has no robot");

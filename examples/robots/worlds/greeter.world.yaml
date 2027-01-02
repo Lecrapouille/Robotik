@@ -1,0 +1,13 @@
+# The robot of lesson 27. Each device can fail alone: they are five resources.
+world:
+  id: greeter
+  entities:
+    - id: greeter
+      type: robot
+      model: models/greeter.urdf
+      actuators:
+        gaze: { type: joint_group, joints: [neck] }
+        arm: { type: joint_group, joints: [shoulder, elbow] }
+        voice: { type: speaker }
+      sensors:
+        eye: { type: camera, parent: head, fov: 70, resolution: [320, 240], frequency: 15 }

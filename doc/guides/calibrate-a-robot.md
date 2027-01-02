@@ -68,6 +68,8 @@ offset joint6 0 rad
 
 A joint that turns is in `rad`, a joint that slides in `m`. Every joint has its line, with 0 when its encoder is right: a file cut in the middle is then refused, and not read as a robot without errors. A line that starts with `#` is a comment.
 
+If the [hardware profile](compile-a-robot.md#-describe-the-motors) of the robot has `require: [calibration]`, the robot does not start without a calibration. To measure the errors, give it first a calibration with 0 for every joint.
+
 ## ▶ 3. Use the file at each start
 
 ```cpp
@@ -87,6 +89,7 @@ Call `setCalibration` before `activate`. Then the whole program uses the positio
 | A file for another model, an unknown joint, a joint without its line, a wrong unit | `setCalibration` | no |
 | A machine of another model | `activate` | no |
 | A machine with another serial number, or that does not give it | `activate` | no |
+| A machine without what the hardware profile asks: a calibration with the serial number, a serial number, its motors, a revision | `activate` | no |
 | A joint that the driver does not measure, or without a valid position | `activate` | no |
 | A joint outside its limits by more than 0.05 rad or 5 mm | `activate` | no |
 
@@ -102,3 +105,5 @@ If a joint is outside its limits and the file is the right one, move the arm by 
 ## 🔗 See also
 
 [Backends](../architecture/07-backends.md#-the-contract-of-a-backend): how a real robot starts, and what its driver must do.
+
+[RecoverHardware](../../examples/26-RecoverHardware.cpp): two arms whose calibrations were exchanged, then one that was replaced while its cable was out.

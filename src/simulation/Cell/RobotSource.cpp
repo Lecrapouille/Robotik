@@ -16,6 +16,8 @@
 #include <cmath>
 #include <map>
 #include <sstream>
+#include <unordered_map>
+#include <utility>
 
 namespace robotik
 {
@@ -260,18 +262,18 @@ struct WriteKind
 };
 
 // -----------------------------------------------------------------------------
-//! The URDF of a robot without what it looks like: the program computes where
-//! the links are, it draws nothing and touches nothing.
-static Result<std::string> bareUrdf(std::filesystem::path const& p_file)
+//! Reads a URDF and removes what it looks like: the program computes where the
+//! links are, it draws nothing and touches nothing.
+static Result<void> loadBare(std::filesystem::path const& p_file,
+                             pugi::xml_document& p_document)
 {
-    pugi::xml_document document;
     if (pugi::xml_parse_result const parsed =
-            document.load_file(p_file.string().c_str());
+            p_document.load_file(p_file.string().c_str());
         !parsed)
     {
         return failure("'" + p_file.string() + "': " + parsed.description());
     }
-    pugi::xml_node robot = document.child("robot");
+    pugi::xml_node robot = p_document.child("robot");
     for (char const* const unused : { "material", "gazebo", "transmission" })
     {
         while (robot.remove_child(unused))
@@ -287,9 +289,119 @@ static Result<std::string> bareUrdf(std::filesystem::path const& p_file)
             }
         }
     }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! @return True when @p p_robot has an element of this kind with this name.
+static bool
+hasNamed(pugi::xml_node p_robot, char const* p_kind, std::string_view p_name)
+{
+    return bool(p_robot.find_child(
+        [&](pugi::xml_node p_node)
+        {
+            return std::string_view(p_node.name()) == p_kind &&
+                   p_name == p_node.attribute("name").as_string();
+        }));
+}
+
+// -----------------------------------------------------------------------------
+//! Writes the links and the joints of a tool after those of its robot, and fixes
+//! its first link on the flange.
+//! @return False, and nothing changed, for a tool held by another link than its
+//!   first one, or that has a name of the robot.
+static bool
+addTool(pugi::xml_node p_robot, pugi::xml_node p_tool, ToolMount const& p_mount)
+{
+    for (char const* const kind : { "link", "joint" })
+    {
+        for (pugi::xml_node const node : p_tool.children(kind))
+        {
+            std::string_view const name = node.attribute("name").as_string();
+            bool const held =
+                kind == std::string_view("joint") &&
+                p_mount.mount ==
+                    node.child("child").attribute("link").as_string();
+            if (held || hasNamed(p_robot, kind, name))
+            {
+                return false;
+            }
+        }
+    }
+    if (!hasNamed(p_robot, "link", p_mount.flange) ||
+        !hasNamed(p_tool, "link", p_mount.mount))
+    {
+        return false;
+    }
+    for (char const* const kind : { "link", "joint" })
+    {
+        for (pugi::xml_node const node : p_tool.children(kind))
+        {
+            p_robot.append_copy(node);
+        }
+    }
+    pugi::xml_node joint = p_robot.append_child("joint");
+    joint.append_attribute("name") =
+        (p_mount.flange + "_to_" + p_mount.mount).c_str();
+    joint.append_attribute("type") = "fixed";
+    joint.append_child("parent").append_attribute("link") =
+        p_mount.flange.c_str();
+    joint.append_child("child").append_attribute("link") =
+        p_mount.mount.c_str();
+    return true;
+}
+
+// ****************************************************************************
+//! The model that the program holds.
+// ****************************************************************************
+struct BareModel
+{
+    std::string urdf;               //!< Text, with the tool when it has one.
+    std::vector<std::string> links; //!< Of the robot, and the tip of the tool.
+    bool has_tool = false;          //!< The tool is in the text.
+};
+
+// -----------------------------------------------------------------------------
+static Result<BareModel> bareModel(EntityDesc const& p_robot,
+                                   EntityDesc const* p_tool,
+                                   ToolMount const& p_mount)
+{
+    BareModel model;
+    pugi::xml_document document;
+    ROBOTIK_TRY(loadBare(p_robot.model, document));
+    pugi::xml_node robot = document.child("robot");
+    for (pugi::xml_node const link : robot.children("link"))
+    {
+        model.links.emplace_back(link.attribute("name").as_string());
+    }
+    if (p_tool != nullptr)
+    {
+        pugi::xml_document tool;
+        ROBOTIK_TRY(loadBare(p_tool->model, tool));
+        model.has_tool = addTool(robot, tool.child("robot"), p_mount);
+        // The simulator knows no other link of a tool.
+        if (model.has_tool && hasNamed(tool.child("robot"), "link", "tcp"))
+        {
+            model.links.emplace_back("tcp");
+        }
+    }
     std::ostringstream text;
     robot.print(text, "  ");
-    return text.str();
+    model.urdf = text.str();
+    return model;
+}
+
+// -----------------------------------------------------------------------------
+//! The names that the generated class has for itself.
+static constexpr std::string_view VIEW_NAMES[] = {
+    "Joints", "Posture", "View",    "hasReached", "hold",  "home",
+    "moveTo", "named",   "posture", "release",    "robot", "tool",
+};
+
+// -----------------------------------------------------------------------------
+static bool isTakenByView(std::string_view p_name)
+{
+    return std::ranges::find(VIEW_NAMES, p_name) != std::end(VIEW_NAMES);
 }
 
 // ****************************************************************************
@@ -306,9 +418,15 @@ struct JointField
 //! The moving joints of a model, in the order of the file. A name that C++
 //! refuses, or that another joint has already, gets a @c _ at its end.
 static Result<std::vector<JointField>>
-jointFields(std::filesystem::path const& p_model, std::string const& p_urdf)
+jointFields(std::vector<std::filesystem::path> const& p_models,
+            std::string const& p_urdf)
 {
-    ROBOTIK_TRY_LET(types, readJointTypes(p_model));
+    std::unordered_map<std::string, JointType> types;
+    for (std::filesystem::path const& model : p_models)
+    {
+        ROBOTIK_TRY_LET(more, readJointTypes(model));
+        types.merge(std::move(more));
+    }
     pugi::xml_document document;
     document.load_string(p_urdf.c_str()); // written by bareUrdf
     std::vector<JointField> fields;
@@ -321,7 +439,7 @@ jointFields(std::filesystem::path const& p_model, std::string const& p_urdf)
             continue; // a fixed joint
         }
         std::string field = identifier(name);
-        while (isWord(field) || field == "Joints" ||
+        while (isWord(field) || isTakenByView(field) ||
                std::ranges::find(fields, field, &JointField::field) !=
                    fields.end())
         {
@@ -367,6 +485,475 @@ static std::string handles(std::vector<JointField> const& p_fields)
            "        }));\n"
            "    return found;\n}\n\n";
 }
+
+// -----------------------------------------------------------------------------
+//! The noise of a channel: "robotik::NoiseModel<robotik::Force>{ ... }".
+template <class Quantity>
+static std::string noise(char const* p_type,
+                         NoiseModel<Quantity> const& p_noise)
+{
+    return "{ " + quantity(p_type, p_noise.sigma.value()) + ", " +
+           quantity(p_type, p_noise.bias.value()) + ", " +
+           quantity(p_type, p_noise.resolution.value()) + ", " +
+           quantity(p_type, p_noise.min.value()) + ", " +
+           quantity(p_type, p_noise.max.value()) + " }";
+}
+
+// -----------------------------------------------------------------------------
+static std::string pose(Pose const& p_pose)
+{
+    Vector3 const& p = p_pose.position;
+    Quaternion const& r = p_pose.rotation;
+    return "{ robotik::Vector3(" + number(p.x) + ", " + number(p.y) + ", " +
+           number(p.z) + "), robotik::Quaternion(" + number(r.w) + ", " +
+           number(r.x) + ", " + number(r.y) + ", " + number(r.z) + ") }";
+}
+
+// -----------------------------------------------------------------------------
+//! The C++ class of a sensor.
+static char const* classOf(SensorDesc::Type p_type)
+{
+    switch (p_type)
+    {
+        case SensorDesc::Type::Camera:
+            return "Camera";
+        case SensorDesc::Type::Imu:
+            return "Imu";
+        case SensorDesc::Type::Range:
+            return "RangeScanner";
+        case SensorDesc::Type::ForceTorque:
+            return "ForceTorqueSensor";
+        case SensorDesc::Type::Microphone:
+            break;
+    }
+    return "Microphone";
+}
+
+// -----------------------------------------------------------------------------
+//! The description of one sensor, field by field.
+static std::string sensorText(SensorDesc const& p_sensor)
+{
+    std::string type;
+    std::string fields;
+    auto const set =
+        [&fields](std::string const& p_field, std::string const& p_value)
+    { fields += "        one." + p_field + " = " + p_value + ";\n"; };
+    switch (p_sensor.type)
+    {
+        case SensorDesc::Type::Camera:
+        {
+            CameraDesc const& camera = p_sensor.camera;
+            CameraIntrinsics const& lens = camera.intrinsics;
+            type = "Camera";
+            set("camera.parent", jsonText(camera.parent));
+            set("camera.mount", pose(camera.mount));
+            set("camera.intrinsics",
+                "{ " + std::to_string(lens.width) + "U, " +
+                    std::to_string(lens.height) + "U, " + number(lens.fx) +
+                    ", " + number(lens.fy) + ", " + number(lens.cx) + ", " +
+                    number(lens.cy) + " }");
+            set("camera.frequency",
+                quantity("Frequency", camera.frequency.value()));
+            set("camera.depth", camera.depth ? "true" : "false");
+            set("camera.noise", number(camera.noise));
+            break;
+        }
+        case SensorDesc::Type::Imu:
+        {
+            ImuDesc const& imu = p_sensor.imu;
+            type = "Imu";
+            set("imu.parent", jsonText(imu.parent));
+            set("imu.mount", pose(imu.mount));
+            set("imu.frequency", quantity("Frequency", imu.frequency.value()));
+            set("imu.latency", quantity("Seconds", imu.latency.value()));
+            set("imu.accelerometer",
+                noise("LinearAcceleration", imu.accelerometer));
+            set("imu.gyroscope", noise("AngularVelocity", imu.gyroscope));
+            break;
+        }
+        case SensorDesc::Type::Range:
+        {
+            RangeScannerDesc const& range = p_sensor.range;
+            type = "Range";
+            set("range.parent", jsonText(range.parent));
+            set("range.mount", pose(range.mount));
+            set("range.beams", std::to_string(range.beams) + "U");
+            set("range.field_of_view",
+                quantity("Radians", range.field_of_view.value()));
+            set("range.max_range", quantity("Length", range.max_range.value()));
+            set("range.frequency",
+                quantity("Frequency", range.frequency.value()));
+            set("range.latency", quantity("Seconds", range.latency.value()));
+            set("range.noise", noise("Length", range.noise));
+            break;
+        }
+        case SensorDesc::Type::ForceTorque:
+        {
+            ForceTorqueDesc const& wrist = p_sensor.force_torque;
+            type = "ForceTorque";
+            set("force_torque.link", jsonText(wrist.link));
+            set("force_torque.frequency",
+                quantity("Frequency", wrist.frequency.value()));
+            set("force_torque.latency",
+                quantity("Seconds", wrist.latency.value()));
+            set("force_torque.force", noise("Force", wrist.force));
+            set("force_torque.torque", noise("Torque", wrist.torque));
+            break;
+        }
+        case SensorDesc::Type::Microphone:
+            type = "Microphone";
+            set("microphone.range",
+                quantity("Length", p_sensor.microphone.range.value()));
+            break;
+    }
+    return "    {\n        robotik::SensorDesc one;\n        one.name = " +
+           jsonText(p_sensor.name) +
+           ";\n        one.type = robotik::SensorDesc::Type::" + type + ";\n" +
+           fields + "        setup.sensors.push_back(std::move(one));\n    }\n";
+}
+
+// -----------------------------------------------------------------------------
+//! The function that gives the motors: the driver needs them before the robot is
+//! made.
+static std::string hardwareText(HardwareProfile const& p_profile)
+{
+    std::string motors;
+    for (HardwareProfile::Motor const& motor : p_profile.motors)
+    {
+        motors += "    profile.motors.push_back(\n        { " +
+                  jsonText(motor.joint) + ", " + std::to_string(motor.id) +
+                  ", " + number(motor.ratio) + ", " +
+                  (motor.reversed ? "true" : "false") + " });\n";
+    }
+    return "//! The motors of the robot, and what its machine must have. Give "
+           "them\n"
+           "//! to your driver; configure gives them to the robot.\n"
+           "[[nodiscard]] inline robotik::HardwareProfile hardware()\n{\n"
+           "    robotik::HardwareProfile profile;\n" +
+           motors + "    profile.revision = " + jsonText(p_profile.revision) +
+           ";\n    profile.needs_serial = " +
+           (p_profile.needs_serial ? "true" : "false") +
+           ";\n    profile.needs_calibration = " +
+           (p_profile.needs_calibration ? "true" : "false") +
+           ";\n    profile.needs_motors = " +
+           (p_profile.needs_motors ? "true" : "false") +
+           ";\n    return profile;\n}\n\n";
+}
+
+// -----------------------------------------------------------------------------
+//! The posture of the robot, one field per joint, with its unit.
+static std::string postureText(std::vector<JointField> const& p_fields)
+{
+    std::string members;
+    std::string names;
+    for (JointField const& one : p_fields)
+    {
+        members += std::string("    robotik::") +
+                   (one.slides ? "Length " : "Radians ") + one.field + "{};\n";
+        names += "        posture.set(" + jsonText(one.joint) + ", " +
+                 one.field + ");\n";
+    }
+    return "//! A position of the whole robot, one field per joint (see\n"
+           "//! View::posture and View::moveTo).\n"
+           "struct Posture\n{\n" +
+           members +
+           "\n    //! @return The same by the names of the joints, for the "
+           "functions\n"
+           "    //!   and the skills that take any robot. It allocates.\n"
+           "    [[nodiscard]] robotik::JointPosture named() const\n    {\n"
+           "        robotik::JointPosture posture;\n" +
+           names + "        return posture;\n    }\n};\n\n";
+}
+
+// ****************************************************************************
+//! The class of an actuator, one function per kind: a new kind without its
+//! function does not compile.
+// ****************************************************************************
+struct ClassOf
+{
+    // -----------------------------------------------------------------------------
+    char const* operator()(ActuatorDesc::JointGroup const&) const
+    {
+        return "JointGroup";
+    }
+    // -----------------------------------------------------------------------------
+    char const* operator()(ActuatorDesc::Motor const&) const
+    {
+        return "Motor";
+    }
+    // -----------------------------------------------------------------------------
+    char const* operator()(ActuatorDesc::Vacuum const&) const
+    {
+        return "VacuumGripper";
+    }
+    // -----------------------------------------------------------------------------
+    char const* operator()(ActuatorDesc::Speaker const&) const
+    {
+        return "Speaker";
+    }
+    // -----------------------------------------------------------------------------
+    char const* operator()(ActuatorDesc::MobileBase const&) const
+    {
+        return "MobileBase";
+    }
+};
+
+// -----------------------------------------------------------------------------
+//! Checks that a name written in @c aliases: is free and that C++ accepts it. A
+//! person chose it: an error is better than another name.
+static Result<void> checkAlias(std::string const& p_alias,
+                               std::vector<std::string> const& p_taken)
+{
+    std::string const where = "aliases." + p_alias + ": ";
+    if (p_alias != identifier(p_alias) || isWord(p_alias))
+    {
+        return failure(where + "not a name for C++ (letters, digits and _)");
+    }
+    if (isTakenByView(p_alias) ||
+        std::ranges::find(p_taken, p_alias) != p_taken.end())
+    {
+        return failure(where + "a part of the robot has this name already");
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
+//! The methods that read or command all the joints.
+static std::string wholeBody(std::vector<JointField> const& p_fields)
+{
+    std::string read;
+    std::string home;
+    std::string move;
+    std::string free;
+    for (JointField const& one : p_fields)
+    {
+        read +=
+            "        now." + one.field + " = " + one.field + "().position();\n";
+        home += "        rest." + one.field +
+                " = m_robot->joints().home(m_joints." + one.field + ");\n";
+        move +=
+            "        " + one.field + "().moveTo(p_goal." + one.field + ");\n";
+        free += "        " + one.field + "().release();\n";
+    }
+    std::string const goal = p_fields.empty() ? "" : " p_goal";
+    return "    //! @return Where all the joints are now.\n"
+           "    [[nodiscard]] Posture posture() const\n    {\n"
+           "        Posture now;\n" +
+           read +
+           "        return now;\n    }\n"
+           "    //! @return The home of all the joints.\n"
+           "    [[nodiscard]] Posture home() const\n    {\n"
+           "        Posture rest;\n" +
+           home +
+           "        return rest;\n    }\n"
+           "    //! Gives all the joints their target at once.\n"
+           "    void moveTo(Posture const&" +
+           goal + ") const\n    {\n" + move +
+           "    }\n"
+           "    //! Every joint stays where it is now.\n"
+           "    void hold() const\n    {\n"
+           "        m_robot->joints().hold();\n    }\n"
+           "    //! Every joint becomes free: a person can move the robot, and "
+           "a\n"
+           "    //! loaded joint falls.\n"
+           "    void release() const\n    {\n" +
+           free +
+           "    }\n"
+           "    //! @return True when every joint is at its target, and slow.\n"
+           "    [[nodiscard]] bool\n"
+           "    hasReached(robotik::JointTolerance const& p_error = {}) const\n"
+           "    {\n"
+           "        robotik::JointSet const& joints = m_robot->joints();\n"
+           "        for (robotik::JointId id = 0; id < joints.countJoints(); "
+           "++id)\n"
+           "        {\n"
+           "            if (!joints.hasReached(id, p_error))\n"
+           "            {\n                return false;\n            }\n"
+           "        }\n        return true;\n    }\n";
+}
+
+// ****************************************************************************
+//! What the class has, as it is written part by part.
+// ****************************************************************************
+struct ViewText
+{
+    std::string methods;            //!< Public part.
+    std::string members;            //!< Private part.
+    std::string search;             //!< Body of view().
+    std::vector<std::string> taken; //!< Names of the methods.
+
+    // -------------------------------------------------------------------------
+    //! @return A name that no other part has.
+    std::string nameOf(std::string const& p_id)
+    {
+        std::string name = identifier(p_id);
+        while (isWord(name) || isTakenByView(name) ||
+               std::ranges::find(taken, name) != taken.end())
+        {
+            name += '_';
+        }
+        taken.push_back(name);
+        return name;
+    }
+
+    // -------------------------------------------------------------------------
+    //! A part found by its name, kept by a pointer.
+    void addDevice(char const* p_kind,
+                   std::string const& p_name,
+                   std::string const& p_class,
+                   char const* p_const)
+    {
+        std::string const name = nameOf(p_name);
+        std::string const type = "robotik::" + p_class + p_const;
+        std::string const kind = p_kind;
+        methods += "    //! " + kind + " " + jsonText(p_name) +
+                   ".\n"
+                   "    [[nodiscard]] " +
+                   type + "& " + name + "() const\n    {\n        return *m_" +
+                   name + ";\n    }\n";
+        members += "    " + type + "* m_" + name + " = nullptr;\n";
+        search += "    made.m_" + name + " =\n        p_robot.find" +
+                  (kind == "Sensor" ? "Sensor" : "Actuator") +
+                  "<robotik::" + p_class + ">(" + jsonText(p_name) + ");\n" +
+                  "    if (made.m_" + name +
+                  " == nullptr)\n    {\n"
+                  "        missing += \" " +
+                  (kind == "Sensor" ? "sensor '" : "actuator '") + p_name +
+                  "'\";\n    }\n";
+    }
+};
+
+// -----------------------------------------------------------------------------
+//! The class that gives each part of the robot by its name, and the function that
+//! makes it.
+//! @param p_robot The robot, with the devices of its tool.
+static Result<std::string> viewOf(std::vector<JointField> const& p_fields,
+                                  std::vector<std::string> const& p_links,
+                                  EntityDesc const& p_robot)
+{
+    ViewText view;
+    auto const axis = [&view](std::string const& p_name, JointField const& p_of)
+    {
+        view.methods +=
+            std::string("    [[nodiscard]] robotik::Axis<robotik::") +
+            (p_of.slides ? "Length" : "Radians") + "> " + p_name +
+            "() const\n    {\n        return { "
+            "m_robot->joints(), m_joints." +
+            p_of.field + " };\n    }\n";
+    };
+    for (JointField const& one : p_fields)
+    {
+        axis(one.field, one);
+        view.taken.push_back(one.field);
+    }
+    for (ActuatorDesc const& one : p_robot.actuators)
+    {
+        view.addDevice(
+            "Actuator", one.name, std::visit(ClassOf{}, one.kind), "");
+    }
+    for (SensorDesc const& one : p_robot.sensors)
+    {
+        view.addDevice("Sensor", one.name, classOf(one.type), " const");
+    }
+    // The links come last: a joint and its link often have one name, and a
+    // program commands the joint.
+    for (std::string const& link : p_links)
+    {
+        std::string const name = view.nameOf(link);
+        view.methods += "    //! Link " + jsonText(link) +
+                        ".\n"
+                        "    [[nodiscard]] robotik::Frame " +
+                        name +
+                        "() const\n    {\n        return { *m_robot, m_" +
+                        name + " };\n    }\n";
+        view.members += "    robotik::LinkRef m_" + name + ";\n";
+        view.search += "    if (auto const found = p_robot.findLink(" +
+                       jsonText(link) + "))\n    {\n        made.m_" + name +
+                       " = *found;\n    }\n    else\n    {\n"
+                       "        missing += \" link '" +
+                       link + "'\";\n    }\n";
+    }
+    for (auto const& [alias, joint] : p_robot.aliases)
+    {
+        ROBOTIK_TRY(checkAlias(alias, view.taken));
+        view.taken.push_back(alias);
+        auto const found =
+            std::ranges::find(p_fields, joint, &JointField::joint);
+        if (found != p_fields.end())
+        {
+            view.methods +=
+                "    //! Another name of " + jsonText(joint) + ".\n";
+            axis(alias, *found);
+        }
+    }
+    return "//! The robot by the names of its parts: a method for each joint, "
+           "each\n"
+           "//! device and each link. It holds no data of the robot, which "
+           "must\n"
+           "//! live longer. Nothing is searched after view().\n"
+           "class View\n{\n"
+           "    // The only function that fills it.\n"
+           "    friend robotik::Result<View> view(robotik::Robot& p_robot);\n\n"
+           "public:\n\n" +
+           wholeBody(p_fields) + view.methods +
+           "    //! The link that works: the tip of the tool, or the last "
+           "one.\n"
+           "    [[nodiscard]] robotik::Frame tool() const\n    {\n"
+           "        return { *m_robot, m_tool };\n    }\n"
+           "    //! For what has no name here: kinematics, resources.\n"
+           "    [[nodiscard]] robotik::Robot& robot() const\n    {\n"
+           "        return *m_robot;\n    }\n\n"
+           "private:\n\n"
+           "    View(robotik::Robot& p_robot, Joints const& p_joints)\n"
+           "        : m_robot(&p_robot), m_joints(p_joints)\n    {\n    }\n\n"
+           "    robotik::Robot* m_robot;\n"
+           "    Joints m_joints;\n"
+           "    robotik::LinkRef m_tool;\n" +
+           view.members +
+           "};\n\n"
+           "//! Finds all the parts, once, before the robot moves.\n"
+           "//! @param p_robot A real or a simulated robot, with its devices.\n"
+           "//! @return The view, or what this robot does not have.\n"
+           "[[nodiscard]] inline robotik::Result<View>\n"
+           "view(robotik::Robot& p_robot)\n{\n"
+           "    ROBOTIK_TRY_LET(joints, bind(p_robot.joints()));\n"
+           "    View made(p_robot, joints);\n"
+           "    made.m_tool = p_robot.findLink(p_robot.tool())\n"
+           "                      .value_or(robotik::LinkRef{});\n" +
+           "    std::string missing;\n" + view.search +
+           "    if (!missing.empty())\n    {\n"
+           "        return robotik::failure(\"robot '\" + p_robot.id() +\n"
+           "                                \"' has no\" + missing +\n"
+           "                                \": call configure first\");\n"
+           "    }\n    return made;\n}\n\n";
+}
+
+// -----------------------------------------------------------------------------
+//! The function that makes the robot of a program without simulator.
+static constexpr char const* CREATE =
+    "//! Adds the robot to a cell: its model, its posture, its actuators and "
+    "its\n"
+    "//! driver. Then call RoboticCell::activate: nothing has power before.\n"
+    "//! @param p_driver What moves the motors.\n"
+    "//! @param p_id Its name in the cell, for two robots of this kind.\n"
+    "//! @return The robot by the names of its parts, or why it cannot be made:\n"
+    "//!   the cell has then no robot more.\n"
+    "//! @throws std::invalid_argument when the cell has this name already.\n"
+    "[[nodiscard]] inline robotik::Result<View>\n"
+    "create(robotik::RoboticCell& p_cell,\n"
+    "       std::unique_ptr<robotik::RobotBackend> p_driver,\n"
+    "       std::string const& p_id = ID)\n{\n"
+    "    if (p_driver == nullptr)\n    {\n"
+    "        return robotik::failure(\"create: there is no driver\");\n    }\n"
+    "    // All the checks on a robot of trial: the cell takes none that fails.\n"
+    "    robotik::RobotRuntime trial(robotik::Urdf{ URDF });\n"
+    "    ROBOTIK_TRY(configure(trial));\n"
+    "    ROBOTIK_TRY(view(trial.robot()));\n"
+    "    robotik::RobotRuntime& robot =\n"
+    "        p_cell.addRobot(p_id, robotik::Urdf{ URDF });\n"
+    "    ROBOTIK_TRY(configure(robot));\n"
+    "    robot.connect(std::move(p_driver));\n"
+    "    return view(robot.robot());\n}\n\n";
 
 // -----------------------------------------------------------------------------
 //! Refuses a namespace that would not compile, or that two robots would share.
@@ -427,38 +1014,70 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
     std::string const name =
         p_namespace.empty() ? identifier(robot->id) : std::string(p_namespace);
     ROBOTIK_TRY(checkNamespace(name, known, robot->id, p_namespace.empty()));
-    ROBOTIK_TRY_LET(urdf, bareUrdf(robot->model));
-    ROBOTIK_TRY_LET(fields, jointFields(robot->model, urdf));
-    RobotSource source;
-    source.files = robot->files;
-    for (SensorDesc const& sensor : robot->sensors)
-    {
-        source.left_out.push_back("sensor " + sensor.name);
-    }
+    EntityDesc const* tool = nullptr;
     for (EntityDesc const& entity : p_world.entities)
     {
         if (entity.type == EntityDesc::Type::Tool && entity.attach &&
             entity.attach->parent == robot->id)
         {
-            source.left_out.push_back("tool " + entity.id);
+            tool = &entity;
         }
     }
+    ROBOTIK_TRY_LET(model,
+                    bareModel(*robot, tool, toolMountOf(p_world, robot->id)));
+    RobotSource source;
+    source.files = robot->files;
+    // The robot of the program: its devices and those of its tool.
+    EntityDesc whole = *robot;
+    std::vector<std::filesystem::path> models{ robot->model };
+    if (tool != nullptr && model.has_tool)
+    {
+        whole.actuators.insert(whole.actuators.end(),
+                               tool->actuators.begin(),
+                               tool->actuators.end());
+        whole.sensors.insert(
+            whole.sensors.end(), tool->sensors.begin(), tool->sensors.end());
+        source.files.insert(
+            source.files.end(), tool->files.begin(), tool->files.end());
+        models.push_back(tool->model);
+    }
+    else if (tool != nullptr)
+    {
+        source.left_out.push_back("tool " + tool->id);
+    }
+    // A sensor on a link that the model of the program does not have.
+    std::erase_if(whole.sensors,
+                  [&](SensorDesc const& p_sensor)
+                  {
+                      std::string const link = linkOf(p_sensor);
+                      bool const unknown =
+                          !link.empty() &&
+                          model.urdf.find("<link name=\"" + link + "\"") ==
+                              std::string::npos;
+                      if (unknown)
+                      {
+                          source.left_out.push_back("sensor " + p_sensor.name);
+                      }
+                      return unknown;
+                  });
+    ROBOTIK_TRY_LET(fields, jointFields(models, model.urdf));
+    ROBOTIK_TRY_LET(view, viewOf(fields, model.links, whole));
     // A group that names a device of the tool goes with the tool.
     std::vector<ResourceGroup> groups;
     for (ResourceGroup const& group : robot->groups)
     {
-        bool const whole = std::ranges::all_of(
+        bool const complete = std::ranges::all_of(
             group.members,
             [&](std::string const& p_member)
             {
                 return std::ranges::find(
-                           robot->actuators, p_member, &ActuatorDesc::name) !=
-                           robot->actuators.end() ||
+                           whole.actuators, p_member, &ActuatorDesc::name) !=
+                           whole.actuators.end() ||
                        std::ranges::find(groups,
                                          p_member,
                                          &ResourceGroup::name) != groups.end();
             });
-        if (whole)
+        if (complete)
         {
             groups.push_back(group);
         }
@@ -475,46 +1094,57 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
         text += "// Not in this file, add it yourself: " +
                 joined(source.left_out, ", ") + ".\n";
     }
-    text += "\n#pragma once\n\n"
-            "#include \"RobotIK/Common/Result.hpp\"\n"
-            "#include \"RobotIK/Robot/Joints.hpp\"\n"
-            "#include \"RobotIK/Robot/RobotSetup.hpp\"\n\n"
-            "#include <limits>\n\n"
-            "namespace robots::" +
-            name +
-            "\n{\n\n"
-            "//! Id of the robot in its world file.\n"
-            "inline constexpr char const* ID = " +
-            jsonText(robot->id) +
-            ";\n"
-            "//! Its robot model, as the world names it.\n"
-            "inline constexpr char const* MODEL = " +
-            jsonText(robot->model_ref) +
-            ";\n"
-            "//! The links and the joints of this model, without its shapes.\n"
-            "inline constexpr char const* URDF = R\"urdf(" +
-            urdf +
-            ")urdf\";\n\n" +
-            handles(fields) +
-            "//! Gives the robot its posture at the start and its actuators.\n"
-            "//! Call it before RoboticCell::activate; on a failure, the robot\n"
-            "//! is unchanged.\n"
-            "[[nodiscard]] inline robotik::Result<void>\n"
-            "configure(robotik::RobotRuntime& p_robot)\n{\n"
-            "    robotik::RobotSetup setup;\n" +
-            joints(robot->home, robot->joint_rates);
-    for (ActuatorDesc const& one : robot->actuators)
+    text +=
+        "\n#pragma once\n\n"
+        "#include \"RobotIK/Common/Result.hpp\"\n"
+        "#include \"RobotIK/Robot/Axis.hpp\"\n"
+        "#include \"RobotIK/Robot/Frame.hpp\"\n"
+        "#include \"RobotIK/Robot/RoboticCell.hpp\"\n"
+        "#include \"RobotIK/Robot/RobotSetup.hpp\"\n\n"
+        "#include <limits>\n"
+        "#include <memory>\n"
+        "#include <string>\n"
+        "#include <utility>\n\n"
+        "namespace robots::" +
+        name +
+        "\n{\n\n"
+        "//! Id of the robot in its world file.\n"
+        "inline constexpr char const* ID = " +
+        jsonText(robot->id) +
+        ";\n"
+        "//! Its robot model, as the world names it.\n"
+        "inline constexpr char const* MODEL = " +
+        jsonText(robot->model_ref) +
+        ";\n"
+        "//! The links and the joints of this model, without its shapes.\n"
+        "inline constexpr char const* URDF = R\"urdf(" +
+        model.urdf + ")urdf\";\n\n" + handles(fields) + postureText(fields) +
+        view + hardwareText(whole.hardware) +
+        "//! Gives the robot its posture at the start, its actuators, its "
+        "sensors\n"
+        "//! and its hardware profile.\n"
+        "//! Call it before RoboticCell::activate; on a failure, the robot\n"
+        "//! is unchanged.\n"
+        "[[nodiscard]] inline robotik::Result<void>\n"
+        "configure(robotik::RobotRuntime& p_robot)\n{\n"
+        "    robotik::RobotSetup setup;\n" +
+        joints(robot->home, robot->joint_rates);
+    for (ActuatorDesc const& one : whole.actuators)
     {
         text += std::visit(WriteKind{ one.name }, one.kind);
     }
+    for (SensorDesc const& one : whole.sensors)
+    {
+        text += sensorText(one);
+    }
+    text += "    setup.hardware = hardware();\n";
     for (ResourceGroup const& group : groups)
     {
         text += "    setup.groups.push_back({ " + jsonText(group.name) + ", " +
                 names(group.members) + " });\n";
     }
-    text += "    return robotik::configure(p_robot, setup);\n}\n\n} // "
-            "namespace robots::" +
-            name + "\n";
+    text += "    return robotik::configure(p_robot, setup);\n}\n\n" +
+            std::string(CREATE) + "} // namespace robots::" + name + "\n";
     return source;
 }
 

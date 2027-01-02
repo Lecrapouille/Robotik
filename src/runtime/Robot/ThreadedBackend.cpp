@@ -66,7 +66,12 @@ void ThreadedBackend::copyRobot(RobotIo const& p_robot)
     m_told_lost = false;
     m_short_loss = false;
     m_lost = !measures.health.ok;
+    m_why = JointSet::describe(JointSet::Placement::UNKNOWN);
     m_returns = 0U;
+    // No question and no late answer of the run before.
+    m_asked = false;
+    m_pending = false;
+    (void)m_answered.try_acquire();
 }
 
 // -----------------------------------------------------------------------------
@@ -88,6 +93,10 @@ void ThreadedBackend::readDriver() noexcept
 void ThreadedBackend::reset(RobotIo& p_robot)
 {
     bool const running = m_thread.isRunning();
+    if (running && !m_driver->isSimulated())
+    {
+        return; // A real machine is not somewhere else at once.
+    }
     m_thread.stop();
     copyRobot(p_robot);
     m_driver->reset(*m_io);
@@ -104,10 +113,19 @@ RobotBackend::Identity ThreadedBackend::identity() const
     {
         return m_driver->identity();
     }
-    // The driver belongs to the thread: the thread asks it.
-    m_question.store(Question::ASKED, std::memory_order_release);
-    m_question.wait(Question::ASKED, std::memory_order_acquire);
-    m_question.store(Question::NONE, std::memory_order_relaxed);
+    // The driver belongs to the thread: the thread asks it. One question at a
+    // time: after a late answer, this call waits for the same one.
+    if (!m_pending)
+    {
+        m_pending = true;
+        m_asked.store(true, std::memory_order_release);
+    }
+    if (!m_answered.try_acquire_for(std::chrono::duration<double>(
+            m_settings.answer_patience.value())))
+    {
+        return {}; // health says it.
+    }
+    m_pending = false;
     return m_machine;
 }
 
@@ -123,7 +141,12 @@ bool ThreadedBackend::activate(RobotIo& p_robot) noexcept
     }
     // Where the joints are, before the thread sends its first command.
     readDriver();
-    m_lost = m_joints.holdMeasured() != NO_JOINT || m_lost;
+    if (JointSet::Measured const found = m_joints.holdMeasured();
+        found.placement != JointSet::Placement::GOOD)
+    {
+        m_lost = true;
+        m_why = JointSet::describe(found.placement);
+    }
     publish(0.0);
     if (m_lost)
     {
@@ -153,6 +176,8 @@ void ThreadedBackend::launch()
 {
     m_age = 0.0;
     m_span = 0.0;
+    m_silent = false;
+    m_expired = false;
     keep(); // Until the first command.
     m_start = std::chrono::steady_clock::now();
     m_thread.start({ m_settings.period, m_settings.on_start },
@@ -187,6 +212,14 @@ void ThreadedBackend::write(RobotIo& /*p_robot*/, Seconds p_dt) noexcept
     }
     commands.period = p_dt.value();
     commands.returns = m_known_returns;
+    commands.silent = false;
+    m_commands.publish();
+}
+
+// -----------------------------------------------------------------------------
+void ThreadedBackend::standBy(RobotIo& /*p_robot*/, Seconds /*p_dt*/) noexcept
+{
+    m_commands.draft().silent = true;
     m_commands.publish();
 }
 
@@ -199,6 +232,10 @@ void ThreadedBackend::read(RobotIo& p_robot) noexcept
         copyRobot(p_robot);
         readDriver();
         publish(0.0);
+    }
+    if (m_pending && m_answered.try_acquire())
+    {
+        m_pending = false; // Too late for who asked, but the drive answers.
     }
     bool const fresh = m_measures.take();
     // A link lost and back between two reads: the mission must know it, so the
@@ -239,6 +276,10 @@ std::optional<Seconds> ThreadedBackend::time() const noexcept
 // -----------------------------------------------------------------------------
 RobotBackend::Health ThreadedBackend::health() const noexcept
 {
+    if (m_pending)
+    {
+        return { false, "the drive does not answer" };
+    }
     return m_short_loss ? Health{ false, "the link was lost for a moment" }
                         : m_measures.get().health;
 }
@@ -251,6 +292,7 @@ void ThreadedBackend::accept(Commands const& p_commands) noexcept
     // are followed at their pace.
     m_span = std::clamp(m_age, period, std::max(period, p_commands.period));
     m_age = 0.0;
+    m_expired = false;
     for (std::size_t i = 0; i < m_to.size(); ++i)
     {
         Command const& wanted = p_commands.joints[i];
@@ -283,6 +325,9 @@ void ThreadedBackend::accept(Commands const& p_commands) noexcept
 void ThreadedBackend::follow() noexcept
 {
     double const patience = m_settings.patience.value();
+    // Once: the joints do not follow their own small errors after.
+    bool const expires = m_age > patience && !m_expired && !m_lost;
+    m_expired = m_expired || expires;
     for (std::size_t i = 0; i < m_to.size(); ++i)
     {
         Command const& to = m_to[i];
@@ -312,6 +357,12 @@ void ThreadedBackend::follow() noexcept
             // Nobody decides any more: a wheel stops, a push ends.
             m_joints.m_targets[i] = 0.0;
         }
+        else if (expires && to.mode == JointMode::Position &&
+                 std::isfinite(m_joints.m_positions[i]))
+        {
+            // And a joint stays where it is, even far from its goal.
+            m_joints.rest(static_cast<JointId>(i), m_joints.m_positions[i]);
+        }
     }
 }
 
@@ -331,7 +382,7 @@ void ThreadedBackend::publish(double p_time) noexcept
     measures.health = m_driver->health();
     if (m_lost && measures.health.ok)
     {
-        measures.health = { false, "a joint has no valid position" };
+        measures.health = { false, m_why };
     }
     measures.returns = m_returns;
     m_measures.publish();
@@ -344,36 +395,61 @@ void ThreadedBackend::checkLink() noexcept
     {
         m_lost = true;
         m_joints.forgetMeasures(); // Old ones do not say where it is.
+        return;
     }
-    else if (m_lost && m_joints.holdMeasured() == NO_JOINT)
+    if (!m_lost)
     {
-        m_lost = false;
-        ++m_returns;
-        keep();
+        return;
     }
+    JointSet::Measured const found = m_joints.holdMeasured();
+    if (found.placement != JointSet::Placement::GOOD)
+    {
+        m_why = JointSet::describe(found.placement);
+        m_joints.forgetMeasures();
+        return;
+    }
+    m_lost = false;
+    ++m_returns;
+    keep();
 }
 
 // -----------------------------------------------------------------------------
 void ThreadedBackend::cycle(Seconds p_elapsed) noexcept
 {
     m_age += p_elapsed.value();
-    if (m_commands.take() && m_commands.get().returns == m_returns)
+    // Before the commands: those that wait here were decided before the question.
+    bool const asked = m_asked.exchange(false, std::memory_order_acquire);
+    if (m_commands.take())
     {
-        accept(m_commands.get());
+        Commands const& commands = m_commands.get();
+        if (commands.silent)
+        {
+            m_silent = true;
+        }
+        else if (commands.returns == m_returns)
+        {
+            accept(commands);
+            m_silent = false;
+        }
     }
+    // Which machine is it? No target goes out before the mission has agreed,
+    // which it says by its next command.
+    m_silent = m_silent || asked;
     follow();
-    // The link is back without a valid position: the target is the one of before
-    // the loss, so nothing goes out.
+    // The link is back without a position to hold: the target is the one of
+    // before the loss, so it does not go out.
     bool const blind = m_lost && m_driver->health().ok;
-    if (!blind)
+    if (blind || m_silent)
+    {
+        m_driver->standBy(*m_io, m_settings.period);
+    }
+    else
     {
         m_driver->write(*m_io, m_settings.period);
     }
-    if (m_question.load(std::memory_order_acquire) == Question::ASKED)
+    if (asked)
     {
         m_machine = m_driver->identity();
-        m_question.store(Question::ANSWERED, std::memory_order_release);
-        m_question.notify_one();
     }
     m_driver->read(*m_io);
     checkLink();
@@ -382,6 +458,11 @@ void ThreadedBackend::cycle(Seconds p_elapsed) noexcept
                   : std::chrono::duration<double>(
                         std::chrono::steady_clock::now() - m_start)
                         .count());
+    if (asked)
+    {
+        // After the measures: who asked gets a position read after the answer.
+        m_answered.release();
+    }
 }
 
 } // namespace robotik

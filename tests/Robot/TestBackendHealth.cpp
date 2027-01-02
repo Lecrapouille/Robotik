@@ -11,6 +11,7 @@
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Robot/ThreadedBackend.hpp"
+#include "runtime/Robot/RuntimeInternals.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -549,9 +550,9 @@ TEST(RealStart, AnArmPushedDuringALostLinkWaitsForAPerson)
     bench.arm->angle = -0.9;
 
     // The read that finds the link comes before the next command.
-    runtime.write(0.01_s);
+    robotik::RuntimeInternals::write(runtime, 0.01_s);
     bench.arm->link = true;
-    runtime.read(0.01_s);
+    robotik::RuntimeInternals::read(runtime, 0.01_s);
 
     // A program that gives commands in a loop moves nothing.
     for (int i = 0; i < 10; ++i)
@@ -563,7 +564,7 @@ TEST(RealStart, AnArmPushedDuringALostLinkWaitsForAPerson)
 
     // Pushed again while it waits: it holds the place of the agreement.
     bench.arm->angle = -0.7;
-    runtime.read(0.01_s);
+    robotik::RuntimeInternals::read(runtime, 0.01_s);
     robotik::require(runtime.acknowledge());
     runtime.step(0.01_s);
     EXPECT_DOUBLE_EQ(bench.arm->angle, -0.7);

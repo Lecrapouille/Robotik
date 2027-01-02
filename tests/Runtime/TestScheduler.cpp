@@ -17,6 +17,7 @@
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "autonomy/BeliefQueries.hpp"
+#include "runtime/Robot/RuntimeInternals.hpp"
 
 using robotik::Access;
 using robotik::SkillReason;
@@ -224,6 +225,67 @@ TEST_F(SchedulerTest, RunsUntilSuccessAndReleases)
     EXPECT_EQ(robot.resources().owner(arm().id), robotik::NO_OWNER);
     ASSERT_EQ(skills.trace().size(), 1U);
     EXPECT_EQ(skills.trace()[0].state, SkillState::Succeeded);
+}
+
+// -----------------------------------------------------------------------------
+//! A robot in service runs for months: its scheduler keeps the last phases.
+TEST_F(SchedulerTest, ALimitedTraceForgetsWhatEnded)
+{
+    robotik::SkillId const brief = skills.add(
+        describe("Brief", { { robot.resources().require("arm") } }),
+        std::make_unique<CountdownSkill>(1));
+    robotik::SkillId const endless = skills.add(
+        describe("Endless", { { robot.resources().require("camera") } }),
+        std::make_unique<SlowStopSkill>(1));
+    skills.limitTrace(10U);
+    std::size_t const memory = skills.trace().size();
+    EXPECT_EQ(memory, 0U);
+    skills.request(endless);
+    for (int i = 0; i < 100; ++i)
+    {
+        robotik::RunId const run = skills.request(brief);
+        skills.update(context);
+        EXPECT_EQ(skills.state(run), SkillState::Succeeded);
+        context.time += robotik::Seconds(0.01);
+        ASSERT_LE(skills.trace().size(), 10U);
+    }
+    // The run that goes on is still there, once, since its start.
+    auto const phases = skills.trace();
+    auto const isEndless = [endless](robotik::SkillRun const& p_run)
+    {
+        return p_run.skill == endless &&
+               p_run.state == SkillState::Running;
+    };
+    EXPECT_EQ(std::ranges::count_if(phases, isEndless), 1);
+    auto const kept = std::ranges::find_if(phases, isEndless);
+    ASSERT_NE(kept, phases.end());
+    EXPECT_LT(kept->start.value(), 0.02);
+    EXPECT_GT(kept->end.value(), 0.9);
+
+    // The others are the last ones, in the order of their start.
+    double before = -1.0;
+    for (robotik::SkillRun const& run : phases)
+    {
+        if (run.skill == brief)
+        {
+            EXPECT_GT(run.start.value(), before);
+            EXPECT_GT(run.start.value(), 0.85);
+            before = run.start.value();
+        }
+    }
+    EXPECT_NEAR(before, 0.99, 1e-9);
+
+    // Without a limit again: what is known stays, and the trace grows.
+    std::size_t const known = phases.size();
+    skills.limitTrace(0U);
+    EXPECT_EQ(skills.trace().size(), known);
+    for (int i = 0; i < 20; ++i)
+    {
+        skills.request(brief);
+        skills.update(context);
+        context.time += robotik::Seconds(0.01);
+    }
+    EXPECT_EQ(skills.trace().size(), known + 20U);
 }
 
 // -----------------------------------------------------------------------------
@@ -1108,7 +1170,7 @@ TEST_F(GuardedJoints, AStopHoldsAgainTheMotorThatWorksAgain)
         // What the runtime does for a failed actuator, whoever holds it.
         robotik::ResourceId const failed = body().id;
         robot.resources().fail(failed);
-        robot.secure();
+        robotik::RuntimeInternals::secure(robot);
         robot.resources().restore(failed);
     }
     skills.update(context);

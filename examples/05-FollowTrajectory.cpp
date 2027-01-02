@@ -22,14 +22,17 @@
 //! Give a folder as argument to choose where the CSV files go.
 // ****************************************************************************
 
+#include "robots/Arm6.hpp"
+
 #include "RobotIK/Robot/Motion/MotionMeter.hpp"
 #include "RobotIK/Robot/TrajectoryPlayer.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
+#include "Lesson.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <exception>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -55,22 +58,24 @@ struct Settings
 // ****************************************************************************
 struct Measures
 {
-    robotik::Seconds duration{};   //!< Time until the arm is at the end.
-    double peak_angle = 0.0;       //!< Highest angle (rad).
+    robotik::Seconds duration{};    //!< Time until the arm is at the end.
+    double peak_angle = 0.0;        //!< Highest angle (rad).
     double peak_acceleration = 0.0; //!< Largest acceleration (rad/s²).
-    double worst_error = 0.0;      //!< Largest |reference - angle| (rad).
+    double worst_error = 0.0;       //!< Largest |reference - angle| (rad).
 };
 
 // -----------------------------------------------------------------------------
 //! Plays the trajectory once, on a new robot, and writes one line per step.
-static Measures play(Settings const& p_settings, std::filesystem::path const& p_csv)
+static Measures play(Settings const& p_settings,
+                     std::filesystem::path const& p_csv)
 {
     std::unique_ptr<robotik::RobotScene> arm =
-        robotik::require(robotik::RobotScene::open(
-            "robotik.robots.generic.arm6.robot_6axis"));
+        robotik::require(robotik::RobotScene::open(robots::arm6::MODEL));
     robotik::Robot& robot = arm->robot();
     robotik::JointSet& joints = robot.joints();
-    robotik::Revolute const joint = joints.requireRevolute("joint2");
+    // The settings of a joint need its handle: a small number, found once.
+    robotik::Revolute const joint =
+        robotik::require(robots::arm6::view(robot)).shoulder().handle();
 
     // Step 1: the limits. The URDF file gives the largest speed of a joint, but
     // not its acceleration nor its jerk. Take them from the data sheet of the
@@ -129,7 +134,8 @@ static Measures play(Settings const& p_settings, std::filesystem::path const& p_
         double const acceleration = meter.acceleration(joint.id());
         csv << now.value() << ',' << reference << ',' << angle << ','
             << joints.velocity(joint).value() << ',' << acceleration << ','
-            << meter.jerk(joint.id()) << ',' << joints.effort(joint).value() << '\n';
+            << meter.jerk(joint.id()) << ',' << joints.effort(joint).value()
+            << '\n';
 
         measures.peak_angle = std::max(measures.peak_angle, angle);
         measures.peak_acceleration =
@@ -159,44 +165,42 @@ static void print(Settings const& p_settings, Measures const& p_measures)
 }
 
 // -----------------------------------------------------------------------------
+static int example(int p_argc, char* p_argv[])
+{
+    std::filesystem::path const folder =
+        p_argc == 2 ? std::filesystem::path(p_argv[1])
+                    : std::filesystem::temp_directory_path();
+
+    // The soft settings are good for a full glass, the quick ones for a
+    // short cycle time. A quick movement needs a stiffer motor loop.
+    Settings const soft{ "soft",
+                         robotik::AngularAcceleration(1.0),
+                         robotik::AngularJerk(5.0),
+                         { .kp = 150.0, .kd = 15.0 } };
+    Settings const quick{ "quick",
+                          robotik::AngularAcceleration(6.0),
+                          robotik::AngularJerk(60.0),
+                          { .kp = 300.0, .kd = 30.0 } };
+
+    std::filesystem::path const soft_csv = folder / "trajectory_soft.csv";
+    std::filesystem::path const quick_csv = folder / "trajectory_quick.csv";
+    Measures const slow = play(soft, soft_csv);
+    Measures const fast = play(quick, quick_csv);
+    print(soft, slow);
+    print(quick, fast);
+    std::cout << "Records: " << soft_csv.string() << " and "
+              << quick_csv.string() << '\n';
+
+    // Both runs visit "raise" (0.3 rad). Higher limits give a shorter
+    // movement and a larger acceleration.
+    bool const visited = slow.peak_angle > 0.25 && fast.peak_angle > 0.25;
+    bool const quicker = fast.duration < slow.duration &&
+                         fast.peak_acceleration > slow.peak_acceleration;
+    return visited && quicker ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+// -----------------------------------------------------------------------------
 int main(int p_argc, char* p_argv[])
 {
-    try
-    {
-        std::filesystem::path const folder =
-            p_argc == 2 ? std::filesystem::path(p_argv[1])
-                        : std::filesystem::temp_directory_path();
-
-        // The soft settings are good for a full glass, the quick ones for a
-        // short cycle time. A quick movement needs a stiffer motor loop.
-        Settings const soft{ "soft",
-                             robotik::AngularAcceleration(1.0),
-                             robotik::AngularJerk(5.0),
-                             { .kp = 150.0, .kd = 15.0 } };
-        Settings const quick{ "quick",
-                              robotik::AngularAcceleration(6.0),
-                              robotik::AngularJerk(60.0),
-                              { .kp = 300.0, .kd = 30.0 } };
-
-        std::filesystem::path const soft_csv = folder / "trajectory_soft.csv";
-        std::filesystem::path const quick_csv = folder / "trajectory_quick.csv";
-        Measures const slow = play(soft, soft_csv);
-        Measures const fast = play(quick, quick_csv);
-        print(soft, slow);
-        print(quick, fast);
-        std::cout << "Records: " << soft_csv.string() << " and "
-                  << quick_csv.string() << '\n';
-
-        // Both runs visit "raise" (0.3 rad). Higher limits give a shorter
-        // movement and a larger acceleration.
-        bool const visited = slow.peak_angle > 0.25 && fast.peak_angle > 0.25;
-        bool const quicker = fast.duration < slow.duration &&
-                             fast.peak_acceleration > slow.peak_acceleration;
-        return visited && quicker ? EXIT_SUCCESS : EXIT_FAILURE;
-    }
-    catch (std::exception const& p_error)
-    {
-        std::cerr << p_error.what() << '\n';
-        return EXIT_FAILURE;
-    }
+    return lesson::run(example, p_argc, p_argv);
 }

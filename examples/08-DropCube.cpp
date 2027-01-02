@@ -18,12 +18,14 @@
 //! new compilation.
 // ****************************************************************************
 
+#include "robots/Arm6.hpp"
+
 #include "RobotIK/Simulation/Cell/SimulatedCell.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
 
-#include <cmath>
+#include "Lesson.hpp"
+
 #include <cstdlib>
-#include <exception>
 #include <iostream>
 #include <memory>
 #include <utility>
@@ -44,8 +46,8 @@ static robotik::CellDesc worldInCpp()
     arm.id = "arm";
     arm.type = robotik::EntityDesc::Type::Robot;
     // The name of a model in the packs of data/packs, then its file.
-    arm.model = robotik::require(robotik::AssetResolver::standard().resolveModel(
-        "robotik.robots.generic.arm6.robot_6axis"));
+    arm.model = robotik::require(
+        robotik::AssetResolver::standard().resolveModel(robots::arm6::MODEL));
     arm.home.set("joint2", 0.3_rad);
     world.entities.push_back(arm);
 
@@ -92,10 +94,10 @@ static bool drop(char const* p_name, robotik::CellDesc p_world)
     // Step 2: command the arm as in lesson 1. The cell has one robot, so
     // `robot()` needs no name. The target is not the angle at the start: a
     // test that passes without a movement proves nothing.
-    robotik::JointSet& joints = cell->robot().joints();
-    robotik::Revolute const shoulder = joints.requireRevolute("joint2");
-    double const start = joints.position(shoulder).value();
-    joints.moveTo(shoulder, 0.6_rad);
+    robotik::Axis<robotik::Radians> const shoulder =
+        robotik::require(robots::arm6::view(cell->robot())).shoulder();
+    robotik::Radians const start = shoulder.position();
+    shoulder.moveTo(0.6_rad);
 
     // Step 3: let 3 s pass. The arm moves while the cube falls.
     cell->run(3.0_s);
@@ -104,30 +106,28 @@ static bool drop(char const* p_name, robotik::CellDesc p_world)
     // simulator. A real robot does not know it: it needs a camera. Use the
     // truth in a test only, never to decide what the robot does.
     double const height = cell->requirePose("cube").position.z;
-    double const angle = joints.position(shoulder).value();
-    std::cout << p_name << ": joint2 from " << start << " to " << angle
-              << " rad, cube centre " << height << " m\n";
+    robotik::Radians const angle = shoulder.position();
+    std::cout << p_name << ": shoulder from " << start << " to " << angle
+              << ", cube centre " << height << " m\n";
 
     // The centre of a cube of 5 cm on the floor is at 2.5 cm.
     bool const onFloor = height >= 0.0 && height < 0.1;
-    return onFloor && std::abs(start - 0.3) <= 0.01 &&
-           std::abs(angle - 0.6) <= 0.02;
+    return onFloor && robotik::isNear(start, 0.3_rad, 0.01_rad) &&
+           robotik::isNear(angle, 0.6_rad, 0.02_rad);
+}
+
+// -----------------------------------------------------------------------------
+static int example()
+{
+    bool const cpp = drop("C++ ", worldInCpp());
+    // `parseWorld` reads the text. `loadWorld` reads a file.
+    bool const yaml =
+        drop("YAML", robotik::require(robotik::parseWorld(WORLD_IN_YAML)));
+    return cpp && yaml ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 // -----------------------------------------------------------------------------
 int main()
 {
-    try
-    {
-        bool const cpp = drop("C++ ", worldInCpp());
-        // `parseWorld` reads the text. `loadWorld` reads a file.
-        bool const yaml =
-            drop("YAML", robotik::require(robotik::parseWorld(WORLD_IN_YAML)));
-        return cpp && yaml ? EXIT_SUCCESS : EXIT_FAILURE;
-    }
-    catch (std::exception const& p_error)
-    {
-        std::cerr << p_error.what() << '\n';
-        return EXIT_FAILURE;
-    }
+    return lesson::run(example);
 }

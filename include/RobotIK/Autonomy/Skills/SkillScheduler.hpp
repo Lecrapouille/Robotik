@@ -584,14 +584,35 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! @return Chronological list of runs since the last @ref reset.
+    //! @return The phases of the runs since the last @ref reset, in the order of
+    //!   their start. With a limit (@ref limitTrace), the last ones only, and a
+    //!   phase that lasts for long comes after younger ones.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::span<SkillRun const> trace() const
-    {
-        return m_trace;
-    }
+    [[nodiscard]] std::span<SkillRun const> trace() const;
+
+    // -------------------------------------------------------------------------
+    //! Keeps the last phases only, and takes their memory now. Then a run
+    //! allocates nothing in the scheduler when it starts nor when it ends. For a
+    //! robot in service: without a limit, the trace grows as long as the program
+    //! runs. A simulation keeps the whole trace, for its report.
+    //!
+    //! A new phase takes the place of the oldest one that has ended: the same
+    //! short work each time, without a moment when many are removed. A phase
+    //! that goes on is never removed.
+    //! @param p_phases Number of phases, two for a run; zero for no limit.
+    // -------------------------------------------------------------------------
+    void limitTrace(std::size_t p_phases);
 
 private:
+
+    //! Adds a phase to @ref m_trace, in the place of an old one if there is a
+    //! limit.
+    //! @return Its number: how many phases came before it.
+    std::size_t append(SkillRun const& p_phase);
+    //! Changes a phase where it is written.
+    //! @param p_phase Its number (@ref append).
+    template <class Change>
+    void amend(std::size_t p_phase, Change const& p_change);
 
     //! A skill to preempt, and the resource it is preempted for.
     struct Victim
@@ -634,7 +655,7 @@ private:
         Seconds stop_since{};
         //! Request order, to admit equal priorities fairly.
         std::uint64_t order = 0U;
-        //! Its current phase in @ref m_trace.
+        //! Number of its current phase (@ref append).
         std::optional<std::size_t> phase{};
     };
 
@@ -734,8 +755,12 @@ private:
     std::span<RobotContext> m_contexts;
     //! Context of the cell of the @ref update in progress.
     CellContext* m_cell = nullptr;
-    //! Phases since the last reset.
+    //! The phases. With a limit: a ring written twice (@ref trace).
     std::vector<SkillRun> m_trace;
+    //! Phases added since the last @ref reset.
+    std::size_t m_recorded = 0U;
+    //! See @ref limitTrace; zero: none.
+    std::size_t m_trace_limit = 0U;
     //! See @ref collect.
     std::vector<SkillId> m_queue;
     //! Skills to preempt for the admission in progress.

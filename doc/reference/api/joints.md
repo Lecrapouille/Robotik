@@ -23,7 +23,7 @@ robotik::Result<void> const bound =
     robotik::bindJoints(joints, { { "shoulder", shoulder }, { "rail", rail } });
 ```
 
-For a robot known at the build, `robotik-gen` writes the structure of the handles and the function that fills it ([Compile a robot](../../guides/compile-a-robot.md)).
+`robotik::Axis` keeps a handle with its robot: `axis.moveTo(0.3_rad)` is `joints.moveTo(handle, 0.3_rad)`. For a robot known at the build, `robotik-gen` writes a method that returns the axis of each joint, `arm.shoulder()`, and the structure of the handles ([Compile a robot](../../guides/compile-a-robot.md)).
 
 | Method | Does |
 |--------|------|

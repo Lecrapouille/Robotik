@@ -629,6 +629,18 @@ public:
     void hold(JointId p_id);
 
     // -------------------------------------------------------------------------
+    //! Stops a joint whose actuator failed. Call it at each step while the fault
+    //! lasts: the joint stays where it was at the first call, and does not
+    //! follow its own small errors.
+    //!
+    //! A joint that goes to a position, turns at a speed or pushes holds where it
+    //! is. A planned move (@c JointMode::Track) brakes by itself when nobody
+    //! continues it. A free joint stays free: a person may have it in hand.
+    //! @param p_id Joint.
+    // -------------------------------------------------------------------------
+    void stop(JointId p_id) noexcept;
+
+    // -------------------------------------------------------------------------
     //! Servos every joint where it is now (a failed group of joints brakes
     //! with it).
     // -------------------------------------------------------------------------
@@ -1178,14 +1190,36 @@ private:
     void forgetMeasures() noexcept;
 
     // -------------------------------------------------------------------------
-    //! Makes every joint hold the position that was measured: the old targets
-    //! are forgotten. For the start of a real robot, which a person may have
-    //! moved while it was off. A released joint stays free, a wheel driven in
-    //! speed gets the speed zero. What was measured stays, the speed included.
-    //! @return The first joint without a new measure, or whose position is not a
-    //!   number, and then nothing changed; @ref NO_JOINT when all is good.
+    //! Whether a measured position may become the target of a motor.
     // -------------------------------------------------------------------------
-    [[nodiscard]] JointId holdMeasured() noexcept;
+    enum class Placement : std::uint8_t
+    {
+        GOOD,    //!< Measured, a number, inside the limits.
+        UNKNOWN, //!< Not measured, or not a number.
+        OUTSIDE  //!< Outside its limits by more than 0.05 rad or 5 mm.
+    };
+
+    //! What @ref holdMeasured found.
+    struct Measured
+    {
+        Placement placement = Placement::GOOD;
+        JointId joint = NO_JOINT; //!< The one that is not good.
+    };
+
+    //! @return The words for the operator (@c RobotBackend::Health::why).
+    [[nodiscard]] static char const* describe(Placement p_placement) noexcept;
+
+    // -------------------------------------------------------------------------
+    //! Makes every joint hold the position that was measured: the old targets
+    //! are forgotten. For a real robot that starts or whose link is back: a
+    //! person may have moved it. A released joint stays free, a wheel driven in
+    //! speed gets the speed zero. What was measured stays, the speed included.
+    //!
+    //! The only way for a measure to become a target: it checks all the joints
+    //! first, and changes nothing if one of them is not good. The runtime and
+    //! the thread of the motors both use it. No allocation.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Measured holdMeasured() noexcept;
 
     // -------------------------------------------------------------------------
     //! Writes a measurement (see @ref RobotRuntime::measureJoint).
@@ -1275,6 +1309,8 @@ private:
     std::vector<JointGains> m_gains;
     //! Home positions.
     std::vector<double> m_homes;
+    //! 1 for each joint held by @ref stop, until its next command.
+    std::vector<std::uint8_t> m_stopped;
     //! 1 for each joint measured since @ref forgetMeasures.
     std::vector<std::uint8_t> m_measured;
     //! What to add to each encoder (@c RobotRuntime::setCalibration).

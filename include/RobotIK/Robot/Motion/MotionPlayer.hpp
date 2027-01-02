@@ -78,6 +78,12 @@ public:
     [[nodiscard]] Motion replace(Motion p_motion);
 
     // ------------------------------------------------------------------------
+    //! Plays the same move again from its first row, without an allocation. The
+    //! caller checks that the joints are there.
+    // ------------------------------------------------------------------------
+    void restart() noexcept;
+
+    // ------------------------------------------------------------------------
     //! Advances the move by one step and commands the joints, without
     //! allocation: call it in the control cycle.
     //! @param p_joints Joints of the robot the move was planned for.

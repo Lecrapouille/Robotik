@@ -31,8 +31,15 @@
 #include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Mobility/MobileBase.hpp"
+#include "RobotIK/Robot/Hardware.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
+#include "RobotIK/Robot/Sensors/Camera.hpp"
+#include "RobotIK/Robot/Sensors/ForceTorqueSensor.hpp"
+#include "RobotIK/Robot/Sensors/Imu.hpp"
+#include "RobotIK/Robot/Sensors/Microphone.hpp"
+#include "RobotIK/Robot/Sensors/RangeScanner.hpp"
 
+#include <cstdint>
 #include <string>
 #include <variant>
 #include <vector>
@@ -123,6 +130,109 @@ struct ActuatorDesc
 }
 
 // ****************************************************************************
+//! A sensor carried by a robot or a tool.
+//!
+//! @code
+//! sensors:
+//!   wrist_camera: { type: camera, parent: link6, position: [0.05, 0, 0],
+//!                   fov: 70, resolution: [320, 240], frequency: 15, noise:
+//!                   0.01 }
+//!   imu: { type: imu, parent: base_link, frequency: 200, latency: 0.002,
+//!          accelerometer: { sigma: 0.02, bias: 0.05, saturation: [-160, 160]
+//!          }, gyroscope: 0.001 }
+//!   lidar: { type: range, parent: base_link, beams: 180, fov: 360,
+//!            max_range: 10, frequency: 10, noise: { sigma: 0.01, resolution:
+//!            0.001 } }
+//!   wrist_ft: { type: force_torque, link: link6, frequency: 500,
+//!               force: 0.5, torque: 0.02 }
+//! @endcode
+//! A noise channel is a standard deviation, or a @ref NoiseModel map.
+//! Angles are in degrees (fov), times in seconds, lengths in metres.
+// ****************************************************************************
+struct SensorDesc
+{
+    // ------------------------------------------------------------------------
+    //! Kind of sensor (@c type: in the YAML).
+    // ------------------------------------------------------------------------
+    enum class Type : std::uint8_t
+    {
+        Camera,      //!< @c camera: @ref Camera.
+        Imu,         //!< @c imu: @ref Imu.
+        Range,       //!< @c range: @ref RangeScanner.
+        ForceTorque, //!< @c force_torque: @ref ForceTorqueSensor.
+        Microphone,  //!< @c microphone: @ref Microphone.
+    };
+
+    //! Sensor name, also its resource name.
+    std::string name;
+    //! Kind of sensor; only the matching config below is used.
+    Type type = Type::Camera;
+    //! Configuration of a camera.
+    CameraDesc camera;
+    //! Configuration of an IMU.
+    ImuDesc imu;
+    //! Configuration of a range scanner.
+    RangeScannerDesc range;
+    //! Configuration of a force/torque sensor.
+    ForceTorqueDesc force_torque;
+    //! Configuration of a microphone.
+    MicrophoneDesc microphone;
+};
+
+// ----------------------------------------------------------------------------
+//! Adds a sensor to a robot that is not prepared yet. On a real robot, give it
+//! then its source: what reads the device (@c setSource of each sensor).
+//! @param p_robot The robot.
+//! @param p_sensor What to add; its name is free.
+//! @throws std::invalid_argument, std::logic_error as
+//!   @ref RobotRuntime::addSensor.
+// ----------------------------------------------------------------------------
+inline void addSensor(RobotRuntime& p_robot, SensorDesc const& p_sensor)
+{
+    switch (p_sensor.type)
+    {
+        case SensorDesc::Type::Camera:
+            p_robot.addSensor<Camera>(p_sensor.name, p_sensor.camera);
+            return;
+        case SensorDesc::Type::Imu:
+            p_robot.addSensor<Imu>(p_sensor.name, p_sensor.imu);
+            return;
+        case SensorDesc::Type::Range:
+            p_robot.addSensor<RangeScanner>(p_sensor.name, p_sensor.range);
+            return;
+        case SensorDesc::Type::ForceTorque:
+            p_robot.addSensor<ForceTorqueSensor>(p_sensor.name,
+                                                 p_sensor.force_torque);
+            return;
+        case SensorDesc::Type::Microphone:
+            p_robot.addSensor<Microphone>(p_sensor.name, p_sensor.microphone);
+            return;
+    }
+}
+
+// ----------------------------------------------------------------------------
+//! @return The link that carries a sensor; empty for the base, or for a
+//!   microphone.
+// ----------------------------------------------------------------------------
+[[nodiscard]] inline std::string linkOf(SensorDesc const& p_sensor)
+{
+    switch (p_sensor.type)
+    {
+        case SensorDesc::Type::Camera:
+            return p_sensor.camera.parent;
+        case SensorDesc::Type::Imu:
+            return p_sensor.imu.parent;
+        case SensorDesc::Type::Range:
+            return p_sensor.range.parent;
+        case SensorDesc::Type::ForceTorque:
+            return p_sensor.force_torque.link;
+        case SensorDesc::Type::Microphone:
+            break;
+    }
+    return {};
+}
+
+// ****************************************************************************
 //! What a robot has besides its model.
 //!
 //! @code
@@ -147,6 +257,10 @@ struct RobotSetup
     //! Names for several of its actuators (@ref ResourceManager::addGroup):
     //! @c { "both_arms", { "left_arm", "right_arm" } }.
     std::vector<ResourceGroup> groups{};
+    //! Its sensors.
+    std::vector<SensorDesc> sensors{};
+    //! Its motors, and what a real machine must have.
+    HardwareProfile hardware{};
 };
 
 // ----------------------------------------------------------------------------
@@ -156,14 +270,15 @@ struct RobotSetup
 //! @return Nothing, or the first reason why not: the robot is already prepared
 //!   or active, a joint or a link that the model does not have, a joint given
 //!   in the wrong unit, a limit that is not positive, a name that is empty or
-//!   used twice, a group with a member that is no actuator.
+//!   used twice, a group with a member that is no actuator, two motors with
+//!   one number or on one joint.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Result<void> checkSetup(RobotRuntime const& p_robot,
                                       RobotSetup const& p_setup);
 
 // ----------------------------------------------------------------------------
-//! Gives a robot its posture, the limits of its joints and its actuators: all
-//! of them, or nothing.
+//! Gives a robot its posture, the limits of its joints, its actuators, its
+//! sensors and its hardware profile: all of them, or nothing.
 //!
 //! Call it again to add devices, a tool for example: a setup without posture
 //! adds its actuators to those of the robot.
@@ -224,6 +339,17 @@ struct RobotSetup
     for (ActuatorDesc const& actuator : p_setup.actuators)
     {
         std::visit(Add{ p_robot, actuator.name }, actuator.kind);
+    }
+    for (SensorDesc const& sensor : p_setup.sensors)
+    {
+        addSensor(p_robot, sensor);
+    }
+    HardwareProfile const& hardware = p_setup.hardware;
+    if (!hardware.motors.empty() || !hardware.revision.empty() ||
+        hardware.needs_serial || hardware.needs_calibration ||
+        hardware.needs_motors)
+    {
+        p_robot.setHardware(hardware);
     }
     std::string const& id = p_robot.robot().id();
     for (ResourceGroup const& group : p_setup.groups)

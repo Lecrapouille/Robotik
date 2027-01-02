@@ -16,6 +16,7 @@ world:
         wrist: { type: motor, joint: joint6 }
         arm: { type: joint_group }
       groups: { hand: [cup, wrist] }
+      aliases: { shoulder: joint2, forearm: joint4 }
     - id: cart-2
       type: robot
       model: robots/simple_diff_drive_robot.urdf
@@ -32,3 +33,23 @@ world:
           max_speed: 0.7
           max_turn: 1.9
           max_wheel_speed: 6.5
+    # An arm with a tool, sensors and motors.
+    - id: picker
+      use: robotik.robots.generic.arm6.arm_6axis
+      pose: { position: [0, 2, 0] }
+      sensors:
+        imu: { type: imu, parent: link3, position: [0.01, 0, 0.02], frequency: 200, latency: 0.002,
+               accelerometer: { sigma: 0.02, bias: 0.05, saturation: [-160, 160] }, gyroscope: 0.001 }
+        lidar: { type: range, parent: base_link, beams: 90, fov: 180, max_range: 4, frequency: 10 }
+      hardware:
+        revision: B
+        require: [serial, calibration, motors]
+        motors:
+          joint1: { id: 1, ratio: 345.0 }
+          joint2: { id: 2, ratio: 191.0, reversed: true }
+    - id: fingers
+      type: tool
+      model: robotik.tools.gripper
+      attach: { parent: picker.flange, frame: tool_mount }
+      actuators:
+        gripper: { type: joint_group, joints: [gripper_finger_left_joint, gripper_finger_right_joint] }

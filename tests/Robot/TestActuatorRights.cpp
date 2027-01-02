@@ -10,6 +10,7 @@
 #include "main.hpp"
 
 #include "RobotIK/Robot/RobotSetup.hpp"
+#include "runtime/Robot/RuntimeInternals.hpp"
 
 #include <functional>
 #include <map>
@@ -141,7 +142,7 @@ TEST_F(ActuatorRights, TheCodeOutsideTheSkillsCommandsWhatNobodyHolds)
             EXPECT_FALSE(device.isFree());
             // Except the robot itself, to make it safe.
             resources.fail(alone.id, robotik::FaultCause::INJECTED);
-            EXPECT_NO_THROW(runtime.secure());
+            EXPECT_NO_THROW(robotik::RuntimeInternals::secure(runtime));
             resources.restore(alone.id, robotik::FaultCause::INJECTED);
         }
         // A program that keeps the device for itself commands it with its

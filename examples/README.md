@@ -37,15 +37,34 @@ The number of a file gives its place in the reading order. The name of the progr
 | [23-SameMission.cpp](23-SameMission.cpp) | `robotik-example-same-mission` | `robotik-simulation` | Run one mission in the simulator then on a driver |
 | [24-CompiledRobot.cpp](24-CompiledRobot.cpp) | `robotik-example-compiled-robot` | `robotik-runtime` | Set up a mobile base from generated C++, without YAML |
 | [25-CalibrateRobot.cpp](25-CalibrateRobot.cpp) | `robotik-example-calibrate` | `robotik-runtime` | Measure the errors of the encoders and start safely |
-| [26-ViewScenario.cpp](26-ViewScenario.cpp) | `robotik-example-view` | `robotik-viewer` | Show a scenario of a plugin in a window |
+| [26-RecoverHardware.cpp](26-RecoverHardware.cpp) | `robotik-example-recover` | `robotik-runtime` | Exchange two arms, unplug one, then work again |
+| [27-DegradedMode.cpp](27-DegradedMode.cpp) | `robotik-example-degraded` | `robotik-autonomy` | Welcome a person without a voice, an eye or an arm |
+| [28-ViewScenario.cpp](28-ViewScenario.cpp) | `robotik-example-view` | `robotik-viewer` | Show a scenario of a plugin in a window |
 
 The comments of each program explain it step by step, in the order of the code. The types are written in full, without `auto`, so that you can find each class in the [API reference](../doc/reference/api/README.md).
 
-Programs 1 to 25 are lessons: each one checks its own result and needs no window. It returns `EXIT_SUCCESS` when the result is right, and `EXIT_FAILURE` with a message or the wrong value when it is not. Program 26 opens a window.
+Programs 1 to 27 are lessons: each one checks its own result and needs no window. It returns `EXIT_SUCCESS` when the result is right, and `EXIT_FAILURE` with a message or the wrong value when it is not. Program 28 opens a window.
 
-You do not need all of them. To drive motors, read lessons 1 to 7, then 21 to 25. To write the behavior of a robot, read lessons 1 and 8, then 11 to 19.
+You do not need all of them. To drive motors, read lessons 1 to 7, then 21 to 26. To write the behavior of a robot, read lessons 1 and 8, then 11 to 19 and 27.
 
-Two files have no number because they are not programs. [Wave.hpp](Wave.hpp) is the skill shared by lessons 12 and 15. [walk.domain.pddl](walk.domain.pddl) is the planning domain of lesson 17.
+Three files have no number because they are not programs. [Lesson.hpp](Lesson.hpp) calls the function of a lesson and prints why it failed. [Wave.hpp](Wave.hpp) is the skill shared by lessons 12 and 15. [walk.domain.pddl](walk.domain.pddl) is the planning domain of lesson 17.
+
+The folder [common](common) has the machines that lessons 22, 26 and 27 invent: servomotors, a bus with its cable, a camera that freezes. Read the lesson first, then these files when you write your own driver.
+
+## 🏷 Where `arm.shoulder()` comes from
+
+The folder [robots](robots) describes the robots of the lessons. During the build, `robotik-gen` reads these files and writes a C++ class for each robot, with a method for each joint, each device and each link. A wrong name or a wrong unit does not compile. Open `build/linux-gcc-debug/gen/robots/Arm6.hpp` to read one.
+
+| World file | Header | Lessons |
+|---|---|---|
+| [arm6](robots/worlds/arm6.world.yaml) | `robots/Arm6.hpp` | 1 to 8, 11, 13, 14, 21, 23, 25 |
+| [gantry](robots/worlds/gantry.world.yaml) | `robots/Gantry.hpp` | 3 |
+| [rover](robots/worlds/rover.world.yaml) | `robots/Rover.hpp` | 9 |
+| [table](robots/worlds/table.world.yaml) | `robots/SeeingArm.hpp` | 10 |
+| [so101](robots/worlds/so101.world.yaml) | `robots/Leader.hpp`, `robots/Follower.hpp` | 22, 26 |
+| [greeter](robots/worlds/greeter.world.yaml) | `robots/Greeter.hpp` | 27 |
+
+Lessons 12, 15 and 20 find their joint with its name as a text, one time, before the movement. Use this way for code that must work with robots that you do not know when you compile. To do the same for your robot, read [Compile a robot](../doc/guides/compile-a-robot.md).
 
 ## 🗺 What RobotIK can do, and where to see it
 
@@ -60,13 +79,13 @@ A lesson shows one idea in one file. For the domains that need more code or data
 | Physics and objects | 8 | [Pick and place](../doc/case-studies/pick-and-place.md) |
 | Mobile bases | 9 | [Holonomic grid](../doc/case-studies/holonomic-grid.md), [line follower](../doc/case-studies/line-follower.md) |
 | Several robots | 13, 22 | [Dual arm](../doc/case-studies/dual-arm.md) |
-| Skills and faults | 11, 12, 14 | [Recover from a fault](../doc/guides/recover-from-a-fault.md) |
+| Skills and faults | 11, 12, 14, 27 | [Recover from a fault](../doc/guides/recover-from-a-fault.md) |
 | Behavior trees and scenarios | 15, 16 | [Hello world](../doc/case-studies/hello-world.md) |
 | Planning with PDDL | 17, 18 | [Tidy room](../doc/case-studies/tidy-room.md) |
 | Dialogue with a person | 19 | [Talking to the robot](../doc/concepts/09-talking-to-the-robot.md) |
 | Reinforcement learning | 20 | [Pick and place with a learned policy](../doc/case-studies/pick-and-place-rl.md) |
-| Real hardware | 21, 22, 23, 24, 25 | [Compile a robot](../doc/guides/compile-a-robot.md), [calibrate a robot](../doc/guides/calibrate-a-robot.md) |
-| 3D view | 10, 26 | [Show a simulation in a window](../doc/guides/show-a-simulation-in-a-window.md) |
+| Real hardware | 21, 22, 23, 24, 25, 26 | [Compile a robot](../doc/guides/compile-a-robot.md), [calibrate a robot](../doc/guides/calibrate-a-robot.md) |
+| 3D view | 10, 28 | [Show a simulation in a window](../doc/guides/show-a-simulation-in-a-window.md) |
 | Walking robots | — | [Humanoid](../doc/case-studies/humanoid-walk.md), [MicroDuck](../doc/case-studies/micro-duck.md) |
 | People around the robot | — | [Reception](../doc/case-studies/reception.md) |
 | Factories: several cells on one clock | — | [Cells and factories](../doc/concepts/11-cells-and-factories.md) |
@@ -118,7 +137,7 @@ a fact, light a lamp. Return a `Result<void>` to say why it failed. A gripper
 needs a measure to know that it is closed: write a skill. For motion that needs feedback, see the `tick` and `cancel` methods in
 [Wave.hpp](Wave.hpp).
 
-## ▶ Run the 25 lessons
+## ▶ Run the 27 lessons
 
 From the repository root, after the [Linux build setup](../doc/tutorials/01-getting-started.md),
 run the following command. Include HelloWorld if you set `PLUGINS` yourself.
@@ -127,7 +146,7 @@ run the following command. Include HelloWorld if you set `PLUGINS` yourself.
 make check-examples
 ```
 
-This builds all 25 programs and the HelloWorld package. Make stops at
+This builds all 27 programs and the HelloWorld package. Make stops at
 the first nonzero exit code. For a Linux GCC debug build you can also run
 each program separately.
 
@@ -161,6 +180,8 @@ hello="$build/lib/robotik/plugins/HelloWorld/scenarios/hello.scenario.yaml"
 "$bin/robotik-example-same-mission"
 "$bin/robotik-example-compiled-robot"
 "$bin/robotik-example-calibrate"
+"$bin/robotik-example-recover"
+"$bin/robotik-example-degraded"
 ```
 
 Run the programs from the repository root, because some of them read files with a relative path.
@@ -180,7 +201,7 @@ All times below are simulated.
 
 These lessons use one robot, without a skill. A joint that turns has a `Revolute` handle and takes radians. A joint that slides has a `Prismatic` handle and takes metres. The compiler refuses the other unit.
 
-A program finds its joints by their names once, before the movement. The loop then uses the handles. A search at each step costs little for one arm, but a wrong name would stop the robot in the middle of its work.
+A program finds its joints once, before the movement: `view` does it. The loop then uses the joints found. A search at each step costs little for one arm, but a wrong name would stop the robot in the middle of its work.
 
 | Program | Question | Observable result |
 |---|---|---|
@@ -197,7 +218,7 @@ Lesson 2 shows the seven ways to command the joints, from the most common to the
 | Way | Call | Use it for |
 |---|---|---|
 | 1 | `runtime().hold(posture)` | The posture at the start of a simulation. The arm is there at once. |
-| 2 | `moveTo(handle, 0.3_rad)` | One joint. The compiler checks the unit. |
+| 2 | `arm.shoulder().moveTo(0.3_rad)` | One joint. The compiler checks the unit. |
 | 3 | `moveTo(id, value)` | A loop over the joints. The value has no unit. |
 | 4 | `moveTo(values)` | All the joints, for example a solution of lesson 4. |
 | 5 | `follow(handle, angle, speed)` | A path that your program computes at each step. |
@@ -300,13 +321,17 @@ extends the task with rules and dialogue.
 
 23. [SameMission](23-SameMission.cpp) runs one mission two times: in the simulator, then on a virtual drive that behaves as a motor controller. The function that prepares the mission is the same. The program then unplugs the cable of the drive: the skill fails with a reason and frees the arm. When the cable is back, the arm stays still until a person acknowledges, then it waits for a new request. To use a real robot, replace the virtual drive by your driver.
 
-24. [CompiledRobot](24-CompiledRobot.cpp) reads no file. `robotik-gen` wrote the model of the robot, its actuators and a structure with one typed handle for each joint ([Compile a robot](../doc/guides/compile-a-robot.md)). The program prints four wheel speeds.
+24. [CompiledRobot](24-CompiledRobot.cpp) reads no file. `robotik-gen` wrote the model of the robot, its actuators and a class with a method for each joint and each actuator ([Compile a robot](../doc/guides/compile-a-robot.md)). The program prints four wheel speeds.
 
 25. [CalibrateRobot](25-CalibrateRobot.cpp) measures the errors of the encoders of one machine and keeps them in a file. The next start uses the file: the arm knows its real position and does not move. With another machine, the start is refused before the motors have power.
 
+26. [RecoverHardware](26-RecoverHardware.cpp) does the work of lesson 22 on a bad day: two calibrations exchanged, a cable unplugged, an arm moved by hand, another machine at the end of the cable. Each time, the motors get no target until a person has looked at the right machine. At the end the two arms are 1.2 rad apart, so the program does not copy at once: it brings them together at 0.3 rad/s first. It prints one line per check.
+
+27. [DegradedMode](27-DegradedMode.cpp) welcomes people with a head, a voice and an arm. Each device can fail alone. Before each welcome, the program asks which devices work, and chooses its skills: a large gesture without the voice, other words without the arm, an invitation without the camera. After the repair the first choice is back.
+
 ## 🔧 A window
 
-[26-ViewScenario.cpp](26-ViewScenario.cpp) attaches a viewer to the package used in lesson 16. Run `make robotik-example-view` then `"$bin/robotik-example-view" "$hello"` with a display.
+[28-ViewScenario.cpp](28-ViewScenario.cpp) attaches a viewer to the package used in lesson 16. Run `make robotik-example-view` then `"$bin/robotik-example-view" "$hello"` with a display.
 
 See [Four small programs](../doc/tutorials/02-four-small-programs.md) for
 the layer boundaries and [Your first plugin](../doc/tutorials/04-your-first-plugin.md)

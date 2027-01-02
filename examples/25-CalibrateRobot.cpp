@@ -18,14 +18,17 @@
 //! This program runs without hardware: the machine is simulated below.
 // ****************************************************************************
 
+#include "robots/Arm6.hpp"
+
 #include "RobotIK/Hal/RobotIo.hpp"
 #include "RobotIK/Robot/Calibration.hpp"
 #include "RobotIK/Robot/RoboticCell.hpp"
 
+#include "Lesson.hpp"
+
 #include <array>
 #include <cmath>
 #include <cstdlib>
-#include <exception>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -54,6 +57,7 @@ class Driver final: public robotik::RobotBackend
 {
 public:
 
+    // -----------------------------------------------------------------------------
     //! @param p_machine At the end of the cable. It must live longer.
     explicit Driver(Machine& p_machine) : m_machine(p_machine) {}
 
@@ -103,15 +107,12 @@ private:
 static robotik::RobotRuntime& connect(robotik::RoboticCell& p_cell,
                                       Machine& p_machine)
 {
-    robotik::RobotRuntime& arm = p_cell.addRobot(
-        "arm",
-        std::filesystem::path(
-            "data/packs/robotik.robots.generic.arm6/robot_6axis.urdf"));
+    robots::arm6::View const arm = robotik::require(
+        robots::arm6::create(p_cell, std::make_unique<Driver>(p_machine)));
     // The motors hold the joints from the start. Without this line the joints are
     // released, and a real arm would fall.
     arm.hold();
-    arm.connect(std::make_unique<Driver>(p_machine));
-    return arm;
+    return p_cell.requireRuntime(robots::arm6::ID);
 }
 
 // -----------------------------------------------------------------------------
@@ -140,60 +141,63 @@ static robotik::Calibration calibrate(Machine& p_machine)
 }
 
 // -----------------------------------------------------------------------------
-int main()
+static int example()
 {
-    try
+    // Step 1: measure the errors one time, and keep them in a file. It is a
+    // text that you can read. Keep a copy: it is as useful as the robot.
+    Machine machine{ "A0042", {}, { 0.02, -0.25, 0.01, 0.0, 0.03, -0.01 } };
+    std::filesystem::path const file =
+        std::filesystem::temp_directory_path() / "A0042.calibration";
+    std::filesystem::remove(file); // never the one of another day
+    std::ofstream out(file);
+    out << robotik::toText(calibrate(machine));
+    out.close(); // A full disk is seen here.
+    if (!out)
     {
-        // Step 1: measure the errors one time, and keep them in a file. It is a
-        // text that you can read. Keep a copy: it is as useful as the robot.
-        Machine machine{ "A0042",
-                         {},
-                         { 0.02, -0.25, 0.01, 0.0, 0.03, -0.01 } };
-        std::filesystem::path const file =
-            std::filesystem::temp_directory_path() / "A0042.calibration";
-        std::ofstream(file) << robotik::toText(calibrate(machine));
-        std::cout << "Calibration: " << file.string() << '\n';
-
-        // Step 2: another day. The arm was off, and a person moved joint2.
-        machine.angles[1] = 0.4;
-        robotik::RoboticCell cell;
-        robotik::RobotRuntime& arm = connect(cell, machine);
-        robotik::require(arm.setCalibration(
-            robotik::require(robotik::loadCalibration(file))));
-
-        // Step 3: start. The runtime checks the number of the machine, reads the
-        // encoders, and holds the arm where it is. It does not jump to its home.
-        robotik::require(cell.activate());
-        robotik::JointSet& joints = arm.robot().joints();
-        robotik::Revolute const shoulder = joints.requireRevolute("joint2");
-        double const believed = joints.position(shoulder).value();
-        cell.step(0.01_s);
-        std::cout << "joint2 believed at " << believed << " rad, really at "
-                  << machine.angles[1] << " rad\n";
-        bool const started = std::abs(believed - 0.4) <= 1e-9 &&
-                             std::abs(machine.angles[1] - 0.4) <= 1e-9;
-
-        // Step 4: a target is an angle of the model. The arm really goes there.
-        joints.moveTo(shoulder, 0.1_rad);
-        cell.step(0.01_s);
-        std::cout << "Target 0.1 rad, really at " << machine.angles[1]
-                  << " rad\n";
-        bool const moved = std::abs(machine.angles[1] - 0.1) <= 1e-9;
-
-        // Step 5: the same file with another machine. The robot does not start,
-        // and its motors never had power.
-        Machine other{ "B0007", {}, {} };
-        robotik::RoboticCell wrong;
-        robotik::require(connect(wrong, other)
-                             .setCalibration(robotik::require(
-                                 robotik::loadCalibration(file))));
-        robotik::Result<void> const refused = wrong.activate();
-        std::cout << (refused ? "Accepted" : refused.error()) << '\n';
-        return started && moved && !refused ? EXIT_SUCCESS : EXIT_FAILURE;
-    }
-    catch (std::exception const& p_error)
-    {
-        std::cerr << p_error.what() << '\n';
+        std::cerr << "Cannot write " << file.string() << '\n';
         return EXIT_FAILURE;
     }
+    std::cout << "Calibration: " << file.string() << '\n';
+
+    // Step 2: another day. The arm was off, and a person moved joint2.
+    machine.angles[1] = 0.4;
+    robotik::RoboticCell cell;
+    robotik::RobotRuntime& arm = connect(cell, machine);
+    robotik::require(
+        arm.setCalibration(robotik::require(robotik::loadCalibration(file))));
+
+    // Step 3: start. The runtime checks the number of the machine, reads the
+    // encoders, and holds the arm where it is. It does not jump to its home.
+    robotik::require(cell.activate());
+    robotik::Axis<robotik::Radians> const shoulder =
+        robotik::require(robots::arm6::view(arm.robot())).shoulder();
+    double const believed = shoulder.position().value();
+    cell.step(0.01_s);
+    std::cout << "joint2 believed at " << believed << " rad, really at "
+              << machine.angles[1] << " rad\n";
+    bool const started = std::abs(believed - 0.4) <= 1e-9 &&
+                         std::abs(machine.angles[1] - 0.4) <= 1e-9;
+
+    // Step 4: a target is an angle of the model. The arm really goes there.
+    shoulder.moveTo(0.1_rad);
+    cell.step(0.01_s);
+    std::cout << "Target 0.1 rad, really at " << machine.angles[1] << " rad\n";
+    bool const moved = std::abs(machine.angles[1] - 0.1) <= 1e-9;
+
+    // Step 5: the same file with another machine. The robot does not start,
+    // and its motors never had power.
+    Machine other{ "B0007", {}, {} };
+    robotik::RoboticCell wrong;
+    robotik::require(
+        connect(wrong, other)
+            .setCalibration(robotik::require(robotik::loadCalibration(file))));
+    robotik::Result<void> const refused = wrong.activate();
+    std::cout << (refused ? "Accepted" : refused.error()) << '\n';
+    return started && moved && !refused ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+// -----------------------------------------------------------------------------
+int main()
+{
+    return lesson::run(example);
 }

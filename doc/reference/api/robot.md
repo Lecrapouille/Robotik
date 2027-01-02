@@ -22,8 +22,6 @@ classDiagram
         +trueBase() BaseState
         +physics() PhysicsWorld*
         +time() Seconds
-        +move(dt)
-        +sense()
     }
     class RobotScene {
         +open(model)$
@@ -52,6 +50,7 @@ classDiagram
         +attach(RobotIo)
         +reset(RobotIo)
         +write(RobotIo, dt)
+        +standBy(RobotIo, dt)
         +read(RobotIo)
         +time()
         +health() Health
@@ -226,7 +225,7 @@ sequenceDiagram
     Note over Mission: then truth beliefs, story, act / simulate / observe
 ```
 
-With several robots, the cell calls `secure` and `write` for all of them, advances the shared physics once, then calls `read` and `sense` for all of them. Use `RobotScene::step(dt)` to run a single robot with its scene. This step also advances the physics of the backend, if the backend is one.
+The parts of a step are private: a program calls `step`, so no command goes out without the checks. With several robots, the cell calls `secure` and `write` for all of them, advances the shared physics once, then calls `read` and `sense` for all of them. Use `RobotScene::step(dt)` to run a single robot with its scene. This step also advances the physics of the backend, if the backend is one.
 
 The runtime has a life in three stages. It is `CONFIGURED` when it is built: devices and the backend may be added. `prepare()` reserves the memory of the cycle and fixes the devices (`PREPARED`). `activate()` starts the drives and allows the steps (`ACTIVE`); it returns a [`Result`](result.md) that says why a robot did not start (a sensor on a link that is not there, a drive that refuses). `deactivate()` puts the actuators in their safe state, and `cleanup()` allows devices again. A step never activates: before `activate()`, or after `deactivate()`, it moves nothing and returns `StepStatus::NOT_ACTIVE`, so a stopped robot stays stopped. What an `open` returns is active (`RobotScene::open`, `SimulatedCell::open`, `Simulation::open`): the caller only steps it. What you build with a constructor, you activate: `RoboticCell::activate()` starts every robot of the cell or none. `prepare()` also lets each sensor find its link once. After `activate`, a step of a robot without sensors allocates no memory, even when it plays a planned move (`MotionPlayer`) and searches joint values with `solveIK` on a frame index: `make rt-witness` checks it.
 
@@ -292,6 +291,7 @@ auto real = robotik::RobotScene::open(
 | `robot()` | The `Robot` to give to the skills |
 | `connect(backend)`, `step(dt)`, `reset()` | Plug what moves the joints, make time pass (returns a `StepStatus`), start an episode |
 | `prepare()`, `activate()`, `deactivate()`, `cleanup()`, `stage()` | The life of the runtime: fix the devices and reserve the memory, start, stop, allow devices again |
+| `setHardware(profile)`, `hardware()` | The motors, and what a real machine must have to start ([Compile a robot](../../guides/compile-a-robot.md#-describe-the-motors)). `configure` calls it |
 | `setCalibration(calibration)` | The errors of the encoders of this machine ([Calibrate a robot](../../guides/calibrate-a-robot.md)). Before `activate` |
 | `acknowledge()` | A person agrees that the robot moves again after a lost link or an emergency stop. Until then it holds its position. Refused when another machine answers, or when a joint has no valid position or is outside its limits |
 | `hold(posture)`, `setStartPose(pose)` | The home position, the start pose of the base |
@@ -299,7 +299,6 @@ auto real = robotik::RobotScene::open(
 | `measureJoint`, `measureBase`, `measureHolding` | What a backend or a driver writes after each step |
 | `trueBase()`, `trueWorldPose(link)` | The truth, for sensors and checks |
 | `physics()`, `health()` | The simulated world (null on hardware), and whether the backend drives the robot |
-| `move(dt)`, `sense()` | Run one period in two parts when the world must change before the sensors sample |
 
 ## 🎨 `RobotScene`: the robot drawn in the simulator
 
