@@ -582,6 +582,8 @@ private:
 //! @endcode
 //! @tparam View The generated structure, @c cells::<id>::View.
 //! @param p_spec What the robots must do; nothing by default.
+//!   A world with a camera needs a view that draws it, or
+//!   @c perception.fidelity = @c Truth.
 //! @return The simulation, which must live longer than the view, and the view.
 // ----------------------------------------------------------------------------
 template <class View>

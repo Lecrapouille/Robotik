@@ -303,7 +303,10 @@ TEST(CellSource, SimulateOpensTheGeneratedCell)
     // The world file is read from the folder where robotik-gen ran.
     std::filesystem::path const before = std::filesystem::current_path();
     std::filesystem::current_path(repoFile("demos").parent_path());
-    auto opened = robotik::simulate<cells::pair::View>();
+    // No view draws the picture of the camera of this cell.
+    robotik::MissionSpec blind;
+    blind.perception.fidelity = robotik::PerceptionFidelity::Truth;
+    auto opened = robotik::simulate<cells::pair::View>(blind);
     std::filesystem::current_path(before);
     ASSERT_TRUE(opened) << opened.error();
     auto const& [simulation, pair] = opened.value();
