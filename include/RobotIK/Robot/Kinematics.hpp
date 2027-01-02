@@ -28,6 +28,7 @@
 
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Raise.hpp"
+#include "RobotIK/Hal/JointTypes.hpp"
 #include "RobotIK/Hal/ToolMount.hpp"
 #include "RobotIK/Robot/Urdf.hpp"
 
@@ -103,6 +104,8 @@ class Kinematics: private compages::NotCopiable
     // It calculates in its own thread: it needs a model whose memory nobody
     // else uses.
     friend class LinePlanner;
+    // It knows the place of its joints in the model.
+    friend class Robot;
 
 public:
 
@@ -214,6 +217,8 @@ public:
     // -------------------------------------------------------------------------
     //! Same as the other @ref requireFramePose, with a frame index.
     //! @param p_frame Frame index from @ref frameId.
+    //! Allocates nothing: it uses the memory of the IK search, so one call at a
+    //! time per instance.
     //! @param p_q Joint values: exactly @ref countQ numbers (not checked).
     //! @return The pose in the robot base frame.
     // -------------------------------------------------------------------------
@@ -437,6 +442,19 @@ private:
 
     //! Takes a model that is complete, and reserves its memory.
     explicit Kinematics(std::unique_ptr<Impl> p_impl);
+
+    // -------------------------------------------------------------------------
+    //! Where a link would be with some joints elsewhere, the others where they
+    //! are (@ref Robot::framePose).
+    //! @param p_frame Frame index from @ref frameId.
+    //! @param p_indices Place of each joint of the robot in @b q.
+    //! @param p_ids The joints that are elsewhere.
+    //! @param p_positions Their positions, in the same order.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Pose framePose(std::size_t p_frame,
+                                 std::span<int const> p_indices,
+                                 std::span<JointId const> p_ids,
+                                 std::span<double const> p_positions) const;
 
     //! Makes the data and the memory of the searches for the model.
     void reserve();

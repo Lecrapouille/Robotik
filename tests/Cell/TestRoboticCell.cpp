@@ -7,9 +7,9 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Hal/PhysicsWorld.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Robot/RoboticCell.hpp"
 
 #include <cmath>
 #include <limits>
@@ -135,7 +135,7 @@ TEST(RoboticCell, AllCommandsGoOutThenThePhysicsMovesOnceThenAllMeasuresComeIn)
     left.connect(std::make_unique<LoggedWorld>(log, "left"));
     right.connect(std::make_unique<LoggedDriver>(log, "right"));
     robotik::require(team.activate());
-    EXPECT_NE(team.physics(), nullptr) << "the first robot hosts it";
+    EXPECT_NE(left.physics(), nullptr) << "the first robot hosts it";
 
     log.clear();
     team.step(0.01_s);
@@ -160,7 +160,6 @@ TEST(RoboticCell, NamesItsRobotsAndRefusesMistakes)
         repoFile("tests/data/robots/simple_revolute_robot.urdf");
     robotik::RoboticCell team;
     EXPECT_EQ(team.devices().robot().id(), "cell");
-    EXPECT_EQ(team.physics(), nullptr) << "nothing connected";
 
     robotik::RobotRuntime& left = team.addRobot("left", urdf);
     left.addActuator<robotik::JointGroup>("arm");
@@ -212,7 +211,7 @@ TEST(RoboticCell, TheSharedPhysicsGivesTheTimeWhateverTheOrder)
     LoggedWorld const& physics = *world;
     team.addRobot("world", urdf).connect(std::move(world));
     robotik::require(team.activate());
-    EXPECT_EQ(team.physics(), &physics);
+    EXPECT_EQ(team.requireRuntime("world").physics(), &physics);
     log.clear();
     team.step(0.01_s);
     EXPECT_EQ(std::ranges::count(log, "advance"), 1);

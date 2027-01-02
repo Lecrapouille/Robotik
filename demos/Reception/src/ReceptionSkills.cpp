@@ -49,17 +49,18 @@ void LookAtSkill::drive(robotik::RobotContext& p_context,
     robotik::RevoluteLimits const limits = joints.limits(p_joint);
     double const goal =
         std::clamp(p_goal, limits.lower.value(), limits.upper.value());
-    double const now = joints.position(p_joint).value();
+    robotik::Axis const axis(joints, p_joint);
+    double const now = axis.position().value();
     double const error = goal - now;
     if (std::abs(error) < m_settings.dead_band.value())
     {
-        joints.moveTo(p_joint, robotik::Radians(now));
+        axis.moveTo(robotik::Radians(now));
         return;
     }
     double const step = std::clamp(error,
                                    -m_settings.speed.value() * p_dt,
                                    m_settings.speed.value() * p_dt);
-    joints.moveTo(p_joint, robotik::Radians(now + step));
+    axis.moveTo(robotik::Radians(now + step));
 }
 
 // -----------------------------------------------------------------------------

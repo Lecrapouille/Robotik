@@ -93,8 +93,11 @@ A `Posture` knows the unit of each joint:
 ```cpp
     robots::arm6::Posture goal = arm.posture(); // where it is now
     goal.joint2 = 0.5_rad;
+    robotik::Pose const there = arm.poseAt(arm.tool(), goal); // nothing moves
     arm.moveTo(goal);
 ```
+
+`poseAt` predicts the place of a link and allocates nothing: a program can check a posture at each step.
 
 A joint and its link often have one name. The joint keeps it, and the link gets a `_` at its end: `gripper()` and `gripper_()`.
 

@@ -184,22 +184,6 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! @return The robot that carries @p p_child (see @ref mount), or null.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] RobotRuntime const*
-    findCarrier(RobotRuntime const& p_child) const
-    {
-        for (Mount const& mount : m_mounts)
-        {
-            if (mount.child == &p_child)
-            {
-                return mount.parent;
-            }
-        }
-        return nullptr;
-    }
-
-    // -------------------------------------------------------------------------
     //! Starts every robot and the devices (@c RobotRuntime::activate): no
     //! robot and no device may be added after it. All or nothing: when one of
     //! them refuses, those already started stop again, so that a cell never
@@ -254,10 +238,10 @@ public:
             if (robot->stage() == RobotRuntime::Stage::ACTIVE &&
                 !robot->isSimulated())
             {
-                raise<std::logic_error>("RoboticCell::reset: robot '" +
-                                        robot->robot().id() +
-                                        "' is real and active: it would jump to "
-                                        "its home. Ask for a move");
+                raise<std::logic_error>(
+                    "RoboticCell::reset: robot '" + robot->robot().id() +
+                    "' is real and active: it would jump to "
+                    "its home. Ask for a move");
             }
         }
         restart();
@@ -274,17 +258,6 @@ public:
     void useClock(Clock& p_clock)
     {
         m_clock = &p_clock;
-    }
-
-    // -------------------------------------------------------------------------
-    //! Gives the hour at the start of each run of the simulated clock (the
-    //! @c clock: section of a scenario). A clock given by @ref useClock
-    //! keeps its own hour (a @ref SteadyClock reads the computer).
-    //! @param p_time Time since midnight, e.g. @c parseTimeOfDay("09:40").
-    // -------------------------------------------------------------------------
-    void setStartOfDay(Seconds p_time)
-    {
-        m_simulated_clock.setStartOfDay(p_time);
     }
 
     // --- The robots ----------------------------------------------------------
@@ -322,10 +295,8 @@ public:
         return requireRuntime(p_id).robot();
     }
 
-    //! @return The robot @p p_id (an id read in a file), or null.
-    [[nodiscard]] Robot* findRobot(std::string_view p_id);
-
-    //! @copydoc findRobot(std::string_view)
+    //! @return The robot @p p_id (an id read in a file), read only, or null. To
+    //!   command it, use @ref findRuntime.
     [[nodiscard]] Robot const* findRobot(std::string_view p_id) const;
 
     //! @return Every robot as its skills see it, read only, in the order of
@@ -359,7 +330,8 @@ public:
     // -------------------------------------------------------------------------
     [[nodiscard]] RobotRuntime& requireRuntime(std::string_view p_id)
     {
-        return const_cast<RobotRuntime&>(std::as_const(*this).requireRuntime(p_id));
+        return const_cast<RobotRuntime&>(
+            std::as_const(*this).requireRuntime(p_id));
     }
 
     //! @copydoc requireRuntime(std::string_view)
@@ -431,13 +403,6 @@ public:
         return *m_devices;
     }
 
-    //! @return The physics that the robots share (@ref activate checks that
-    //!   there is one), or null on hardware or before the backends are connected.
-    [[nodiscard]] PhysicsWorld* physics();
-
-    //! @copydoc physics()
-    [[nodiscard]] PhysicsWorld const* physics() const;
-
     //! @return Time since the reset: the time of the physics in a simulation
     //!   (see @ref useClock).
     [[nodiscard]] Seconds time() const
@@ -471,6 +436,40 @@ public:
     [[nodiscard]] std::vector<std::string> describeFaults() const;
 
 protected:
+
+    // -------------------------------------------------------------------------
+    //! Gives the hour at the start of each run of the simulated clock (the
+    //! @c clock: section of a scenario). A clock given by @ref useClock
+    //! keeps its own hour (a @ref SteadyClock reads the computer).
+    //! @param p_time Time since midnight, e.g. @c parseTimeOfDay("09:40").
+    // -------------------------------------------------------------------------
+    void setStartOfDay(Seconds p_time)
+    {
+        m_simulated_clock.setStartOfDay(p_time);
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return The robot that carries @p p_child (see @ref mount), or null.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] RobotRuntime const*
+    findCarrier(RobotRuntime const& p_child) const
+    {
+        for (Mount const& mount : m_mounts)
+        {
+            if (mount.child == &p_child)
+            {
+                return mount.parent;
+            }
+        }
+        return nullptr;
+    }
+
+    //! @return The physics that the robots share (@ref activate checks that
+    //!   there is one), or null on hardware or before the backends are connected.
+    [[nodiscard]] PhysicsWorld* physics();
+
+    //! @copydoc physics()
+    [[nodiscard]] PhysicsWorld const* physics() const;
 
     // -------------------------------------------------------------------------
     //! @ref reset once no real robot can jump.
@@ -574,10 +573,9 @@ private:
             {
                 ids += (ids.empty() ? "" : ", ") + runtime->robot().id();
             }
-            raise<std::logic_error>("The cell has " +
-                                    std::to_string(m_robots.size()) +
-                                    " robots (" + ids +
-                                    "): name one with requireRobot(id)");
+            raise<std::logic_error>(
+                "The cell has " + std::to_string(m_robots.size()) +
+                " robots (" + ids + "): name one with requireRobot(id)");
         }
         return *m_robots.front();
     }
@@ -593,8 +591,8 @@ private:
         }
         if (findRuntime(p_id) != nullptr)
         {
-            raise<std::invalid_argument>("RoboticCell::addRobot: robot '" + p_id +
-                                         "' is already in the cell");
+            raise<std::invalid_argument>("RoboticCell::addRobot: robot '" +
+                                         p_id + "' is already in the cell");
         }
     }
 

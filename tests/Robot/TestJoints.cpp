@@ -282,7 +282,7 @@ TEST(Joints, AHandleCommandsInItsUnit)
     EXPECT_EQ(joints.mode(elbow.id()), robotik::JointMode::Track);
     EXPECT_DOUBLE_EQ(joints.target(elbow.id()), 0.3);
     EXPECT_DOUBLE_EQ(joints.referenceVelocity(elbow.id()), 0.2);
-    joints.moveTo(finger, 0.02_m);
+    robotik::Axis(joints, finger).moveTo(0.02_m);
     robotik::Axis(joints, finger).hold();
     EXPECT_DOUBLE_EQ(joints.target(finger.id()), 0.0);
     robotik::Axis(joints, elbow).release();
@@ -299,11 +299,11 @@ TEST(Joints, AHandleOfAnotherRobotIsRefused)
     robotik::JointSet left = turnAndSlide();
     robotik::JointSet right = turnAndSlide();
     robotik::Revolute const elbow = left.requireRevolute("elbow");
-    EXPECT_THROW(right.moveTo(elbow, 0.1_rad), std::logic_error);
+    EXPECT_THROW(robotik::Axis(right, elbow).moveTo(0.1_rad), std::logic_error);
     EXPECT_THROW((void)right.position(elbow), std::logic_error);
     // A copy has the same joints.
     robotik::JointSet copy = left;
-    EXPECT_NO_THROW(copy.moveTo(elbow, 0.1_rad));
+    EXPECT_NO_THROW(robotik::Axis(copy, elbow).moveTo(0.1_rad));
 }
 
 // ----------------------------------------------------------------------------
@@ -337,7 +337,7 @@ TEST(Joints, AnEmptyHandleIsRefused)
     EXPECT_FALSE(static_cast<bool>(none));
     EXPECT_EQ(none.id(), robotik::NO_JOINT);
     EXPECT_THROW((void)joints.position(none), std::logic_error);
-    EXPECT_THROW(joints.moveTo(none, 0.1_rad), std::logic_error);
+    EXPECT_THROW(robotik::Axis(joints, none).moveTo(0.1_rad), std::logic_error);
     EXPECT_THROW(joints.setRateLimits(none,
                                       robotik::AngularAcceleration(-1.0),
                                       robotik::AngularJerk(1.0)),

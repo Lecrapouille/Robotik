@@ -397,8 +397,9 @@ bindJoints(JointSet const& p_joints,
 //! // Once: find the joints by their names.
 //! robotik::Revolute const elbow = joints.requireRevolute("joint3");
 //! // At each step: send the commands, then read when the move is done.
-//! joints.moveTo(elbow, Radians(0.8));
-//! if (joints.hasReached(elbow, Radians(0.01))) { ... }
+//! robotik::Axis const axis(joints, elbow);
+//! axis.moveTo(Radians(0.8));
+//! if (axis.hasReached(Radians(0.01))) { ... }
 //! @endcode
 // ****************************************************************************
 class JointSet
@@ -418,42 +419,6 @@ class JointSet
     friend struct JointInternals;
 
 public:
-
-    // -------------------------------------------------------------------------
-    //! Servos a joint toward a position (position mode). The reference
-    //! moves toward the target at @ref JointGains::speed_ratio of the speed
-    //! limit, so the joint does not jump; the effort is clamped to the
-    //! limit.
-    //! @param p_joint Joint that turns or slides.
-    //! @param p_position Target position.
-    //! @throws std::logic_error when another skill holds the actuator of
-    //!   the joint (see @ref ResourceManager::checkWrite).
-    // -------------------------------------------------------------------------
-    template <class Position>
-    void moveTo(JointHandle<Position> p_joint, Position p_position)
-    {
-        moveTo(idOf(p_joint), p_position.value());
-    }
-
-    // -------------------------------------------------------------------------
-    //! Tells whether a move is done. A joint that passes through its target
-    //! at full speed has not arrived: it also has to be slow enough to stay
-    //! there.
-    //! @param p_joint Joint that turns or slides.
-    //! @param p_tolerance Largest accepted error.
-    //! @param p_speed Largest accepted speed (absolute value).
-    //! @return True in position or track mode once |position - target| <=
-    //!   @p_tolerance and |velocity| <= @p_speed; false in the other modes.
-    // -------------------------------------------------------------------------
-    template <class Position>
-    [[nodiscard]] bool hasReached(JointHandle<Position> p_joint,
-                                  Position p_tolerance,
-                                  VelocityOf<Position> p_speed =
-                                      VelocityOf<Position>(SETTLED_SPEED)) const
-    {
-        return hasReached(
-            idOf(p_joint), p_tolerance.value(), p_speed.value());
-    }
 
     // -------------------------------------------------------------------------
     //! Follows a reference given at each step (track mode), for a move

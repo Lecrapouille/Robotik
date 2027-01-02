@@ -33,15 +33,15 @@
 
 #pragma once
 
-#include "RobotIK/Hal/Clock.hpp"
 #include "RobotIK/Common/Result.hpp"
+#include "RobotIK/Hal/Clock.hpp"
 
-#include "RobotIK/Simulation/Backends/External/ExternalWorld.hpp"
-#include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
-#include "RobotIK/Simulation/Cell/CellDesc.hpp"
 #include "RobotIK/Common/Condition.hpp"
 #include "RobotIK/Common/Random.hpp"
 #include "RobotIK/Robot/RoboticCell.hpp"
+#include "RobotIK/Simulation/Backends/External/ExternalWorld.hpp"
+#include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
+#include "RobotIK/Simulation/Cell/CellDesc.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 #include "RobotIK/Simulation/Scene/SceneFeed.hpp"
 
@@ -106,6 +106,9 @@ class SimulatedCell final: public RoboticCell
 {
 public:
 
+    //! The hour of a run is a choice of its scenario.
+    using RoboticCell::setStartOfDay;
+
     // -------------------------------------------------------------------------
     //! Builds a cell, its world and its physics, headless, then starts the
     //! first episode.
@@ -114,8 +117,8 @@ public:
     //!   of the sensors).
     //! @return The cell, or why it could not be built.
     // -------------------------------------------------------------------------
-    [[nodiscard]] static Result<std::unique_ptr<SimulatedCell>> open(CellDesc p_desc,
-                                                     Seed p_seed = Seed{ 0U });
+    [[nodiscard]] static Result<std::unique_ptr<SimulatedCell>>
+    open(CellDesc p_desc, Seed p_seed = Seed{ 0U });
 
     //! Advance the cell for a fixed duration.
     void run(Seconds p_duration, Seconds p_dt = Seconds(0.01))
@@ -185,7 +188,9 @@ public:
     //! @param p_width Y extent of the entity.
     //! @param p_height Z extent of the entity.
     // -------------------------------------------------------------------------
-    void openCanvas(compages::world::Entity p_entity, Length p_width, Length p_height);
+    void openCanvas(compages::world::Entity p_entity,
+                    Length p_width,
+                    Length p_height);
 
     // -------------------------------------------------------------------------
     //! Puts a dot of ink on the sheet of @p p_entity (@ref openCanvas); does
@@ -218,8 +223,7 @@ public:
     [[nodiscard]] RobotScene& scene(RobotRuntime const& p_runtime);
 
     //! @copydoc scene(RobotRuntime const&)
-    [[nodiscard]] RobotScene const&
-    scene(RobotRuntime const& p_runtime) const;
+    [[nodiscard]] RobotScene const& scene(RobotRuntime const& p_runtime) const;
 
     // --- Ground truth: for metrics, assertions, RL rewards; never for skills -
 

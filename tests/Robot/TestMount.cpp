@@ -88,8 +88,6 @@ TEST(Mount, TheCarriedBaseFollowsTheLinkOfItsCarrier)
     robotik::Pose const offset{ robotik::Vector3(0.5, 0.0, 0.2),
                                 robotik::Quaternion{} };
     team.mount(arm, base, "", offset);
-    EXPECT_EQ(team.findCarrier(arm), &base);
-    EXPECT_EQ(team.findCarrier(base), nullptr);
     robotik::require(team.activate());
 
     for (int i = 0; i < 50; ++i)

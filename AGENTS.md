@@ -537,7 +537,7 @@ sources. At run time the hosts find the built packages with
   their methods. Events are `Signal`s (`SkillScheduler::changed`,
   `Simulation::ended`), not polling.
 - Hot loops use handles found once (`Revolute`, `Prismatic`, `JointId`, `LinkRef`, `ResourceId`),
-  never a name. One joint of a robot not known at the build: `robotik::axis<Radians>(joints, name)`. One joint is commanded by its `Axis` alone: `JointSet` keeps the commands by index (loops, controllers), `Motor` gives `axis()`. Several joints: `bindJoints`, or `bind` of a generated header. A typed handle belongs to
+  never a name. One joint of a robot not known at the build: `robotik::axis<Radians>(joints, name)`. One joint is commanded by its `Axis` alone (a handle reads in `JointSet`, and commands nothing there): `JointSet` keeps the commands by index (loops, controllers), `Motor` gives `axis()`. Several joints: `bindJoints`, or `bind` of a generated header. A typed handle belongs to
   its robot (private index + 32-bit owner): another `JointSet`, or an empty handle, throws. Nobody builds
   one from an index: `requireRevolute(id)` checks the kind, a backend loop writes `measureJoint(id, q, v)`. A posture: `posture.set("joint", 0.3_rad)`.
   What the libraries alone do with the joints is in `src/runtime/Robot/JointInternals.hpp`. Measure before changing a storage

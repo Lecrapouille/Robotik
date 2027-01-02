@@ -394,9 +394,8 @@ static Result<BareModel> bareModel(EntityDesc const& p_robot,
 // -----------------------------------------------------------------------------
 //! The names that the generated class has for itself.
 static constexpr std::string_view VIEW_NAMES[] = {
-    "Joints", "Posture", "View",    "hasReached", "hold",  "home",
-    "moveTo", "named",   "posture", "release",    "robot", "Source",
-    "tool",
+    "Joints", "Posture", "View",    "hasReached", "hold",  "home",   "moveTo",
+    "named",  "poseAt",  "posture", "release",    "robot", "Source", "tool",
 };
 
 // -----------------------------------------------------------------------------
@@ -726,8 +725,12 @@ static std::string wholeBody(std::vector<JointField> const& p_fields)
     std::string home;
     std::string move;
     std::string free;
+    std::string ids;
+    std::string positions;
     for (JointField const& one : p_fields)
     {
+        ids += "            m_joints." + one.field + ".id(),\n";
+        positions += "            p_posture." + one.field + ".value(),\n";
         read +=
             "        now." + one.field + " = " + one.field + "().position();\n";
         home += "        rest." + one.field +
@@ -737,6 +740,25 @@ static std::string wholeBody(std::vector<JointField> const& p_fields)
         free += "        " + one.field + "().release();\n";
     }
     std::string const goal = p_fields.empty() ? "" : " p_goal";
+    std::string const size = std::to_string(p_fields.size());
+    std::string const predict =
+        p_fields.empty()
+            ? ""
+            : "    //! Predicts where a link would be with the joints at a "
+              "posture. Nothing\n"
+              "    //! moves and nothing is allocated.\n"
+              "    //! @return The pose in the base of the robot.\n"
+              "    [[nodiscard]] robotik::Pose\n"
+              "    poseAt(robotik::Frame const& p_link, Posture const& "
+              "p_posture) const\n    {\n"
+              "        std::array<robotik::JointId, " +
+                  size + "> const ids{\n" + ids +
+                  "        };\n"
+                  "        std::array<double, " +
+                  size + "> const positions{\n" + positions +
+                  "        };\n"
+                  "        return m_robot->framePose(p_link.link(), ids, "
+                  "positions);\n    }\n";
     return "    //! @return Where all the joints are now.\n"
            "    [[nodiscard]] Posture posture() const\n    {\n"
            "        Posture now;\n" +
@@ -745,8 +767,7 @@ static std::string wholeBody(std::vector<JointField> const& p_fields)
            "    //! @return The home of all the joints.\n"
            "    [[nodiscard]] Posture home() const\n    {\n"
            "        Posture rest;\n" +
-           home +
-           "        return rest;\n    }\n"
+           home + "        return rest;\n    }\n" + predict +
            "    //! Gives all the joints their target at once.\n"
            "    void moveTo(Posture const&" +
            goal + ") const\n    {\n" + move +
@@ -945,7 +966,8 @@ static constexpr char const* CREATE =
     "//! driver. Then call RoboticCell::activate: nothing has power before.\n"
     "//! @param p_driver What moves the motors.\n"
     "//! @param p_id Its name in the cell, for two robots of this kind.\n"
-    "//! @return The robot by the names of its parts, or why it cannot be made:\n"
+    "//! @return The robot by the names of its parts, or why it cannot be "
+    "made:\n"
     "//!   the cell has then no robot more.\n"
     "//! @throws std::invalid_argument when the cell has this name already.\n"
     "[[nodiscard]] inline robotik::Result<View>\n"
@@ -954,7 +976,8 @@ static constexpr char const* CREATE =
     "       std::string const& p_id = ID)\n{\n"
     "    if (p_driver == nullptr)\n    {\n"
     "        return robotik::failure(\"create: there is no driver\");\n    }\n"
-    "    // All the checks on a robot of trial: the cell takes none that fails.\n"
+    "    // All the checks on a robot of trial: the cell takes none that "
+    "fails.\n"
     "    robotik::RobotRuntime trial(robotik::Urdf{ URDF });\n"
     "    ROBOTIK_TRY(configure(trial));\n"
     "    ROBOTIK_TRY(view(trial.robot()));\n"
@@ -1110,6 +1133,7 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
         "#include \"RobotIK/Robot/Frame.hpp\"\n"
         "#include \"RobotIK/Robot/RoboticCell.hpp\"\n"
         "#include \"RobotIK/Robot/RobotSetup.hpp\"\n\n"
+        "#include <array>\n"
         "#include <limits>\n"
         "#include <memory>\n"
         "#include <string>\n"

@@ -45,14 +45,14 @@ inline void applyJointPositions(Robot& p_robot,
         if (joints.isPrismatic(id))
         {
             Prismatic const joint = joints.requirePrismatic(id);
-            joints.moveTo(joint,
-                          clampJoint(joints, joint, Length(p_positions[id])));
+            Axis(joints, joint)
+                .moveTo(clampJoint(joints, joint, Length(p_positions[id])));
         }
         else
         {
             Revolute const joint = joints.requireRevolute(id);
-            joints.moveTo(joint,
-                          clampJoint(joints, joint, Radians(p_positions[id])));
+            Axis(joints, joint)
+                .moveTo(clampJoint(joints, joint, Radians(p_positions[id])));
         }
     }
 }

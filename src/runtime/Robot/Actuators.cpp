@@ -108,24 +108,6 @@ bool JointGroup::hasJoint(JointId p_joint) const
 }
 
 // -----------------------------------------------------------------------------
-void JointGroup::hold()
-{
-    for (JointId const id : m_joints)
-    {
-        m_set->hold(id);
-    }
-}
-
-// -----------------------------------------------------------------------------
-bool JointGroup::hasReached(JointTolerance const& p_tolerance) const
-{
-    return std::ranges::all_of(
-        m_joints,
-        [this, p_tolerance](JointId p_id)
-        { return m_set->hasReached(p_id, p_tolerance); });
-}
-
-// -----------------------------------------------------------------------------
 VacuumGripper::VacuumGripper(std::string p_name,
                              std::string p_link,
                              Length p_length)

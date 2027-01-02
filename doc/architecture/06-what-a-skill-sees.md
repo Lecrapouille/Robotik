@@ -24,7 +24,7 @@ runtime.connect(std::move(physics));              // the backend
 robotik::require(runtime.activate());             // devices fixed, memory reserved
 runtime.step(0.01_s);                             // time passes
 robotik::Robot& robot = runtime.robot();          // what a skill gets
-robot.joints().moveTo(elbow, 0.5_rad);         // a command
+robotik::Axis(robot.joints(), elbow).moveTo(0.5_rad); // a command
 ```
 
 An earlier version used inheritance (`RobotSession : public Robot`). The `Robot` then stored the world, the backend and the true base as `protected` members, and the derived class only had the right to reach them. Nothing in the types stopped a cast from `Robot&` to the session. Now the `Robot` does not store these things, so there is nothing to reach.

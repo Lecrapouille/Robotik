@@ -39,7 +39,7 @@ void StationScenario::advancePart(robotik::RobotContext& p_context)
     // Progress from 0 to 1 maps to an offset from +swing to -swing.
     double const done = std::clamp(
         (p_context.time - m_since).value() / m_work.value(), 0.0, 1.0);
-    joints.moveTo(m_base, home + m_swing * (1.0 - 2.0 * done));
+    robotik::Axis(joints, m_base).moveTo(home + m_swing * (1.0 - 2.0 * done));
     if (done >= 1.0)
     {
         m_phase = Phase::Blocked;
@@ -47,7 +47,8 @@ void StationScenario::advancePart(robotik::RobotContext& p_context)
 }
 
 // -----------------------------------------------------------------------------
-void StationScenario::act(robotik::RobotContext& p_context, robotik::Seconds /*p_dt*/)
+void StationScenario::act(robotik::RobotContext& p_context,
+                          robotik::Seconds /*p_dt*/)
 {
     robotik::Beliefs const& beliefs = p_context.beliefs;
     switch (m_phase)
@@ -56,7 +57,7 @@ void StationScenario::act(robotik::RobotContext& p_context, robotik::Seconds /*p
         case Phase::Idle:
         {
             auto& joints = p_context.robot.joints();
-            joints.moveTo(m_base, joints.home(m_base) + m_swing);
+            robotik::Axis(joints, m_base).moveTo(joints.home(m_base) + m_swing);
             if (robotik::Factory::hasPart(beliefs))
             {
                 m_phase = Phase::Working;

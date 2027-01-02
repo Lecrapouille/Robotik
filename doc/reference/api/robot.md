@@ -239,7 +239,7 @@ ROBOTIK_TRY_LET(arm, robotik::RobotScene::open("robotik.robots.generic.arm6.robo
 robotik::RobotRuntime& runtime = arm->runtime();              // what runs it
 robotik::Robot& robot = runtime.robot();                      // what a skill gets
 robotik::JointSet& joints = robot.joints();
-joints.moveTo(joints.requireRevolute("joint2"), 0.3_rad);
+robotik::Axis(joints, joints.requireRevolute("joint2")).moveTo(0.3_rad);
 arm->step(0.01_s);                                             // makes time pass: open started the robot
 ```
 

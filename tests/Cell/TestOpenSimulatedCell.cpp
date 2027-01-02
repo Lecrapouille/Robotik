@@ -40,16 +40,16 @@ static robotik::CellDesc armAndCube()
 // ----------------------------------------------------------------------------
 TEST(OpenSimulatedCell, RobotsAndObjectsMoveWithoutAJob)
 {
-    auto opened =
-        robotik::require(robotik::SimulatedCell::open(armAndCube()));
+    auto opened = robotik::require(robotik::SimulatedCell::open(armAndCube()));
     robotik::SimulatedCell& cell = *opened;
     robotik::JointSet& joints = cell.robot().joints();
     robotik::Revolute const joint = joints.requireRevolute("joint2");
-    joints.moveTo(joint, 0.3_rad);
+    robotik::Axis(joints, joint).moveTo(0.3_rad);
     opened->run(3.0_s);
     // The physics moved the arm and dropped the cube; no skill ran.
     EXPECT_NEAR(joints.position(joint).value(), 0.3, 0.02);
-    EXPECT_NEAR(cell.requirePose("cube").position.z, 0.02, 0.005); // on the floor
+    EXPECT_NEAR(
+        cell.requirePose("cube").position.z, 0.02, 0.005); // on the floor
     EXPECT_NEAR(cell.time().value(), 3.0, 1e-6);
 }
 
@@ -97,6 +97,7 @@ public:
             }
         }
     }
+    // -----------------------------------------------------------------------------
     [[nodiscard]] bool isSimulated() const noexcept override
     {
         return true;
@@ -108,23 +109,21 @@ public:
 TEST(OpenRobotScene, BuildsTheBackendItIsGiven)
 {
     InstantDriver* driver = nullptr;
-    auto arm =
-        robotik::require(robotik::RobotScene::open(
-            "robotik.robots.generic.arm6.robot_6axis",
-            { .backend =
-                  [&driver](std::filesystem::path const&,
-                            robotik::ToolMount const&)
-              {
-                  auto made = std::make_unique<InstantDriver>();
-                  driver = made.get();
-                  return made;
-              } }));
+    auto arm = robotik::require(robotik::RobotScene::open(
+        "robotik.robots.generic.arm6.robot_6axis",
+        { .backend =
+              [&driver](std::filesystem::path const&, robotik::ToolMount const&)
+          {
+              auto made = std::make_unique<InstantDriver>();
+              driver = made.get();
+              return made;
+          } }));
     ASSERT_NE(driver, nullptr);
     EXPECT_EQ(driver->attached, 1);
     EXPECT_EQ(arm->runtime().physics(), nullptr); // not MuJoCo
     robotik::JointSet& joints = arm->robot().joints();
     robotik::Revolute const joint = joints.requireRevolute("joint2");
-    joints.moveTo(joint, 0.4_rad);
+    robotik::Axis(joints, joint).moveTo(0.4_rad);
     arm->step(0.01_s);
     EXPECT_NEAR(joints.position(joint).value(), 0.4, 1e-9);
 }

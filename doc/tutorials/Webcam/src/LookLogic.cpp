@@ -71,8 +71,7 @@ void LookLogic::act(robotik::RobotContext& p_context, robotik::Seconds p_dt)
         double const elevation =
             std::atan2(at.z - tool.z, std::max(ahead, 0.1));
         double const arm =
-            (joints.position(m_shoulder) + joints.position(m_elbow))
-                .value();
+            (joints.position(m_shoulder) + joints.position(m_elbow)).value();
         pitch = robotik::Radians(
             std::clamp(std::numbers::pi / 2.0 - elevation - arm,
                        m_pitch_limits.lower.value(),
@@ -83,8 +82,8 @@ void LookLogic::act(robotik::RobotContext& p_context, robotik::Seconds p_dt)
     double const alpha = std::clamp((p_dt / m_smoothing).value(), 0.0, 1.0);
     m_yaw_target = m_yaw_target + (yaw - m_yaw_target) * alpha;
     m_pitch_target = m_pitch_target + (pitch - m_pitch_target) * alpha;
-    joints.moveTo(m_yaw, m_yaw_target);
-    joints.moveTo(m_pitch, m_pitch_target);
+    robotik::Axis(joints, m_yaw).moveTo(m_yaw_target);
+    robotik::Axis(joints, m_pitch).moveTo(m_pitch_target);
 }
 
 // -----------------------------------------------------------------------------

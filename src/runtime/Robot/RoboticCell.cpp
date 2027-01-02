@@ -40,7 +40,7 @@ RoboticCell::~RoboticCell() = default;
 
 // -----------------------------------------------------------------------------
 RobotRuntime& RoboticCell::createRobot(std::string const& p_id,
-                                     std::unique_ptr<RobotRuntime> p_runtime)
+                                       std::unique_ptr<RobotRuntime> p_runtime)
 {
     p_runtime->setId(p_id);
     m_runtime_views.push_back(p_runtime.get());
@@ -161,7 +161,7 @@ RobotRuntime::StepStatus RoboticCell::healthStatus() const
         }
     }
     return m_devices->health().ok ? RobotRuntime::StepStatus::OK
-                                     : RobotRuntime::StepStatus::UNHEALTHY;
+                                  : RobotRuntime::StepStatus::UNHEALTHY;
 }
 
 // -----------------------------------------------------------------------------
@@ -346,13 +346,6 @@ RobotRuntime* RoboticCell::findRuntime(std::string_view p_id)
 Robot const* RoboticCell::findRobot(std::string_view p_id) const
 {
     RobotRuntime const* found = findRuntime(p_id);
-    return found != nullptr ? &found->robot() : nullptr;
-}
-
-// -----------------------------------------------------------------------------
-Robot* RoboticCell::findRobot(std::string_view p_id)
-{
-    RobotRuntime* found = findRuntime(p_id);
     return found != nullptr ? &found->robot() : nullptr;
 }
 

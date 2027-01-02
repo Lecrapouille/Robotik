@@ -117,10 +117,10 @@ public:
 
     void act(robotik::RobotContext& p_context, robotik::Seconds /*p_dt*/) override
     {
-        robotik::JointSet& joints = p_context.robot.joints();
+        robotik::Axis const axis(p_context.robot.joints(), m_joint);
         robotik::Radians const target(m_down ? 0.8 : 0.2);
-        joints.moveTo(m_joint, target);
-        if (joints.hasReached(m_joint, robotik::Radians(0.02)))
+        axis.moveTo(target);
+        if (axis.hasReached(robotik::Radians(0.02)))
         {
             m_count += m_down ? 0 : 1;   // one nod = down, then up
             m_down = !m_down;

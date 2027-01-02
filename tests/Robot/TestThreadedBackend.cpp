@@ -274,7 +274,7 @@ TEST(ThreadedBackend, TheMotorsDoNotWaitForALateMission)
 {
     Bench bench;
     robotik::JointSet& joints = bench.arm.robot().joints();
-    joints.moveTo(bench.joint, 0.3_rad);
+    robotik::Axis(joints, bench.joint).moveTo(0.3_rad);
     EXPECT_EQ(bench.team.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
 
     // The mission thinks for a long time: the driver gets its commands.

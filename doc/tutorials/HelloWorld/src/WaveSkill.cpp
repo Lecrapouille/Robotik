@@ -21,10 +21,10 @@ void WaveSkill::reset()
 robotik::Status WaveSkill::tick(robotik::RobotContext& p_context,
                                 robotik::Seconds /*p_dt*/)
 {
-    robotik::JointSet& joints = p_context.robot.joints();
+    robotik::Axis const axis(p_context.robot.joints(), m_base);
     robotik::Radians const target((m_waves % 2 == 0) ? 0.5 : -0.5);
-    joints.moveTo(m_base, target);
-    if (joints.hasReached(m_base, robotik::Radians(0.02)))
+    axis.moveTo(target);
+    if (axis.hasReached(robotik::Radians(0.02)))
     {
         ++m_waves;
     }
@@ -48,5 +48,6 @@ void SkillsLogic::setup(robotik::Mission& p_mission)
     wave.resources = { p_mission.cell().robot().resources().require("arm") };
     wave.priority = robotik::priority::TASK;
     p_mission.skills().add<WaveSkill>(
-        std::move(wave), p_mission.cell().robot().joints().requireRevolute("joint1"));
+        std::move(wave),
+        p_mission.cell().robot().joints().requireRevolute("joint1"));
 }

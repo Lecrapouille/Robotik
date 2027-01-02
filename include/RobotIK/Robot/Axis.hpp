@@ -34,9 +34,8 @@ namespace robotik
 //! A joint with its robot: what a @ref JointHandle and its @ref JointSet do
 //! together.
 //!
-//! Why: with a handle, a program writes the set of joints at each call,
-//! @c joints.moveTo(shoulder, 0.3_rad). The axis keeps both, and the program
-//! reads as the sentence of a person. The unit stays in the type: an angle given
+//! Why: a handle says which joint, and only the set of joints commands it. The
+//! axis keeps both, and the program reads as the sentence of a person. The unit stays in the type: an angle given
 //! to a joint that slides does not compile.
 //!
 //! When: a program that names its joints. @c robotik-gen writes one method per
@@ -73,7 +72,7 @@ public:
     template <SameQuantity<Position> Quantity>
     void moveTo(Quantity p_position) const
     {
-        m_joints->moveTo(m_joint, Position(p_position));
+        m_joints->moveTo(m_joints->idOf(m_joint), Position(p_position).value());
     }
 
     //! @return True when the move is done and the joint is slow
@@ -81,7 +80,8 @@ public:
     template <SameQuantity<Position> Quantity>
     [[nodiscard]] bool hasReached(Quantity p_tolerance) const
     {
-        return m_joints->hasReached(m_joint, Position(p_tolerance));
+        return m_joints->hasReached(m_joints->idOf(m_joint),
+                                    Position(p_tolerance).value());
     }
 
     //! Follows a reference given at each step, for a path that the program

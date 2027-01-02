@@ -599,8 +599,8 @@ struct rk_pool
     robotik::Robot& robot(int p_copy)
     {
         robotik::SimulatedCell& cell = copy(p_copy).simulation().cell();
-        robotik::Robot* const named = cell.findRobot(driven);
-        return named != nullptr ? *named : cell.robot();
+        robotik::RobotRuntime* const named = cell.findRuntime(driven);
+        return named != nullptr ? named->robot() : cell.robot();
     }
 
     // -----------------------------------------------------------------------------

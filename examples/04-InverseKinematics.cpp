@@ -44,11 +44,11 @@ static int example()
     // known posture, so we are sure that the arm can reach this point.
     robots::arm6::Posture reference;
     reference.joint2 = 0.3_rad;
-    robotik::Pose const target =
-        robot.requireFramePose(tool, reference.named());
+    robotik::Pose const target = arm.poseAt(arm.tool(), reference);
 
     // Step 2: choose the seed, near the solution. The solver goes from it to
-    // a solution that is close, so the arm keeps a similar shape.
+    // a solution that is close, so the arm keeps a similar shape. The solver
+    // takes any robot, so `named` gives it the names of the joints.
     robots::arm6::Posture seed;
     seed.joint2 = 0.25_rad;
 

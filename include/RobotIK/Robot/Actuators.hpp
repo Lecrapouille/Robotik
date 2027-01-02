@@ -245,14 +245,14 @@ private:
 //! Several joints commanded together (an arm, a head), under one name.
 //!
 //! Why: a skill that moves an arm reserves "arm", not six joints one by one.
-//! The targets are given in the SI base unit of each joint (rad or m), in
-//! the order of @ref joints, like a solution of the inverse kinematics.
+//! The group commands nothing by itself: the program commands its joints
+//! (@ref JointSet::moveTo), or gives them to a planned move.
 //!
 //! @code
 //! auto& arm = runtime.addActuator<robotik::JointGroup>(
 //!     "arm", std::vector<std::string>{ "joint1", "joint2", "joint3" });
-//! arm.moveTo(std::vector<double>{ 0.0, 0.4, -0.2 });
-//! if (arm.hasReached(0.01)) { ... }
+//! for (robotik::JointId const id : arm.joints())
+//!     joints.moveTo(id, solution[id]);
 //! @endcode
 // ****************************************************************************
 class JointGroup final: public Actuator
@@ -264,38 +264,6 @@ public:
     //! @param p_joints Joint names; empty takes every joint of the robot.
     // -------------------------------------------------------------------------
     JointGroup(std::string p_name, std::vector<std::string> p_joints = {});
-
-    // -------------------------------------------------------------------------
-    //! Servos every joint of the group toward its target.
-    //! @param p_positions One target per joint, in the order of
-    //!   @ref joints (rad or m).
-    // -------------------------------------------------------------------------
-    void moveTo(std::span<double const> p_positions)
-    {
-        if (p_positions.size() != m_joints.size())
-        {
-            raise<std::invalid_argument>("Joint group '" + name() +
-                                         "': wrong number of targets");
-        }
-        for (std::size_t i = 0; i < m_joints.size(); ++i)
-        {
-            m_set->moveTo(m_joints[i], p_positions[i]);
-        }
-    }
-
-    // -------------------------------------------------------------------------
-    //! Tells whether the move of every joint is done.
-    //! @param p_tolerance Largest error (rad or m).
-    //! @param p_speed Largest speed (rad/s or m/s).
-    //! @return True when every joint is within @p_tolerance of its target and
-    //!   slower than @p_speed (see @ref JointSet::hasReached).
-    // -------------------------------------------------------------------------
-    [[nodiscard]] bool hasReached(JointTolerance const& p_tolerance = {}) const;
-
-    // -------------------------------------------------------------------------
-    //! Servos every joint of the group where it is now.
-    // -------------------------------------------------------------------------
-    void hold();
 
     // -------------------------------------------------------------------------
     //! Finds the joints by their names, and guards them by the resource of
@@ -311,8 +279,7 @@ public:
     void disable(Robot& p_robot) noexcept override;
 
     // -------------------------------------------------------------------------
-    //! @return The joints of the group, in the order of the targets of
-    //!   @ref moveTo.
+    //! @return The joints of the group, in the order of their names.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::span<JointId const> joints() const
     {

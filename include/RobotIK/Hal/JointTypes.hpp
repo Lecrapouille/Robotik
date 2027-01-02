@@ -82,7 +82,7 @@ enum class JointMode : std::uint8_t
 //! @code
 //! robotik::Revolute const elbow = joints.requireRevolute("joint3");
 //! if (elbow)
-//!     joints.moveTo(elbow, Radians(0.8)); // joints.moveTo(elbow, Length(1))
+//!     Axis(joints, elbow).moveTo(Radians(0.8)); // moveTo(Length(1))
 //!     does not compile
 //! @endcode
 //!

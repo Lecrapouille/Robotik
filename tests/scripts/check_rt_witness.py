@@ -162,6 +162,8 @@ struct Controller
     robotik::Robot* robot = nullptr;
     robotik::MotionPlayer player;
     std::size_t frame = 0;          //!< Link of the goal, found once.
+    robotik::LinkRef link;          //!< The same, as a handle.
+    double height = 0.0;            //!< Predicted at each step.
     std::vector<double> solution;   //!< Joint values of the goal.
     std::size_t solved = 0;         //!< Searches that converged.
 };
@@ -173,6 +175,11 @@ static void control(Controller& p_controller)
     (void)p_controller.player.update(robot.joints(), 0.001_s);
     robotik::Kinematics const& kinematics = robot.kinematics();
     robotik::Pose goal = kinematics.framePose(p_controller.frame);
+    // Where the link would be with the first joint at zero.
+    robotik::JointId const first = 0;
+    double const zero = 0.0;
+    p_controller.height =
+        robot.framePose(p_controller.link, { &first, 1U }, { &zero, 1U }).position.z;
     if (kinematics.solveIK(p_controller.frame, goal,
                            kinematics.configuration(),
                            p_controller.solution, robotik::IkGoal::Position))
@@ -311,6 +318,7 @@ int main(int argc, char** argv)
     }
     controller.player.start(std::move(motion.value()));
     controller.frame = bare.robot().kinematics().frameId("arm_link");
+    controller.link = bare.robot().requireLink("arm_link");
     controller.solution.resize(bare.robot().kinematics().countQ());
     std::size_t const bare_allocations =
         run(bare_team, bare_driver, &controller);
@@ -429,7 +437,8 @@ double loop(robots::picker::View const& p_robot, robotik::Radians p_goal)
     robots::picker::Posture goal = p_robot.posture();
     goal.joint2 = p_goal;
     p_robot.moveTo(goal);
-    double const height = p_robot.tool().pose().position.z;
+    double const height = p_robot.tool().pose().position.z +
+                          p_robot.poseAt(p_robot.tool(), goal).position.z;
     return height + p_robot.joint3().velocity().value() +
            p_robot.imu().reading().stamp.value() +
            (p_robot.hasReached() ? 1.0 : 0.0);

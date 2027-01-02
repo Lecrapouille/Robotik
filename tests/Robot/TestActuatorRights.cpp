@@ -56,7 +56,12 @@ protected:
 
     //! A kind of actuator that is not here fails the test CoversEachKind.
     std::map<std::string, std::function<void()>> commands{
-        { "body", [this] { device<robotik::JointGroup>("body").hold(); } },
+        { "body",
+          [this]
+          {
+              auto const& body = device<robotik::JointGroup>("body");
+              runtime.robot().joints().hold(body.joints().front());
+          } },
         { "motor",
           [this] { device<robotik::Motor>("motor").axis().moveTo(0.1_rad); } },
         { "cup",

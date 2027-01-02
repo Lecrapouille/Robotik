@@ -17,8 +17,8 @@
 #include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Simulation/Cell/RobotSource.hpp"
 #include "RobotIK/Simulation/Cell/SimulatedCell.hpp"
-#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
+#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include <array>
 #include <string>
@@ -71,8 +71,8 @@ private:
         std::erase_if(one.entities,
                       [&p_id](robotik::EntityDesc const& p_entity)
                       {
-                          bool const held =
-                              p_entity.attach && p_entity.attach->parent == p_id;
+                          bool const held = p_entity.attach &&
+                                            p_entity.attach->parent == p_id;
                           return p_entity.id != p_id && !held;
                       });
         return one;
@@ -159,8 +159,7 @@ static void expectSameWheels(Twins& p_twins)
                 std::vector<robotik::AngularVelocity> left(count);
                 std::vector<robotik::AngularVelocity> right(count);
                 read.layout().toWheelSpeeds(read.drive(wanted), left);
-                compiled.layout().toWheelSpeeds(compiled.drive(wanted),
-                                                   right);
+                compiled.layout().toWheelSpeeds(compiled.drive(wanted), right);
                 for (std::size_t i = 0U; i < count; ++i)
                 {
                     EXPECT_EQ(left[i].value(), right[i].value());
@@ -238,7 +237,8 @@ TEST(RobotSource, TheJointsHaveTypedHandles)
 // -----------------------------------------------------------------------------
 //! A wrong unit does not compile.
 template <class Joint, class Unit>
-concept Accepts = requires(Joint p_joint, Unit p_goal) { p_joint.moveTo(p_goal); };
+concept Accepts =
+    requires(Joint p_joint, Unit p_goal) { p_joint.moveTo(p_goal); };
 static_assert(Accepts<robotik::Axis<robotik::Radians>, robotik::Radians>);
 static_assert(Accepts<robotik::Axis<robotik::Radians>,
                       decltype(::units::literals::operator""_deg(20.0L))>);
@@ -257,7 +257,8 @@ TEST(RobotSource, AViewNamesTheJointsAndTheActuators)
     Twins twins(GENERATED, "arm", robots::arm::URDF, robots::arm::configure);
     for (robotik::Robot* robot : { twins.read, twins.compiled })
     {
-        robots::arm::View const arm = robotik::require(robots::arm::view(*robot));
+        robots::arm::View const arm =
+            robotik::require(robots::arm::view(*robot));
         arm.joint3().moveTo(0.25_rad);
         EXPECT_EQ(robot->joints().target(arm.joint3().handle().id()), 0.25);
         EXPECT_EQ(arm.shoulder().name(), "joint2") << "aliases";
@@ -331,7 +332,8 @@ TEST(RobotSource, CreateMakesTwoRobotsOfOneKind)
         {
             for (robotik::JointId id = 0; id < p_io.countJoints(); ++id)
             {
-                bool const turns = p_io.mode(id) == robotik::JointMode::Velocity;
+                bool const turns =
+                    p_io.mode(id) == robotik::JointMode::Velocity;
                 p_io.measureJoint(id, 0.0, turns ? p_io.target(id) : 0.0);
             }
         }
@@ -373,17 +375,16 @@ TEST(RobotSource, AnAliasIsAFreeNameOfAJoint)
               "aliases.class: not a name for C++ (letters, digits and _)");
 
     // A joint that does not exist is found when the world is read.
-    auto const unknown =
-        robotik::readWorld(robotik::ConfigNode::parse(R"(
+    auto const unknown = robotik::readWorld(robotik::ConfigNode::parse(R"(
 id: cell
 entities:
   - id: robot
     use: robotik.robots.generic.arm6.arm_6axis
     aliases: { shoulder: joint9 }
 )")
-                               .take(),
-                           ".",
-                           testAssets());
+                                                .take(),
+                                            ".",
+                                            testAssets());
     ASSERT_FALSE(unknown);
     EXPECT_NE(unknown.error().find("no moving joint 'joint9'"),
               std::string::npos)
@@ -467,13 +468,18 @@ TEST(RobotSource, AViewHasThePostureTheSensorsAndTheLinks)
         EXPECT_EQ(goal.joint2.value(), 0.3);
         goal.joint2 = 0.5_rad;
         goal.gripper_finger_left_joint = 0.01_m;
+        EXPECT_LT(
+            robotik::distance(
+                picker.poseAt(picker.tool(), goal).position,
+                robot->requireFramePose(robot->tool(), goal.named()).position)
+                .value(),
+            1e-12);
         picker.moveTo(goal);
         EXPECT_EQ(robot->joints().target(1U), 0.5);
         EXPECT_EQ(robot->joints().target(6U), 0.01);
         EXPECT_FALSE(picker.hasReached());
         picker.hold();
-        EXPECT_EQ(robot->joints().target(1U),
-                  picker.posture().joint2.value());
+        EXPECT_EQ(robot->joints().target(1U), picker.posture().joint2.value());
         picker.release();
         EXPECT_EQ(robot->joints().mode(1U), robotik::JointMode::Disabled);
     }
@@ -484,16 +490,15 @@ TEST(RobotSource, AWrongHardwareIsFoundWhenTheWorldIsRead)
 {
     auto const error = [](std::string const& p_hardware)
     {
-        auto const read =
-            robotik::readWorld(robotik::ConfigNode::parse(R"(
+        auto const read = robotik::readWorld(robotik::ConfigNode::parse(R"(
 id: cell
 entities:
   - id: robot
     use: robotik.robots.generic.arm6.arm_6axis
     hardware: )" + p_hardware + "\n")
-                                   .take(),
-                               ".",
-                               testAssets());
+                                                 .take(),
+                                             ".",
+                                             testAssets());
         return read ? "" : read.error();
     };
     EXPECT_EQ(error("{ motors: { joint1: { id: 1 } } }"), "");
