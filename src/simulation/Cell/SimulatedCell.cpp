@@ -210,15 +210,6 @@ splitReference(std::string_view p_reference)
 }
 
 // -----------------------------------------------------------------------------
-//! Angle in radians between two orientations.
-static double angleBetween(Quaternion const& p_a, Quaternion const& p_b)
-{
-    double const dot =
-        std::abs(p_a.w * p_b.w + p_a.x * p_b.x + p_a.y * p_b.y + p_a.z * p_b.z);
-    return 2.0 * std::acos(std::min(1.0, dot));
-}
-
-// -----------------------------------------------------------------------------
 //! Half the extents of an entity shape, or zero when it has none.
 static Vector3 halfSize(EntityDesc const& p_spec)
 {
@@ -440,8 +431,8 @@ void SimulatedCell::build()
 
 // -----------------------------------------------------------------------------
 void SimulatedCell::buildDevices(RobotRuntime& p_robot,
-                               EntityDesc const& p_spec,
-                               EntityDesc const* p_tool)
+                                 EntityDesc const& p_spec,
+                                 EntityDesc const* p_tool)
 {
     // A carried robot starts on the link of its carrier, which is built
     // before it (CellDesc validation).
@@ -495,10 +486,9 @@ void SimulatedCell::feedCameras()
                 continue; // A real or a procedural one.
             }
             std::string const& parent = camera.config().parent;
-            fed.push_back(
-                { &camera,
-                  parent.empty() ? scene.root() : scene.link(parent),
-                  p_robot.robot().id() + "." + camera.name() });
+            fed.push_back({ &camera,
+                            parent.empty() ? scene.root() : scene.link(parent),
+                            p_robot.robot().id() + "." + camera.name() });
         }
     };
     for (std::unique_ptr<RobotRuntime> const& robot : runtimes())
@@ -517,17 +507,17 @@ void SimulatedCell::paintGround(Image p_image, Length p_width, Length p_height)
 
 // -----------------------------------------------------------------------------
 void SimulatedCell::openCanvas(compages::world::Entity p_entity,
-                             Length p_width,
-                             Length p_height)
+                               Length p_width,
+                               Length p_height)
 {
     p_entity.set(ecs::Canvas{ p_width, p_height, {} });
 }
 
 // -----------------------------------------------------------------------------
 void SimulatedCell::ink(compages::world::Entity p_entity,
-                      Length p_y,
-                      Length p_z,
-                      std::array<float, 3> const& p_color)
+                        Length p_y,
+                        Length p_z,
+                        std::array<float, 3> const& p_color)
 {
     if (auto* canvas = p_entity.find<ecs::Canvas>())
     {
@@ -548,8 +538,7 @@ void SimulatedCell::buildRecord(Record& p_record)
         {
             // Names of the physics backend: the robot prefix in a shared world.
             RobotRuntime const& owner = ownerOf(*this, spec);
-            std::string const prefix =
-                physicsPrefix(*this, owner.robot().id());
+            std::string const prefix = physicsPrefix(*this, owner.robot().id());
             for (std::string const& link : readLinks(spec.model).names)
             {
                 p_record.links.insert(prefix + link);
@@ -941,7 +930,7 @@ compages::world::Entity SimulatedCell::entity(std::string_view p_id)
 }
 // -----------------------------------------------------------------------------
 Pose SimulatedCell::framePose(Record const& p_record,
-                            std::string_view p_frame) const
+                              std::string_view p_frame) const
 {
     EntityDesc const& spec = *p_record.spec;
     std::string const frame(p_frame);
@@ -980,8 +969,8 @@ Pose SimulatedCell::framePose(Record const& p_record,
 }
 // -----------------------------------------------------------------------------
 Pose SimulatedCell::framePose(Record const& p_record,
-                            std::string const& p_frame,
-                            Pose const& p_base)
+                              std::string const& p_frame,
+                              Pose const& p_base)
 {
     if (p_frame.empty())
     {
@@ -1033,7 +1022,7 @@ static std::string_view assemblyOf(EntityDesc const& p_spec)
 }
 // -----------------------------------------------------------------------------
 int SimulatedCell::contactsOf(Record const& p_record,
-                            std::vector<Contact> const& p_contacts) const
+                              std::vector<Contact> const& p_contacts) const
 {
     // A robot and its mounted tool are one assembly: a tool hitting the world
     // is a robot collision too, the robot touching its own tool is not.
@@ -1104,7 +1093,7 @@ int SimulatedCell::contactsOf(Record const& p_record,
 // -----------------------------------------------------------------------------
 std::optional<double>
 SimulatedCell::requireQuery(std::string_view p_name,
-                          std::vector<std::string> const& p_args) const
+                            std::vector<std::string> const& p_args) const
 {
     return askQuery(m_queries, p_name, p_args);
 }
@@ -1120,7 +1109,7 @@ void SimulatedCell::addQuery(ConditionQuery p_query)
 }
 // -----------------------------------------------------------------------------
 bool SimulatedCell::isInside(Record const& p_object,
-                           Record const& p_container) const
+                             Record const& p_container) const
 {
     if (!p_object.spec->shape || !p_container.spec->shape)
     {
@@ -1142,8 +1131,8 @@ bool SimulatedCell::isInside(Record const& p_object,
 
 // -----------------------------------------------------------------------------
 bool SimulatedCell::isTouching(Record const& p_upper,
-                             Record const& p_lower,
-                             bool p_on) const
+                               Record const& p_lower,
+                               bool p_on) const
 {
     PhysicsWorld const* physics = this->physics();
     if (!p_upper.links.empty() && !p_lower.links.empty() && physics != nullptr)
@@ -1250,7 +1239,8 @@ std::vector<ConditionQuery> SimulatedCell::builtinQueries() const
         {
             Record const& record = require(p_args[0]);
             return angleBetween(framePose(record, {}).rotation,
-                                record.initial.rotation);
+                                record.initial.rotation)
+                .value();
         });
     add("distance",
         2U,
