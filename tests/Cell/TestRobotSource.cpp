@@ -322,6 +322,9 @@ TEST(RobotSource, CreateMakesTwoRobotsOfOneKind)
     robots::cart_2::View const second = robotik::require(
         robots::cart_2::create(cell, std::make_unique<Wheels>(), "second"));
     EXPECT_EQ(first.robot().id(), "first");
+    // A refusal leaves the cell as it was: the same name is still free.
+    EXPECT_FALSE(robots::cart_2::create(cell, nullptr, "third"));
+    EXPECT_EQ(cell.robots().size(), 2U);
     robotik::require(cell.activate());
     (void)second.drive().drive({ 0.2_mps, 0.0_mps, 0.0_rad_per_s });
     EXPECT_EQ(cell.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
@@ -419,6 +422,7 @@ TEST(RobotSource, ARobotWithItsToolItsSensorsAndItsMotors)
     EXPECT_EQ(profile.revision, "B");
     EXPECT_TRUE(profile.needs_serial);
     EXPECT_TRUE(profile.needs_calibration);
+    EXPECT_TRUE(profile.needs_motors);
 }
 
 // -----------------------------------------------------------------------------

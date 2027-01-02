@@ -43,7 +43,7 @@ world:
         lidar: { type: range, parent: base_link, beams: 90, fov: 180, max_range: 4, frequency: 10 }
       hardware:
         revision: B
-        require: [serial, calibration]
+        require: [serial, calibration, motors]
         motors:
           joint1: { id: 1, ratio: 345.0 }
           joint2: { id: 2, ratio: 191.0, reversed: true }
