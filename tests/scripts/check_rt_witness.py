@@ -670,7 +670,17 @@ static int moveWithoutAllocation(char const* p_urdf)
     std::printf("MoveLinear (not prepared): %zu allocations; longest tick "
                 "%.0f us%s\n", planned, g_longest,
                 straight ? "" : " (did not arrive)");
-    return total + again == 0 && reached ? 0 : 6;
+    // The same line calculated before the movement.
+    (void)count(arm, bend, reached);
+    if (!line.plan(robot))
+    {
+        std::printf("MoveLinear: no plan\n");
+        return 6;
+    }
+    std::size_t const played = count(arm, line, reached);
+    std::printf("MoveLinear planned before: %zu allocations; longest tick "
+                "%.0f us\n", played, g_longest);
+    return total + again + played == 0 && reached ? 0 : 6;
 }
 
 int main(int argc, char** argv)

@@ -212,6 +212,48 @@ TEST(MoveLinearSkill, FailsWithTheCodeOfTheReasonBeforeMoving)
 }
 
 // -----------------------------------------------------------------------------
+TEST(MoveLinearSkill, ALinePlannedBeforeStartsOnlyWhereItWasPlanned)
+{
+    auto arm = armAt(1.54_rad, true);
+    robotik::Robot& robot = arm->robot();
+    robotik::Pose goal = robot.requireFramePose(robot.tool());
+    goal.position.z -= 0.05;
+    robotik::Beliefs beliefs;
+    robotik::RobotContext context{ { beliefs }, robot };
+    robotik::MoveLinearSkill skill("", goal);
+    robotik::require(skill.plan(robot));
+    auto const run = [&]
+    {
+        skill.reset();
+        robotik::Status status = robotik::Status::RUNNING;
+        for (int i = 0; i < 1000 && status == robotik::Status::RUNNING; ++i)
+        {
+            status = skill.tick(context, 0.01_s);
+            arm->step(0.01_s);
+        }
+        return status;
+    };
+    EXPECT_EQ(run(), robotik::Status::SUCCESS) << skill.failure().why;
+    EXPECT_LT(robotik::distance(robot.requireFramePose(robot.tool()).position,
+                                goal.position)
+                  .value(),
+              0.005);
+
+    // The arm is at the end of the line: the same line does not start here.
+    double const target = robot.joints().target(1U);
+    EXPECT_EQ(run(), robotik::Status::FAILURE);
+    EXPECT_EQ(skill.failure().code, "not_at_start");
+    EXPECT_DOUBLE_EQ(robot.joints().target(1U), target);
+
+    // Another goal forgets the line: the next run plans its own.
+    goal.position.z += 0.02;
+    skill.setGoal(goal);
+    EXPECT_EQ(run(), robotik::Status::SUCCESS) << skill.failure().why;
+    EXPECT_FALSE(skill.plan(
+        robot, robotik::JointPosture{ .angles = { { "elbow", 0.1_rad } } }));
+}
+
+// -----------------------------------------------------------------------------
 TEST(MoveLinearSkill, TheArmGoesDownStraightWithPhysics)
 {
     auto arm = armAt(1.54_rad, true);
