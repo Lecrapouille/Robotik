@@ -540,7 +540,10 @@ static std::size_t count(robotik::RobotRuntime& p_robot, robotik::Skill& p_skill
     g_counting = true;
     p_skill.reset();
     g_longest = 0.0;
-    for (int i = 0; i < 1000 && status == robotik::Status::RUNNING; ++i)
+    // With a planner, each step lasts a true time and the line may take seconds
+    // in a debug build.
+    int const limit = p_planner != nullptr ? 20000 : 1000;
+    for (int i = 0; i < limit && status == robotik::Status::RUNNING; ++i)
     {
         auto const before = std::chrono::steady_clock::now();
         status = p_skill.tick(context, 0.01_s);
