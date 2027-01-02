@@ -109,7 +109,7 @@ src/<library>/...  implementation and private headers, `"runtime/Common/Text.hpp
             MobileManipulator: whole-body control, track(target, base, q) ->
             base velocity + joint speeds, weighted least squares, no allocation;
             Kinematics::frameJacobian for the arm columns),
-            Motion/ (planned moves: MotionLimits, Motion, planJointMove, planLinearMove, MotionPlayer, JointMover (no table, memory taken once);
+            Motion/ (planned moves: MotionLimits, Motion, planJointMove, planLinearMove, MotionPlayer, JointMover (no table, memory taken once), LinePlanner (straight lines in another thread, real robots);
             only src/runtime/Robot/Motion/Ruckig/ includes Ruckig),
             Kinematics (Pinocchio)
   Autonomy/ what decides: Context (CellContext, RobotContext), Beliefs,
@@ -173,9 +173,9 @@ apps/sim/  robotik-sim (ImGui host over librobotik-viewer; --headless = robotik-
 apps/run/  robotik-run (CLI host)
 apps/host/  robotik-host, shared by the hosts: command line and printing of the headless run (its loops: Package/Play.hpp),
              TCP socket of another simulator (--external)
-apps/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`, `URDF`, the model as a text without shapes for `Urdf`, `Joints` + `bind(joints)`, one typed handle per joint, `View` + `view(robot)`, one method per joint (`robotik::Axis`, `aliases:` of the world), per device and per link (`robotik::Frame`), `Posture`, `hardware()` (`hardware:` of the world: `HardwareProfile`, checked by `activate` on a real robot), and `create(cell, driver)`) from its world file, during the build;
+apps/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`, `URDF`, the model as a text without shapes for `Urdf`, `Joints` + `bind(joints)`, one typed handle per joint, `View` + `view(robot)`, one method per joint (`robotik::Axis`, `aliases:` of the world), per device and per link (`robotik::Frame`), `Posture`, `hardware()` (`hardware:` of the world: `HardwareProfile`, checked by `activate` on a real robot), and `create(cell, driver)`, and `View::Source`, read by `robotik::simulate<View>()` of RobotScene.hpp for one robot) from its world file, during the build;
              the text is `writeRobotSource` (Simulation/Cell/RobotSource.hpp), make rule `ROBOTIK_GENERATE` (gen.mk; the files of a robot come from `EntityDesc::files`, written in a `.d`: a new file read for an entity goes there). No second YAML reader:
-             it starts from `loadWorld`. It writes data (`RobotSetup`), no logic: `configure` of Robot/RobotSetup.hpp is the only place that builds an actuator, for the cell too: it checks all (`checkSetup`), then applies all (a new kind: its struct with its WORD, and its function in `configure`, `checkSetup` and RobotSource.cpp: the compiler asks for them; its keys in World.cpp); a sensor is built by `addSensor(runtime, SensorDesc)` alone, a new field of a sensor goes in `sensorText` (RobotSource.cpp)
+             it starts from `loadWorld`. `--cell` (`writeCellSource`, rule `ROBOTIK_GENERATE_CELL`) writes all the robots of a world in `cells::<id>`: `View` (a field per robot), `Drivers`, `create(cell, drivers)`, `objects::`, opened by `robotik::simulate<cells::x::View>()` of Package/Simulation.hpp. It writes data (`RobotSetup`), no logic: `configure` of Robot/RobotSetup.hpp is the only place that builds an actuator, for the cell too: it checks all (`checkSetup`), then applies all (a new kind: its struct with its WORD, and its function in `configure`, `checkSetup` and RobotSource.cpp: the compiler asks for them; its keys in World.cpp); a sensor is built by `addSensor(runtime, SensorDesc)` alone, a new field of a sensor goes in `sensorText` (RobotSource.cpp)
 extensions/llm-http/  robotik-llm-http (shared, desktop): language models over HTTP, `addHttpLanguageModels()` in the
              hosts' main; a plugin never picks the transport (`addLanguageModelProvider`, LanguageModel.hpp)
 extensions/prolog/  robotik-prolog (shared, desktop, only when `pkg-config swipl` answers: `ROBOTIK_PROLOG` in prolog.mk,
@@ -290,7 +290,7 @@ sources. At run time the hosts find the built packages with
   `RobotRuntime.hpp`. A vacuum cup measures
   `isHolding()`; what it holds is the `label` the grasp skill wrote (the
   entity is truth: `SimulatedCell::held`). What is measured is written by
-  the runtime only (`measureJoint`, `measureHolding`, `measureBase`,
+  the runtime only (`RobotIo::measureJoint`, `measureBase`,
   faults, `addSensor`, `addActuator`). Devices and the backend are added
   while the runtime is `CONFIGURED` (a logic's `setup`, before
   `SimulatedCell::activate`); later they throw
@@ -420,7 +420,7 @@ sources. At run time the hosts find the built packages with
 - A skill finds its joints and links, and takes its memory, in `Skill::prepare(Robot const&)`: once, called by
   `SkillScheduler::add`; a child ticked by hand is prepared by its parent, or at its first tick. Then `reset` and `tick`
   of `Home`, `MoveJoint(s)`, `MoveTCP` allocate nothing (`make rt-witness`): they use `JointMover`, no table.
-  `MoveLinear` plans its line in its first tick (it starts where the robot is), unless `plan(robot, start)` did it before the movement: then no allocation, and `not_at_start` if the arm is elsewhere.
+  `MoveLinear` never plans in a step of a real robot: it asks `RobotContext::planner` (`Robot/Motion/LinePlanner.hpp`, one per real robot, made by `Mission::start`: own thread, own copy of the model), at rest, and waits. In a simulation the planner is null and the first tick plans (a run stays the same). `plan(robot, start)` before the run replaces both: `not_at_start` if the arm is elsewhere, `not_planned` after `setGoal` without a planner.
 - A tick that fails is stopped as a cancelled run (`cancel`, `stopping`).
 - What needs longer than a step (a learned model, a server) never blocks `tick`:
   the pattern is `tests/Runtime/TestSlowModelSkill.cpp`.
@@ -537,7 +537,7 @@ sources. At run time the hosts find the built packages with
   their methods. Events are `Signal`s (`SkillScheduler::changed`,
   `Simulation::ended`), not polling.
 - Hot loops use handles found once (`Revolute`, `Prismatic`, `JointId`, `LinkRef`, `ResourceId`),
-  never a name. Several joints: `bindJoints`, or `bind` of a generated header. A typed handle belongs to
+  never a name. One joint of a robot not known at the build: `robotik::axis<Radians>(joints, name)`. One joint is commanded by its `Axis` alone (a handle reads in `JointSet`, and commands nothing there): `JointSet` keeps the commands by index (loops, controllers), `Motor` gives `axis()`. Several joints: `bindJoints`, or `bind` of a generated header. A typed handle belongs to
   its robot (private index + 32-bit owner): another `JointSet`, or an empty handle, throws. Nobody builds
   one from an index: `requireRevolute(id)` checks the kind, a backend loop writes `measureJoint(id, q, v)`. A posture: `posture.set("joint", 0.3_rad)`.
   What the libraries alone do with the joints is in `src/runtime/Robot/JointInternals.hpp`. Measure before changing a storage

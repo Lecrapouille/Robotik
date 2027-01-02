@@ -57,7 +57,7 @@ void WaveLogic::act(robotik::RobotContext& p_context, robotik::Seconds /*p_dt*/)
     // Command: a target angle. The joint controller moves toward it.
     robotik::Radians const home = joints.home(m_base);
     robotik::Radians const offset(0.6 * std::sin(p_context.time.value()));
-    joints.moveTo(m_base, home + offset);
+    robotik::Axis(joints, m_base).moveTo(home + offset);
 
     // Measure: the angle reached, and where the tool is (forward kinematics,
     // in the robot base frame).

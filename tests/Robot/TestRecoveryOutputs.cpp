@@ -595,8 +595,10 @@ TEST(RecoveryOutputs, AStoppedJointStaysWhereItWasAtTheFirstCall)
     joints.stop(0U);
     EXPECT_DOUBLE_EQ(joints.target(0U), -0.4);
     // It sags a little under its weight: the target does not follow it.
-    b.runtime.measureJoint(
-        joint, robotik::Radians(-0.41), robotik::AngularVelocity(0.0));
+    robotik::RuntimeInternals::measureJoint(b.runtime,
+                                            joint,
+                                            robotik::Radians(-0.41),
+                                            robotik::AngularVelocity(0.0));
     joints.stop(0U);
     EXPECT_DOUBLE_EQ(joints.target(0U), -0.4);
     // A command given during the fault is forgotten at the next step.

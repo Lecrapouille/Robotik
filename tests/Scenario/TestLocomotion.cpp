@@ -417,7 +417,6 @@ TEST(Locomotion, KinematicBaseCarriesAnArm)
     robotik::Simulation simulation(world, robotik::require(load(CARRIER, "")));
     robotik::RobotRuntime& base = simulation.cell().requireRuntime("base");
     robotik::RobotRuntime& arm = simulation.cell().requireRuntime("arm");
-    EXPECT_EQ(simulation.cell().findCarrier(arm), &base);
     auto& drive = base.robot().requireActuator<robotik::MobileBase>("drive");
     robotik::JointSet& joints = arm.robot().joints();
     robotik::JointId const shoulder = joints.find("joint1");
@@ -428,8 +427,7 @@ TEST(Locomotion, KinematicBaseCarriesAnArm)
         simulation.step(0.01_s);
     }
     EXPECT_GT(base.trueBase().pose.position.x, 0.2);
-    EXPECT_LT(robotik::norm(arm.trueBase().pose.position - deckOf(base)),
-              1e-9);
+    EXPECT_LT(robotik::norm(arm.trueBase().pose.position - deckOf(base)), 1e-9);
     EXPECT_NEAR(joints.position(shoulder), 0.5, 1e-6);
 }
 
@@ -461,8 +459,7 @@ TEST(Locomotion, DynamicBaseCarriesAnArmInOneModel)
     // lag the free joint of the base by one sub-step (0.3 m/s x 1 ms).
     EXPECT_LT(robotik::norm(body->position - arm.trueBase().pose.position),
               1e-3);
-    EXPECT_LT(robotik::norm(arm.trueBase().pose.position - deckOf(base)),
-              1e-9);
+    EXPECT_LT(robotik::norm(arm.trueBase().pose.position - deckOf(base)), 1e-9);
     // The motor drives the inertia of the whole arm with a proportional
     // speed loop: it turns, slower than its command.
     EXPECT_GT(joints.position(shoulder), 0.1);

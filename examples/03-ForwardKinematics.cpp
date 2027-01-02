@@ -35,20 +35,18 @@
 using namespace robotik::literals;
 
 // -----------------------------------------------------------------------------
-//! Predicts the movement of a link when the joints take a posture.
-//! @return The displacement of the link, in metres. Nothing moves.
-static robotik::Vector3 predict(robotik::Robot const& p_robot,
-                                std::string const& p_link,
-                                robotik::JointPosture const& p_posture)
+//! Prints how far a link would go.
+//! @param p_now Where it is. A Pose is a position in metres and a rotation,
+//!   relative to the base of the robot.
+//! @param p_then Where it would be.
+//! @return The displacement, in metres.
+static robotik::Vector3 compare(char const* p_link,
+                                robotik::Pose const& p_now,
+                                robotik::Pose const& p_then)
 {
-    // A Pose is a position in metres and a rotation, relative to the base of
-    // the robot. The first one comes from the measured joints, the second one
-    // from the posture. A joint that the posture does not name keeps its value.
-    robotik::Pose const now = p_robot.requireFramePose(p_link);
-    robotik::Pose const then = p_robot.requireFramePose(p_link, p_posture);
-    robotik::Vector3 const move = then.position - now.position;
-    std::cout << p_robot.id() << ": " << p_link << " would move by " << move.x
-              << ", " << move.y << ", " << move.z << " m\n";
+    robotik::Vector3 const move = p_then.position - p_now.position;
+    std::cout << p_link << " would move by " << move.x << ", " << move.y << ", "
+              << move.z << " m\n";
     return move;
 }
 
@@ -57,17 +55,15 @@ static int example()
 {
     // Step 1: the arm. The build wrote a structure with one field per joint,
     // `Posture`, from the model of the robot. Start from where the arm is, then
-    // change the joint to test. `named` gives the names of the joints to the
-    // functions that take any robot.
-    std::unique_ptr<robotik::RobotScene> scene =
-        robotik::require(robotik::RobotScene::open(robots::arm6::MODEL));
-    robots::arm6::View const arm =
-        robotik::require(robots::arm6::view(scene->robot()));
+    // change the joint to test.
+    auto const [scene, arm] =
+        robotik::require(robotik::simulate<robots::arm6::View>());
     robots::arm6::Posture turned = arm.posture();
     turned.joint2 = 0.3_rad;
-    // The tool is the link at the end of the arm.
+    // `tool` is the link at the end of the arm. `pose` comes from the measured
+    // joints, `poseAt` from a posture: it calculates, and nothing moves.
     robotik::Vector3 const curve =
-        predict(arm.robot(), arm.robot().tool(), turned.named());
+        compare("The tool", arm.tool().pose(), arm.poseAt(arm.tool(), turned));
 
     // Step 2: the Cartesian robot. Its joints slide, so the fields of its posture
     // are lengths: 0.2_rad for joint_x does not compile, a slide has no angle.
@@ -75,12 +71,16 @@ static int example()
     std::unique_ptr<robotik::RobotScene> gantry =
         robotik::require(robotik::RobotScene::open(
             robots::gantry::MODEL, { .physics = std::nullopt }));
+    robots::gantry::View const slides =
+        robotik::require(robots::gantry::view(gantry->robot()));
     robots::gantry::Posture moved;
     moved.joint_x = 0.2_m;
     moved.joint_y = 0.1_m;
     moved.joint_z = -0.05_m;
     robotik::Vector3 const line =
-        predict(gantry->robot(), "link_z", moved.named());
+        compare("link_z",
+                slides.link_z().pose(),
+                slides.poseAt(slides.link_z(), moved));
 
     // Step 3: compare. For the Cartesian robot, the movement of the link is
     // the movement of the joints: one joint for each axis. For the arm, one

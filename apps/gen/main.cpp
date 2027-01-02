@@ -7,7 +7,7 @@
 
 // ****************************************************************************
 //! @file main.cpp
-//! robotik-gen: writes the C++ header that sets up a robot, from its world
+//! robotik-gen: writes the C++ header that sets up a robot or a cell, from its world
 //! file (RobotSource.hpp). It runs on the computer that builds the program,
 //! never on the robot. See doc/guides/compile-a-robot.md.
 //!
@@ -31,10 +31,14 @@ static constexpr char const* USAGE =
     "Usage: robotik-gen <x.world.yaml> --output <file.hpp> [options]\n"
     "  --output <file.hpp>  the C++ header to write\n"
     "  --robot <id>         the robot; not needed when the world has one\n"
-    "  --namespace <name>   its namespace in robots::, in place of its id\n"
+    "  --cell               all the robots of the world, in cells::<id of the\n"
+    "                       world>, in place of one robot\n"
+    "  --namespace <name>   its namespace in robots:: or cells::, in place of "
+    "its id\n"
     "  --depfile <file.d>   the files it comes from, as a rule for make\n"
     "  --assets <folder>    one more folder of asset packs\n"
-    "  --strict             refuse a robot with a part that the header does not\n"
+    "  --strict             refuse a robot with a part that the header does "
+    "not\n"
     "                       have\n";
 
 // ****************************************************************************
@@ -48,6 +52,7 @@ struct Options
     std::string robot;
     std::string name_space;
     bool strict = false;
+    bool cell = false;
     robotik::AssetResolver assets = robotik::AssetResolver::standard();
 };
 
@@ -70,6 +75,11 @@ static bool read(int p_count, char** p_args, Options& p_options)
         if (word == "--strict")
         {
             p_options.strict = true;
+            continue;
+        }
+        if (word == "--cell")
+        {
+            p_options.cell = true;
             continue;
         }
         if (++i >= p_count)
@@ -101,7 +111,8 @@ static bool read(int p_count, char** p_args, Options& p_options)
             return false;
         }
     }
-    return !p_options.world.empty() && !p_options.output.empty();
+    return !p_options.world.empty() && !p_options.output.empty() &&
+           !(p_options.cell && !p_options.robot.empty());
 }
 
 // -----------------------------------------------------------------------------
@@ -152,9 +163,13 @@ static robotik::Result<void> generate(Options const& p_options)
     ROBOTIK_TRY_LET(world,
                     robotik::loadWorld(p_options.world, p_options.assets));
     std::string const origin = p_options.world.filename().string();
-    ROBOTIK_TRY_LET(source,
-                    robotik::writeRobotSource(
-                        world, p_options.robot, origin, p_options.name_space));
+    ROBOTIK_TRY_LET(
+        source,
+        p_options.cell
+            ? robotik::writeCellSource(
+                  world, p_options.world.generic_string(), p_options.name_space)
+            : robotik::writeRobotSource(
+                  world, p_options.robot, origin, p_options.name_space));
     if (p_options.strict && !source.left_out.empty())
     {
         return robotik::failure(origin + ": " + source.left_out.front() +

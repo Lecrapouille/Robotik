@@ -56,7 +56,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="206.39999999999998" y="372" class="member">+ activate()</text>
 <text x="206.39999999999998" y="392" class="member">+ addSensor&lt;T&gt;(...)</text>
 <text x="206.39999999999998" y="412" class="member">+ addActuator&lt;T&gt;(...)</text>
-<text x="206.39999999999998" y="432" class="member">+ measureJoint(...)</text>
+<text x="206.39999999999998" y="432" class="member">+ step(dt)</text>
 <text x="206.39999999999998" y="452" class="member">+ trueBase()</text>
 <rect x="457.0" y="310" width="160.8" height="52" rx="4" class="box"/>
 <text x="537.4" y="330" class="small" text-anchor="middle">«interface»</text>

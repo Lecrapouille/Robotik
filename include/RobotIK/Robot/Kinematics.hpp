@@ -28,6 +28,7 @@
 
 #include "RobotIK/Common/Math.hpp"
 #include "RobotIK/Common/Raise.hpp"
+#include "RobotIK/Hal/JointTypes.hpp"
 #include "RobotIK/Hal/ToolMount.hpp"
 #include "RobotIK/Robot/Urdf.hpp"
 
@@ -100,6 +101,12 @@ enum class IkGoal : std::uint8_t
 // ****************************************************************************
 class Kinematics: private compages::NotCopiable
 {
+    // It calculates in its own thread: it needs a model whose memory nobody
+    // else uses.
+    friend class LinePlanner;
+    // It knows the place of its joints in the model.
+    friend class Robot;
+
 public:
 
     // -------------------------------------------------------------------------
@@ -210,11 +217,13 @@ public:
     // -------------------------------------------------------------------------
     //! Same as the other @ref requireFramePose, with a frame index.
     //! @param p_frame Frame index from @ref frameId.
+    //! Allocates nothing: it uses the memory of the IK search, so one call at a
+    //! time per instance.
     //! @param p_q Joint values: exactly @ref countQ numbers (not checked).
     //! @return The pose in the robot base frame.
     // -------------------------------------------------------------------------
     [[nodiscard]] Pose framePose(std::size_t p_frame,
-                                    std::span<double const> p_q) const;
+                                 std::span<double const> p_q) const;
 
     // -------------------------------------------------------------------------
     //! Where a link is for the joint values @p p_q, and how it moves with
@@ -230,8 +239,8 @@ public:
     //! @return The pose of the link in the robot base frame.
     // -------------------------------------------------------------------------
     [[nodiscard]] Pose frameJacobian(std::size_t p_frame,
-                                        std::span<double const> p_q,
-                                        std::span<double> p_jacobian) const;
+                                     std::span<double const> p_q,
+                                     std::span<double> p_jacobian) const;
 
     // -------------------------------------------------------------------------
     //! Same as @ref requireFramePose, with no search by name: for code that
@@ -261,8 +270,8 @@ public:
     }
 
     //! @ref requireMovableAxes with a frame index from @ref frameId.
-    [[nodiscard]] std::array<bool, 6>
-    movableAxes(std::size_t p_frame, IkGoal p_goal) const;
+    [[nodiscard]] std::array<bool, 6> movableAxes(std::size_t p_frame,
+                                                  IkGoal p_goal) const;
 
     // -------------------------------------------------------------------------
     //! Counts the joint axes between the base and a link (its degrees of
@@ -271,8 +280,7 @@ public:
     //! @return The count; 0 for the base and the links fixed to it.
     //! @throws std::invalid_argument for an unknown frame.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::size_t
-    requireChainDofs(std::string const& p_frame) const
+    [[nodiscard]] std::size_t requireChainDofs(std::string const& p_frame) const
     {
         return requireChainAxes(p_frame).size();
     }
@@ -318,7 +326,7 @@ public:
     //! @ref requireManipulability with a frame index from @ref frameId
     //! and exactly @ref countQ values (not checked).
     [[nodiscard]] double manipulability(std::size_t p_frame,
-                                           std::span<double const> p_q) const;
+                                        std::span<double const> p_q) const;
 
     // -------------------------------------------------------------------------
     //! Finds a frame by a name written in the code.
@@ -429,9 +437,31 @@ private:
         }
     }
 
-
     //! Pinocchio model, data, and configuration buffers.
     struct Impl;
+
+    //! Takes a model that is complete, and reserves its memory.
+    explicit Kinematics(std::unique_ptr<Impl> p_impl);
+
+    // -------------------------------------------------------------------------
+    //! Where a link would be with some joints elsewhere, the others where they
+    //! are (@ref Robot::framePose).
+    //! @param p_frame Frame index from @ref frameId.
+    //! @param p_indices Place of each joint of the robot in @b q.
+    //! @param p_ids The joints that are elsewhere.
+    //! @param p_positions Their positions, in the same order.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Pose framePose(std::size_t p_frame,
+                                 std::span<int const> p_indices,
+                                 std::span<JointId const> p_ids,
+                                 std::span<double const> p_positions) const;
+
+    //! Makes the data and the memory of the searches for the model.
+    void reserve();
+
+    //! @return The same model at the same joint values, with its own memory.
+    [[nodiscard]] std::unique_ptr<Kinematics> copy() const;
+
     //! Private model data stored separately from this public class.
     std::unique_ptr<Impl> m_impl;
 };

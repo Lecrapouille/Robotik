@@ -97,6 +97,14 @@ public:
         return m_copies[m_taken];
     }
 
+    //! @copydoc get()
+    //! The reader may change its copy: it takes a large table out of it with a
+    //! swap, and the writer writes over what is left.
+    [[nodiscard]] T& get() noexcept
+    {
+        return m_copies[m_taken];
+    }
+
 private:
 
     static constexpr std::uint8_t INDEX = 3U; //!< Bits of the copy.

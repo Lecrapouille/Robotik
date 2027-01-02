@@ -38,7 +38,7 @@ Some writes are free on purpose:
 - A joint that no actuator drives has no resource, so nothing guards it.
 - A scenario logic that wants to keep the joints for a while takes a lease itself (`resources.acquire`), and commands them in a `WriterScope(lease)`. The skills that need them then wait with the reason `Busy`, and the rest of the program is refused as well.
 - The safe state of a failed actuator is written by the robot itself, whoever holds the actuator.
-- The measures (`measureJoint`, `measureHolding`) and the reset are written by the `RobotRuntime`. They are not commands.
+- The measures and the reset are written by the library and by the driver (`RobotIo::measureJoint`). They are not commands.
 
 The check costs a few compares of integers, and reads no name.
 

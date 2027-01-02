@@ -19,6 +19,7 @@
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Autonomy/Skills/SkillNodes.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Robot/Motion/LinePlanner.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "autonomy/BeliefQueries.hpp"
@@ -135,6 +136,16 @@ void Mission::prepare()
     }
     m_start = Start::Failed; // Until the end: what follows may throw.
     m_cameras->connect(m_cell);
+    auto const& robots = m_cell.runtimes();
+    for (std::size_t i = 0; i < robots.size(); ++i)
+    {
+        Robot const& robot = robots[i]->robot();
+        if (!robots[i]->isSimulated() && robot.joints().countJoints() > 0U)
+        {
+            m_planners.push_back(std::make_unique<LinePlanner>(robot));
+            m_contexts[i].planner = m_planners.back().get();
+        }
+    }
     if (m_gate)
     {
         m_beliefs.setGate(Length(WORLD_MODEL_GATE_M));
@@ -452,8 +463,7 @@ Result<GoalId> Mission::submit(Goal p_goal, std::string p_speaker)
         return failure(std::string("submit: ") + error.what());
     }
     ROBOTIK_TRY_LET(
-        goal,
-        within("submit", m_runner->planner()->check(std::move(p_goal))));
+        goal, within("submit", m_runner->planner()->check(std::move(p_goal))));
     if (m_status != Status::RUNNING)
     {
         // Another job starts: how the last one ended does not count.
@@ -501,8 +511,7 @@ bool Mission::choose(std::string_view p_object)
 // -----------------------------------------------------------------------------
 std::optional<GoalState> Mission::goalState(GoalId p_goal) const
 {
-    return m_supervisor ? m_supervisor->agenda().state(p_goal)
-                        : std::nullopt;
+    return m_supervisor ? m_supervisor->agenda().state(p_goal) : std::nullopt;
 }
 
 // -----------------------------------------------------------------------------

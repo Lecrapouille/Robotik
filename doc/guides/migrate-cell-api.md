@@ -118,3 +118,19 @@ Rebuild the applications and the plugins: the size of `JointHandle` and of `Join
 | The drives kept their power when the program ended without `deactivate()` | The destructor of the runtime stops them |
 | `secure()`, `write(dt)`, `read(dt)`, `sense()`, `move(dt)` of `RobotRuntime` | Private. Call `step(dt)`, or `RoboticCell::step(dt)` for several robots |
 | `mover.prepare(joints, ids)` returned nothing | A `Result`: an unknown joint is refused |
+
+## 🎚 One way to command a joint
+
+`robotik::Axis` is the object that commands one joint. The same commands were also in `Motor` and, with a typed handle, in `JointSet`: they are removed.
+
+| Previous C++ API | Current API |
+|---|---|
+| `motor.moveTo(angle)`, `spin`, `push`, `position()`, `velocity()`, `effort()` | `motor.axis().moveTo(angle)`, and so on. `motor.stop()` stays. |
+| `joints.moveTo(handle, position)`, `hasReached(handle, error)`, `spin`, `push`, `follow`, `hold(handle)`, `release(handle)` | `robotik::Axis(joints, handle).moveTo(position)`, and so on, or keep the axis that `robotik::axis<robotik::Radians>(joints, "name")` or the generated class gives. The functions with an index stay, for a loop over the joints. |
+| `runtime.measureJoint(...)` | A driver calls `RobotIo::measureJoint` in `read`. |
+| `runtime.measureHolding(...)`, `setId(...)`, `toolMount()`, `placeOnCarrier(...)` | Private: the cell and the simulation call them. The name of a robot is the one given to `cell.addRobot(name, ...)`. |
+| `line.setGoal(pose)` after `line.plan(...)` (`MoveLinearSkill`) | Call `plan` again, or let the planner of the mission do it on a real robot. Otherwise the run fails with `not_planned` in place of a long calculation in a step. |
+| `group.moveTo(targets)`, `hasReached()`, `hold()` (`JointGroup`) | A loop on `group.joints()` with `joints.moveTo(id, target)`. The group says which joints a skill reserves, and commands nothing. |
+| `cell.findRobot(id)` to command a robot | `cell.findRuntime(id)->robot()`. `findRobot` answers a robot to read. |
+| `cell.physics()`, `cell.findCarrier(robot)`, `cell.setStartOfDay(hour)` | Not public on a `RoboticCell`: the simulated cell uses them. The physics of a robot: `runtime.physics()`. The hour: `clock:` in the scenario file. |
+| `robot.requireFramePose(link, posture.named())` | `view.poseAt(view.link3(), posture)`, without an allocation. |

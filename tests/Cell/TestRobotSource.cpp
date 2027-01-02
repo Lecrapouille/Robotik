@@ -8,6 +8,8 @@
 // The C++ that robotik-gen writes during the build, against the robot that the
 // simulation reads from the same world file.
 
+#include "cells/TestCarrier.hpp"
+#include "cells/TestPair.hpp"
 #include "main.hpp"
 #include "robots/MecanumBase.hpp"
 #include "robots/TestArm.hpp"
@@ -17,7 +19,9 @@
 #include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Simulation/Cell/RobotSource.hpp"
 #include "RobotIK/Simulation/Cell/SimulatedCell.hpp"
+#include "RobotIK/Simulation/Package/Simulation.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
+#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include <array>
 #include <string>
@@ -70,8 +74,8 @@ private:
         std::erase_if(one.entities,
                       [&p_id](robotik::EntityDesc const& p_entity)
                       {
-                          bool const held =
-                              p_entity.attach && p_entity.attach->parent == p_id;
+                          bool const held = p_entity.attach &&
+                                            p_entity.attach->parent == p_id;
                           return p_entity.id != p_id && !held;
                       });
         return one;
@@ -158,8 +162,7 @@ static void expectSameWheels(Twins& p_twins)
                 std::vector<robotik::AngularVelocity> left(count);
                 std::vector<robotik::AngularVelocity> right(count);
                 read.layout().toWheelSpeeds(read.drive(wanted), left);
-                compiled.layout().toWheelSpeeds(compiled.drive(wanted),
-                                                   right);
+                compiled.layout().toWheelSpeeds(compiled.drive(wanted), right);
                 for (std::size_t i = 0U; i < count; ++i)
                 {
                     EXPECT_EQ(left[i].value(), right[i].value());
@@ -237,7 +240,8 @@ TEST(RobotSource, TheJointsHaveTypedHandles)
 // -----------------------------------------------------------------------------
 //! A wrong unit does not compile.
 template <class Joint, class Unit>
-concept Accepts = requires(Joint p_joint, Unit p_goal) { p_joint.moveTo(p_goal); };
+concept Accepts =
+    requires(Joint p_joint, Unit p_goal) { p_joint.moveTo(p_goal); };
 static_assert(Accepts<robotik::Axis<robotik::Radians>, robotik::Radians>);
 static_assert(Accepts<robotik::Axis<robotik::Radians>,
                       decltype(::units::literals::operator""_deg(20.0L))>);
@@ -256,7 +260,8 @@ TEST(RobotSource, AViewNamesTheJointsAndTheActuators)
     Twins twins(GENERATED, "arm", robots::arm::URDF, robots::arm::configure);
     for (robotik::Robot* robot : { twins.read, twins.compiled })
     {
-        robots::arm::View const arm = robotik::require(robots::arm::view(*robot));
+        robots::arm::View const arm =
+            robotik::require(robots::arm::view(*robot));
         arm.joint3().moveTo(0.25_rad);
         EXPECT_EQ(robot->joints().target(arm.joint3().handle().id()), 0.25);
         EXPECT_EQ(arm.shoulder().name(), "joint2") << "aliases";
@@ -269,6 +274,117 @@ TEST(RobotSource, AViewNamesTheJointsAndTheActuators)
         EXPECT_EQ(arm.wrist().name(), "wrist");
         EXPECT_EQ(&arm.robot(), robot);
     }
+}
+
+// -----------------------------------------------------------------------------
+//! One call opens the robot with the posture and the devices of its world file.
+TEST(RobotSource, SimulateOpensTheGeneratedRobot)
+{
+    using namespace robotik::literals;
+    auto const [scene, arm] =
+        robotik::require(robotik::simulate<robots::arm::View>());
+    EXPECT_EQ(&arm.robot(), &scene->robot());
+    EXPECT_NEAR(arm.shoulder().position().value(), 0.1, 1e-6) << "its home";
+    EXPECT_EQ(arm.wrist().name(), "wrist");
+    EXPECT_EQ(arm.wrist_camera().name(), "wrist_camera");
+    arm.shoulder().moveTo(0.3_rad);
+    ASSERT_EQ(scene->run(3.0_s), robotik::RobotRuntime::StepStatus::OK);
+    EXPECT_TRUE(arm.shoulder().hasReached(0.02_rad));
+
+    // The tool of this robot is another entity: say it, do not forget it.
+    EXPECT_FALSE(robotik::simulate<robots::picker::View>());
+}
+
+// -----------------------------------------------------------------------------
+//! One call opens every robot of a world, its objects and its physics.
+TEST(CellSource, SimulateOpensTheGeneratedCell)
+{
+    using namespace robotik::literals;
+    // The world file is read from the folder where robotik-gen ran.
+    std::filesystem::path const before = std::filesystem::current_path();
+    std::filesystem::current_path(repoFile("demos").parent_path());
+    // No view draws the picture of the camera of this cell.
+    robotik::MissionSpec blind;
+    blind.perception.fidelity = robotik::PerceptionFidelity::Truth;
+    auto opened = robotik::simulate<cells::pair::View>(blind);
+    std::filesystem::current_path(before);
+    ASSERT_TRUE(opened) << opened.error();
+    auto const& [simulation, pair] = opened.value();
+    robotik::SimulatedCell& cell = simulation->cell();
+    EXPECT_EQ(&pair.left.robot(), &cell.requireRobot("left"));
+    EXPECT_EQ(&pair.right_2.robot(), &cell.requireRobot("right-2"));
+    EXPECT_NEAR(
+        cell.requirePose(cells::pair::objects::cube).position.x, 1.0, 1e-6);
+    double const still = pair.right_2.joint2().position().value();
+    pair.left.shoulder().moveTo(0.3_rad);
+    (void)simulation->run(3.0_s);
+    EXPECT_NEAR(pair.left.joint2().position().value(), 0.3, 0.02);
+    EXPECT_NEAR(pair.right_2.joint2().position().value(), still, 0.02);
+}
+
+// ****************************************************************************
+//! A driver without hardware: each joint is where it is told to be.
+// ****************************************************************************
+class StillDriver final: public robotik::RobotBackend
+{
+public:
+
+    // -----------------------------------------------------------------------------
+    void attach(robotik::RobotIo&) override {}
+    // -----------------------------------------------------------------------------
+    void reset(robotik::RobotIo&) override {}
+    // -----------------------------------------------------------------------------
+    void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
+    // -----------------------------------------------------------------------------
+    void read(robotik::RobotIo& p_io) noexcept override
+    {
+        p_io.followPositionTargets();
+    }
+};
+
+// -----------------------------------------------------------------------------
+//! The same header makes the cell of real robots.
+TEST(CellSource, CreateMakesARealCellAtItsPlaces)
+{
+    robotik::RoboticCell cell;
+    EXPECT_FALSE(cells::pair::create(cell, {})) << "no driver";
+    EXPECT_TRUE(cell.robots().empty());
+    cells::pair::Drivers drivers;
+    drivers.left = std::make_unique<StillDriver>();
+    drivers.right_2 = std::make_unique<StillDriver>();
+    cells::pair::View const pair =
+        robotik::require(cells::pair::create(cell, std::move(drivers)));
+    EXPECT_EQ(pair.right_2.robot().id(), "right-2");
+    EXPECT_NE(cell.devices().robot().findSensor<robotik::Camera>("top_camera"),
+              nullptr);
+    robotik::require(cell.activate());
+    EXPECT_EQ(cell.step(robotik::Seconds(0.01)),
+              robotik::RobotRuntime::StepStatus::OK);
+    EXPECT_NEAR(
+        cell.requireRuntime("left").trueBase().pose.position.y, 0.6, 1e-12);
+
+    // A robot on a robot.
+    robotik::RoboticCell mobile;
+    cells::carrier::Drivers two;
+    two.base = std::make_unique<StillDriver>();
+    two.arm = std::make_unique<StillDriver>();
+    (void)robotik::require(cells::carrier::create(mobile, std::move(two)));
+    robotik::require(mobile.activate());
+    EXPECT_NEAR(
+        mobile.requireRuntime("arm").trueBase().pose.position.z, 0.22, 1e-12);
+}
+
+// -----------------------------------------------------------------------------
+TEST(CellSource, RefusesTwoPartsWithOneName)
+{
+    robotik::CellDesc pair = world("tests/data/worlds/pair.world.yaml");
+    EXPECT_TRUE(robotik::writeCellSource(pair, "pair.world.yaml"));
+    pair.entities[1].id = "left";
+    EXPECT_FALSE(robotik::writeCellSource(pair, "pair.world.yaml"));
+    pair.entities[1].id = "view";
+    EXPECT_FALSE(robotik::writeCellSource(pair, "pair.world.yaml"));
+    pair.entities.clear();
+    EXPECT_FALSE(robotik::writeCellSource(pair, "pair.world.yaml"));
 }
 
 // -----------------------------------------------------------------------------
@@ -311,7 +427,8 @@ TEST(RobotSource, CreateMakesTwoRobotsOfOneKind)
         {
             for (robotik::JointId id = 0; id < p_io.countJoints(); ++id)
             {
-                bool const turns = p_io.mode(id) == robotik::JointMode::Velocity;
+                bool const turns =
+                    p_io.mode(id) == robotik::JointMode::Velocity;
                 p_io.measureJoint(id, 0.0, turns ? p_io.target(id) : 0.0);
             }
         }
@@ -353,17 +470,16 @@ TEST(RobotSource, AnAliasIsAFreeNameOfAJoint)
               "aliases.class: not a name for C++ (letters, digits and _)");
 
     // A joint that does not exist is found when the world is read.
-    auto const unknown =
-        robotik::readWorld(robotik::ConfigNode::parse(R"(
+    auto const unknown = robotik::readWorld(robotik::ConfigNode::parse(R"(
 id: cell
 entities:
   - id: robot
     use: robotik.robots.generic.arm6.arm_6axis
     aliases: { shoulder: joint9 }
 )")
-                               .take(),
-                           ".",
-                           testAssets());
+                                                .take(),
+                                            ".",
+                                            testAssets());
     ASSERT_FALSE(unknown);
     EXPECT_NE(unknown.error().find("no moving joint 'joint9'"),
               std::string::npos)
@@ -447,13 +563,18 @@ TEST(RobotSource, AViewHasThePostureTheSensorsAndTheLinks)
         EXPECT_EQ(goal.joint2.value(), 0.3);
         goal.joint2 = 0.5_rad;
         goal.gripper_finger_left_joint = 0.01_m;
+        EXPECT_LT(
+            robotik::distance(
+                picker.poseAt(picker.tool(), goal).position,
+                robot->requireFramePose(robot->tool(), goal.named()).position)
+                .value(),
+            1e-12);
         picker.moveTo(goal);
         EXPECT_EQ(robot->joints().target(1U), 0.5);
         EXPECT_EQ(robot->joints().target(6U), 0.01);
         EXPECT_FALSE(picker.hasReached());
         picker.hold();
-        EXPECT_EQ(robot->joints().target(1U),
-                  picker.posture().joint2.value());
+        EXPECT_EQ(robot->joints().target(1U), picker.posture().joint2.value());
         picker.release();
         EXPECT_EQ(robot->joints().mode(1U), robotik::JointMode::Disabled);
     }
@@ -464,16 +585,15 @@ TEST(RobotSource, AWrongHardwareIsFoundWhenTheWorldIsRead)
 {
     auto const error = [](std::string const& p_hardware)
     {
-        auto const read =
-            robotik::readWorld(robotik::ConfigNode::parse(R"(
+        auto const read = robotik::readWorld(robotik::ConfigNode::parse(R"(
 id: cell
 entities:
   - id: robot
     use: robotik.robots.generic.arm6.arm_6axis
     hardware: )" + p_hardware + "\n")
-                                   .take(),
-                               ".",
-                               testAssets());
+                                                 .take(),
+                                             ".",
+                                             testAssets());
         return read ? "" : read.error();
     };
     EXPECT_EQ(error("{ motors: { joint1: { id: 1 } } }"), "");

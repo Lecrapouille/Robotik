@@ -13,7 +13,7 @@ The number of a file gives its place in the reading order. The name of the progr
 | File | Program | Library | What it does |
 |---|---|---|---|
 | [01-MoveJoint.cpp](01-MoveJoint.cpp) | `robotik-example-joint` | `robotik-simulation` | Command one joint and read its angle |
-| [02-CommandJoints.cpp](02-CommandJoints.cpp) | `robotik-example-ways` | `robotik-simulation` | Command the joints in seven ways |
+| [02-CommandJoints.cpp](02-CommandJoints.cpp) | `robotik-example-ways` | `robotik-simulation` | Find a joint by its name and give it the four commands |
 | [03-ForwardKinematics.cpp](03-ForwardKinematics.cpp) | `robotik-example-fk` | `robotik-simulation` | Predict where an arm and a Cartesian robot go |
 | [04-InverseKinematics.cpp](04-InverseKinematics.cpp) | `robotik-example-ik` | `robotik-simulation` | Solve for a point and check the position error |
 | [05-FollowTrajectory.cpp](05-FollowTrajectory.cpp) | `robotik-example-trajectory` | `robotik-simulation` | Tune a trajectory and record it in a CSV file |
@@ -57,14 +57,14 @@ The folder [robots](robots) describes the robots of the lessons. During the buil
 
 | World file | Header | Lessons |
 |---|---|---|
-| [arm6](robots/worlds/arm6.world.yaml) | `robots/Arm6.hpp` | 1 to 8, 11, 13, 14, 21, 23, 25 |
+| [arm6](robots/worlds/arm6.world.yaml) | `robots/Arm6.hpp` | 1, 3 to 8, 11, 13, 14, 21, 23, 25 |
 | [gantry](robots/worlds/gantry.world.yaml) | `robots/Gantry.hpp` | 3 |
 | [rover](robots/worlds/rover.world.yaml) | `robots/Rover.hpp` | 9 |
 | [table](robots/worlds/table.world.yaml) | `robots/SeeingArm.hpp` | 10 |
 | [so101](robots/worlds/so101.world.yaml) | `robots/Leader.hpp`, `robots/Follower.hpp` | 22, 26 |
 | [greeter](robots/worlds/greeter.world.yaml) | `robots/Greeter.hpp` | 27 |
 
-Lessons 12, 15 and 20 find their joint with its name as a text, one time, before the movement. Use this way for code that must work with robots that you do not know when you compile. To do the same for your robot, read [Compile a robot](../doc/guides/compile-a-robot.md).
+Lessons 2, 12, 15 and 20 find their joint with its name as a text, one time, before the movement. Use this way for code that must work with robots that you do not know when you compile. To do the same for your robot, read [Compile a robot](../doc/guides/compile-a-robot.md).
 
 ## 🗺 What RobotIK can do, and where to see it
 
@@ -206,24 +206,23 @@ A program finds its joints once, before the movement: `view` does it. The loop t
 | Program | Question | Observable result |
 |---|---|---|
 | 1. [MoveJoint](01-MoveJoint.cpp) | Did the joint reach its target? | The measured angle is within 0.02 rad of 0.3 rad. |
-| 2. [CommandJoints](02-CommandJoints.cpp) | Which ways are there to command a joint? | Each measured angle is within 0.02 rad of its target. A speed and a torque move the joint too. |
+| 2. [CommandJoints](02-CommandJoints.cpp) | How to command a joint that the program does not know at the build? | Each measured angle is within 0.02 rad of its target. A speed and a torque move the joint too. |
 | 3. [ForwardKinematics](03-ForwardKinematics.cpp) | Where would the tool be? The same question for an arm and for a Cartesian robot. | One joint of the arm moves the tool on a circle. Each joint of the Cartesian robot moves it along one axis. |
 | 4. [InverseKinematics](04-InverseKinematics.cpp) | Can we recover angles for that point? | Forward kinematics checks the solution to within 1 mm. |
 | 5. [FollowTrajectory](05-FollowTrajectory.cpp) | What do the limits and the gains change? | Higher limits give a shorter movement and a larger acceleration. |
 | 6. [ReadSensor](06-ReadSensor.cpp) | Do the IMU and the encoder measure the same movement? | The two angles differ by less than 0.01 rad. The first value is 20 ms old. |
 | 7. [MoveStraight](07-MoveStraight.cpp) | Does the tool stay on the line? | The linear move stays within 10 mm. The joint move goes at least two times farther. |
 
-Lesson 2 shows the seven ways to command the joints, from the most common to the most direct:
+In lesson 1 the build wrote a class for the arm. In lesson 2 the program finds the joint by its name, one time. Both give the same object, a `robotik::Axis`, with four commands:
 
-| Way | Call | Use it for |
-|---|---|---|
-| 1 | `runtime().hold(posture)` | The posture at the start of a simulation. The arm is there at once. |
-| 2 | `arm.shoulder().moveTo(0.3_rad)` | One joint. The compiler checks the unit. |
-| 3 | `moveTo(id, value)` | A loop over the joints. The value has no unit. |
-| 4 | `moveTo(values)` | All the joints, for example a solution of lesson 4. |
-| 5 | `follow(handle, angle, speed)` | A path that your program computes at each step. |
-| 6 | `spin(handle, speed)` | A wheel. |
-| 7 | `push(handle, torque)` | A controller that computes torques. |
+| Command | Use it for |
+|---|---|
+| `moveTo(0.3_rad)` | A target. Use it when you hesitate. |
+| `follow(angle, speed)` | A path that your program computes at each step. |
+| `spin(speed)` | A wheel, a conveyor. |
+| `push(torque)` | A controller that computes torques. |
+
+For a table with one number per joint, read [Joints](../doc/reference/api/joints.md).
 
 A trajectory (lesson 5) and a skill (lesson 11) call these functions for you.
 
@@ -259,7 +258,7 @@ measured angle separately.
 | Program | What decides the next action? | Observable result |
 |---|---|---|
 | 12. [WriteSkill](12-WriteSkill.cpp) | [Wave](Wave.hpp) changes direction when the joint reaches its target. | Two runs of the same skill finish near −0.5 rad. |
-| 13. [TwoRobots](13-TwoRobots.cpp) | Two skills run together, one for each arm. Then the right arm reads the left one and copies it. At the end the left arm breaks, and the right one stops too. | The two angles are opposite and the arms do not touch. |
+| 13. [TwoRobots](13-TwoRobots.cpp) | One generated structure for the two arms: `arms.left.shoulder()`. Two skills run together, one for each arm. Then the right arm reads the left one and copies it. At the end the left arm breaks, and the right one stops too. | The two angles are opposite and the arms do not touch. |
 | 14. [RecoverFromFault](14-RecoverFromFault.cpp) | The scheduler stops the skill when the arm fails. Your code starts it again after the repair. | The run fails with a reason, then the next one succeeds. |
 | 15. [BehaviorTree](15-BehaviorTree.cpp) | The [HelloWorld sequence](../doc/tutorials/HelloWorld/scenarios/skills.bt.yaml) chooses Home, Wave, Home. | The tree succeeds and Wave actually ran. |
 | 16. [RunScenario](16-RunScenario.cpp) | The scenario file of a plugin. Your code gives its path. | HelloWorld prints `PASS` after about 2 s. The example stops any run at 60 s. |

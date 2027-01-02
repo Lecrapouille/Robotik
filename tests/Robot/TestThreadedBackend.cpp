@@ -274,7 +274,7 @@ TEST(ThreadedBackend, TheMotorsDoNotWaitForALateMission)
 {
     Bench bench;
     robotik::JointSet& joints = bench.arm.robot().joints();
-    joints.moveTo(bench.joint, 0.3_rad);
+    robotik::Axis(joints, bench.joint).moveTo(0.3_rad);
     EXPECT_EQ(bench.team.step(0.01_s), robotik::RobotRuntime::StepStatus::OK);
 
     // The mission thinks for a long time: the driver gets its commands.
@@ -329,7 +329,7 @@ TEST(ThreadedBackend, AWheelStopsWhenNobodyDecides)
 {
     Bench bench;
     robotik::JointSet& joints = bench.arm.robot().joints();
-    joints.spin(bench.joint, robotik::AngularVelocity(1.0));
+    robotik::Axis(joints, bench.joint).spin(robotik::AngularVelocity(1.0));
     (void)bench.team.step(0.01_s);
     // A slow computer may need several steps.
     ASSERT_TRUE(waitFor(
@@ -380,8 +380,7 @@ TEST(ThreadedBackend, ALostLinkIsSeenByTheMission)
 TEST(ThreadedBackend, AMotorInFaultIsSeenByTheMission)
 {
     Bench bench;
-    robotik::ResourceManager const& resources =
-        bench.arm.robot().resources();
+    robotik::ResourceManager const& resources = bench.arm.robot().resources();
     auto const available = [&]
     {
         bench.team.step(0.01_s);

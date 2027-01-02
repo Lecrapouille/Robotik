@@ -45,7 +45,7 @@ jog(Robot& p_robot, JointHandle<Position> p_joint, Position p_delta)
     {
         return "Unknown joint";
     }
-    joints.moveTo(p_joint, jogged(joints, p_joint, p_delta));
+    Axis(joints, p_joint).moveTo(jogged(joints, p_joint, p_delta));
     return {};
 }
 

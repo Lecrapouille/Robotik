@@ -117,9 +117,8 @@ public:
                robotik::Simulation& p_simulation) override
     {
         float const step = std::clamp(p_action[0], -0.1F, 0.1F);
-        p_simulation.cell().robot().joints().moveTo(
-            m_shoulder,
-            robotik::Radians(angleOf(p_simulation, m_shoulder) + step));
+        robotik::Axis(p_simulation.cell().robot().joints(), m_shoulder)
+            .moveTo(robotik::Radians(angleOf(p_simulation, m_shoulder) + step));
     }
 
 private:

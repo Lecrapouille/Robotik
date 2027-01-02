@@ -23,18 +23,26 @@ robotik::Result<void> const bound =
     robotik::bindJoints(joints, { { "shoulder", shoulder }, { "rail", rail } });
 ```
 
-`robotik::Axis` keeps a handle with its robot: `axis.moveTo(0.3_rad)` is `joints.moveTo(handle, 0.3_rad)`. For a robot known at the build, `robotik-gen` writes a method that returns the axis of each joint, `arm.shoulder()`, and the structure of the handles ([Compile a robot](../../guides/compile-a-robot.md)).
+`robotik::Axis` keeps a handle with its robot. It is the way to command one joint:
+
+```cpp
+robotik::Axis<robotik::Radians> const shoulder =
+    robotik::require(robotik::axis<robotik::Radians>(joints, "joint2"));
+shoulder.moveTo(0.3_rad);
+```
+
+`robotik::axis` checks the name and the unit, and answers a `Result`. For a robot known at the build, `robotik-gen` writes a method that returns the axis of each joint, `arm.shoulder()`, and the structure of the handles ([Compile a robot](../../guides/compile-a-robot.md)).
 
 | Method | Does |
 |--------|------|
 | `moveTo(j, position)` | **Position command** (a target; the controller moves toward it) |
 | `moveTo(positions)` | Position command for every joint at once: one value per joint in `JointId` order, as `Robot::inverseKinematics` returns them; a list of another size throws |
 | `hasReached(j, tolerance)` | In position mode and close to the target |
-| `spin(j, velocity)` | Velocity command |
-| `push(j, effort)` | Effort (torque or force) command |
-| `follow(j, position, velocity, acceleration)` | Reference given at each step, for a path that the program computes |
-| `hold(j)`, `hold()` | Stay where you are |
-| `release(j)` | Stop commanding (no effort) |
+| `spin(id, velocity)` | Velocity command |
+| `push(id, effort)` | Effort (torque or force) command |
+| `follow(id, position, velocity, acceleration)` | Reference given at each step, for a path that the program computes |
+| `hold(id)`, `hold()` | Stay where you are |
+| `release(id)` | Stop commanding (no effort) |
 | `requireRevolute(name or id)`, `requirePrismatic(name or id)` | Typed handle; throws if absent or of the other kind |
 | `find(name)` / `require(name)` | Id, or `NO_JOINT` / throws |
 | `position(j)`, `velocity(j)`, `effort(j)` | Measured state |
@@ -45,9 +53,9 @@ robotik::Result<void> const bound =
 | `gains(j)` | Tuning of the loop of the joint, writable |
 | `countJoints()` | Number of joints; ids are `0 … countJoints()-1` |
 
-A method with `j` takes a typed handle, or an index and plain numbers in the unit of the joint.
+A method with `j` takes a typed handle, or an index and plain numbers in the unit of the joint. A method with `id` takes an index only, for a loop over the joints or a controller: to command one joint, use its `Axis`.
 
-A skill writes commands only. The measures are written by the runtime (`RobotRuntime::measureJoint`). The functions that only the libraries need (add a joint, run the loops, find the resource that guards a joint) are not in this class: they are in the private header `src/runtime/Robot/JointInternals.hpp`.
+A skill writes commands only. The measures are written by the backend or the driver (`RobotIo::measureJoint`). The functions that only the libraries need (add a joint, run the loops, find the resource that guards a joint) are not in this class: they are in the private header `src/runtime/Robot/JointInternals.hpp`.
 
 ## 🧷 `JointPosture`
 

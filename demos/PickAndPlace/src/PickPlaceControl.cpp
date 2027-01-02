@@ -223,13 +223,10 @@ void PickPlaceAction::apply(std::span<float const> p_action,
     if (auto solution =
             robot.robot().inverseKinematics(robot.robot().tool(), flange))
     {
-        std::vector<double> targets;
-        targets.reserve(m_arm->joints().size());
-        for (robotik::JointId id : m_arm->joints())
+        for (robotik::JointId const id : m_arm->joints())
         {
-            targets.push_back((*solution)[id]);
+            robot.robot().joints().moveTo(id, (*solution)[id]);
         }
-        m_arm->moveTo(targets);
     }
 }
 

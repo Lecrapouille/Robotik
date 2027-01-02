@@ -17,7 +17,7 @@ The model does not change during a run. The state changes at every step. The bac
 A skill writes:
 
 ```cpp
-p_context.robot.joints().moveTo(elbow, Radians(0.5));
+robotik::Axis(p_context.robot.joints(), elbow).moveTo(Radians(0.5));
 ```
 
 and never:

@@ -54,6 +54,8 @@ public:
                   std::optional<ecs::Shape> p_container = {},
                   robotik::Length p_zone = robotik::Length{});
 
+    //! Finds the cup, and prepares the two moves.
+    void prepare(Robot const& p_robot) override;
     void reset() override;
     Status tick(RobotContext& p_context, robotik::Seconds p_dt) override;
     void cancel(RobotContext& p_context) override;
@@ -64,8 +66,12 @@ private:
     robotik::Length m_clearance;
     std::optional<ecs::Shape> m_container;
     robotik::Length m_zone;
+    //! The two moves of the cup. A run gives them a goal: the object is known
+    //! only once it is seen.
     MoveTCPSkill m_move;
     MoveLinearSkill m_line;
+    //! @ref prepare found the cup.
+    bool m_prepared = false;
     //! The move of this run is a straight line.
     bool m_linear = false;
     bool m_planned = false;

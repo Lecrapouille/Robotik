@@ -15,6 +15,8 @@
 #include "Compages/World/World.hpp"
 #include "RobotIK/Common/Math.hpp"
 
+#include "runtime/Robot/RuntimeInternals.hpp"
+
 #include <algorithm>
 #include <optional>
 
@@ -157,14 +159,14 @@ void HeldObjects::hold(RobotRuntime& p_robot,
         return;
     }
     m_held[&p_gripper] = p_object;
-    p_robot.measureHolding(p_gripper, true);
+    RuntimeInternals::measureHolding(p_robot, p_gripper, true);
 }
 
 // -----------------------------------------------------------------------------
 void HeldObjects::drop(RobotRuntime& p_robot, VacuumGripper& p_gripper)
 {
     m_held.erase(&p_gripper);
-    p_robot.measureHolding(p_gripper, false);
+    RuntimeInternals::measureHolding(p_robot, p_gripper, false);
 }
 
 // -----------------------------------------------------------------------------
@@ -190,9 +192,8 @@ void AbstractGrasp::update(RobotRuntime& p_robot,
 
         if (gripper.isSuctionOn() && !held_id.valid())
         {
-            held_id = touched(world,
-                              p_robot.trueBase().pose *
-                                  gripper.tip(p_robot.robot()));
+            held_id = touched(
+                world, p_robot.trueBase().pose * gripper.tip(p_robot.robot()));
             p_held.hold(p_robot, gripper, held_id);
         }
         else if (!gripper.isSuctionOn() && held_id.valid())
@@ -216,8 +217,8 @@ void AbstractGrasp::update(RobotRuntime& p_robot,
                 continue;
             }
             Length const half = shape->size[2] * 0.5;
-            Vector3 const center = p_robot.trueBase().pose *
-                                   gripper.tip(p_robot.robot(), half);
+            Vector3 const center =
+                p_robot.trueBase().pose * gripper.tip(p_robot.robot(), half);
             held.position(static_cast<float>(center.x),
                           static_cast<float>(center.y),
                           static_cast<float>(center.z));

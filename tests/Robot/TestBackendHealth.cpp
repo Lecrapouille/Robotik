@@ -133,12 +133,14 @@ TEST(BackendHealth, AFaultDuringTheLossStaysAfterTheLinkIsBack)
     driver.link = false;
     runtime.step(0.01_s);
     resources.fail("arm"); // a fault of the scenario, during the loss
-    EXPECT_TRUE(resources.hasFault(resources.find("arm"), robotik::FaultCause::LINK));
+    EXPECT_TRUE(
+        resources.hasFault(resources.find("arm"), robotik::FaultCause::LINK));
     driver.link = true;
     runtime.step(0.01_s);
     robotik::require(runtime.acknowledge());
     EXPECT_FALSE(resources.isAvailable("arm"));
-    EXPECT_FALSE(resources.hasFault(resources.find("arm"), robotik::FaultCause::LINK));
+    EXPECT_FALSE(
+        resources.hasFault(resources.find("arm"), robotik::FaultCause::LINK));
 
     // A reset of the scenario ends its faults, not a lost link.
     driver.link = false;
@@ -282,7 +284,7 @@ TEST(RuntimeLifecycle, TheBackendStartsAndStopsWithTheRobot)
     EXPECT_EQ(driver.writes, 1);
 
     // Stopped: the driver gets the safe state of the actuators, then stops.
-    motor.spin(robotik::AngularVelocity(2.0));
+    motor.axis().spin(robotik::AngularVelocity(2.0));
     runtime.deactivate();
     EXPECT_FALSE(driver.powered);
     EXPECT_EQ(driver.stopped_mode, robotik::JointMode::Disabled);
@@ -646,8 +648,9 @@ TEST(RealStart, AnEncoderWithoutAValueRefusesTheStart)
         bench.arm->angle = std::numeric_limits<double>::quiet_NaN();
         robotik::Result<void> const started = bench.runtime.activate();
         ASSERT_FALSE(started);
-        EXPECT_NE(started.error().find("'revolute_joint' has no valid position"),
-                  std::string::npos)
+        EXPECT_NE(
+            started.error().find("'revolute_joint' has no valid position"),
+            std::string::npos)
             << started.error();
         EXPECT_EQ(bench.arm->writes, 0);
         EXPECT_FALSE(bench.runtime.health().ok);
@@ -739,10 +742,9 @@ TEST(RealStart, ARealRobotIsNeverThrownToAPosture)
         posture.set("revolute_joint", 0.3_rad);
         EXPECT_THROW(runtime.reset(), std::logic_error);
         EXPECT_THROW(runtime.hold(posture), std::logic_error);
-        EXPECT_THROW(
-            runtime.placeJoint(
-                runtime.robot().joints().requireRevolute(0), 0.3_rad),
-            std::logic_error);
+        EXPECT_THROW(runtime.placeJoint(
+                         runtime.robot().joints().requireRevolute(0), 0.3_rad),
+                     std::logic_error);
         runtime.hold(); // stay here: this is always allowed
         runtime.step(0.01_s);
         EXPECT_DOUBLE_EQ(bench.arm->angle, -0.4);
@@ -754,7 +756,8 @@ TEST(RealStart, ARealRobotIsNeverThrownToAPosture)
     }
 
     robotik::RoboticCell cell;
-    cell.addRobot("arm", repoFile("tests/data/robots/simple_revolute_robot.urdf"))
+    cell.addRobot("arm",
+                  repoFile("tests/data/robots/simple_revolute_robot.urdf"))
         .connect(std::make_unique<PushedArm>());
     robotik::require(cell.activate());
     EXPECT_THROW(cell.reset(), std::logic_error);
@@ -772,7 +775,7 @@ TEST(RealStart, AWheelStaysAWheelAfterALostLink)
     robotik::JointSet& joints = runtime.robot().joints();
     robotik::Revolute const wheel = joints.requireRevolute(0);
     robotik::require(runtime.activate());
-    joints.spin(wheel, robotik::AngularVelocity(2.0));
+    robotik::Axis(joints, wheel).spin(robotik::AngularVelocity(2.0));
     runtime.step(0.01_s);
     driver.link = false;
     runtime.step(0.01_s);

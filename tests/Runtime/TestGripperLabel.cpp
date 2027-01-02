@@ -13,6 +13,8 @@
 
 #include "Compages/World/World.hpp"
 
+#include "runtime/Robot/RuntimeInternals.hpp"
+
 // -----------------------------------------------------------------------------
 //! A 6-axis arm without physics, with a vacuum cup on its tool frame.
 static std::unique_ptr<robotik::RobotScene> armWithCup()
@@ -53,14 +55,14 @@ TEST(GripperLabel, LosingTheVacuumForgetsTheLabel)
     auto robot = armWithCup();
     auto& cup =
         robot->robot().requireActuator<robotik::VacuumGripper>("vacuum");
-    robot->runtime().measureHolding(cup, true);
+    robotik::RuntimeInternals::measureHolding(robot->runtime(), cup, true);
     cup.setLabel("red_cube");
     EXPECT_EQ(cup.label(), "red_cube");
 
     // Still held: the label stays.
-    robot->runtime().measureHolding(cup, true);
+    robotik::RuntimeInternals::measureHolding(robot->runtime(), cup, true);
     EXPECT_EQ(cup.label(), "red_cube");
 
-    robot->runtime().measureHolding(cup, false);
+    robotik::RuntimeInternals::measureHolding(robot->runtime(), cup, false);
     EXPECT_TRUE(cup.label().empty());
 }

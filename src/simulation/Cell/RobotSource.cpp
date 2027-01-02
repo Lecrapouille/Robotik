@@ -394,8 +394,8 @@ static Result<BareModel> bareModel(EntityDesc const& p_robot,
 // -----------------------------------------------------------------------------
 //! The names that the generated class has for itself.
 static constexpr std::string_view VIEW_NAMES[] = {
-    "Joints", "Posture", "View",    "hasReached", "hold",  "home",
-    "moveTo", "named",   "posture", "release",    "robot", "tool",
+    "Joints", "Posture", "View",    "hasReached", "hold",  "home",   "moveTo",
+    "named",  "poseAt",  "posture", "release",    "robot", "Source", "tool",
 };
 
 // -----------------------------------------------------------------------------
@@ -725,8 +725,12 @@ static std::string wholeBody(std::vector<JointField> const& p_fields)
     std::string home;
     std::string move;
     std::string free;
+    std::string ids;
+    std::string positions;
     for (JointField const& one : p_fields)
     {
+        ids += "            m_joints." + one.field + ".id(),\n";
+        positions += "            p_posture." + one.field + ".value(),\n";
         read +=
             "        now." + one.field + " = " + one.field + "().position();\n";
         home += "        rest." + one.field +
@@ -736,6 +740,25 @@ static std::string wholeBody(std::vector<JointField> const& p_fields)
         free += "        " + one.field + "().release();\n";
     }
     std::string const goal = p_fields.empty() ? "" : " p_goal";
+    std::string const size = std::to_string(p_fields.size());
+    std::string const predict =
+        p_fields.empty()
+            ? ""
+            : "    //! Predicts where a link would be with the joints at a "
+              "posture. Nothing\n"
+              "    //! moves and nothing is allocated.\n"
+              "    //! @return The pose in the base of the robot.\n"
+              "    [[nodiscard]] robotik::Pose\n"
+              "    poseAt(robotik::Frame const& p_link, Posture const& "
+              "p_posture) const\n    {\n"
+              "        std::array<robotik::JointId, " +
+                  size + "> const ids{\n" + ids +
+                  "        };\n"
+                  "        std::array<double, " +
+                  size + "> const positions{\n" + positions +
+                  "        };\n"
+                  "        return m_robot->framePose(p_link.link(), ids, "
+                  "positions);\n    }\n";
     return "    //! @return Where all the joints are now.\n"
            "    [[nodiscard]] Posture posture() const\n    {\n"
            "        Posture now;\n" +
@@ -744,8 +767,7 @@ static std::string wholeBody(std::vector<JointField> const& p_fields)
            "    //! @return The home of all the joints.\n"
            "    [[nodiscard]] Posture home() const\n    {\n"
            "        Posture rest;\n" +
-           home +
-           "        return rest;\n    }\n"
+           home + "        return rest;\n    }\n" + predict +
            "    //! Gives all the joints their target at once.\n"
            "    void moveTo(Posture const&" +
            goal + ") const\n    {\n" + move +
@@ -894,7 +916,15 @@ static Result<std::string> viewOf(std::vector<JointField> const& p_fields,
            "class View\n{\n"
            "    // The only function that fills it.\n"
            "    friend robotik::Result<View> view(robotik::Robot& p_robot);\n\n"
-           "public:\n\n" +
+           "public:\n\n"
+           "    //! Where this class comes from, for robotik::simulate.\n"
+           "    struct Source\n    {\n"
+           "        static char const* model()\n        {\n"
+           "            return MODEL;\n        }\n"
+           "        static robotik::Result<void>\n"
+           "        configure(robotik::RobotRuntime& p_robot);\n"
+           "        static robotik::Result<View> view(robotik::Robot& "
+           "p_robot);\n    };\n\n" +
            wholeBody(p_fields) + view.methods +
            "    //! The link that works: the tip of the tool, or the last "
            "one.\n"
@@ -936,7 +966,8 @@ static constexpr char const* CREATE =
     "//! driver. Then call RoboticCell::activate: nothing has power before.\n"
     "//! @param p_driver What moves the motors.\n"
     "//! @param p_id Its name in the cell, for two robots of this kind.\n"
-    "//! @return The robot by the names of its parts, or why it cannot be made:\n"
+    "//! @return The robot by the names of its parts, or why it cannot be "
+    "made:\n"
     "//!   the cell has then no robot more.\n"
     "//! @throws std::invalid_argument when the cell has this name already.\n"
     "[[nodiscard]] inline robotik::Result<View>\n"
@@ -945,7 +976,8 @@ static constexpr char const* CREATE =
     "       std::string const& p_id = ID)\n{\n"
     "    if (p_driver == nullptr)\n    {\n"
     "        return robotik::failure(\"create: there is no driver\");\n    }\n"
-    "    // All the checks on a robot of trial: the cell takes none that fails.\n"
+    "    // All the checks on a robot of trial: the cell takes none that "
+    "fails.\n"
     "    robotik::RobotRuntime trial(robotik::Urdf{ URDF });\n"
     "    ROBOTIK_TRY(configure(trial));\n"
     "    ROBOTIK_TRY(view(trial.robot()));\n"
@@ -986,50 +1018,28 @@ static Result<void> checkNamespace(std::string const& p_name,
 }
 
 // -----------------------------------------------------------------------------
-Result<RobotSource> writeRobotSource(CellDesc const& p_world,
-                                     std::string_view p_robot,
-                                     std::string_view p_origin,
-                                     std::string_view p_namespace)
+//! Everything that the program needs to know of one robot, in a namespace.
+//! @param p_space The namespace, e.g. @c robots::arm.
+static Result<RobotSource> robotBody(CellDesc const& p_world,
+                                     EntityDesc const& p_robot,
+                                     std::string const& p_space)
 {
-    std::vector<std::string> known;
-    EntityDesc const* robot = nullptr;
-    for (EntityDesc const& entity : p_world.entities)
-    {
-        if (entity.type == EntityDesc::Type::Robot)
-        {
-            known.push_back(entity.id);
-            robot = p_robot.empty() || entity.id == p_robot ? &entity : robot;
-        }
-    }
-    if (robot == nullptr || (p_robot.empty() && known.size() > 1U))
-    {
-        return failure(known.empty()
-                           ? "the world has no robot"
-                           : (p_robot.empty()
-                                  ? "which robot"
-                                  : "no robot '" + std::string(p_robot) + "'") +
-                                 ": " + choiceOf(known) + "?");
-    }
-
-    std::string const name =
-        p_namespace.empty() ? identifier(robot->id) : std::string(p_namespace);
-    ROBOTIK_TRY(checkNamespace(name, known, robot->id, p_namespace.empty()));
     EntityDesc const* tool = nullptr;
     for (EntityDesc const& entity : p_world.entities)
     {
         if (entity.type == EntityDesc::Type::Tool && entity.attach &&
-            entity.attach->parent == robot->id)
+            entity.attach->parent == p_robot.id)
         {
             tool = &entity;
         }
     }
     ROBOTIK_TRY_LET(model,
-                    bareModel(*robot, tool, toolMountOf(p_world, robot->id)));
+                    bareModel(p_robot, tool, toolMountOf(p_world, p_robot.id)));
     RobotSource source;
-    source.files = robot->files;
+    source.files = p_robot.files;
     // The robot of the program: its devices and those of its tool.
-    EntityDesc whole = *robot;
-    std::vector<std::filesystem::path> models{ robot->model };
+    EntityDesc whole = p_robot;
+    std::vector<std::filesystem::path> models{ p_robot.model };
     if (tool != nullptr && model.has_tool)
     {
         whole.actuators.insert(whole.actuators.end(),
@@ -1064,7 +1074,7 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
     ROBOTIK_TRY_LET(view, viewOf(fields, model.links, whole));
     // A group that names a device of the tool goes with the tool.
     std::vector<ResourceGroup> groups;
-    for (ResourceGroup const& group : robot->groups)
+    for (ResourceGroup const& group : p_robot.groups)
     {
         bool const complete = std::ranges::all_of(
             group.members,
@@ -1087,48 +1097,29 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
         }
     }
     std::string& text = source.text;
-    text = "// Generated by robotik-gen from " + std::string(p_origin) +
-           ". Do not edit: change that file.\n";
-    if (!source.left_out.empty())
-    {
-        text += "// Not in this file, add it yourself: " +
-                joined(source.left_out, ", ") + ".\n";
-    }
-    text +=
-        "\n#pragma once\n\n"
-        "#include \"RobotIK/Common/Result.hpp\"\n"
-        "#include \"RobotIK/Robot/Axis.hpp\"\n"
-        "#include \"RobotIK/Robot/Frame.hpp\"\n"
-        "#include \"RobotIK/Robot/RoboticCell.hpp\"\n"
-        "#include \"RobotIK/Robot/RobotSetup.hpp\"\n\n"
-        "#include <limits>\n"
-        "#include <memory>\n"
-        "#include <string>\n"
-        "#include <utility>\n\n"
-        "namespace robots::" +
-        name +
-        "\n{\n\n"
-        "//! Id of the robot in its world file.\n"
-        "inline constexpr char const* ID = " +
-        jsonText(robot->id) +
-        ";\n"
-        "//! Its robot model, as the world names it.\n"
-        "inline constexpr char const* MODEL = " +
-        jsonText(robot->model_ref) +
-        ";\n"
-        "//! The links and the joints of this model, without its shapes.\n"
-        "inline constexpr char const* URDF = R\"urdf(" +
-        model.urdf + ")urdf\";\n\n" + handles(fields) + postureText(fields) +
-        view + hardwareText(whole.hardware) +
-        "//! Gives the robot its posture at the start, its actuators, its "
-        "sensors\n"
-        "//! and its hardware profile.\n"
-        "//! Call it before RoboticCell::activate; on a failure, the robot\n"
-        "//! is unchanged.\n"
-        "[[nodiscard]] inline robotik::Result<void>\n"
-        "configure(robotik::RobotRuntime& p_robot)\n{\n"
-        "    robotik::RobotSetup setup;\n" +
-        joints(robot->home, robot->joint_rates);
+    text = "namespace " + p_space +
+           "\n{\n\n"
+           "//! Id of the robot in its world file.\n"
+           "inline constexpr char const* ID = " +
+           jsonText(p_robot.id) +
+           ";\n"
+           "//! Its robot model, as the world names it.\n"
+           "inline constexpr char const* MODEL = " +
+           jsonText(p_robot.model_ref) +
+           ";\n"
+           "//! The links and the joints of this model, without its shapes.\n"
+           "inline constexpr char const* URDF = R\"urdf(" +
+           model.urdf + ")urdf\";\n\n" + handles(fields) + postureText(fields) +
+           view + hardwareText(whole.hardware) +
+           "//! Gives the robot its posture at the start, its actuators, its "
+           "sensors\n"
+           "//! and its hardware profile.\n"
+           "//! Call it before RoboticCell::activate; on a failure, the robot\n"
+           "//! is unchanged.\n"
+           "[[nodiscard]] inline robotik::Result<void>\n"
+           "configure(robotik::RobotRuntime& p_robot)\n{\n"
+           "    robotik::RobotSetup setup;\n" +
+           joints(p_robot.home, p_robot.joint_rates);
     for (ActuatorDesc const& one : whole.actuators)
     {
         text += std::visit(WriteKind{ one.name }, one.kind);
@@ -1144,7 +1135,304 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
                 names(group.members) + " });\n";
     }
     text += "    return robotik::configure(p_robot, setup);\n}\n\n" +
-            std::string(CREATE) + "} // namespace robots::" + name + "\n";
+            std::string(CREATE) +
+            "inline robotik::Result<void>\n"
+            "View::Source::configure(robotik::RobotRuntime& p_robot)\n{\n"
+            "    return ::" +
+            p_space +
+            "::configure(p_robot);\n}\n\n"
+            "inline robotik::Result<View>\n"
+            "View::Source::view(robotik::Robot& p_robot)\n{\n"
+            "    return ::" +
+            p_space + "::view(p_robot);\n}\n\n} // namespace " + p_space + "\n";
+    return source;
+}
+
+// -----------------------------------------------------------------------------
+//! The first lines of a header, up to its includes.
+static std::string heading(std::string_view p_origin,
+                           std::vector<std::string> const& p_left_out)
+{
+    std::string text = "// Generated by robotik-gen from " +
+                       std::string(p_origin) +
+                       ". Do not edit: change that file.\n";
+    if (!p_left_out.empty())
+    {
+        text += "// Not in this file, add it yourself: " +
+                joined(p_left_out, ", ") + ".\n";
+    }
+    return text + "\n#pragma once\n\n"
+                  "#include \"RobotIK/Common/Result.hpp\"\n"
+                  "#include \"RobotIK/Robot/Axis.hpp\"\n"
+                  "#include \"RobotIK/Robot/Frame.hpp\"\n"
+                  "#include \"RobotIK/Robot/RoboticCell.hpp\"\n"
+                  "#include \"RobotIK/Robot/RobotSetup.hpp\"\n\n"
+                  "#include <array>\n"
+                  "#include <limits>\n"
+                  "#include <memory>\n"
+                  "#include <string>\n"
+                  "#include <utility>\n\n";
+}
+
+// -----------------------------------------------------------------------------
+Result<RobotSource> writeRobotSource(CellDesc const& p_world,
+                                     std::string_view p_robot,
+                                     std::string_view p_origin,
+                                     std::string_view p_namespace)
+{
+    std::vector<std::string> known;
+    EntityDesc const* robot = nullptr;
+    for (EntityDesc const& entity : p_world.entities)
+    {
+        if (entity.type == EntityDesc::Type::Robot)
+        {
+            known.push_back(entity.id);
+            robot = p_robot.empty() || entity.id == p_robot ? &entity : robot;
+        }
+    }
+    if (robot == nullptr || (p_robot.empty() && known.size() > 1U))
+    {
+        return failure(known.empty()
+                           ? "the world has no robot"
+                           : (p_robot.empty()
+                                  ? "which robot"
+                                  : "no robot '" + std::string(p_robot) + "'") +
+                                 ": " + choiceOf(known) + "?");
+    }
+
+    std::string const name =
+        p_namespace.empty() ? identifier(robot->id) : std::string(p_namespace);
+    ROBOTIK_TRY(checkNamespace(name, known, robot->id, p_namespace.empty()));
+    ROBOTIK_TRY_LET(source, robotBody(p_world, *robot, "robots::" + name));
+    source.text = heading(p_origin, source.left_out) + source.text;
+    return source;
+}
+
+//! The names that the namespace of a cell has for itself.
+static constexpr std::string_view CELL_NAMES[] = {
+    "Drivers", "ID", "Source", "View", "WORLD", "create", "objects", "view",
+};
+
+// -----------------------------------------------------------------------------
+//! A part of a cell, as a name that no other part has.
+static Result<std::string> nameInCell(std::string const& p_id,
+                                      std::vector<std::string>& p_taken)
+{
+    std::string name = identifier(p_id);
+    if (isWord(name) ||
+        std::ranges::find(CELL_NAMES, name) != std::end(CELL_NAMES) ||
+        std::ranges::find(p_taken, name) != p_taken.end())
+    {
+        return failure(
+            "'" + p_id + "' gives the name '" + name +
+            "', which is taken or is a word of C++: give another id");
+    }
+    p_taken.push_back(name);
+    return name;
+}
+
+// -----------------------------------------------------------------------------
+//! The devices fixed to the cell, given to @c RoboticCell::devices.
+static std::string cellDevices(CellDesc const& p_world)
+{
+    if (p_world.sensors.empty() && p_world.actuators.empty())
+    {
+        return {};
+    }
+    std::string text = "    robotik::RobotSetup setup;\n";
+    for (ActuatorDesc const& one : p_world.actuators)
+    {
+        text += std::visit(WriteKind{ one.name }, one.kind);
+    }
+    for (SensorDesc const& one : p_world.sensors)
+    {
+        text += sensorText(one);
+    }
+    return text +
+           "    ROBOTIK_TRY(robotik::configure(p_cell.devices(), setup));\n";
+}
+
+// ****************************************************************************
+//! What the robots of a cell add to its text, one after the other.
+// ****************************************************************************
+struct CellText
+{
+    std::string bodies;  //!< One namespace per robot.
+    std::string drivers; //!< Fields of Drivers.
+    std::string fields;  //!< Fields of View.
+    std::string search;  //!< Body of view().
+    std::string answer;  //!< What view() returns.
+    std::string check;   //!< Of the drivers.
+    std::string make;    //!< Body of create().
+    std::string place;   //!< Its end: the poses, a robot on a robot.
+
+    // -------------------------------------------------------------------------
+    void add(EntityDesc const& p_robot,
+             std::string const& p_name,
+             std::string const& p_space)
+    {
+        std::string const id = jsonText(p_robot.id);
+        std::string const space = "::" + p_space + "::" + p_name;
+        drivers +=
+            "    std::unique_ptr<robotik::RobotBackend> " + p_name + ";\n";
+        fields += "    //! Robot " + id + ".\n    " + space + "::View " +
+                  p_name + ";\n";
+        search += "    robotik::RobotRuntime* const " + p_name +
+                  "_robot =\n        p_cell.findRuntime(" + id +
+                  ");\n"
+                  "    if (" +
+                  p_name +
+                  "_robot == nullptr)\n    {\n"
+                  "        return robotik::failure(\"the cell has no robot '" +
+                  p_robot.id +
+                  "'\");\n    }\n"
+                  "    ROBOTIK_TRY_LET(" +
+                  p_name + "_view, " + space + "::view(" + p_name +
+                  "_robot->robot()));\n";
+        answer += "        ." + p_name + " = " + p_name + "_view,\n";
+        check += "    if (p_drivers." + p_name +
+                 " == nullptr)\n    {\n"
+                 "        return robotik::failure(\"robot '" +
+                 p_robot.id + "' has no driver\");\n    }\n";
+        make += "    ROBOTIK_TRY(" + space +
+                "::create(\n        p_cell, "
+                "std::move(p_drivers." +
+                p_name + "), " + id + "));\n";
+        if (p_robot.attach)
+        {
+            place += "    p_cell.mount(p_cell.requireRuntime(" + id +
+                     "),\n                 p_cell.requireRuntime(" +
+                     jsonText(p_robot.attach->parent) +
+                     "),\n                 " +
+                     jsonText(p_robot.attach->parent_frame) +
+                     ",\n                 robotik::Pose" +
+                     pose(p_robot.attach->transform) + ");\n";
+        }
+        else
+        {
+            place += "    p_cell.requireRuntime(" + id +
+                     ").setStartPose(\n        robotik::Pose" +
+                     pose(p_robot.pose) + ");\n";
+        }
+    }
+};
+
+// -----------------------------------------------------------------------------
+Result<RobotSource> writeCellSource(CellDesc const& p_world,
+                                    std::string_view p_path,
+                                    std::string_view p_namespace)
+{
+    std::string const name =
+        p_namespace.empty() ? identifier(p_world.id) : std::string(p_namespace);
+    ROBOTIK_TRY(checkNamespace(name, {}, {}, false));
+    std::string const space = "cells::" + name;
+    RobotSource source;
+    CellText cell;
+    std::string objects;
+    std::vector<std::string> taken;
+    std::vector<std::string> taken_objects;
+    for (EntityDesc const& entity : p_world.entities)
+    {
+        if (entity.type == EntityDesc::Type::Tool)
+        {
+            continue; // It goes with its robot, or that one says it is left out.
+        }
+        if (entity.type != EntityDesc::Type::Robot)
+        {
+            ROBOTIK_TRY_LET(object, nameInCell(entity.id, taken_objects));
+            objects += "inline constexpr char const* " + object + " = " +
+                       jsonText(entity.id) + ";\n";
+            continue;
+        }
+        ROBOTIK_TRY_LET(one, nameInCell(entity.id, taken));
+        ROBOTIK_TRY_LET(robot,
+                        within("robot '" + entity.id + "'",
+                               robotBody(p_world, entity, space + "::" + one)));
+        cell.bodies += robot.text + "\n";
+        cell.add(entity, one, space);
+        for (std::string const& part : robot.left_out)
+        {
+            source.left_out.push_back(entity.id + ": " + part);
+        }
+        source.files.insert(
+            source.files.end(), robot.files.begin(), robot.files.end());
+    }
+    if (taken.empty())
+    {
+        return failure("the world has no robot");
+    }
+    for (ResourceGroup const& group : p_world.groups)
+    {
+        source.left_out.push_back("group " + group.name + " of the cell");
+    }
+    if (!objects.empty())
+    {
+        objects =
+            "//! The ids of the objects of the world, for a simulation: a "
+            "wrong name does\n"
+            "//! not compile.\n"
+            "namespace objects\n{\n" +
+            objects + "} // namespace objects\n\n";
+    }
+    std::string const file(
+        p_path.substr(p_path.find_last_of("/\\") + 1U)); // npos + 1 is 0
+    source.text =
+        heading(file, source.left_out) + cell.bodies + "namespace " + space +
+        "\n{\n\n"
+        "//! Id of the world.\n"
+        "inline constexpr char const* ID = " +
+        jsonText(p_world.id) +
+        ";\n"
+        "//! Its file, as robotik-gen received it: a simulation reads it "
+        "again, "
+        "for the\n"
+        "//! objects and the physics.\n"
+        "inline constexpr char const* WORLD = " +
+        jsonText(std::string(p_path)) + ";\n\n" + objects +
+        "//! What moves the motors of each robot.\n"
+        "struct Drivers\n{\n" +
+        cell.drivers +
+        "};\n\n"
+        "//! The cell by the names of its robots. It holds no data of the "
+        "cell, "
+        "which\n"
+        "//! must live longer.\n"
+        "struct View\n{\n"
+        "    //! Where this structure comes from, for robotik::simulate.\n"
+        "    struct Source\n    {\n"
+        "        static char const* world()\n        {\n"
+        "            return WORLD;\n        }\n"
+        "        static robotik::Result<View> view(robotik::RoboticCell& "
+        "p_cell);\n"
+        "    };\n\n" +
+        cell.fields +
+        "};\n\n"
+        "//! Finds all the parts of all the robots, once, before they move.\n"
+        "//! @return The view, or what this cell does not have.\n"
+        "[[nodiscard]] inline robotik::Result<View>\n"
+        "view(robotik::RoboticCell& p_cell)\n{\n" +
+        cell.search + "    return View{\n" + cell.answer +
+        "    };\n}\n\n"
+        "//! Makes the robots of the cell, puts each one at its place, and "
+        "adds "
+        "the\n"
+        "//! devices of the cell. Then call RoboticCell::activate: nothing has "
+        "power\n"
+        "//! before. On a failure, the cell may have some of the robots: do "
+        "not "
+        "use it.\n"
+        "//! @param p_cell An empty cell.\n"
+        "//! @param p_drivers One per robot.\n"
+        "//! @return The cell by the names of its robots, or why it cannot be "
+        "made.\n"
+        "[[nodiscard]] inline robotik::Result<View>\n"
+        "create(robotik::RoboticCell& p_cell, Drivers p_drivers)\n{\n" +
+        cell.check + cell.make + cell.place + cellDevices(p_world) +
+        "    return view(p_cell);\n}\n\n"
+        "inline robotik::Result<View>\n"
+        "View::Source::view(robotik::RoboticCell& p_cell)\n{\n"
+        "    return ::" +
+        space + "::view(p_cell);\n}\n\n} // namespace " + space + "\n";
     return source;
 }
 

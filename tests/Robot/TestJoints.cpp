@@ -8,9 +8,11 @@
 #include "main.hpp"
 
 #include "RobotIK/Hal/RobotBackend.hpp"
+#include "RobotIK/Robot/Axis.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "runtime/Robot/JointInternals.hpp"
+#include "runtime/Robot/RuntimeInternals.hpp"
 
 #include <limits>
 #include <stdexcept>
@@ -24,7 +26,8 @@ static robotik::JointSet oneJoint(double p_speed_ratio)
     robotik::JointSet joints;
     robotik::RevoluteLimits limits;
     limits.velocity = robotik::AngularVelocity(2.0);
-    robotik::Revolute const joint = robotik::JointInternals::add(joints, "joint", limits);
+    robotik::Revolute const joint =
+        robotik::JointInternals::add(joints, "joint", limits);
     joints.gains(joint.id()).kp = 100.0;
     joints.gains(joint.id()).kd = 0.0;
     joints.gains(joint.id()).speed_ratio = p_speed_ratio;
@@ -55,8 +58,10 @@ TEST(Joints, InfiniteSpeedRatioAimsAtTheTargetAtOnce)
 static robotik::JointSet turnAndSlide()
 {
     robotik::JointSet joints;
-    (void)robotik::JointInternals::add(joints, "elbow", robotik::RevoluteLimits{});
-    (void)robotik::JointInternals::add(joints, "finger", robotik::PrismaticLimits{});
+    (void)robotik::JointInternals::add(
+        joints, "elbow", robotik::RevoluteLimits{});
+    (void)robotik::JointInternals::add(
+        joints, "finger", robotik::PrismaticLimits{});
     return joints;
 }
 
@@ -105,14 +110,18 @@ TEST(Joints, ReachedNeedsTheJointToBeSlow)
         repoFile("tests/data/robots/simple_revolute_robot.urdf"));
     robotik::JointSet& joints = robot.robot().joints();
     joints.moveTo(0, 0.5);
-    robot.measureJoint(robot.robot().joints().requireRevolute(0),
-                       robotik::Radians(0.5),
-                       robotik::AngularVelocity(1.0));
+    robotik::RuntimeInternals::measureJoint(
+        robot,
+        robot.robot().joints().requireRevolute(0),
+        robotik::Radians(0.5),
+        robotik::AngularVelocity(1.0));
     EXPECT_FALSE(joints.hasReached(0, 0.01));
     EXPECT_TRUE(joints.hasReached(0, 0.01, 2.0));
-    robot.measureJoint(robot.robot().joints().requireRevolute(0),
-                       robotik::Radians(0.5),
-                       robotik::AngularVelocity(0.01));
+    robotik::RuntimeInternals::measureJoint(
+        robot,
+        robot.robot().joints().requireRevolute(0),
+        robotik::Radians(0.5),
+        robotik::AngularVelocity(0.01));
     EXPECT_TRUE(joints.hasReached(0, 0.01));
 }
 
@@ -188,8 +197,7 @@ TEST(JointPosture, AnAngleOnAJointThatSlidesIsRefused)
                    .lengths = { { "end_effector", 0.05_m } } });
     robotik::JointSet const& joints = runtime.robot().joints();
     EXPECT_NEAR(joints.position(joints.require("joint1")), 0.4, 1e-12);
-    EXPECT_NEAR(
-        joints.position(joints.require("end_effector")), 0.05, 1e-12);
+    EXPECT_NEAR(joints.position(joints.require("end_effector")), 0.05, 1e-12);
 
     EXPECT_THROW(runtime.hold({ .angles = { { "end_effector", 0.1_rad } } }),
                  std::invalid_argument);
@@ -243,20 +251,41 @@ TEST(JointPosture, TheKinematicsRefuseAWrongUnit)
 }
 
 // ----------------------------------------------------------------------------
+TEST(Joints, AnAxisIsFoundByItsNameOnce)
+{
+    using namespace robotik::literals;
+    robotik::JointSet joints = turnAndSlide();
+    robotik::Axis<robotik::Radians> const elbow =
+        robotik::require(robotik::axis<robotik::Radians>(joints, "elbow"));
+    robotik::Axis<robotik::Length> const finger =
+        robotik::require(robotik::axis<robotik::Length>(joints, "finger"));
+    elbow.follow(0.3_rad, 0.2_rad_per_s);
+    finger.moveTo(0.02_m);
+    EXPECT_EQ(joints.mode(elbow.handle().id()), robotik::JointMode::Track);
+    EXPECT_DOUBLE_EQ(joints.target(elbow.handle().id()), 0.3);
+    EXPECT_DOUBLE_EQ(joints.target(finger.handle().id()), 0.02);
+
+    auto const absent = robotik::axis<robotik::Radians>(joints, "knee");
+    ASSERT_FALSE(absent);
+    EXPECT_NE(absent.error().find("knee"), std::string::npos);
+    EXPECT_FALSE(robotik::axis<robotik::Length>(joints, "elbow"));
+}
+
+// ----------------------------------------------------------------------------
 TEST(Joints, AHandleCommandsInItsUnit)
 {
     using namespace robotik::literals;
     robotik::JointSet joints = turnAndSlide();
     robotik::Revolute const elbow = joints.requireRevolute("elbow");
     robotik::Prismatic const finger = joints.requirePrismatic("finger");
-    joints.follow(elbow, 0.3_rad, 0.2_rad_per_s);
+    robotik::Axis(joints, elbow).follow(0.3_rad, 0.2_rad_per_s);
     EXPECT_EQ(joints.mode(elbow.id()), robotik::JointMode::Track);
     EXPECT_DOUBLE_EQ(joints.target(elbow.id()), 0.3);
     EXPECT_DOUBLE_EQ(joints.referenceVelocity(elbow.id()), 0.2);
-    joints.moveTo(finger, 0.02_m);
-    joints.hold(finger);
+    robotik::Axis(joints, finger).moveTo(0.02_m);
+    robotik::Axis(joints, finger).hold();
     EXPECT_DOUBLE_EQ(joints.target(finger.id()), 0.0);
-    joints.release(elbow);
+    robotik::Axis(joints, elbow).release();
     EXPECT_EQ(joints.mode(elbow.id()), robotik::JointMode::Disabled);
     EXPECT_EQ(joints.name(finger), "finger");
     EXPECT_EQ(&joints.gains(finger), &joints.gains(finger.id()));
@@ -270,11 +299,26 @@ TEST(Joints, AHandleOfAnotherRobotIsRefused)
     robotik::JointSet left = turnAndSlide();
     robotik::JointSet right = turnAndSlide();
     robotik::Revolute const elbow = left.requireRevolute("elbow");
-    EXPECT_THROW(right.moveTo(elbow, 0.1_rad), std::logic_error);
+    EXPECT_THROW(robotik::Axis(right, elbow).moveTo(0.1_rad), std::logic_error);
     EXPECT_THROW((void)right.position(elbow), std::logic_error);
     // A copy has the same joints.
     robotik::JointSet copy = left;
-    EXPECT_NO_THROW(copy.moveTo(elbow, 0.1_rad));
+    EXPECT_NO_THROW(robotik::Axis(copy, elbow).moveTo(0.1_rad));
+}
+
+// ----------------------------------------------------------------------------
+TEST(Joints, AnAxisRefusesAJointOfAnotherRobotAtEachCommand)
+{
+    using namespace robotik::literals;
+    robotik::JointSet left = turnAndSlide();
+    robotik::JointSet right = turnAndSlide();
+    robotik::Axis const other(left, right.requireRevolute("elbow"));
+    EXPECT_THROW(other.moveTo(0.3_rad), std::logic_error);
+    EXPECT_THROW(other.follow(0.3_rad, 0.2_rad_per_s), std::logic_error);
+    EXPECT_THROW(other.spin(0.2_rad_per_s), std::logic_error);
+    EXPECT_THROW(other.push(robotik::Torque(1.0)), std::logic_error);
+    EXPECT_THROW(other.hold(), std::logic_error);
+    EXPECT_THROW(other.release(), std::logic_error);
 }
 
 // ----------------------------------------------------------------------------
@@ -293,7 +337,7 @@ TEST(Joints, AnEmptyHandleIsRefused)
     EXPECT_FALSE(static_cast<bool>(none));
     EXPECT_EQ(none.id(), robotik::NO_JOINT);
     EXPECT_THROW((void)joints.position(none), std::logic_error);
-    EXPECT_THROW(joints.moveTo(none, 0.1_rad), std::logic_error);
+    EXPECT_THROW(robotik::Axis(joints, none).moveTo(0.1_rad), std::logic_error);
     EXPECT_THROW(joints.setRateLimits(none,
                                       robotik::AngularAcceleration(-1.0),
                                       robotik::AngularJerk(1.0)),
@@ -327,11 +371,9 @@ TEST(Joints, BindSaysAllThatIsWrong)
     robotik::Revolute wrist;
     robotik::Revolute sliding;
     robotik::Prismatic turning;
-    robotik::Result<void> const bound =
-        robotik::bindJoints(joints,
-                            { { "wrist", wrist },
-                              { "finger", sliding },
-                              { "elbow", turning } });
+    robotik::Result<void> const bound = robotik::bindJoints(
+        joints,
+        { { "wrist", wrist }, { "finger", sliding }, { "elbow", turning } });
     ASSERT_FALSE(bound);
     EXPECT_EQ(bound.error(),
               "joints that do not fit this robot: 'wrist' (missing), "
@@ -342,8 +384,8 @@ TEST(Joints, BindSaysAllThatIsWrong)
 // ----------------------------------------------------------------------------
 TEST(JointPosture, TheUrdfSaysWhichJointsTurnAndWhichSlide)
 {
-    auto const types =
-        robotik::readJointTypes(assetFile("robotik.robots.generic.scara.scara_robot"));
+    auto const types = robotik::readJointTypes(
+        assetFile("robotik.robots.generic.scara.scara_robot"));
     ASSERT_TRUE(types) << types.error();
     EXPECT_EQ(types.value().at("joint1"), robotik::JointType::Revolute);
     EXPECT_EQ(types.value().at("end_effector"), robotik::JointType::Prismatic);
@@ -355,11 +397,13 @@ TEST(JointPosture, ALimitWithoutEffortNamesTheJoint)
 {
     // The URDF reader of the kinematics refuses this file with a message that
     // names neither the joint nor the attribute: the load says both.
-    auto const types =
-        robotik::readJointTypes(repoFile("tests/data/robots/limit_without_effort.urdf"));
+    auto const types = robotik::readJointTypes(
+        repoFile("tests/data/robots/limit_without_effort.urdf"));
     ASSERT_FALSE(types);
-    EXPECT_NE(types.error().find("joint 'joint'"), std::string::npos) << types.error();
-    EXPECT_NE(types.error().find("velocity and effort"), std::string::npos) << types.error();
+    EXPECT_NE(types.error().find("joint 'joint'"), std::string::npos)
+        << types.error();
+    EXPECT_NE(types.error().find("velocity and effort"), std::string::npos)
+        << types.error();
 }
 
 // -----------------------------------------------------------------------------
@@ -367,9 +411,11 @@ TEST(JointPosture, AColladaCollisionMeshNamesTheLink)
 {
     // MuJoCo cannot read a COLLADA collision mesh, and its message names no
     // link: the load says which link and what to give instead.
-    auto const types =
-        robotik::readJointTypes(repoFile("tests/data/robots/collada_collision.urdf"));
+    auto const types = robotik::readJointTypes(
+        repoFile("tests/data/robots/collada_collision.urdf"));
     ASSERT_FALSE(types);
-    EXPECT_NE(types.error().find("link 'link'"), std::string::npos) << types.error();
-    EXPECT_NE(types.error().find("STL or OBJ"), std::string::npos) << types.error();
+    EXPECT_NE(types.error().find("link 'link'"), std::string::npos)
+        << types.error();
+    EXPECT_NE(types.error().find("STL or OBJ"), std::string::npos)
+        << types.error();
 }

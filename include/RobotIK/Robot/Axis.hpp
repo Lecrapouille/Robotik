@@ -21,9 +21,11 @@
 
 #pragma once
 
+#include "RobotIK/Common/Result.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 
 #include <string>
+#include <string_view>
 
 namespace robotik
 {
@@ -32,9 +34,8 @@ namespace robotik
 //! A joint with its robot: what a @ref JointHandle and its @ref JointSet do
 //! together.
 //!
-//! Why: with a handle, a program writes the set of joints at each call,
-//! @c joints.moveTo(shoulder, 0.3_rad). The axis keeps both, and the program
-//! reads as the sentence of a person. The unit stays in the type: an angle given
+//! Why: a handle says which joint, and only the set of joints commands it. The
+//! axis keeps both, and the program reads as the sentence of a person. The unit stays in the type: an angle given
 //! to a joint that slides does not compile.
 //!
 //! When: a program that names its joints. @c robotik-gen writes one method per
@@ -71,7 +72,7 @@ public:
     template <SameQuantity<Position> Quantity>
     void moveTo(Quantity p_position) const
     {
-        m_joints->moveTo(m_joint, Position(p_position));
+        m_joints->moveTo(m_joints->idOf(m_joint), Position(p_position).value());
     }
 
     //! @return True when the move is done and the joint is slow
@@ -79,31 +80,48 @@ public:
     template <SameQuantity<Position> Quantity>
     [[nodiscard]] bool hasReached(Quantity p_tolerance) const
     {
-        return m_joints->hasReached(m_joint, Position(p_tolerance));
+        return m_joints->hasReached(m_joints->idOf(m_joint),
+                                    Position(p_tolerance).value());
+    }
+
+    //! Follows a reference given at each step, for a path that the program
+    //! computes (@ref JointSet::follow).
+    //! @param p_position Reference for the end of the step.
+    //! @param p_velocity Its speed.
+    //! @param p_acceleration Its acceleration.
+    void follow(Position p_position,
+                VelocityOf<Position> p_velocity,
+                AccelerationOf<Position> p_acceleration =
+                    AccelerationOf<Position>(0.0)) const
+    {
+        m_joints->follow(m_joints->idOf(m_joint),
+                         p_position.value(),
+                         p_velocity.value(),
+                         p_acceleration.value());
     }
 
     //! Turns or slides at a constant speed (@ref JointSet::spin).
     void spin(VelocityOf<Position> p_velocity) const
     {
-        m_joints->spin(m_joint, p_velocity);
+        m_joints->spin(m_joints->idOf(m_joint), p_velocity.value());
     }
 
     //! Applies a torque or a force (@ref JointSet::push).
     void push(EffortOf<Position> p_effort) const
     {
-        m_joints->push(m_joint, p_effort);
+        m_joints->push(m_joints->idOf(m_joint), p_effort.value());
     }
 
     //! Stays where it is now.
     void hold() const
     {
-        m_joints->hold(m_joint);
+        m_joints->hold(m_joints->idOf(m_joint));
     }
 
     //! Becomes free: a loaded joint falls.
     void release() const
     {
-        m_joints->release(m_joint);
+        m_joints->release(m_joints->idOf(m_joint));
     }
 
     //! @return The measured position.
@@ -141,5 +159,30 @@ private:
     JointSet* m_joints;            //!< Of the robot.
     JointHandle<Position> m_joint; //!< Checked at each call: one compare.
 };
+
+// ----------------------------------------------------------------------------
+//! Finds a joint by its name, once, before the robot moves: for a robot that the
+//! program does not know at the build (a file given by a person). The program
+//! then commands it as the one of a generated class.
+//!
+//! @code
+//! robotik::Axis<robotik::Radians> const shoulder =
+//!     robotik::require(robotik::axis<robotik::Radians>(joints, "joint2"));
+//! shoulder.moveTo(0.3_rad);
+//! @endcode
+//! @tparam Position @c Radians for a joint that turns, @c Length for one that
+//!   slides.
+//! @param p_joints Joints of the robot, which must live longer.
+//! @param p_name Name in the model of the robot.
+//! @return The joint, or why not: no such name, or a joint of the other kind.
+// ----------------------------------------------------------------------------
+template <class Position>
+[[nodiscard]] Result<Axis<Position>> axis(JointSet& p_joints,
+                                          std::string_view p_name)
+{
+    JointHandle<Position> joint;
+    ROBOTIK_TRY(bindJoints(p_joints, { { p_name, joint } }));
+    return Axis<Position>(p_joints, joint);
+}
 
 } // namespace robotik

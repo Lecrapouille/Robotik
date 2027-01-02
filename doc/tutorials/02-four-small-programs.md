@@ -69,7 +69,7 @@ auto arm = robotik::require(
 // Find joint2 and set its target to 0.3 radians.
 robotik::JointSet& joints = arm->robot().joints();
 robotik::Revolute const joint = joints.requireRevolute("joint2");
-joints.moveTo(joint, robotik::Radians(0.3));
+robotik::Axis(joints, joint).moveTo(robotik::Radians(0.3));
 
 // Simulate four seconds, then check the measured angle.
 arm->run(robotik::Seconds(4.0));
@@ -92,7 +92,7 @@ auto opened =
 robotik::SimulatedCell& cell = *opened;
 robotik::JointSet& joints = cell.robot().joints();
 robotik::Revolute const joint = joints.requireRevolute("joint2");
-joints.moveTo(joint, 0.3_rad);
+robotik::Axis(joints, joint).moveTo(0.3_rad);
 opened->run(3.0_s);
 // The physics moved the arm and dropped the cube; no skill ran.
 EXPECT_NEAR(joints.position(joint).value(), 0.3, 0.02);

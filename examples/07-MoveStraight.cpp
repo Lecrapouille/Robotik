@@ -71,10 +71,8 @@ static double play(robotik::RobotScene& p_scene,
 // -----------------------------------------------------------------------------
 static int example()
 {
-    std::unique_ptr<robotik::RobotScene> scene =
-        robotik::require(robotik::RobotScene::open(robots::arm6::MODEL));
-    robots::arm6::View const arm =
-        robotik::require(robots::arm6::view(scene->robot()));
+    auto const [scene, arm] =
+        robotik::require(robotik::simulate<robots::arm6::View>());
     robotik::Robot& robot = arm.robot();
     robotik::JointSet& joints = robot.joints();
 

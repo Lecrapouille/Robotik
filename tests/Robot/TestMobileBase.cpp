@@ -10,6 +10,8 @@
 #include "RobotIK/Robot/Mobility/MobileBase.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 
+#include "runtime/Robot/RuntimeInternals.hpp"
+
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -143,9 +145,11 @@ TEST(MobileBase, MeasuredWheelsGiveTheVelocityOfTheBase)
     {
         robotik::Revolute const wheel =
             joints.requireRevolute(base.joints()[i]);
-        runtime.measureJoint(wheel,
-                             joints.position(wheel),
-                             robotik::AngularVelocity(measured[i]));
+        robotik::RuntimeInternals::measureJoint(
+            runtime,
+            wheel,
+            joints.position(wheel),
+            robotik::AngularVelocity(measured[i]));
     }
     robotik::PlanarVelocity const v = base.velocity();
     EXPECT_NEAR(v.forward.value(), 0.75, 1e-12);

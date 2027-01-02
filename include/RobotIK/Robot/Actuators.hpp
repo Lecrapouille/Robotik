@@ -28,6 +28,7 @@
 #pragma once
 
 #include "RobotIK/Common/Math.hpp"
+#include "RobotIK/Robot/Axis.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 
 #include <functional>
@@ -177,7 +178,7 @@ private:
 //! @code
 //! auto& left = runtime.addActuator<robotik::Motor>("left_motor",
 //!                                                    "left_wheel_joint");
-//! left.spin(AngularVelocity(4.0));
+//! left.axis().spin(AngularVelocity(4.0));
 //! @endcode
 // ****************************************************************************
 class Motor final: public Actuator
@@ -191,19 +192,19 @@ public:
     Motor(std::string p_name, std::string p_joint);
 
     // -------------------------------------------------------------------------
-    //! Servos the joint to an angle (see @ref JointSet::moveTo).
+    //! @return The joint, to command and to read it: the same object as the one
+    //!   of a generated class. It is still reserved by the name of the motor.
+    //!   The robot must live longer.
+    //! @throws std::logic_error for a motor that no robot has.
     // -------------------------------------------------------------------------
-    void moveTo(Radians p_position);
-
-    // -------------------------------------------------------------------------
-    //! Turns the joint at a constant speed until the next command.
-    // -------------------------------------------------------------------------
-    void spin(AngularVelocity p_velocity);
-
-    // -------------------------------------------------------------------------
-    //! Applies a torque with no loop (see @ref JointSet::push).
-    // -------------------------------------------------------------------------
-    void push(Torque p_effort);
+    [[nodiscard]] Axis<Radians> axis() const
+    {
+        if (m_joints == nullptr)
+        {
+            raise<std::logic_error>("Motor '" + name() + "' is on no robot");
+        }
+        return { *m_joints, m_joint };
+    }
 
     // -------------------------------------------------------------------------
     //! Commands a zero speed: the joint brakes and stays where it stops.
@@ -220,21 +221,6 @@ public:
     //! Removes the torque: a failed motor lets its joint turn freely.
     // -------------------------------------------------------------------------
     void disable(Robot& p_robot) noexcept override;
-
-    // -------------------------------------------------------------------------
-    //! @return The angle of the joint, as measured.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] Radians position() const;
-
-    // -------------------------------------------------------------------------
-    //! @return The speed of the joint, as measured.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] AngularVelocity velocity() const;
-
-    // -------------------------------------------------------------------------
-    //! @return The torque that the last control step asked of the motor.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] Torque effort() const;
 
     // -------------------------------------------------------------------------
     //! @return The joint that the motor turns, to read it in the
@@ -259,14 +245,14 @@ private:
 //! Several joints commanded together (an arm, a head), under one name.
 //!
 //! Why: a skill that moves an arm reserves "arm", not six joints one by one.
-//! The targets are given in the SI base unit of each joint (rad or m), in
-//! the order of @ref joints, like a solution of the inverse kinematics.
+//! The group commands nothing by itself: the program commands its joints
+//! (@ref JointSet::moveTo), or gives them to a planned move.
 //!
 //! @code
 //! auto& arm = runtime.addActuator<robotik::JointGroup>(
 //!     "arm", std::vector<std::string>{ "joint1", "joint2", "joint3" });
-//! arm.moveTo(std::vector<double>{ 0.0, 0.4, -0.2 });
-//! if (arm.hasReached(0.01)) { ... }
+//! for (robotik::JointId const id : arm.joints())
+//!     joints.moveTo(id, solution[id]);
 //! @endcode
 // ****************************************************************************
 class JointGroup final: public Actuator
@@ -278,38 +264,6 @@ public:
     //! @param p_joints Joint names; empty takes every joint of the robot.
     // -------------------------------------------------------------------------
     JointGroup(std::string p_name, std::vector<std::string> p_joints = {});
-
-    // -------------------------------------------------------------------------
-    //! Servos every joint of the group toward its target.
-    //! @param p_positions One target per joint, in the order of
-    //!   @ref joints (rad or m).
-    // -------------------------------------------------------------------------
-    void moveTo(std::span<double const> p_positions)
-    {
-        if (p_positions.size() != m_joints.size())
-        {
-            raise<std::invalid_argument>("Joint group '" + name() +
-                                         "': wrong number of targets");
-        }
-        for (std::size_t i = 0; i < m_joints.size(); ++i)
-        {
-            m_set->moveTo(m_joints[i], p_positions[i]);
-        }
-    }
-
-    // -------------------------------------------------------------------------
-    //! Tells whether the move of every joint is done.
-    //! @param p_tolerance Largest error (rad or m).
-    //! @param p_speed Largest speed (rad/s or m/s).
-    //! @return True when every joint is within @p_tolerance of its target and
-    //!   slower than @p_speed (see @ref JointSet::hasReached).
-    // -------------------------------------------------------------------------
-    [[nodiscard]] bool hasReached(JointTolerance const& p_tolerance = {}) const;
-
-    // -------------------------------------------------------------------------
-    //! Servos every joint of the group where it is now.
-    // -------------------------------------------------------------------------
-    void hold();
 
     // -------------------------------------------------------------------------
     //! Finds the joints by their names, and guards them by the resource of
@@ -325,8 +279,7 @@ public:
     void disable(Robot& p_robot) noexcept override;
 
     // -------------------------------------------------------------------------
-    //! @return The joints of the group, in the order of the targets of
-    //!   @ref moveTo.
+    //! @return The joints of the group, in the order of their names.
     // -------------------------------------------------------------------------
     [[nodiscard]] std::span<JointId const> joints() const
     {
@@ -371,7 +324,7 @@ private:
 // ****************************************************************************
 class VacuumGripper final: public Actuator
 {
-    // The runtime writes the measured vacuum (RobotRuntime::measureHolding).
+    // The runtime writes the measured vacuum (the grasp of a simulation, a driver).
     friend class RobotRuntime;
 
 public:
@@ -411,7 +364,7 @@ public:
     //!   frame (m).
     // -------------------------------------------------------------------------
     [[nodiscard]] Vector3 tip(Robot const& p_robot,
-                                 Length p_extra = Length(0.0)) const;
+                              Length p_extra = Length(0.0)) const;
 
     // -------------------------------------------------------------------------
     //! @return True when the vacuum sensor says that an object is held.

@@ -34,10 +34,8 @@ using namespace robotik::literals;
 static int example()
 {
     // Load the arm with its physics (see lesson 1).
-    std::unique_ptr<robotik::RobotScene> scene =
-        robotik::require(robotik::RobotScene::open(robots::arm6::MODEL));
-    robots::arm6::View const arm =
-        robotik::require(robots::arm6::view(scene->robot()));
+    auto const [scene, arm] =
+        robotik::require(robotik::simulate<robots::arm6::View>());
 
     robotik::Robot const& robot = arm.robot();
     std::string const& tool = robot.tool();
@@ -46,11 +44,11 @@ static int example()
     // known posture, so we are sure that the arm can reach this point.
     robots::arm6::Posture reference;
     reference.joint2 = 0.3_rad;
-    robotik::Pose const target =
-        robot.requireFramePose(tool, reference.named());
+    robotik::Pose const target = arm.poseAt(arm.tool(), reference);
 
     // Step 2: choose the seed, near the solution. The solver goes from it to
-    // a solution that is close, so the arm keeps a similar shape.
+    // a solution that is close, so the arm keeps a similar shape. The solver
+    // takes any robot, so `named` gives it the names of the joints.
     robots::arm6::Posture seed;
     seed.joint2 = 0.25_rad;
 

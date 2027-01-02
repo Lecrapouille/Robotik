@@ -163,9 +163,9 @@ RobotScene::RobotScene(compages::world::World& p_world, RobotRuntime& p_runtime)
     Robot::Model const& model = p_runtime.robot().model();
     m_root.add<ecs::RobotTag>();
     m_root.set(ecs::RobotIdentity{ model.name, modelFile(model) });
-    if (hasTool(p_runtime.toolMount()))
+    if (hasTool(RuntimeInternals::toolMount(p_runtime)))
     {
-        mountTool(p_world, m_root, p_runtime.toolMount());
+        mountTool(p_world, m_root, RuntimeInternals::toolMount(p_runtime));
     }
     m_links.reserve(model.links.size());
     for (std::size_t i = 0; i < model.links.size(); ++i)

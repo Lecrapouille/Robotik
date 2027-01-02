@@ -142,11 +142,33 @@ Kinematics::Kinematics(Urdf const& p_urdf, ToolMount const& p_tool)
                 "tcp", parent, flange_id, placement, pinocchio::OP_FRAME),
             false);
     }
-    m_impl->data = std::make_unique<pinocchio::Data>(m_impl->model);
     m_impl->q = pinocchio::neutral(m_impl->model);
     m_impl->v = Eigen::VectorXd::Zero(m_impl->model.nv);
+    reserve();
+}
+
+// -----------------------------------------------------------------------------
+Kinematics::Kinematics(std::unique_ptr<Impl> p_impl) : m_impl(std::move(p_impl))
+{
+    reserve();
+}
+
+// -----------------------------------------------------------------------------
+void Kinematics::reserve()
+{
+    m_impl->data = std::make_unique<pinocchio::Data>(m_impl->model);
     m_impl->ik = std::make_unique<IkWorkspace>(m_impl->model);
     updateKinematics();
+}
+
+// -----------------------------------------------------------------------------
+std::unique_ptr<Kinematics> Kinematics::copy() const
+{
+    auto twin = std::make_unique<Impl>();
+    twin->model = m_impl->model;
+    twin->q = m_impl->q;
+    twin->v = m_impl->v;
+    return std::unique_ptr<Kinematics>(new Kinematics(std::move(twin)));
 }
 
 Kinematics::~Kinematics() = default;
@@ -269,6 +291,17 @@ static Pose toPose(pinocchio::SE3 const& p_placement)
 }
 
 // -----------------------------------------------------------------------------
+//! Where a frame is for the joint values of @p_work.
+static Pose placeFrame(pinocchio::Model const& p_model,
+                       IkWorkspace& p_work,
+                       std::size_t p_frame)
+{
+    pinocchio::forwardKinematics(p_model, p_work.data, p_work.q);
+    pinocchio::updateFramePlacements(p_model, p_work.data);
+    return toPose(p_work.data.oMf[static_cast<pinocchio::FrameIndex>(p_frame)]);
+}
+
+// -----------------------------------------------------------------------------
 std::size_t Kinematics::frameId(std::string const& p_name) const
 {
     return static_cast<std::size_t>(m_impl->model.getFrameId(p_name));
@@ -276,20 +309,39 @@ std::size_t Kinematics::frameId(std::string const& p_name) const
 
 // -----------------------------------------------------------------------------
 Pose Kinematics::framePose(std::size_t p_frame,
-                              std::span<double const> p_q) const
+                           std::span<double const> p_q) const
 {
-    Eigen::VectorXd const q = Eigen::Map<Eigen::VectorXd const>(
+    IkWorkspace& work = *m_impl->ik;
+    work.q = Eigen::Map<Eigen::VectorXd const>(
         p_q.data(), static_cast<Eigen::Index>(p_q.size()));
-    pinocchio::Data data(m_impl->model);
-    pinocchio::forwardKinematics(m_impl->model, data, q);
-    pinocchio::updateFramePlacements(m_impl->model, data);
-    return toPose(data.oMf[static_cast<pinocchio::FrameIndex>(p_frame)]);
+    return placeFrame(m_impl->model, work, p_frame);
+}
+
+// -----------------------------------------------------------------------------
+Pose Kinematics::framePose(std::size_t p_frame,
+                           std::span<int const> p_indices,
+                           std::span<JointId const> p_ids,
+                           std::span<double const> p_positions) const
+{
+    IkWorkspace& work = *m_impl->ik;
+    work.q = m_impl->q;
+    std::size_t const count = std::min(p_ids.size(), p_positions.size());
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        int const index =
+            p_ids[i] < p_indices.size() ? p_indices[p_ids[i]] : -1;
+        if (index >= 0)
+        {
+            work.q[index] = p_positions[i];
+        }
+    }
+    return placeFrame(m_impl->model, work, p_frame);
 }
 
 // -----------------------------------------------------------------------------
 Pose Kinematics::frameJacobian(std::size_t p_frame,
-                                  std::span<double const> p_q,
-                                  std::span<double> p_jacobian) const
+                               std::span<double const> p_q,
+                               std::span<double> p_jacobian) const
 {
     pinocchio::Model const& model = m_impl->model;
     IkWorkspace& work = *m_impl->ik;
@@ -525,7 +577,7 @@ std::vector<int> Kinematics::chainAxes(std::size_t p_frame) const
 
 // -----------------------------------------------------------------------------
 double Kinematics::manipulability(std::size_t p_frame,
-                                     std::span<double const> p_q) const
+                                  std::span<double const> p_q) const
 {
     Eigen::VectorXd const q = Eigen::Map<Eigen::VectorXd const>(
         p_q.data(), static_cast<Eigen::Index>(p_q.size()));
@@ -594,7 +646,7 @@ static double producedShare(Eigen::MatrixXd const& p_rows, Eigen::Index p_axis)
 
 // -----------------------------------------------------------------------------
 std::array<bool, 6> Kinematics::movableAxes(std::size_t p_frame,
-                                               IkGoal p_goal) const
+                                            IkGoal p_goal) const
 {
     Eigen::MatrixXd const jacobian = alignedJacobian(
         m_impl->model, m_impl->q, static_cast<pinocchio::FrameIndex>(p_frame));

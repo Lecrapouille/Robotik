@@ -33,8 +33,9 @@
 
 #pragma once
 
-#include "RobotIK/Common/Raise.hpp"
 #include "RobotIK/Common/Math.hpp"
+#include "RobotIK/Common/Raise.hpp"
+#include "RobotIK/Hal/Measurements.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
 #include "RobotIK/Robot/Devices.hpp"
 #include "RobotIK/Robot/Fidelity.hpp"
@@ -42,7 +43,6 @@
 #include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Robot/LinkRef.hpp"
 #include "RobotIK/Robot/Resources.hpp"
-#include "RobotIK/Hal/Measurements.hpp"
 #include "RobotIK/Robot/Sensors/Sensor.hpp"
 
 #include "Compages/Core/NotCopiable.hpp"
@@ -181,6 +181,29 @@ public:
     }
 
     // -------------------------------------------------------------------------
+    //! Predicts where a link would be with some joints elsewhere. Nothing moves,
+    //! and nothing is allocated: for a check at each step. A generated class
+    //! calls it with its posture (@c View::poseAt).
+    //! @param p_link Link found on this robot.
+    //! @param p_joints The joints that are elsewhere; the others stay where they
+    //!   are measured.
+    //! @param p_positions Their positions (rad or m), in the same order.
+    //! @return The pose in the base of the robot.
+    // -------------------------------------------------------------------------
+    [[nodiscard]] Pose framePose(LinkRef const& p_link,
+                                 std::span<JointId const> p_joints,
+                                 std::span<double const> p_positions) const
+    {
+        checkLink(p_link);
+        return p_link.m_frame == LinkRef::BASE
+                   ? Pose{}
+                   : m_kinematics.framePose(p_link.m_frame,
+                                            m_model.q_indices,
+                                            p_joints,
+                                            p_positions);
+    }
+
+    // -------------------------------------------------------------------------
     //! Pose of a link in the robot base frame (measured joints).
     //! @param p_frame Link name.
     //! @return The pose.
@@ -226,7 +249,8 @@ public:
     //! @param p_name Link name; empty for the robot base.
     //! @return The handles of the link, or nothing.
     // -------------------------------------------------------------------------
-    [[nodiscard]] std::optional<LinkRef> findLink(std::string const& p_name) const
+    [[nodiscard]] std::optional<LinkRef>
+    findLink(std::string const& p_name) const
     {
         if (p_name.empty())
         {
@@ -238,7 +262,6 @@ public:
         }
         return LinkRef{ m_serial, m_kinematics.frameId(p_name) };
     }
-
 
     // -------------------------------------------------------------------------
     //! Lists the joints between the base and a link: those that move it.
@@ -361,9 +384,9 @@ public:
         T const* const found = findSensor<T>(p_name);
         if (found == nullptr)
         {
-            raise<std::invalid_argument>("Robot '" + m_id +
-                                        "' has no sensor '" +
-                                        std::string(p_name) + "' of this type");
+            raise<std::invalid_argument>(
+                "Robot '" + m_id + "' has no sensor '" + std::string(p_name) +
+                "' of this type");
         }
         return *found;
     }
@@ -394,7 +417,8 @@ public:
     template <std::derived_from<Actuator> T>
     [[nodiscard]] T& requireActuator(std::string_view p_name)
     {
-        return const_cast<T&>(std::as_const(*this).template requireActuator<T>(p_name));
+        return const_cast<T&>(
+            std::as_const(*this).template requireActuator<T>(p_name));
     }
 
     //! @copydoc requireActuator(std::string_view)
@@ -404,9 +428,9 @@ public:
         T const* const found = findActuator<T>(p_name);
         if (found == nullptr)
         {
-            raise<std::invalid_argument>("Robot '" + m_id +
-                                        "' has no actuator '" +
-                                        std::string(p_name) + "' of this type");
+            raise<std::invalid_argument>(
+                "Robot '" + m_id + "' has no actuator '" + std::string(p_name) +
+                "' of this type");
         }
         return *found;
     }

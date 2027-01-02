@@ -24,7 +24,7 @@ runtime.connect(std::move(physics));              // the backend
 robotik::require(runtime.activate());             // devices fixed, memory reserved
 runtime.step(0.01_s);                             // time passes
 robotik::Robot& robot = runtime.robot();          // what a skill gets
-robot.joints().moveTo(elbow, 0.5_rad);         // a command
+robotik::Axis(robot.joints(), elbow).moveTo(0.5_rad); // a command
 ```
 
 An earlier version used inheritance (`RobotSession : public Robot`). The `Robot` then stored the world, the backend and the true base as `protected` members, and the derived class only had the right to reach them. Nothing in the types stopped a cast from `Robot&` to the session. Now the `Robot` does not store these things, so there is nothing to reach.
@@ -49,14 +49,14 @@ The time comes with each step, in `RobotContext::time` and `dt` ([Time](04-time.
 | Role | Methods | Why not in a skill |
 |------|---------|--------------------|
 | Make time pass | `connect`, `prepare`/`activate`/`deactivate`/`cleanup`, `step`, `reset`, `hold`, `time` | only the program decides when the physics moves |
-| Write the measures | `measureJoint`, `placeJoint`, `measureHolding`, `measureBase` | a measure comes from a sensor; a skill could fake it |
+| Write the measures | `placeJoint`, `measureBase`, and for a driver `RobotIo::measureJoint` | a measure comes from a sensor; a skill could fake it |
 | Read the truth of the simulator | `trueBase`, `trueWorldPose` | a real robot knows only its estimate |
 | Localization | `estimateBase`, `setLocalization` | a plugin algorithm (or a copy of the truth) writes the estimate |
 | Change a sensor | the writable `sensors()`: image source, noise seed, forget a reading | a skill that changes the noise makes an experiment lie |
 | Add a device | `addSensor<T>`, `addActuator<T>` | a real robot does not grow a camera because a program asks |
 | The 3D world | not on the runtime: `RobotScene::world`, `root`, `link`, `jointLink`, `urdfFrame` | it is the simulator; it does not exist on hardware |
 | The backend | `backend`, `physics`, `health` | see [Backends](07-backends.md) |
-| Change the robot | the writable `resources()` (faults) and `kinematics()`, `setId`, `setStartPose` | the setup is done at the start or by the scenario |
+| Change the robot | the writable `resources()` (faults) and `kinematics()`, `setStartPose` | the setup is done at the start or by the scenario |
 
 A command to a sensor (start a capture, turn a camera) is not a change of the sensor. It is an actuator, so it has a resource and goes through the scheduler.
 

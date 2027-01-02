@@ -680,6 +680,8 @@ private:
     std::unique_ptr<SkillScheduler> m_scheduler;
     //! One per robot, in the order of the robots of the cell.
     std::vector<RobotContext> m_contexts;
+    //! One per real robot with joints (@ref RobotContext::planner).
+    std::vector<std::unique_ptr<LinePlanner>> m_planners;
     //! Factory of the behavior tree nodes.
     std::unique_ptr<bt::NodeFactory> m_factory;
     //! The code of the program that runs at each step, or null; not owned.

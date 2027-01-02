@@ -82,8 +82,8 @@ public:
         return robotik::Status::RUNNING;
     }
 
-    int ticks = 0;                //!< Ticks since the start.
-    robotik::Seconds last_dt{};   //!< Time given to the last tick.
+    int ticks = 0;              //!< Ticks since the start.
+    robotik::Seconds last_dt{}; //!< Time given to the last tick.
 };
 
 // -----------------------------------------------------------------------------
@@ -123,6 +123,24 @@ TEST(MissionWithoutSimulation, TwoJobsUseOneCellWithoutRewindingTheDriver)
 }
 
 // -----------------------------------------------------------------------------
+TEST(MissionWithoutSimulation, OnlyARealRobotGetsAPlannerThread)
+{
+    for (bool const real : { true, false })
+    {
+        robotik::RoboticCell cell;
+        robotik::RobotRuntime& arm = addArm(cell);
+        if (real)
+        {
+            arm.connect(std::make_unique<ServoDriver>());
+        }
+        robotik::require(cell.activate());
+        robotik::Mission mission(cell, {});
+        mission.start();
+        EXPECT_EQ(mission.requireContext().planner != nullptr, real);
+    }
+}
+
+// -----------------------------------------------------------------------------
 TEST(MissionWithoutSimulation, AnInstantActionOnlyRunsWhenScheduled)
 {
     std::vector<std::string> visits;
@@ -131,11 +149,12 @@ TEST(MissionWithoutSimulation, AnInstantActionOnlyRunsWhenScheduled)
     robotik::Mission mission(team, {});
     auto& skills = mission.skills();
     skills.add({ .name = "Visit(?place)" },
-               robotik::instantAction([&visits](robotik::Args p_args)
-               {
-                   visits.push_back(p_args[0]);
-                   return p_args[0] != "closed";
-               }));
+               robotik::instantAction(
+                   [&visits](robotik::Args p_args)
+                   {
+                       visits.push_back(p_args[0]);
+                       return p_args[0] != "closed";
+                   }));
 
     // Validation and binding must have no observable effect.
     EXPECT_TRUE(skills.canObtain("Visit(hall)"));
@@ -224,7 +243,8 @@ TEST(MissionWithoutSimulation, TheRobotsMoveAtEachStepAndDecideAtTheirPeriod)
         robotik::Mission mission(team, spec);
         auto skill = std::make_unique<CountTicks>();
         CountTicks const& counter = *skill;
-        robotik::SkillId const id = mission.skills().add({ .name = "Count" }, std::move(skill));
+        robotik::SkillId const id =
+            mission.skills().add({ .name = "Count" }, std::move(skill));
         mission.start();
         mission.skills().request(id);
         int const writes_before = servo.writes;
@@ -286,10 +306,12 @@ class GreyPictures final: public robotik::FrameSource
 public:
 
     // -------------------------------------------------------------------------
-    bool capture(robotik::Camera const& p_camera, robotik::CameraFrame& p_frame) noexcept override
+    bool capture(robotik::Camera const& p_camera,
+                 robotik::CameraFrame& p_frame) noexcept override
     {
         auto const& intrinsics = p_camera.intrinsics();
-        p_frame.rgb.resize(intrinsics.width, intrinsics.height, robotik::PixelFormat::RGB8);
+        p_frame.rgb.resize(
+            intrinsics.width, intrinsics.height, robotik::PixelFormat::RGB8);
         return true;
     }
 };

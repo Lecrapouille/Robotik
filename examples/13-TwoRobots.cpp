@@ -14,14 +14,13 @@
 //! the two arms can both have a joint named `joint1`.
 // ****************************************************************************
 
-#include "robots/Arm6.hpp"
+#include "cells/TwoArms.hpp"
 
 #include "RobotIK/Autonomy/Context.hpp"
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Autonomy/Skills/Skill.hpp"
 #include "RobotIK/Mission/Run.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
-#include "RobotIK/Simulation/Scenario/World.hpp"
 
 #include "Lesson.hpp"
 
@@ -31,17 +30,6 @@
 #include <utility>
 
 using namespace robotik::literals;
-
-//! The same arm two times. Only the name and the place are different.
-static constexpr char const* TWO_ARMS = R"(
-entities:
-  - id: left
-    use: robotik.robots.generic.arm6.arm_6axis
-    pose: { position: [0.0, 0.6, 0.0] }
-  - id: right
-    use: robotik.robots.generic.arm6.arm_6axis
-    pose: { position: [0.0, -0.6, 0.0] }
-)";
 
 // ****************************************************************************
 //! The right arm does the movement of the left arm, as in a mirror.
@@ -164,22 +152,17 @@ static bool runBoth(robotik::Simulation& p_simulation,
 // -----------------------------------------------------------------------------
 static int example()
 {
-    // Step 1: open the world. With several robots, always give a name:
-    // `cell().robot()` throws, because it does not know which one you want.
-    std::unique_ptr<robotik::Simulation> simulation =
-        robotik::require(robotik::Simulation::openWorld(
-            robotik::require(robotik::parseWorld(TWO_ARMS))));
+    // Step 1: open the cell. The build wrote one structure for the whole world
+    // examples/robots/worlds/two_arms.world.yaml, with one field per robot. The
+    // types are std::unique_ptr<robotik::Simulation> and cells::two_arms::View.
+    auto const [simulation, arms] =
+        robotik::require(robotik::simulate<cells::two_arms::View>());
     robotik::SimulatedCell& cell = simulation->cell();
     for (robotik::Robot const* robot : cell.robots())
     {
         std::cout << "Robot " << robot->id() << ": "
                   << robot->joints().countJoints() << " joints\n";
     }
-    // Two robots of one kind: the same class, two views.
-    robots::arm6::View const left =
-        robotik::require(robots::arm6::view(cell.requireRobot("left")));
-    robots::arm6::View const right =
-        robotik::require(robots::arm6::view(cell.requireRobot("right")));
 
     // Step 2: one skill for each arm. `robot` says which arm the skill
     // drives. Each skill reserves the arm of its robot: left.arm, right.arm.
@@ -187,11 +170,13 @@ static int example()
     mission.start();
     robotik::SkillId const raise_left =
         mission.skills().add<robotik::MoveJointSkill>(
-            { .name = "RaiseLeft", .robot = "left" }, left.shoulder(), 0.6_rad);
+            { .name = "RaiseLeft", .robot = "left" },
+            arms.left.shoulder(),
+            0.6_rad);
     robotik::SkillId const raise_right =
         mission.skills().add<robotik::MoveJointSkill>(
             { .name = "RaiseRight", .robot = "right" },
-            right.shoulder(),
+            arms.right.shoulder(),
             0.0_rad);
 
     // Step 3: run them at the same time.
@@ -206,13 +191,13 @@ static int example()
 
     // Step 4: now the right arm depends on the left one.
     robotik::SkillId const turn = mission.skills().add<robotik::MoveJointSkill>(
-        { .name = "TurnLeft", .robot = "left" }, left.waist(), 0.5_rad);
+        { .name = "TurnLeft", .robot = "left" }, arms.left.waist(), 0.5_rad);
     robotik::SkillSpec spec;
     spec.name = "MirrorLeft";
     spec.robot = "right";
     spec.resources = { cell.resources().require("right.arm") };
     robotik::SkillId const mirror = mission.skills().add<Mirror>(
-        std::move(spec), left.waist(), right.waist(), 0.5_rad);
+        std::move(spec), arms.left.waist(), arms.right.waist(), 0.5_rad);
     if (!runBoth(*simulation, turn, mirror, together))
     {
         std::cerr << "The right arm did not copy the left arm\n";
@@ -220,8 +205,8 @@ static int example()
     }
 
     // Step 5: check the angles, and that the arms did not touch.
-    robotik::Radians const angle_left = left.waist().position();
-    robotik::Radians const angle_right = right.waist().position();
+    robotik::Radians const angle_left = arms.left.waist().position();
+    robotik::Radians const angle_right = arms.right.waist().position();
     std::cout << "waist: left " << angle_left << ", right " << angle_right
               << '\n';
     bool const symmetric = robotik::isNear(angle_left, -angle_right, 0.05_rad);
@@ -234,12 +219,12 @@ static int example()
     robotik::RunId const broken =
         skills.request(skills.add<robotik::MoveJointSkill>(
             { .name = "LowerLeft", .robot = "left" },
-            left.shoulder(),
+            arms.left.shoulder(),
             0.0_rad));
     robotik::RunId const healthy =
         skills.request(skills.add<robotik::MoveJointSkill>(
             { .name = "RaiseRightAgain", .robot = "right" },
-            right.shoulder(),
+            arms.right.shoulder(),
             0.6_rad));
     for (int tick = 0; tick < 10; ++tick)
     {

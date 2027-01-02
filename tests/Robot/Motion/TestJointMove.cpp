@@ -7,6 +7,7 @@
 
 #include "main.hpp"
 
+#include "RobotIK/Robot/Axis.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Robot/Motion/MotionPlanning.hpp"
 #include "RobotIK/Robot/Motion/MotionPlayer.hpp"
@@ -40,7 +41,8 @@ static robotik::JointSet sixJoints()
             limits.acceleration = robotik::AngularAcceleration(4.0 + i);
             limits.jerk = robotik::AngularJerk(40.0 + 10.0 * i);
         }
-        (void)robotik::JointInternals::add(joints, "joint" + std::to_string(i), limits);
+        (void)robotik::JointInternals::add(
+            joints, "joint" + std::to_string(i), limits);
     }
     return joints;
 }
@@ -351,7 +353,8 @@ TEST(Joints, TrackModeUsesTheReferenceAndItsSpeed)
     robotik::JointSet joints;
     robotik::RevoluteLimits limits;
     limits.velocity = robotik::AngularVelocity(2.0);
-    robotik::Revolute const joint = robotik::JointInternals::add(joints, "joint", limits);
+    robotik::Revolute const joint =
+        robotik::JointInternals::add(joints, "joint", limits);
     joints.gains(joint.id()).kp = 100.0;
     joints.gains(joint.id()).kd = 10.0;
     // No rate limit: the whole error and the reference speed count at once.
@@ -359,7 +362,7 @@ TEST(Joints, TrackModeUsesTheReferenceAndItsSpeed)
     robotik::JointInternals::control(joints, 0.001_s);
     EXPECT_NEAR(joints.effort(0), 100.0 * 0.5 + 10.0 * 0.3, 1e-9);
     EXPECT_TRUE(robotik::isPositionMode(joints.mode(0)));
-    EXPECT_FALSE(joints.hasReached(joint, 0.01_rad));
+    EXPECT_FALSE(robotik::Axis(joints, joint).hasReached(0.01_rad));
     joints.follow(joint.id(), 0.0, 0.0);
-    EXPECT_TRUE(joints.hasReached(joint, 0.01_rad));
+    EXPECT_TRUE(robotik::Axis(joints, joint).hasReached(0.01_rad));
 }

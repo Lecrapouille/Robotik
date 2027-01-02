@@ -140,7 +140,7 @@ RobotIK does not rewrite physics, kinematics or 3D rendering. It **connects** go
 
 ### 💡 The three ideas behind RobotIK
 
-**1. The program does not know if the robot is real.** A skill writes `joints.moveTo(elbow, 0.5)`. A *backend* translates this command for MuJoCo, or (later) for a real motor. The skill never contains `if (simulation) ... else ...`.
+**1. The program does not know if the robot is real.** A skill writes `elbow.moveTo(0.5_rad)`. A *backend* translates this command for MuJoCo, or (later) for a real motor. The skill never contains `if (simulation) ... else ...`.
 
 **2. A mission is also a test.** A scenario file says what must be true at the end, for example "the cube is in the box, and the robot never hit anything". The same file is a demo in the simulator, a regression test in CI, and a benchmark.
 

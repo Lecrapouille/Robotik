@@ -52,6 +52,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace robotik
@@ -564,5 +565,39 @@ private:
 //!   "truth, red_cube: sensed", for reports.
 // ----------------------------------------------------------------------------
 [[nodiscard]] std::string perceptionSummary(Simulation const& p_simulation);
+
+// ----------------------------------------------------------------------------
+//! Opens in the simulator the cell of a structure written by
+//! @c robotik-gen @c --cell, and gives its robots by their names.
+//!
+//! The program then has no name of a robot nor of a joint in a text. The world
+//! file is read at the start, for the objects and the physics: run the program
+//! from the folder where @c robotik-gen ran, or give an absolute path to it.
+//!
+//! @code
+//! auto const [simulation, cell] =
+//!     robotik::require(robotik::simulate<cells::two_arms::View>());
+//! cell.left.shoulder().moveTo(0.3_rad);
+//! simulation->run(2.0_s);
+//! @endcode
+//! @tparam View The generated structure, @c cells::<id>::View.
+//! @param p_spec What the robots must do; nothing by default.
+//!   A world with a camera needs a view that draws it, or
+//!   @c perception.fidelity = @c Truth.
+//! @return The simulation, which must live longer than the view, and the view.
+// ----------------------------------------------------------------------------
+template <class View>
+    requires requires { View::Source::world(); }
+[[nodiscard]] Result<std::pair<std::unique_ptr<Simulation>, View>>
+simulate(MissionSpec p_spec = {})
+{
+    ROBOTIK_TRY_LET(
+        simulation,
+        Simulation::openWorld(std::filesystem::path(View::Source::world()),
+                              std::move(p_spec)));
+    ROBOTIK_TRY_LET(view, View::Source::view(simulation->cell()));
+    return std::pair<std::unique_ptr<Simulation>, View>(std::move(simulation),
+                                                        view);
+}
 
 } // namespace robotik

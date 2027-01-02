@@ -95,6 +95,19 @@ ApproachSkill::ApproachSkill(std::string p_object,
 }
 
 // -----------------------------------------------------------------------------
+void ApproachSkill::prepare(Robot const& p_robot)
+{
+    if (VacuumGripper const* const gripper = findGripper(p_robot))
+    {
+        m_move = MoveTCPSkill(gripper->link());
+        m_move.prepare(p_robot);
+        m_line = MoveLinearSkill(gripper->link());
+        m_line.prepare(p_robot);
+        m_prepared = true;
+    }
+}
+
+// -----------------------------------------------------------------------------
 void ApproachSkill::reset()
 {
     m_planned = false;
@@ -147,13 +160,15 @@ Status ApproachSkill::tick(RobotContext& p_context, robotik::Seconds p_dt)
         double const dx = cup.position.x - target.position.x;
         double const dy = cup.position.y - target.position.y;
         m_linear = std::hypot(dx, dy) < VERTICAL_TOLERANCE.value();
-        m_move = MoveTCPSkill(gripper->link(), target);
-        m_line = MoveLinearSkill(gripper->link(), target);
-        // A lift ends without a stop; a descent stops on the object.
-        if (target.position.z > cup.position.z)
+        if (!m_prepared)
         {
-            m_line.setZone(m_zone);
+            prepare(p_context.robot); // ticked without the scheduler
         }
+        m_move.setGoal(target);
+        m_line.setGoal(target);
+        // A lift ends without a stop; a descent stops on the object.
+        m_line.setZone(target.position.z > cup.position.z ? m_zone
+                                                          : robotik::Length{});
         m_planned = true;
     }
 

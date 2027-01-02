@@ -1,0 +1,26 @@
+# A cell for robotik-gen --cell (tests/Cell/TestRobotSource.cpp): two robots, an
+# object, and a camera fixed to the cell.
+world:
+  id: pair
+  floor: true
+  cell:
+    sensors:
+      top_camera:
+        type: camera
+        position: [0.0, 0.0, 2.0]
+        rpy: [3.141592653589793, 0, 0]
+        resolution: [32, 32]
+  entities:
+    - id: left
+      use: robotik.robots.generic.arm6.arm_6axis
+      pose: { position: [0.0, 0.6, 0.0] }
+      aliases: { shoulder: joint2 }
+    - id: right-2
+      use: robotik.robots.generic.arm6.arm_6axis
+      pose: { position: [0.0, -0.6, 0.0] }
+    - id: cube
+      type: body
+      physics: free
+      mass: 0.1
+      shape: { type: box, size: [0.04, 0.04, 0.04] }
+      pose: { position: [1.0, 0.0, 0.02] }

@@ -33,10 +33,7 @@ class Wave final: public robotik::Skill
 public:
 
     //! @param p_joint Joint that waves. A handle, found once, not a name.
-    explicit Wave(robotik::Revolute p_joint)
-        : m_joint(p_joint)
-    {
-    }
+    explicit Wave(robotik::Revolute p_joint) : m_joint(p_joint) {}
 
     //! Before each run: forget the run before.
     void reset() override
@@ -47,22 +44,25 @@ public:
     //! One step (10 ms here). Read, command, answer, and never wait: the other
     //! skills and the physics run between two calls.
     //! @return RUNNING to be called again, SUCCESS or FAILURE to end.
-    robotik::Status tick(robotik::RobotContext& p_context, robotik::Seconds) override
+    robotik::Status tick(robotik::RobotContext& p_context,
+                         robotik::Seconds) override
     {
         // The context gives the robot, and what the robot believes of its world.
-        robotik::JointSet& joints = p_context.robot.joints();
+        robotik::Axis<robotik::Radians> const shoulder(p_context.robot.joints(),
+                                                       m_joint);
 
         // An even swing goes to one side, an odd swing goes to the other side.
         robotik::Radians const target(m_swings % 2 == 0 ? 0.5 : -0.5);
-        joints.moveTo(m_joint, target);
+        shoulder.moveTo(target);
 
         // Only a measured arrival changes the direction of the next swing.
-        if (joints.hasReached(m_joint, robotik::Radians(0.02)))
+        if (shoulder.hasReached(robotik::Radians(0.02)))
         {
             ++m_swings;
         }
         // Four swings: two to each side.
-        return m_swings >= 4 ? robotik::Status::SUCCESS : robotik::Status::RUNNING;
+        return m_swings >= 4 ? robotik::Status::SUCCESS
+                             : robotik::Status::RUNNING;
     }
 
     //! The skill must stop now: leave the arm in a safe state.
@@ -80,7 +80,8 @@ private:
 
 // -----------------------------------------------------------------------------
 //! The arm of the HelloWorld tutorial. The path starts at the repository root.
-inline constexpr char ARM_WORLD[] = "doc/tutorials/HelloWorld/worlds/arm.world.yaml";
+inline constexpr char ARM_WORLD[] =
+    "doc/tutorials/HelloWorld/worlds/arm.world.yaml";
 
 // -----------------------------------------------------------------------------
 //! Resolve names once at setup. The scheduler calls tick with the typed handle.
@@ -94,8 +95,8 @@ inline robotik::SkillId addWave(robotik::Mission& p_mission)
     // A skill with a higher priority can take the arm: `cancel` is then called.
     spec.priority = robotik::priority::TASK;
     // The last argument goes to the constructor of Wave.
-    return p_mission.skills().add<Wave>(
-        std::move(spec), arm.joints().requireRevolute("joint1"));
+    return p_mission.skills().add<Wave>(std::move(spec),
+                                        arm.joints().requireRevolute("joint1"));
 }
 
 } // namespace lesson

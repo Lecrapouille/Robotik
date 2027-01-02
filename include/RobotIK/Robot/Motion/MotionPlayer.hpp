@@ -60,6 +60,13 @@ class MotionPlayer
 public:
 
     // ------------------------------------------------------------------------
+    //! Takes the memory of the state now, so that a move given later in the
+    //! cycle (@ref replace) allocates nothing.
+    //! @param p_joints Number of joints of the largest move.
+    // ------------------------------------------------------------------------
+    void reserve(std::size_t p_joints);
+
+    // ------------------------------------------------------------------------
     //! Starts a move from its first row. A move already playing is
     //! replaced (plan the new one from @ref state to avoid a jolt). It
     //! takes the memory of the move: @ref update then allocates nothing.

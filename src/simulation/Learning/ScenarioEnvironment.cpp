@@ -281,12 +281,12 @@ static Result<Robot*> robotOf(RoboticCell& p_cell, std::string const& p_name)
 {
     if (!p_name.empty())
     {
-        Robot* const robot = p_cell.findRobot(p_name);
-        if (robot == nullptr)
+        RobotRuntime* const named = p_cell.findRuntime(p_name);
+        if (named == nullptr)
         {
             return failure("no robot '" + p_name + "' in the scenario");
         }
-        return robot;
+        return &named->robot();
     }
     if (p_cell.robots().size() != 1U)
     {

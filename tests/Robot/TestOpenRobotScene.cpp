@@ -14,26 +14,30 @@
 #include <type_traits>
 
 // Move the owner without moving the scene or its entities.
-static_assert(std::is_same_v<decltype(robotik::RobotScene::open("arm.urdf")),
-                             robotik::Result<std::unique_ptr<robotik::RobotScene>>>);
+static_assert(
+    std::is_same_v<decltype(robotik::RobotScene::open("arm.urdf")),
+                   robotik::Result<std::unique_ptr<robotik::RobotScene>>>);
 static_assert(!std::is_copy_constructible_v<robotik::RobotScene>);
 static_assert(!std::is_move_constructible_v<robotik::Simulation>);
 static_assert(!std::is_copy_constructible_v<robotik::Simulation>);
 
+// -----------------------------------------------------------------------------
 TEST(OpenRobotScene, MovesAJointInAFewLines)
 {
     auto arm = robotik::require(robotik::RobotScene::open(
-        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string()));
+        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf")
+            .string()));
     robotik::JointSet& joints = arm->robot().joints();
     robotik::Revolute const joint = joints.requireRevolute("joint2");
-    joints.moveTo(joint, robotik::Radians(0.3));
+    robotik::Axis(joints, joint).moveTo(robotik::Radians(0.3));
     EXPECT_EQ(arm->run(robotik::Seconds(4.0)),
               robotik::RobotRuntime::StepStatus::OK);
     EXPECT_NEAR(joints.position(joint).value(), 0.3, 0.02);
     EXPECT_NEAR(arm->runtime().time().value(), 4.0, 1e-9);
 }
 
-namespace {
+namespace
+{
 //! A motor driver whose link the test cuts.
 class LostLinkDriver final: public robotik::RobotBackend
 {
@@ -65,8 +69,10 @@ TEST(OpenRobotScene, StepSaysALostLinkAndABadPeriod)
 {
     LostLinkDriver* driver = nullptr;
     auto arm = robotik::require(robotik::RobotScene::open(
-        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string(),
-        { .backend = [&driver](std::filesystem::path const&, robotik::ToolMount const&)
+        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf")
+            .string(),
+        { .backend =
+              [&driver](std::filesystem::path const&, robotik::ToolMount const&)
           {
               auto owned = std::make_unique<LostLinkDriver>();
               driver = owned.get();
@@ -94,11 +100,13 @@ TEST(OpenRobotScene, MissingModelIsAMessageNotAnException)
 TEST(OpenRobotScene, ResolvedLinkGivesTheSamePoseAsItsName)
 {
     auto arm = robotik::RobotScene::open(
-        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string(),
+        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf")
+            .string(),
         { .physics = std::nullopt });
     ASSERT_TRUE(arm) << arm.error();
     robotik::JointSet& joints = arm.value()->robot().joints();
-    joints.moveTo(joints.requireRevolute("joint2"), robotik::Radians(0.5));
+    robotik::Axis(joints, joints.requireRevolute("joint2"))
+        .moveTo(robotik::Radians(0.5));
     arm.value()->runtime().step(robotik::Seconds(0.01));
 
     robotik::LinkRef const wrist = arm.value()->robot().requireLink("link6");
@@ -119,11 +127,10 @@ TEST(OpenRobotScene, ResolvedLinkGivesTheSamePoseAsItsName)
 TEST(OpenRobotScene, LinkOfAnotherRobotIsAMistakeInTheCode)
 {
     std::string const urdf =
-        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string();
-    auto left =
-        robotik::RobotScene::open(urdf, { .physics = std::nullopt });
-    auto right =
-        robotik::RobotScene::open(urdf, { .physics = std::nullopt });
+        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf")
+            .string();
+    auto left = robotik::RobotScene::open(urdf, { .physics = std::nullopt });
+    auto right = robotik::RobotScene::open(urdf, { .physics = std::nullopt });
     ASSERT_TRUE(left) << left.error();
     ASSERT_TRUE(right) << right.error();
 
@@ -144,7 +151,8 @@ TEST(OpenRobotScene, LinkOfAnotherRobotIsAMistakeInTheCode)
 TEST(OpenRobotScene, SkillsReadTheEstimatedBaseSensorsTheTrueOne)
 {
     auto arm = robotik::RobotScene::open(
-        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf").string(),
+        repoFile("data/packs/robotik.robots.generic.arm6/robot_6axis.urdf")
+            .string(),
         { .physics = std::nullopt });
     ASSERT_TRUE(arm) << arm.error();
     robotik::RobotRuntime& robot = arm.value()->runtime();
@@ -234,9 +242,8 @@ TEST(OpenSimulation, TheToolMountComesFromTheAttachBlock)
 // ----------------------------------------------------------------------------
 TEST(OpenSimulation, AMissingScenarioFileIsAMessage)
 {
-    auto const opened =
-        robotik::Simulation::open(std::filesystem::path(
-            "no_such_dir/no_such.scenario.yaml"));
+    auto const opened = robotik::Simulation::open(
+        std::filesystem::path("no_such_dir/no_such.scenario.yaml"));
     ASSERT_FALSE(opened);
     EXPECT_NE(opened.error().find("no_such.scenario.yaml"), std::string::npos)
         << opened.error();

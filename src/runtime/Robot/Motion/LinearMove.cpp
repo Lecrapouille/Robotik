@@ -7,6 +7,7 @@
 
 #include "RobotIK/Robot/Motion/MotionPlanning.hpp"
 
+#include "LineModel.hpp"
 #include "TimeLaw.hpp"
 
 #include "RobotIK/Robot/Joints.hpp"
@@ -25,6 +26,8 @@
 
 namespace robotik
 {
+
+using detail::LineModel;
 
 //! A speed or a value below it counts as zero.
 static constexpr double AT_REST = 1e-6;
@@ -87,13 +90,12 @@ static Quaternion slerp(Quaternion const& p_a, Quaternion p_b, double p_s)
 //! the joints are written over the current configuration (a free base
 //! keeps its value).
 // ----------------------------------------------------------------------------
-static std::vector<double> toModel(Robot const& p_robot,
+static std::vector<double> toModel(LineModel const& p_model,
                                    std::span<double const> p_joints)
 {
-    std::span<double const> const now =
-        p_robot.kinematics().configuration();
+    std::span<double const> const now = p_model.kinematics.configuration();
     std::vector<double> q(now.begin(), now.end());
-    std::vector<int> const& indices = p_robot.model().q_indices;
+    std::vector<int> const& indices = p_model.indices;
     for (std::size_t id = 0; id < p_joints.size() && id < indices.size(); ++id)
     {
         if (indices[id] >= 0)
@@ -107,11 +109,11 @@ static std::vector<double> toModel(Robot const& p_robot,
 // ----------------------------------------------------------------------------
 //! Joint values by @ref JointId from a configuration of the model.
 // ----------------------------------------------------------------------------
-static void fromModel(Robot const& p_robot,
+static void fromModel(LineModel const& p_model,
                       std::span<double const> p_q,
                       std::vector<double>& p_joints)
 {
-    std::vector<int> const& indices = p_robot.model().q_indices;
+    std::vector<int> const& indices = p_model.indices;
     for (std::size_t id = 0; id < p_joints.size() && id < indices.size(); ++id)
     {
         if (indices[id] >= 0)
@@ -203,19 +205,19 @@ static void deriveLine(SampledLine& p_line)
 //! Solves the inverse kinematics at each point of the line and checks the
 //! postures. @return The sampled line or why it cannot be done.
 // ----------------------------------------------------------------------------
-static Result<SampledLine> sampleLine(Robot const& p_robot,
+static Result<SampledLine> sampleLine(LineModel const& p_model,
                                       std::vector<double> const& p_start,
                                       std::string const& p_frame,
                                       std::function<Pose(double)> const& p_path,
                                       std::size_t p_count,
                                       double p_min_manipulability)
 {
-    Kinematics const& kinematics = p_robot.kinematics();
-    JointSet const& joints = p_robot.joints();
+    Kinematics const& kinematics = p_model.kinematics;
+    JointSet const& joints = p_model.joints;
     SampledLine line;
     line.points.reserve(p_count + 1U);
     line.points.push_back(p_start);
-    std::vector<double> q = toModel(p_robot, p_start);
+    std::vector<double> q = toModel(p_model, p_start);
     for (std::size_t k = 1; k <= p_count; ++k)
     {
         double const s = static_cast<double>(k) / static_cast<double>(p_count);
@@ -229,7 +231,7 @@ static Result<SampledLine> sampleLine(Robot const& p_robot,
                            std::to_string(int(s * 100.0)) + " % of the line");
         }
         std::vector<double> values = line.points.back();
-        fromModel(p_robot, *solution, values);
+        fromModel(p_model, *solution, values);
         std::vector<double> const& before = line.points.back();
         for (JointId id = 0; id < values.size(); ++id)
         {
@@ -388,11 +390,11 @@ struct ToolState
 //! The motion of @p_frame for the joint state @p_from: finite differences
 //! of the forward kinematics along the joint motion.
 // ----------------------------------------------------------------------------
-static ToolState toolState(Robot const& p_robot,
+static ToolState toolState(LineModel const& p_model,
                            std::string const& p_frame,
                            MotionState const& p_from)
 {
-    Kinematics const& kinematics = p_robot.kinematics();
+    Kinematics const& kinematics = p_model.kinematics;
     auto const at = [&](double p_t)
     {
         std::vector<double> q = p_from.position;
@@ -402,7 +404,7 @@ static ToolState toolState(Robot const& p_robot,
                 i < p_from.acceleration.size() ? p_from.acceleration[i] : 0.0;
             q[i] += p_from.velocity[i] * p_t + 0.5 * acceleration * p_t * p_t;
         }
-        return kinematics.requireFramePose(p_frame, toModel(p_robot, q))
+        return kinematics.requireFramePose(p_frame, toModel(p_model, q))
             .position;
     };
     Vector3 const now = at(0.0);
@@ -523,12 +525,12 @@ static Result<TurnPath> turnPath(Vector3 const& p_start,
 // ----------------------------------------------------------------------------
 //! The start and the limits have one value per joint, the link exists.
 // ----------------------------------------------------------------------------
-static Result<void> checkInputs(Robot const& p_robot,
+static Result<void> checkInputs(LineModel const& p_model,
                                 MotionState const& p_from,
                                 std::string const& p_frame,
                                 MotionLimits const& p_limits)
 {
-    std::size_t const count = p_robot.joints().countJoints();
+    std::size_t const count = p_model.joints.countJoints();
     if (p_from.position.size() != count || p_from.velocity.size() != count)
     {
         return failure("the start state has not one value per joint");
@@ -542,10 +544,10 @@ static Result<void> checkInputs(Robot const& p_robot,
     {
         return failure("the speed scale is not in ]0, 1]");
     }
-    if (!p_robot.kinematics().hasFrame(p_frame))
+    if (!p_model.kinematics.hasFrame(p_frame))
     {
-        return failure("robot '" + p_robot.id() + "' has no link '" +
-                       p_frame + "'");
+        return failure("robot '" + p_model.robot + "' has no link '" + p_frame +
+                       "'");
     }
     return success();
 }
@@ -569,15 +571,15 @@ struct ToolPath
 //! From where the link is to the goal. At rest, a straight line; moving (a
 //! blend), an arc that keeps the direction of the tool, then a straight line.
 // ----------------------------------------------------------------------------
-static Result<ToolPath> toolPath(Robot const& p_robot,
+static Result<ToolPath> toolPath(LineModel const& p_model,
                                  MotionState const& p_from,
                                  std::string const& p_frame,
                                  Pose const& p_goal,
                                  MotionLimits const& p_limits,
                                  bool p_moving)
 {
-    Pose const from = p_robot.kinematics().requireFramePose(
-        p_frame, toModel(p_robot, p_from.position));
+    Pose const from = p_model.kinematics.requireFramePose(
+        p_frame, toModel(p_model, p_from.position));
     ToolPath path;
     path.from = from.rotation;
     path.to = p_goal.rotation;
@@ -588,7 +590,7 @@ static Result<ToolPath> toolPath(Robot const& p_robot,
     if (p_moving)
     {
         double const scale = p_limits.speed_scale;
-        ToolState const tool = toolState(p_robot, p_frame, p_from);
+        ToolState const tool = toolState(p_model, p_frame, p_from);
         path.speed = tool.velocity.norm();
         if (path.speed < TOOL_STILL)
         {
@@ -685,12 +687,31 @@ Result<Motion> planLinearMove(Robot const& p_robot,
                               MotionLimits const& p_limits,
                               std::optional<Seconds> p_duration)
 {
-    ROBOTIK_TRY(checkInputs(p_robot, p_from, p_frame, p_limits));
+    return detail::planLine({ .kinematics = p_robot.kinematics(),
+                              .joints = p_robot.joints(),
+                              .indices = p_robot.model().q_indices,
+                              .robot = p_robot.id() },
+                            p_from,
+                            p_frame,
+                            p_goal,
+                            p_limits,
+                            p_duration);
+}
+
+// ----------------------------------------------------------------------------
+Result<Motion> detail::planLine(LineModel const& p_model,
+                                MotionState const& p_from,
+                                std::string const& p_frame,
+                                Pose const& p_goal,
+                                MotionLimits const& p_limits,
+                                std::optional<Seconds> p_duration)
+{
+    ROBOTIK_TRY(checkInputs(p_model, p_from, p_frame, p_limits));
     bool const moving = std::ranges::any_of(
         p_from.velocity,
         [](double p_v) noexcept { return std::abs(p_v) > AT_REST; });
     ROBOTIK_TRY_LET(
-        path, toolPath(p_robot, p_from, p_frame, p_goal, p_limits, moving));
+        path, toolPath(p_model, p_from, p_frame, p_goal, p_limits, moving));
 
     // The joints at each point of the line.
     auto const count_points = std::max<std::size_t>(
@@ -704,7 +725,7 @@ Result<Motion> planLinearMove(Robot const& p_robot,
                      slerp(path.from, path.to, p_s) };
     };
     ROBOTIK_TRY_LET(line,
-                    sampleLine(p_robot,
+                    sampleLine(p_model,
                                p_from.position,
                                p_frame,
                                at,

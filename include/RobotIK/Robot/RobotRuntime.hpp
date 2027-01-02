@@ -423,27 +423,6 @@ public:
     }
 
     // -------------------------------------------------------------------------
-    //! Writes what the encoder of a joint reads: the backend calls it after
-    //! each physics step, a driver after each reading. It is the only way to
-    //! change what the skills read as the joint position: a skill cannot
-    //! write it.
-    //! @param p_joint Joint that turns (@c Revolute) or slides
-    //!   (@c Prismatic): the unit of the values follows.
-    //! @param p_position Measured position (@c Radians or @c Length).
-    //! @param p_velocity Measured speed (@c AngularVelocity or
-    //!   @c LinearVelocity).
-    // -------------------------------------------------------------------------
-    template <class Position>
-    void measureJoint(JointHandle<Position> p_joint,
-                      Position p_position,
-                      VelocityOf<Position> p_velocity)
-    {
-        JointSet& joints = m_robot.m_joints;
-        joints.measure(
-            joints.idOf(p_joint), p_position.value(), p_velocity.value());
-    }
-
-    // -------------------------------------------------------------------------
     //! Puts a joint at a position at once, at rest, as if it had always been
     //! there: measure, target and command become the same. For a reset, or
     //! a backend that draws a posture computed elsewhere; not a move (use
@@ -458,18 +437,6 @@ public:
         refuseWhileMoving("placeJoint");
         JointSet& joints = m_robot.m_joints;
         joints.place(joints.idOf(p_joint), p_position.value());
-    }
-
-    // -------------------------------------------------------------------------
-    //! Writes what the vacuum sensor of a suction cup reads: is something
-    //! held? In simulation the grasp model calls it. When the vacuum is
-    //! lost, the cup forgets the name of what it held.
-    //! @param p_gripper Cup of this robot.
-    //! @param p_holding True when an object is held.
-    // -------------------------------------------------------------------------
-    void measureHolding(VacuumGripper& p_gripper, bool p_holding)
-    {
-        p_gripper.measureHolding(p_holding);
     }
 
     // -------------------------------------------------------------------------
@@ -502,21 +469,6 @@ public:
         {
             m_robot.m_base = p_base;
         }
-    }
-
-    // -------------------------------------------------------------------------
-    //! Puts the base of a robot carried by another (@c RoboticCell::mount)
-    //! where its carrier holds it, and updates the poses of its links. The
-    //! team calls it after the measures of each step; allocates nothing.
-    //! @param p_true Where the carrier really holds the base.
-    //! @param p_estimate Where the carrier thinks it holds it; used with
-    //!   @ref LocalizationFidelity::Plugin.
-    // -------------------------------------------------------------------------
-    void placeOnCarrier(BaseState const& p_true, BaseState const& p_estimate)
-    {
-        measureBase(p_true);
-        estimateBase(p_estimate);
-        m_robot.updateKinematics();
     }
 
     // -------------------------------------------------------------------------
@@ -557,16 +509,6 @@ public:
     {
         refuseWhileMoving("setStartPose");
         placeBase(p_pose);
-    }
-
-    // -------------------------------------------------------------------------
-    //! Set the robot world name, such as left_arm. This distinguishes robots
-    //! built from the same model; see @ref Robot::id.
-    //! @param p_id Entity id of the world file.
-    // -------------------------------------------------------------------------
-    void setId(std::string p_id)
-    {
-        m_robot.m_id = std::move(p_id);
     }
 
     // -------------------------------------------------------------------------
@@ -715,15 +657,6 @@ public:
         return m_stage;
     }
 
-    // -------------------------------------------------------------------------
-    //! @return The tool mounted on the robot, as given to the constructor
-    //!   (no URDF when there is none).
-    // -------------------------------------------------------------------------
-    [[nodiscard]] ToolMount const& toolMount() const
-    {
-        return m_tool;
-    }
-
 private:
 
     //! Where the robot is between a loss of its link and the agreement of a
@@ -736,6 +669,73 @@ private:
         WAITING, //!< Back, held where it is now, until @ref acknowledge.
         REFUSED  //!< Another machine answers: no target is sent.
     };
+
+    // -------------------------------------------------------------------------
+    //! Writes what the encoder of a joint reads: the backend calls it after
+    //! each physics step, a driver after each reading. It is the only way to
+    //! change what the skills read as the joint position: a skill cannot
+    //! write it.
+    //! @param p_joint Joint that turns (@c Revolute) or slides
+    //!   (@c Prismatic): the unit of the values follows.
+    //! @param p_position Measured position (@c Radians or @c Length).
+    //! @param p_velocity Measured speed (@c AngularVelocity or
+    //!   @c LinearVelocity).
+    // -------------------------------------------------------------------------
+    template <class Position>
+    void measureJoint(JointHandle<Position> p_joint,
+                      Position p_position,
+                      VelocityOf<Position> p_velocity)
+    {
+        JointSet& joints = m_robot.m_joints;
+        joints.measure(
+            joints.idOf(p_joint), p_position.value(), p_velocity.value());
+    }
+
+    // -------------------------------------------------------------------------
+    //! Writes what the vacuum sensor of a suction cup reads: is something
+    //! held? In simulation the grasp model calls it. When the vacuum is
+    //! lost, the cup forgets the name of what it held.
+    //! @param p_gripper Cup of this robot.
+    //! @param p_holding True when an object is held.
+    // -------------------------------------------------------------------------
+    void measureHolding(VacuumGripper& p_gripper, bool p_holding)
+    {
+        p_gripper.measureHolding(p_holding);
+    }
+
+    // -------------------------------------------------------------------------
+    //! Puts the base of a robot carried by another (@c RoboticCell::mount)
+    //! where its carrier holds it, and updates the poses of its links. The
+    //! team calls it after the measures of each step; allocates nothing.
+    //! @param p_true Where the carrier really holds the base.
+    //! @param p_estimate Where the carrier thinks it holds it; used with
+    //!   @ref LocalizationFidelity::Plugin.
+    // -------------------------------------------------------------------------
+    void placeOnCarrier(BaseState const& p_true, BaseState const& p_estimate)
+    {
+        measureBase(p_true);
+        estimateBase(p_estimate);
+        m_robot.updateKinematics();
+    }
+
+    // -------------------------------------------------------------------------
+    //! Set the robot world name, such as left_arm. This distinguishes robots
+    //! built from the same model; see @ref Robot::id.
+    //! @param p_id Entity id of the world file.
+    // -------------------------------------------------------------------------
+    void setId(std::string p_id)
+    {
+        m_robot.m_id = std::move(p_id);
+    }
+
+    // -------------------------------------------------------------------------
+    //! @return The tool mounted on the robot, as given to the constructor
+    //!   (no URDF when there is none).
+    // -------------------------------------------------------------------------
+    [[nodiscard]] ToolMount const& toolMount() const
+    {
+        return m_tool;
+    }
 
     // -------------------------------------------------------------------------
     //! Runs a single robot through @ref read: @ref secure, @ref write, the

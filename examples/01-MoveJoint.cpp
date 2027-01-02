@@ -27,7 +27,6 @@
 
 #include <cstdlib>
 #include <iostream>
-#include <memory>
 
 // Gives the suffixes of the units: 0.3_rad, 4.0_s.
 using namespace robotik::literals;
@@ -35,24 +34,21 @@ using namespace robotik::literals;
 // -----------------------------------------------------------------------------
 static int example()
 {
-    // Step 1: load the arm with its physics. `open` answers a Result: the
-    // robot, or the reason of the failure. `require` takes the robot or
-    // throws.
-    std::unique_ptr<robotik::RobotScene> scene =
-        robotik::require(robotik::RobotScene::open(robots::arm6::MODEL));
+    // Step 1: open the arm with its physics. `simulate` answers a Result: the
+    // robot, or the reason of the failure. `require` takes the robot or throws.
+    // `scene` is a std::unique_ptr<robotik::RobotScene>: it owns the robot and
+    // makes the time pass. `arm` is a robots::arm6::View: the robot by the names
+    // of its joints, all found now. Later, no name is searched.
+    auto const [scene, arm] =
+        robotik::require(robotik::simulate<robots::arm6::View>());
 
-    // Step 2: get the arm by the names of its joints. `view` finds them once,
-    // before the movement: later, no name is searched.
-    robots::arm6::View const arm =
-        robotik::require(robots::arm6::view(scene->robot()));
-
-    // Step 3: give the target. This joint turns, so its unit is the radian:
+    // Step 2: give the target. This joint turns, so its unit is the radian:
     // 0.3_m does not compile here, nor a wrong name. Nothing moves yet, the
     // command is only stored.
     robotik::Radians const target = 0.3_rad;
     arm.shoulder().moveTo(target);
 
-    // Step 4: let 4 s of simulated time pass. The motor goes to the target
+    // Step 3: let 4 s of simulated time pass. The motor goes to the target
     // at a limited speed.
     if (scene->run(4.0_s) != robotik::RobotRuntime::StepStatus::OK)
     {
@@ -60,7 +56,7 @@ static int example()
         return EXIT_FAILURE;
     }
 
-    // Step 5: read the encoder. A command is a wish: only the measure says
+    // Step 4: read the encoder. A command is a wish: only the measure says
     // where the joint is. Accept an error of 0.02 rad (about 1 degree). The
     // unit is printed with the number.
     robotik::Radians const angle = arm.shoulder().position();

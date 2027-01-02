@@ -19,6 +19,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../../doc/tools/
 | [Motion.hpp](Motion.hpp) | the table of a planned move, and `sample(motion, t)` that reads one `MotionState` |
 | [MotionPlayer.hpp](MotionPlayer.hpp) | plays a `Motion` on the joints, one control step at a time |
 | [JointMover.hpp](JointMover.hpp) | joint moves of the same joints, again and again, without a table nor a new allocation: the skills use it |
+| [LinePlanner.hpp](LinePlanner.hpp) | calculates a straight line in another thread while the robot runs, for a goal that is known only then |
 | [Servo.hpp](Servo.hpp) | `servoTool`: the tool to a target that the skill computes at each step; `minimumJerk`: a smooth progress |
 | [MotionMeter.hpp](MotionMeter.hpp) | measures acceleration, jerk and the error to the reference, with their largest values |
 
@@ -28,6 +29,7 @@ The figure is a UML diagram drawn by [header_diagrams.py](../../../../doc/tools/
 |------|------|-----------|
 | `planJointMove`, `planLinearMove` | before the move, outside the cycle | yes |
 | `MotionPlayer::update` | at each control period | no |
+| `LinePlanner::ask`, `poll`, `takeLine` | in the cycle, on a real robot | no; its thread does |
 | `JointMover::prepare` | once, before the first move | yes |
 | `JointMover::start`, `update`, `stop` | in the cycle | no, except the text of a refusal |
 | `MotionMeter::update` | at each control period | no, after `reserve` |

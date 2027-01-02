@@ -12,12 +12,16 @@
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 
 #include "RobotIK/Robot/Kinematics.hpp"
+#include "RobotIK/Robot/Motion/LinePlanner.hpp"
 #include "RobotIK/Robot/Motion/MotionPlanning.hpp"
+#include "RobotIK/Robot/Motion/MotionPlayer.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <thread>
 #include <vector>
 
 using namespace robotik::literals;
@@ -26,7 +30,7 @@ using namespace robotik::literals;
 //! The arm with six joints, without physics, at a posture of work; @p_wrist
 //! is the angle of joint 5 (0: the wrist is aligned, a singular posture).
 static std::unique_ptr<robotik::RobotScene> armAt(robotik::Radians p_wrist,
-                                      bool p_physics = false)
+                                                  bool p_physics = false)
 {
     robotik::RobotScene::Setup setup;
     if (!p_physics)
@@ -45,8 +49,7 @@ static std::unique_ptr<robotik::RobotScene> armAt(robotik::Radians p_wrist,
 static std::vector<double> modelQ(robotik::Robot const& p_robot,
                                   std::span<double const> p_joints)
 {
-    std::span<double const> const now =
-        p_robot.kinematics().configuration();
+    std::span<double const> const now = p_robot.kinematics().configuration();
     std::vector<double> q(now.begin(), now.end());
     std::vector<int> const& indices = p_robot.model().q_indices;
     for (std::size_t id = 0; id < p_joints.size(); ++id)
@@ -86,7 +89,7 @@ static robotik::Pose toolAt(robotik::Robot const& p_robot,
         joints[p_motion.ids[i]] = p_state.position[i];
     }
     return p_robot.kinematics().requireFramePose(p_robot.tool(),
-                                                    modelQ(p_robot, joints));
+                                                 modelQ(p_robot, joints));
 }
 
 // -----------------------------------------------------------------------------
@@ -135,8 +138,8 @@ TEST(LinearMove, ALineAcrossTheAlignedWristIsRefused)
     std::vector<double> other(joints.positions().begin(),
                               joints.positions().end());
     other[joints.require("joint5")] = -0.3;
-    robotik::Pose const goal = robot.kinematics().requireFramePose(
-        robot.tool(), modelQ(robot, other));
+    robotik::Pose const goal =
+        robot.kinematics().requireFramePose(robot.tool(), modelQ(robot, other));
 
     auto const motion = robotik::planLinearMove(robot,
                                                 robotik::restingState(joints),
@@ -245,9 +248,13 @@ TEST(MoveLinearSkill, ALinePlannedBeforeStartsOnlyWhereItWasPlanned)
     EXPECT_EQ(skill.failure().code, "not_at_start");
     EXPECT_DOUBLE_EQ(robot.joints().target(1U), target);
 
-    // Another goal forgets the line: the next run plans its own.
+    // Another goal forgets the line. No step plans: the program does it.
     goal.position.z += 0.02;
     skill.setGoal(goal);
+    EXPECT_EQ(run(), robotik::Status::FAILURE);
+    EXPECT_EQ(skill.failure().code, "not_planned");
+    EXPECT_DOUBLE_EQ(robot.joints().target(1U), target);
+    robotik::require(skill.plan(robot));
     EXPECT_EQ(run(), robotik::Status::SUCCESS) << skill.failure().why;
     EXPECT_FALSE(skill.plan(
         robot, robotik::JointPosture{ .angles = { { "elbow", 0.1_rad } } }));
@@ -270,11 +277,11 @@ TEST(MoveLinearSkill, TheArmGoesDownStraightWithPhysics)
     {
         status = skill.tick(context, 0.01_s);
         arm->step(0.01_s);
-        worst = std::max(
-            worst,
-            toSegment(robot.requireFramePose(robot.tool()).position,
-                      start.position,
-                      goal.position));
+        worst =
+            std::max(worst,
+                     toSegment(robot.requireFramePose(robot.tool()).position,
+                               start.position,
+                               goal.position));
     }
     ASSERT_EQ(status, robotik::Status::SUCCESS) << skill.failure().why;
     EXPECT_LT(robotik::distance(robot.requireFramePose(robot.tool()).position,
@@ -283,4 +290,112 @@ TEST(MoveLinearSkill, TheArmGoesDownStraightWithPhysics)
               0.005);
     // The real arm lags behind its reference: a few millimetres at most.
     EXPECT_LT(worst, 0.005) << "the tool leaves the line by " << worst << " m";
+}
+
+// -----------------------------------------------------------------------------
+//! Waits for the answer of the thread, as a control loop does between its steps.
+static robotik::LinePlanner::Progress answerOf(robotik::LinePlanner& p_planner,
+                                               std::uint32_t p_ticket)
+{
+    using Progress = robotik::LinePlanner::Progress;
+    Progress progress = p_planner.poll(p_ticket);
+    for (int i = 0; i < 20000 && progress == Progress::WAITING; ++i)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        progress = p_planner.poll(p_ticket);
+    }
+    return progress;
+}
+
+// -----------------------------------------------------------------------------
+TEST(LinePlanner, GivesTheLineThatTheProgramWouldPlan)
+{
+    using Progress = robotik::LinePlanner::Progress;
+    auto arm = armAt(1.54_rad);
+    robotik::Robot& robot = arm->robot();
+    robotik::JointSet const& joints = robot.joints();
+    robotik::Pose goal = robot.requireFramePose(robot.tool());
+    goal.position.z -= 0.05;
+    std::size_t const tool = robot.kinematics().frameId(robot.tool());
+
+    robotik::LinePlanner planner(robot);
+    EXPECT_EQ(planner.poll(0U), Progress::NONE);
+    std::uint32_t const ticket = planner.ask(joints, tool, goal, {});
+    ASSERT_NE(ticket, 0U);
+    ASSERT_EQ(answerOf(planner, ticket), Progress::READY);
+    robotik::MotionPlayer player;
+    planner.takeLine(player);
+
+    robotik::Motion const here =
+        robotik::require(robotik::planLinearMove(robot,
+                                                 robotik::restingState(joints),
+                                                 robot.tool(),
+                                                 goal,
+                                                 robotik::limitsOf(joints)));
+    EXPECT_EQ(player.motion().ids, here.ids);
+    EXPECT_EQ(player.motion().positions, here.positions);
+
+    // Out of reach: a code, and the planner takes the next question.
+    goal.position.x += 3.0;
+    std::uint32_t const far = planner.ask(joints, tool, goal, {});
+    EXPECT_EQ(planner.poll(ticket), Progress::NONE) << "a later question";
+    ASSERT_EQ(answerOf(planner, far), Progress::REFUSED);
+    EXPECT_EQ(planner.takeRefusal().code, "no_ik_solution");
+    EXPECT_NE(planner.ask(joints, tool, goal, {}), 0U);
+}
+
+// -----------------------------------------------------------------------------
+TEST(MoveLinearSkill, WaitsAtRestWhileThePlannerOfARealRobotCalculates)
+{
+    auto arm = armAt(1.54_rad, true);
+    robotik::Robot& robot = arm->robot();
+    robotik::LinePlanner planner(robot);
+    robotik::Beliefs beliefs;
+    robotik::RobotContext context{ { beliefs }, robot, &planner };
+    robotik::MoveLinearSkill skill;
+    skill.prepare(robot);
+    auto const run = [&]
+    {
+        skill.reset();
+        robotik::Status status = robotik::Status::RUNNING;
+        for (int i = 0; i < 20000 && status == robotik::Status::RUNNING; ++i)
+        {
+            status = skill.tick(context, 0.01_s);
+            arm->step(0.01_s);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        return status;
+    };
+    // The goal is given after the start, as a position that a camera saw. The
+    // second one changes the goal: the planner answers again.
+    for (double const drop : { 0.05, -0.02 })
+    {
+        robotik::Pose goal = robot.requireFramePose(robot.tool());
+        goal.position.z -= drop;
+        skill.setGoal(goal);
+        ASSERT_EQ(run(), robotik::Status::SUCCESS) << skill.failure().why;
+        EXPECT_LT(
+            robotik::distance(robot.requireFramePose(robot.tool()).position,
+                              goal.position)
+                .value(),
+            0.005);
+    }
+
+    // A refusal does not move the arm.
+    robotik::Pose far = robot.requireFramePose(robot.tool());
+    far.position.x += 3.0;
+    double const target = robot.joints().target(1U);
+    skill.setGoal(far);
+    EXPECT_EQ(run(), robotik::Status::FAILURE);
+    EXPECT_EQ(skill.failure().code, "no_ik_solution");
+    EXPECT_DOUBLE_EQ(robot.joints().target(1U), target);
+
+    // A run cancelled while the thread calculates does not stop the next one.
+    far.position.x -= 3.0;
+    far.position.z += 0.02;
+    skill.setGoal(far);
+    skill.reset();
+    EXPECT_EQ(skill.tick(context, 0.01_s), robotik::Status::RUNNING);
+    skill.cancel(context);
+    EXPECT_EQ(run(), robotik::Status::SUCCESS) << skill.failure().why;
 }
