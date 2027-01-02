@@ -109,7 +109,7 @@ src/<library>/...  implementation and private headers, `"runtime/Common/Text.hpp
             MobileManipulator: whole-body control, track(target, base, q) ->
             base velocity + joint speeds, weighted least squares, no allocation;
             Kinematics::frameJacobian for the arm columns),
-            Motion/ (planned moves: MotionLimits, Motion, planJointMove, planLinearMove, MotionPlayer, JointMover (no table, memory taken once);
+            Motion/ (planned moves: MotionLimits, Motion, planJointMove, planLinearMove, MotionPlayer, JointMover (no table, memory taken once), LinePlanner (straight lines in another thread, real robots);
             only src/runtime/Robot/Motion/Ruckig/ includes Ruckig),
             Kinematics (Pinocchio)
   Autonomy/ what decides: Context (CellContext, RobotContext), Beliefs,
@@ -420,7 +420,7 @@ sources. At run time the hosts find the built packages with
 - A skill finds its joints and links, and takes its memory, in `Skill::prepare(Robot const&)`: once, called by
   `SkillScheduler::add`; a child ticked by hand is prepared by its parent, or at its first tick. Then `reset` and `tick`
   of `Home`, `MoveJoint(s)`, `MoveTCP` allocate nothing (`make rt-witness`): they use `JointMover`, no table.
-  `MoveLinear` plans its line in its first tick (it starts where the robot is), unless `plan(robot, start)` was called: then no step plans nor allocates, a run fails with `not_at_start` if the arm is elsewhere and `not_planned` after `setGoal`.
+  `MoveLinear` never plans in a step of a real robot: it asks `RobotContext::planner` (`Robot/Motion/LinePlanner.hpp`, one per real robot, made by `Mission::start`: own thread, own copy of the model), at rest, and waits. In a simulation the planner is null and the first tick plans (a run stays the same). `plan(robot, start)` before the run replaces both: `not_at_start` if the arm is elsewhere, `not_planned` after `setGoal` without a planner.
 - A tick that fails is stopped as a cancelled run (`cancel`, `stopping`).
 - What needs longer than a step (a learned model, a server) never blocks `tick`:
   the pattern is `tests/Runtime/TestSlowModelSkill.cpp`.

@@ -481,12 +481,13 @@ d.save()
 
 # Robot/Motion
 d = Uml("Robot/Motion", "Robot/Motion: plan a move once, play it at each step",
-        "UML class diagram. planJointMove and planLinearMove read the MotionLimits and fill a Motion, a table of MotionState samples, before the robot moves. A MotionPlayer holds a Motion and gives the joint targets at each step. A JointMover does joint moves without a table. A MotionMeter measures the acceleration, the jerk and the error to the reference. Only the private Ruckig code includes the Ruckig library.")
+        "UML class diagram. planJointMove and planLinearMove read the MotionLimits and fill a Motion, a table of MotionState samples, before the robot moves. A MotionPlayer holds a Motion and gives the joint targets at each step. A LinePlanner calls planLinearMove in its own thread, on its own copy of the robot model. A JointMover does joint moves without a table. A MotionMeter measures the acceleration, the jerk and the error to the reference. Only the private Ruckig code includes the Ruckig library.")
 d.row(C("MotionPlanning", ["+ planJointMove(...): Result<Motion>", "+ planLinearMove(...): Result<Motion>"], stereo="free functions"),
       C("MotionLimits", ["velocity, acceleration, jerk", "speed_scale"], stereo="struct"),
       C("Ruckig", [], kind="lib", stereo="library"))
 d.row(C("Motion", ["step, duration", "positions, velocities", "accelerations"], stereo="struct"),
-      C("MotionState", ["position, velocity", "acceleration"], stereo="struct"))
+      C("MotionState", ["position, velocity", "acceleration"], stereo="struct"),
+      C("LinePlanner", ["+ ask(joints, link, goal)", "+ poll(ticket): Progress", "+ takeLine(player)"]))
 d.row(C("JointMover", ["+ prepare(joints, ids)", "+ start(joints, goal)", "+ update(joints, dt)"]),
       C("MotionPlayer", ["+ start(motion)", "+ update(dt)", "+ stop()", "+ isPlaying()"]),
       C("MotionMeter", ["+ update(joints, dt)", "+ maxJerk()", "+ maxTrackingError()"]),
@@ -496,6 +497,7 @@ d.link("MotionPlanning", "Motion", "use", "fills")
 d.link("MotionPlanning", "Ruckig", "use", "src/ only")
 d.link("Motion", "MotionState", "use", "sample(motion, t)")
 d.link("MotionPlayer", "Motion", "compose")
+d.link("LinePlanner", "MotionPlayer", "use", "gives a line")
 d.link("MotionPlayer", "JointSet", "use", "writes targets")
 d.link("JointMover", "JointSet", "use")
 d.link("MotionMeter", "JointSet", "use", "reads")

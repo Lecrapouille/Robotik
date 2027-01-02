@@ -142,11 +142,33 @@ Kinematics::Kinematics(Urdf const& p_urdf, ToolMount const& p_tool)
                 "tcp", parent, flange_id, placement, pinocchio::OP_FRAME),
             false);
     }
-    m_impl->data = std::make_unique<pinocchio::Data>(m_impl->model);
     m_impl->q = pinocchio::neutral(m_impl->model);
     m_impl->v = Eigen::VectorXd::Zero(m_impl->model.nv);
+    reserve();
+}
+
+// -----------------------------------------------------------------------------
+Kinematics::Kinematics(std::unique_ptr<Impl> p_impl) : m_impl(std::move(p_impl))
+{
+    reserve();
+}
+
+// -----------------------------------------------------------------------------
+void Kinematics::reserve()
+{
+    m_impl->data = std::make_unique<pinocchio::Data>(m_impl->model);
     m_impl->ik = std::make_unique<IkWorkspace>(m_impl->model);
     updateKinematics();
+}
+
+// -----------------------------------------------------------------------------
+std::unique_ptr<Kinematics> Kinematics::copy() const
+{
+    auto twin = std::make_unique<Impl>();
+    twin->model = m_impl->model;
+    twin->q = m_impl->q;
+    twin->v = m_impl->v;
+    return std::unique_ptr<Kinematics>(new Kinematics(std::move(twin)));
 }
 
 Kinematics::~Kinematics() = default;
@@ -276,7 +298,7 @@ std::size_t Kinematics::frameId(std::string const& p_name) const
 
 // -----------------------------------------------------------------------------
 Pose Kinematics::framePose(std::size_t p_frame,
-                              std::span<double const> p_q) const
+                           std::span<double const> p_q) const
 {
     Eigen::VectorXd const q = Eigen::Map<Eigen::VectorXd const>(
         p_q.data(), static_cast<Eigen::Index>(p_q.size()));
@@ -288,8 +310,8 @@ Pose Kinematics::framePose(std::size_t p_frame,
 
 // -----------------------------------------------------------------------------
 Pose Kinematics::frameJacobian(std::size_t p_frame,
-                                  std::span<double const> p_q,
-                                  std::span<double> p_jacobian) const
+                               std::span<double const> p_q,
+                               std::span<double> p_jacobian) const
 {
     pinocchio::Model const& model = m_impl->model;
     IkWorkspace& work = *m_impl->ik;
@@ -525,7 +547,7 @@ std::vector<int> Kinematics::chainAxes(std::size_t p_frame) const
 
 // -----------------------------------------------------------------------------
 double Kinematics::manipulability(std::size_t p_frame,
-                                     std::span<double const> p_q) const
+                                  std::span<double const> p_q) const
 {
     Eigen::VectorXd const q = Eigen::Map<Eigen::VectorXd const>(
         p_q.data(), static_cast<Eigen::Index>(p_q.size()));
@@ -594,7 +616,7 @@ static double producedShare(Eigen::MatrixXd const& p_rows, Eigen::Index p_axis)
 
 // -----------------------------------------------------------------------------
 std::array<bool, 6> Kinematics::movableAxes(std::size_t p_frame,
-                                               IkGoal p_goal) const
+                                            IkGoal p_goal) const
 {
     Eigen::MatrixXd const jacobian = alignedJacobian(
         m_impl->model, m_impl->q, static_cast<pinocchio::FrameIndex>(p_frame));

@@ -15,6 +15,14 @@ namespace robotik
 {
 
 // ----------------------------------------------------------------------------
+void MotionPlayer::reserve(std::size_t p_joints)
+{
+    m_state.position.reserve(p_joints);
+    m_state.velocity.reserve(p_joints);
+    m_state.acceleration.reserve(p_joints);
+}
+
+// ----------------------------------------------------------------------------
 void MotionPlayer::start(Motion p_motion)
 {
     m_motion = std::move(p_motion);

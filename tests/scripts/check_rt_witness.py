@@ -449,6 +449,7 @@ CORE_WITNESS = r'''
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 #include "RobotIK/Mission/Run.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Robot/Motion/LinePlanner.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/RoboticCell.hpp"
 
@@ -459,6 +460,7 @@ CORE_WITNESS = r'''
 #include <memory>
 #include <filesystem>
 #include <string>
+#include <thread>
 #include <utility>
 
 using namespace robotik::literals;
@@ -467,7 +469,9 @@ extern "C" void* __libc_malloc(std::size_t);
 extern "C" void* __libc_calloc(std::size_t, std::size_t);
 extern "C" void* __libc_realloc(void*, std::size_t);
 
-static bool g_counting = false;      //!< True while the steps are measured.
+//! True while the steps are measured, in the thread of the control loop: the
+//! one of a LinePlanner may allocate.
+static thread_local bool g_counting = false;
 static std::size_t g_allocations = 0; //!< Allocations while counting.
 static double g_longest = 0.0;       //!< Longest tick of the last run (us).
 
@@ -514,12 +518,14 @@ public:
 
 //! Runs a prepared skill to its end, as the scheduler does.
 //! @param p_reached Set to false when the skill does not succeed in 10 s.
+//! @param p_planner Calculates the lines in its thread, or null.
 //! @return The allocations of the run, from its reset to its last tick.
 static std::size_t count(robotik::RobotRuntime& p_robot, robotik::Skill& p_skill,
-                         bool& p_reached)
+                         bool& p_reached,
+                         robotik::LinePlanner* p_planner = nullptr)
 {
     robotik::Beliefs beliefs;
-    robotik::RobotContext context{ { beliefs }, p_robot.robot() };
+    robotik::RobotContext context{ { beliefs }, p_robot.robot(), p_planner };
     robotik::Status status = robotik::Status::RUNNING;
     g_allocations = 0;
     g_counting = true;
@@ -533,6 +539,11 @@ static std::size_t count(robotik::RobotRuntime& p_robot, robotik::Skill& p_skill
             std::chrono::steady_clock::now() - before;
         g_longest = std::max(g_longest, spent.count());
         p_robot.step(0.01_s);
+        if (p_planner != nullptr)
+        {
+            // A true period: the other thread calculates during it.
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
     }
     g_counting = false;
     p_reached = p_reached && status == robotik::Status::SUCCESS;
@@ -687,7 +698,31 @@ static int moveWithoutAllocation(char const* p_urdf)
     refused += count(arm, line, arrived);
     std::printf("MoveLinear refused: %zu allocations\n", refused);
     reached = reached && line.failure().code == "not_planned";
-    return total + again + played + refused == 0 && reached ? 0 : 6;
+    // A goal known only now, as from a camera: the planner of the mission
+    // calculates the line in its thread, and the loop never waits for it.
+    std::size_t asked = 0U;
+    robotik::LinePlanner planner(robot);
+    (void)count(arm, bend, reached);
+    for (double const drop : { 0.03, 0.05 })
+    {
+        robotik::Pose seen = lower;
+        seen.position.z += 0.03 - drop;
+        line.setGoal(seen);
+        asked += count(arm, line, reached, &planner);
+        std::printf("MoveLinear to a new goal, planned in its thread: %zu "
+                    "allocations; longest tick %.0f us\n", asked, g_longest);
+    }
+    {
+        robotik::Pose far = lower;
+        far.position.x += 3.0;
+        bool never = false;
+        line.setGoal(far);
+        asked += count(arm, line, never, &planner);
+        std::printf("MoveLinear that the thread refuses (%s): %zu allocations\n",
+                    line.failure().code.c_str(), asked);
+        reached = reached && line.failure().code == "no_ik_solution";
+    }
+    return total + again + played + refused + asked == 0 && reached ? 0 : 6;
 }
 
 int main(int argc, char** argv)

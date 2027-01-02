@@ -8,8 +8,10 @@
 #include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 
 #include "RobotIK/Autonomy/Context.hpp"
+#include "RobotIK/Robot/Motion/LinePlanner.hpp"
 #include "RobotIK/Robot/Motion/MotionPlanning.hpp"
 #include "runtime/Robot/JointInternals.hpp"
+#include "runtime/Robot/Motion/LineModel.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -62,19 +64,6 @@ static std::vector<ResourceRequirement> needsOf(JointSet const& p_joints,
         }
     }
     return needs;
-}
-
-// -----------------------------------------------------------------------------
-//! The code of a planning error: its first word when it is a code
-//! (@c singular: ...), else @c no_plan.
-static std::string codeOf(std::string const& p_error)
-{
-    std::size_t const colon = p_error.find(':');
-    if (colon == std::string::npos || p_error.find(' ') < colon)
-    {
-        return "no_plan";
-    }
-    return p_error.substr(0, colon);
 }
 
 // -----------------------------------------------------------------------------
@@ -193,7 +182,7 @@ Status HomeSkill::tick(RobotContext& p_context, Seconds p_dt)
                 m_mover.start(joints, m_goals, SKILL_SPEED_SCALE);
             !started)
         {
-            return fail(codeOf(started.error()), started.error());
+            return fail(detail::codeOf(started.error()), started.error());
         }
         m_started = true;
     }
@@ -449,7 +438,7 @@ Status MoveJointsSkill::tick(RobotContext& p_context, Seconds p_dt)
                 m_mover.start(joints, m_goals, SKILL_SPEED_SCALE);
             !started)
         {
-            return fail(codeOf(started.error()), started.error());
+            return fail(detail::codeOf(started.error()), started.error());
         }
         m_started = true;
     }
@@ -556,7 +545,7 @@ Status MoveTCPSkill::tick(RobotContext& p_context, Seconds p_dt)
                 m_mover.start(joints, m_goals, SKILL_SPEED_SCALE);
             !started)
         {
-            return fail(codeOf(started.error()), started.error());
+            return fail(detail::codeOf(started.error()), started.error());
         }
         m_planned = true;
     }
@@ -593,6 +582,7 @@ void MoveLinearSkill::setGoal(Pose const& p_target)
 {
     m_target = p_target;
     m_planned = false;
+    m_ticket = 0U;
     m_start.clear();
 }
 
@@ -651,12 +641,79 @@ void MoveLinearSkill::prepare(Robot const& p_robot)
     {
         m_link = p_robot.requireLink(frame);
     }
+    m_frame_index = p_robot.kinematics().frameId(frame);
+    m_player.reserve(p_robot.joints().countJoints());
+    m_prepared = true;
 }
 
 // -----------------------------------------------------------------------------
 void MoveLinearSkill::reset()
 {
     m_planned = false;
+    m_ticket = 0U; // The answer for the run before is not for this one.
+}
+
+// -----------------------------------------------------------------------------
+bool MoveLinearSkill::isAtFirstRow(JointSet const& p_joints) const
+{
+    Motion const& motion = m_player.motion();
+    for (std::size_t i = 0; i < motion.ids.size(); ++i)
+    {
+        JointId const id = motion.ids[i];
+        double const now = isPositionMode(p_joints.mode(id))
+                               ? p_joints.target(id)
+                               : p_joints.position(id);
+        double const tolerance = p_joints.isPrismatic(id)
+                                     ? m_tolerance.length.value()
+                                     : m_tolerance.angle.value();
+        if (!(std::abs(now - motion.positions[i]) <= tolerance))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+Status MoveLinearSkill::await(Robot const& p_robot, LinePlanner& p_planner)
+{
+    JointSet const& joints = p_robot.joints();
+    switch (p_planner.poll(m_ticket))
+    {
+        case LinePlanner::Progress::WAITING:
+            return Status::RUNNING;
+        case LinePlanner::Progress::REFUSED:
+        {
+            m_ticket = 0U;
+            LinePlanner::Refusal refusal = p_planner.takeRefusal();
+            return fail(std::move(refusal.code), std::move(refusal.why));
+        }
+        case LinePlanner::Progress::READY:
+            m_ticket = 0U;
+            p_planner.takeLine(m_player);
+            if (isAtFirstRow(joints))
+            {
+                return Status::SUCCESS;
+            }
+            break; // The arm moved (a fault): a new line from here.
+        case LinePlanner::Progress::NONE:
+            break; // Not asked, or another skill asked after this one.
+    }
+    if (!m_prepared)
+    {
+        prepare(p_robot);
+    }
+    // The line starts from rest, because the arm cannot wait while it moves.
+    // Nobody commands the joints now: they brake (JointSet::follow).
+    for (JointId id = 0; id < joints.countJoints(); ++id)
+    {
+        if (std::abs(joints.referenceVelocity(id)) > 1e-6)
+        {
+            return Status::RUNNING;
+        }
+    }
+    m_ticket = p_planner.ask(joints, m_frame_index, m_target, m_limits);
+    return Status::RUNNING;
 }
 
 // -----------------------------------------------------------------------------
@@ -666,7 +723,17 @@ Status MoveLinearSkill::tick(RobotContext& p_context, Seconds p_dt)
     JointSet& joints = robot.joints();
     // The two failures below are short words, which need no memory: this skill
     // is then in a loop that must be on time.
-    if (!m_planned && m_ahead && m_start.empty())
+    bool const ready = m_ahead && !m_start.empty();
+    if (!m_planned && !ready && p_context.planner != nullptr)
+    {
+        if (Status const status = await(robot, *p_context.planner);
+            status != Status::SUCCESS)
+        {
+            return status;
+        }
+        m_planned = true;
+    }
+    if (!m_planned && m_ahead && !ready)
     {
         return fail("not_planned", "call plan first");
     }
@@ -700,7 +767,7 @@ Status MoveLinearSkill::tick(RobotContext& p_context, Seconds p_dt)
         auto motion = planLinearMove(robot, from, frame, m_target, limits);
         if (!motion)
         {
-            return fail(codeOf(motion.error()), motion.error());
+            return fail(detail::codeOf(motion.error()), motion.error());
         }
         m_player.start(motion.take());
         m_planned = true;
@@ -730,6 +797,7 @@ void MoveLinearSkill::cancel(RobotContext& p_context)
 {
     m_player.stop(p_context.robot.joints());
     m_planned = false;
+    m_ticket = 0U;
 }
 
 // -----------------------------------------------------------------------------

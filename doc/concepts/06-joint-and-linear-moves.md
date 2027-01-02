@@ -63,6 +63,8 @@ This code comes from `tests/Robot/Motion/TestLinearMove.cpp`.
 
 The calculation of the whole line takes much longer than a control period. If you know the posture where the line starts, do it before the movement with `skill.plan(robot, start)`. Each run then plays the line that is ready. If the arm is not at the start, the run fails with the code `not_at_start` and the arm does not move. After `skill.setGoal(...)`, call `plan` again: the run fails with the code `not_planned` until then.
 
+Often the goal comes from a camera, and nobody knows the line before the run. On a real robot, the mission then gives the calculation to another thread, a `LinePlanner`, without a line of code from you. The skill first lets the arm come to rest, asks for the line, and waits. The control loop continues during this time. The cost is a short stop before the line: a real arm does not turn from a joint move into such a line without a stop. In a simulation, the first step of the line does the calculation, so that a run stays the same from one time to the next.
+
 ## 🎯 How a joint follows its plan
 
 A motor does not receive a position. It receives an effort: a torque for a joint that turns, a force for a joint that slides. A small program, the **joint loop**, turns the plan into an effort at each step of the physics (1 ms in MuJoCo). `JointSet::control` holds the joint loops of a robot.

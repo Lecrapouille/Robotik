@@ -367,11 +367,14 @@ private:
 //! (MoveL): for the last centimetres near an object, where a curve could
 //! hit it (approach, grasp, insertion, a stroke).
 //!
-//! The whole line is planned at the first tick, because it starts where the
-//! robot is. This step is much longer than the others and allocates. When you
-//! know where the line starts, call @ref plan before the movement: the run then
-//! plays a table, without an allocation. Otherwise, a loop that must be on time
-//! needs the motors in their own thread (@ref ThreadedBackend).
+//! The whole line is planned first, because it starts where the robot is. This
+//! is much longer than a control period. Who does it:
+//! - on a real robot, the @ref LinePlanner of the mission, in another thread
+//!   (@c RobotContext::planner). The arm waits at rest, and no step plans nor
+//!   allocates. The goal may come from a camera: nothing is known before.
+//! - in a simulation, the first tick, so that a run stays the same.
+//! - your program, with @ref plan, when it knows where the line starts: the run
+//!   then starts at once.
 //! The plan (@ref planLinearMove) is the inverse kinematics at each millimetre, then a
 //! time law under the speed of the tool and of each joint. A line that
 //! cannot be done fails before the arm moves, with the code of the reason:
@@ -423,6 +426,7 @@ public:
     //! before the arm moves, without an allocation, with the code
     //! @c not_at_start when the arm is not at this posture, and @c not_planned
     //! after @ref setGoal, or after a plan that failed: call @ref plan again.
+    //! With a planner in the context, a new goal goes to this planner instead.
     //! @param p_robot The robot.
     //! @param p_from Where the line starts. A joint that is not there starts
     //!   where it is commanded now; empty for the whole posture of now.
@@ -445,18 +449,25 @@ public:
     //! The actuators of the joints that it moves.
     [[nodiscard]] std::vector<ResourceRequirement>
     needs(Robot const& p_robot) const override;
-    //! Finds the link.
+    //! Finds the link, and takes the memory of a move.
     void prepare(Robot const& p_robot) override;
     //! Starts again at the next tick: the line of @ref plan, or a new one.
     void reset() override;
-    //! Plays the line of @ref plan. Without this call, plans the line once, from where
-    //! the joints are commanded; fails with the code of @ref planLinearMove if
-    //! the line cannot be done.
+    //! Plays the line of @ref plan. Without this call, asks the planner of the
+    //! context and waits, or plans the line in this tick when there is none.
+    //! Fails with the code of @ref planLinearMove if the line cannot be done.
     Status tick(RobotContext& p_context, Seconds p_dt) override;
     //! Holds the joints where they are.
     void cancel(RobotContext& p_context) override;
 
 private:
+
+    //! Brings the joints to rest, asks @p p_planner for the line, and waits.
+    //! @return @c SUCCESS when the player has the line.
+    [[nodiscard]] Status await(Robot const& p_robot, LinePlanner& p_planner);
+    //! @return True when the joints are commanded to the first row of the line
+    //!   that the player has.
+    [[nodiscard]] bool isAtFirstRow(JointSet const& p_joints) const;
 
     //! Link to move; empty for the tool frame.
     std::string m_frame;
@@ -475,6 +486,12 @@ private:
     //! Position of every joint at the start of the line of @ref plan; empty
     //! without it.
     std::vector<double> m_start;
+    //! Index of the link in the kinematic model.
+    std::size_t m_frame_index = 0U;
+    //! Question asked to the planner of the context; 0 for none.
+    std::uint32_t m_ticket = 0U;
+    //! @ref prepare was called.
+    bool m_prepared = false;
     //! @ref plan was called: no step plans any more.
     bool m_ahead = false;
     //! The line is planned, and this run plays it.

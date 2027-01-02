@@ -43,6 +43,7 @@ namespace robotik
 
 class Robot;
 class Beliefs;
+class LinePlanner;
 
 // ****************************************************************************
 //! Where the positions of the beliefs are written (scenario
@@ -140,7 +141,7 @@ struct CellContext
 //! @return The robot, read only, or null when the cell has no such robot.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Robot const* findRobot(CellContext const& p_context,
-                                        std::string_view p_id);
+                                     std::string_view p_id);
 
 // ----------------------------------------------------------------------------
 //! Finds a robot of the cell by an id written in C++.
@@ -150,7 +151,7 @@ struct CellContext
 //! @throws std::logic_error when the cell has no such robot.
 // ----------------------------------------------------------------------------
 [[nodiscard]] Robot const& requireRobot(CellContext const& p_context,
-                                           std::string_view p_id);
+                                        std::string_view p_id);
 
 // ----------------------------------------------------------------------------
 //! The robot of a cell that has one: an observer of a demo with one arm.
@@ -192,6 +193,11 @@ struct RobotContext: CellContext
     //! Joints, sensors, actuators, resources and kinematics of the robot
     //! the skill drives.
     Robot& robot;
+    //! Calculates the straight lines of this robot outside the control loop.
+    //! The mission gives it for a real robot. Null in a simulation, where the
+    //! time waits for a long step and a run stays the same: a skill then
+    //! calculates in its tick.
+    LinePlanner* planner = nullptr;
 };
 
 // ----------------------------------------------------------------------------

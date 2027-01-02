@@ -129,4 +129,4 @@ Rebuild the applications and the plugins: the size of `JointHandle` and of `Join
 | `joints.spin(handle, speed)`, `push`, `follow`, `hold(handle)`, `release(handle)` | `robotik::Axis(joints, handle).spin(speed)`, or keep the axis that `robotik::axis<robotik::Radians>(joints, "name")` or the generated class gives. The functions with an index stay, for a loop over the joints. |
 | `runtime.measureJoint(...)` | A driver calls `RobotIo::measureJoint` in `read`. |
 | `runtime.measureHolding(...)`, `setId(...)`, `toolMount()`, `placeOnCarrier(...)` | Private: the cell and the simulation call them. The name of a robot is the one given to `cell.addRobot(name, ...)`. |
-| `line.setGoal(pose)` after `line.plan(...)` (`MoveLinearSkill`) | Call `plan` again. The run fails with `not_planned` in place of a long calculation in a step. |
+| `line.setGoal(pose)` after `line.plan(...)` (`MoveLinearSkill`) | Call `plan` again, or let the planner of the mission do it on a real robot. Otherwise the run fails with `not_planned` in place of a long calculation in a step. |

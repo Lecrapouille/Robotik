@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1082 692" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">Robot/Motion: plan a move once, play it at each step</title>
-<desc id="desc">UML class diagram. planJointMove and planLinearMove read the MotionLimits and fill a Motion, a table of MotionState samples, before the robot moves. A MotionPlayer holds a Motion and gives the joint targets at each step. A JointMover does joint moves without a table. A MotionMeter measures the acceleration, the jerk and the error to the reference. Only the private Ruckig code includes the Ruckig library.</desc>
+<desc id="desc">UML class diagram. planJointMove and planLinearMove read the MotionLimits and fill a Motion, a table of MotionState samples, before the robot moves. A MotionPlayer holds a Motion and gives the joint targets at each step. A LinePlanner calls planLinearMove in its own thread, on its own copy of the robot model. A JointMover does joint moves without a table. A MotionMeter measures the acceleration, the jerk and the error to the reference. Only the private Ruckig code includes the Ruckig library.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
 <marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
 <marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
@@ -48,19 +48,25 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <rect x="858.5" y="78" width="108.0" height="52" rx="4" class="lib"/>
 <text x="912.5" y="98" class="small" text-anchor="middle">«library»</text>
 <text x="912.5" y="118" class="name" text-anchor="middle">Ruckig</text>
-<rect x="263.70000000000005" y="266" width="208.6" height="124" rx="4" class="box"/>
-<text x="368.00000000000006" y="286" class="small" text-anchor="middle">«struct»</text>
-<text x="368.00000000000006" y="306" class="name" text-anchor="middle">Motion</text>
-<path d="M263.70000000000005 318H472.30000000000007" class="box sep"/>
-<text x="277.70000000000005" y="344" class="member">step, duration</text>
-<text x="277.70000000000005" y="364" class="member">positions, velocities</text>
-<text x="277.70000000000005" y="384" class="member">accelerations</text>
-<rect x="635.5" y="266" width="182.79999999999998" height="104" rx="4" class="box"/>
-<text x="726.9" y="286" class="small" text-anchor="middle">«struct»</text>
-<text x="726.9" y="306" class="name" text-anchor="middle">MotionState</text>
-<path d="M635.5 318H818.3" class="box sep"/>
-<text x="649.5" y="344" class="member">position, velocity</text>
-<text x="649.5" y="364" class="member">acceleration</text>
+<rect x="114.20000000000005" y="266" width="208.6" height="124" rx="4" class="box"/>
+<text x="218.50000000000006" y="286" class="small" text-anchor="middle">«struct»</text>
+<text x="218.50000000000006" y="306" class="name" text-anchor="middle">Motion</text>
+<path d="M114.20000000000005 318H322.80000000000007" class="box sep"/>
+<text x="128.20000000000005" y="344" class="member">step, duration</text>
+<text x="128.20000000000005" y="364" class="member">positions, velocities</text>
+<text x="128.20000000000005" y="384" class="member">accelerations</text>
+<rect x="486.0" y="266" width="182.79999999999998" height="104" rx="4" class="box"/>
+<text x="577.4" y="286" class="small" text-anchor="middle">«struct»</text>
+<text x="577.4" y="306" class="name" text-anchor="middle">MotionState</text>
+<path d="M486.0 318H668.8" class="box sep"/>
+<text x="500.0" y="344" class="member">position, velocity</text>
+<text x="500.0" y="364" class="member">acceleration</text>
+<rect x="724.8" y="266" width="243.0" height="108" rx="4" class="box"/>
+<text x="846.3" y="290" class="name" text-anchor="middle">LinePlanner</text>
+<path d="M724.8 302H967.8" class="box sep"/>
+<text x="738.8" y="328" class="member">+ ask(joints, link, goal)</text>
+<text x="738.8" y="348" class="member">+ poll(ticket): Progress</text>
+<text x="738.8" y="368" class="member">+ takeLine(player)</text>
 <rect x="77.19999999999999" y="474" width="217.2" height="108" rx="4" class="box"/>
 <text x="185.79999999999998" y="498" class="name" text-anchor="middle">JointMover</text>
 <path d="M77.19999999999999 510H294.4" class="box sep"/>
@@ -85,17 +91,19 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <path d="M839.2 510H1004.8000000000001" class="box sep"/>
 <text x="853.2" y="536" class="member">Robot/Joints.hpp</text>
 <path d="M461.7 96.0L533.7 96.0" class="umld" marker-end="url(#open)"/>
-<path d="M362.7 182.0L362.7 266.0" class="umld" marker-end="url(#open)"/>
+<path d="M219.2 182.0L219.2 266.0" class="umld" marker-end="url(#open)"/>
 <path d="M445.7 182.0L445.7 204.0L874.5 204.0L874.5 130.0" class="umld" marker-end="url(#open)"/>
-<path d="M472.3 284.0L635.5 284.0" class="umld" marker-end="url(#open)"/>
-<path d="M411.4 474.0L411.4 390.0" class="uml" marker-start="url(#diam)"/>
+<path d="M322.8 284.0L486.0 284.0" class="umld" marker-end="url(#open)"/>
+<path d="M367.1 474.0L367.1 416.0L282.2 416.0L282.2 390.0" class="uml" marker-start="url(#diam)"/>
+<path d="M740.8 374.0L740.8 429.0L495.2 429.0L495.2 474.0" class="umld" marker-end="url(#open)"/>
 <path d="M495.2 602.0L495.2 624.0L855.2 624.0L855.2 542.0" class="umld" marker-end="url(#open)"/>
 <path d="M278.4 582.0L278.4 637.0L855.2 637.0L855.2 542.0" class="umld" marker-end="url(#open)"/>
 <path d="M767.2 492.0L839.2 492.0" class="umld" marker-end="url(#open)"/>
 <text x="471.7" y="89.0" class="lbl">reads</text>
-<text x="370.7" y="224.0" class="lbl">fills</text>
+<text x="227.2" y="224.0" class="lbl">fills</text>
 <text x="453.7" y="199.0" class="lbl">src/ only</text>
-<text x="482.3" y="277.0" class="lbl">sample(motion, t)</text>
+<text x="332.8" y="277.0" class="lbl">sample(motion, t)</text>
+<text x="502.2" y="456.5" class="lbl">gives a line</text>
 <text x="503.2" y="619.0" class="lbl">writes targets</text>
 <text x="777.2" y="485.0" class="lbl">reads</text>
 <path d="M32 646H76" class="umld" marker-end="url(#open)"/>
