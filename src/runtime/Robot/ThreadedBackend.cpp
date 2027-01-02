@@ -417,6 +417,8 @@ void ThreadedBackend::checkLink() noexcept
 void ThreadedBackend::cycle(Seconds p_elapsed) noexcept
 {
     m_age += p_elapsed.value();
+    // Before the commands: those that wait here were decided before the question.
+    bool const asked = m_asked.exchange(false, std::memory_order_acquire);
     if (m_commands.take())
     {
         Commands const& commands = m_commands.get();
@@ -430,6 +432,9 @@ void ThreadedBackend::cycle(Seconds p_elapsed) noexcept
             m_silent = false;
         }
     }
+    // Which machine is it? No target goes out before the mission has agreed,
+    // which it says by its next command.
+    m_silent = m_silent || asked;
     follow();
     // The link is back without a position to hold: the target is the one of
     // before the loss, so it does not go out.
@@ -442,7 +447,6 @@ void ThreadedBackend::cycle(Seconds p_elapsed) noexcept
     {
         m_driver->write(*m_io, m_settings.period);
     }
-    bool const asked = m_asked.exchange(false, std::memory_order_acquire);
     if (asked)
     {
         m_machine = m_driver->identity();

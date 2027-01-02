@@ -148,6 +148,8 @@ stateDiagram-v2
 
 A position is held only if it was measured, is a number and is inside the limits. Until then the state is `BLIND`. `JointSet::holdMeasured` makes this check, for the runtime and for the thread of the motors: there is no other way for a measure to become a target. `acknowledge` reads the robot again, because the measure of the last step may be old.
 
+When `acknowledge` refuses, no target goes out before an `acknowledge` that succeeds, even if the link is lost and comes back in between. With `ThreadedBackend`, the thread of the motors stops its targets by itself as soon as `acknowledge` asks which machine answers: the program does not have to make another step. It sends targets again with the first command that follows the agreement.
+
 In `BLIND` and `REFUSED`, the runtime does not call `write`: the only target it knows is the one of before the loss, or the one of another machine. It calls `standBy(io, dt)` instead. By default this method does nothing, and the drive reacts as when nobody talks to it. So give the drive a watchdog, or override `standBy`, and choose the reaction (brake, hold, slow stop) for the mechanics of the robot.
 
 ## 🛑 What a joint does in each fault

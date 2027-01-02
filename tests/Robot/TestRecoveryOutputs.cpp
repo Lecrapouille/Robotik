@@ -405,6 +405,44 @@ TEST(RecoveryOutputs, TheThreadSendsNothingToARefusedMachine)
     EXPECT_DOUBLE_EQ(b.log->target.load(), -0.4);
 }
 
+// -----------------------------------------------------------------------------
+TEST(RecoveryOutputs, ARefusalStopsTheTargetsWithoutAnotherStep)
+{
+    // From an audit of the commit ce57f40: the mission waits for a person, and
+    // does not call step() any more.
+    OutputBench b(true);
+    b.log->online = false;
+    ASSERT_TRUE(b.waitReads(4));
+    b.step();
+    b.log->replacement = true;
+    b.log->online = true;
+    ASSERT_TRUE(b.waitReads(4));
+    b.step();
+    ASSERT_FALSE(b.runtime.acknowledge());
+    int const before = b.log->writes.load();
+    ASSERT_TRUE(b.waitReads(12));
+    EXPECT_EQ(b.log->writes.load(), before);
+
+    // Lost and back: the agreement is still missing.
+    b.log->online = false;
+    ASSERT_TRUE(b.waitReads(4));
+    b.step();
+    b.log->online = true;
+    for (int i = 0; i < 3; ++i)
+    {
+        ASSERT_TRUE(b.waitReads(4));
+        b.step();
+    }
+    ASSERT_TRUE(b.waitReads(4));
+    EXPECT_EQ(b.log->writes.load(), before);
+
+    b.log->replacement = false;
+    robotik::require(b.runtime.acknowledge());
+    b.step();
+    ASSERT_TRUE(b.waitReads(4));
+    EXPECT_GT(b.log->writes.load(), before);
+}
+
 //! A drive that answers late to the question "which machine are you?".
 class SlowIdentity final: public robotik::RobotBackend
 {
@@ -431,14 +469,17 @@ public:
         ++reads;
     }
     // -----------------------------------------------------------------------------
-    void write(robotik::RobotIo&, robotik::Seconds) noexcept override {}
+    void write(robotik::RobotIo&, robotik::Seconds) noexcept override
+    {
+        ++writes;
+    }
     // -----------------------------------------------------------------------------
     Health health() const noexcept override
     {
         return m_ok ? Health{} : Health{ false, "offline" };
     }
     std::atomic<bool> online{ true }, stuck{ false };
-    std::atomic<int> reads{ 0 };
+    std::atomic<int> reads{ 0 }, writes{ 0 };
 
 private:
 
@@ -485,9 +526,11 @@ TEST(RecoveryOutputs, ADriveThatDoesNotAnswerDoesNotBlockTheMission)
     runtime.step(0.01_s);
     EXPECT_FALSE(runtime.health().ok);
 
-    // It answers at last: this is not an agreement.
+    // It answers at last: this is not an agreement, and no target goes out.
+    int const before = drive.writes.load();
     drive.stuck = false;
     ASSERT_TRUE(stepUntil("acknowledge"));
+    EXPECT_EQ(drive.writes.load(), before);
     robotik::require(runtime.acknowledge());
     runtime.deactivate();
 }

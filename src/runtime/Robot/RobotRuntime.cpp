@@ -277,7 +277,9 @@ Result<void> RobotRuntime::acknowledge()
         return refuse(m_health.why);
     }
     // The same checks as at a start: during the loss, a person may have moved
-    // the arm, or plugged another one.
+    // the arm, or plugged another one. From here no target goes out, whatever
+    // the link does, before a check that is complete.
+    m_unchecked = true;
     Result<void> checked = checkIdentity();
     if (!m_backend->health().ok)
     {
@@ -322,6 +324,7 @@ void RobotRuntime::release()
         m_robot.m_resources->restore(id, FaultCause::MOTOR);
     }
     m_link = Link::UP;
+    m_unchecked = false;
     m_motor_fault = false;
     m_stage = Stage::CONFIGURED;
 }
@@ -476,10 +479,11 @@ void RobotRuntime::write(Seconds p_dt)
     // The link is back, and no read has said yet where the robot is.
     bool const unread =
         m_link == Link::LOST && !m_simulated && m_backend->health().ok;
-    if (unread || m_link == Link::BLIND || m_link == Link::REFUSED)
+    if (unread || m_unchecked || m_link == Link::BLIND ||
+        m_link == Link::REFUSED)
     {
-        // The only target known is the one of before the loss, or of another
-        // machine: none is better.
+        // The only target known is the one of before the loss, or of a machine
+        // that is not the right one, or not known: none is better.
         m_backend->standBy(*m_io, p_dt);
         return;
     }
@@ -585,6 +589,7 @@ void RobotRuntime::setLink(Link p_link)
     m_link = p_link;
     bool const up = p_link == Link::UP;
     m_health = up ? RobotBackend::Health{} : m_health;
+    m_unchecked = m_unchecked && !up;
     ResourceManager& resources = *m_robot.m_resources;
     ActuatorSet const& actuators = m_robot.m_actuators;
     for (std::size_t i = 0; i < actuators.countDevices(); ++i)
