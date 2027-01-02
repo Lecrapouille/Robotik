@@ -18,7 +18,7 @@
 //! This program runs without hardware: the machine is simulated below.
 // ****************************************************************************
 
-#include "robots/Arm6.hpp"
+#include "generated/Arm6.hpp"
 
 #include "RobotIK/Hal/RobotIo.hpp"
 #include "RobotIK/Robot/Calibration.hpp"

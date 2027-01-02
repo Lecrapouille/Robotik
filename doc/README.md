@@ -27,6 +27,7 @@ If words like *joint*, *frame* or *gripper* are new to you, read [Robotics in te
 
 ## 📖 Browse by topic
 
+- [C++ examples](examples/README.md) start with a joint inventory and a simulated movement.
 - [Tutorials](tutorials/README.md) walk through working examples in order.
 - [Guides](guides/README.md) give the steps for a particular task in an existing project.
 - [Concepts](concepts/README.md) explain how robots sense, decide and move.

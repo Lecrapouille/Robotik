@@ -18,7 +18,7 @@
 //! new compilation.
 // ****************************************************************************
 
-#include "robots/Arm6.hpp"
+#include "generated/Arm6.hpp"
 
 #include "RobotIK/Simulation/Cell/SimulatedCell.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"

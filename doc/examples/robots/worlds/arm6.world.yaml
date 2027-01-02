@@ -1,5 +1,5 @@
 # The arm of the first lesson. During the build, robotik-gen writes the C++ class
-# of this robot from this file: robots/Arm6.hpp.
+# of this robot from this file: generated/Arm6.hpp.
 world:
   id: arm6
   entities:

@@ -33,7 +33,7 @@ RobotIK-tests.CXXFLAGS := -Wno-old-style-cast -Wno-sign-conversion -Wno-duplicat
     -Wno-useless-cast -Wno-ctor-dtor-privacy -Wno-float-equal -Wno-switch-enum -Wno-null-dereference
 RobotIK-tests.LIBS := -ldl
 # tests/Cell/TestRobotSource.cpp: the generated C++ against the YAML.
-RobotIK-tests.GENERATED_HEADERS := robots/MecanumBase.hpp robots/TestArm.hpp robots/TestCart.hpp robots/TestPicker.hpp cells/TestPair.hpp cells/TestCarrier.hpp
+RobotIK-tests.GENERATED_HEADERS := generated/MecanumBase.hpp robots/TestArm.hpp robots/TestCart.hpp robots/TestPicker.hpp cells/TestPair.hpp cells/TestCarrier.hpp
 $(eval $(call ROBOTIK_GENERATE,robots/TestArm.hpp,tests/data/worlds/generated.world.yaml,arm))
 $(eval $(call ROBOTIK_GENERATE,robots/TestCart.hpp,tests/data/worlds/generated.world.yaml,cart-2))
 $(eval $(call ROBOTIK_GENERATE,robots/TestPicker.hpp,tests/data/worlds/generated.world.yaml,picker,--strict))

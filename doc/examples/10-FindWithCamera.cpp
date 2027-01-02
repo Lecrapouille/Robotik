@@ -17,7 +17,7 @@
 //! PPM file. Give a folder as argument to choose where the file goes.
 // ****************************************************************************
 
-#include "robots/SeeingArm.hpp"
+#include "generated/SeeingArm.hpp"
 
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "RobotIK/Simulation/Package/Simulation.hpp"
@@ -35,9 +35,9 @@
 
 using namespace robotik::literals;
 
-//! The arm, its camera and the cube. The build wrote robots/SeeingArm.hpp from
+//! The arm, its camera and the cube. The build wrote generated/SeeingArm.hpp from
 //! this file, as in lesson 9.
-static constexpr char const* WORLD = "examples/robots/worlds/table.world.yaml";
+static constexpr char const* WORLD = "doc/examples/robots/worlds/table.world.yaml";
 
 // -----------------------------------------------------------------------------
 //! Writes a picture in a PPM file: a short text, then the bytes of the pixels.

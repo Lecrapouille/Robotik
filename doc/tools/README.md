@@ -14,7 +14,7 @@ RobotIK keeps some of its rules in small Python programs. A rule that only lives
 | [tests/scripts/check_demos.py](../../tests/scripts/check_demos.py) | `make check-demos` | does every scenario of the built plugins still end as its file says? |
 | [tests/scripts/check_external.py](../../tests/scripts/check_external.py) | `make check-external` | does the protocol for another simulator still work, request by request? |
 | [tests/scripts/check_pollen.py](../../tests/scripts/check_pollen.py) | none | does the MicroDuck plugin handle the failures of the Pollen services? |
-| [scripts/add_cpp_separators.py](../../scripts/add_cpp_separators.py) | none | does every function of a `.cpp` file have its separator line? |
+| [tests/scripts/add_cpp_separators.py](../../tests/scripts/add_cpp_separators.py) | none | does every function of a `.cpp` file have its separator line? |
 | [tests/scripts/robot_kinematics.py](../../tests/scripts/robot_kinematics.py) | none | which pose and Jacobian does Pinocchio give for a URDF, to compare with RobotIK? |
 
 ## 🎨 Draw a diagram
@@ -188,8 +188,8 @@ python3 tests/scripts/check_pollen.py build/linux-gcc-debug/bin/robotik-run buil
 The `.cpp` files of RobotIK put a line of 77 dashes before each function, so that the eye finds the functions fast. The script adds the missing lines. It uses Universal Ctags (`universal-ctags` on Debian) to find the functions without compiling, and leaves lambdas and declarations alone. It can run again without adding duplicates.
 
 ```bash
-python3 scripts/add_cpp_separators.py src/runtime/Robot/RoboticCell.cpp
-python3 scripts/add_cpp_separators.py --check src demos tests doc/tutorials   # exit 1 if a line is missing
+python3 tests/scripts/add_cpp_separators.py src/runtime/Robot/RoboticCell.cpp
+python3 tests/scripts/add_cpp_separators.py --check src demos tests doc/tutorials   # exit 1 if a line is missing
 ```
 
 ### 📐 robot_kinematics.py

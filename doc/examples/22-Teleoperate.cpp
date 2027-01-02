@@ -27,8 +27,8 @@
 //! that are plausible but not measured.
 // ****************************************************************************
 
-#include "robots/Follower.hpp"
-#include "robots/Leader.hpp"
+#include "generated/Follower.hpp"
+#include "generated/Leader.hpp"
 
 #include "RobotIK/Robot/RoboticCell.hpp"
 

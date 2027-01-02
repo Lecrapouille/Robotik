@@ -289,12 +289,12 @@ Leave one blank line between the closing banner and `#pragma once`.
 
 In `.cpp` files, put `// ` followed by 77 dashes before each named function
 or method definition, above its attached comments. Keep lambdas unchanged.
-After editing C++ sources, run the [separator script](../../../scripts/add_cpp_separators.py)
+After editing C++ sources, run the [separator script](../../../tests/scripts/add_cpp_separators.py)
 on the files you changed, from the repository root:
 
 ```bash
-python3 scripts/add_cpp_separators.py path/to/file.cpp
-python3 scripts/add_cpp_separators.py --check path/to/file.cpp
+python3 tests/scripts/add_cpp_separators.py path/to/file.cpp
+python3 tests/scripts/add_cpp_separators.py --check path/to/file.cpp
 ```
 
 Requires Python 3 and Universal Ctags with JSON support (`universal-ctags`

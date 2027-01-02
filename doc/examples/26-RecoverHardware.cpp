@@ -31,8 +31,8 @@
 //! The machines are in common/SimulatedBus.hpp, their errors are invented.
 // ****************************************************************************
 
-#include "robots/Follower.hpp"
-#include "robots/Leader.hpp"
+#include "generated/Follower.hpp"
+#include "generated/Leader.hpp"
 
 #include "RobotIK/Robot/Calibration.hpp"
 #include "RobotIK/Robot/RoboticCell.hpp"

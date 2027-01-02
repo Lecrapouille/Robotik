@@ -13,13 +13,17 @@
 //! joint of this arm turns, so its position is an angle in radians. You give a
 //! target, the simulated motor goes there, and the encoder measures the result.
 //!
+//! This program starts a simulation on the computer. For physical motors,
+//! use a driver and a RoboticCell as in lesson 24. The axis commands carry
+//! over. The scene and its simulated clock stay on the computer.
+//!
 //! The program calls the joints by what they do: arm.shoulder(). The build writes
-//! these names in robots/Arm6.hpp, from the file
-//! examples/robots/worlds/arm6.world.yaml. Lesson 2 shows how to command a joint
+//! these names in generated/Arm6.hpp, from the file
+//! doc/examples/robots/worlds/arm6.world.yaml. Lesson 2 shows how to command a joint
 //! without this file, for a robot that you know only when the program runs.
 // ****************************************************************************
 
-#include "robots/Arm6.hpp"
+#include "generated/Arm6.hpp"
 
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
@@ -34,6 +38,8 @@ using namespace robotik::literals;
 // -----------------------------------------------------------------------------
 static int example()
 {
+    // View is a generated set of accessors, not a 3D viewer. Lesson 00 shows
+    // how arm.shoulder() and arm.joint2() select the same joint.
     // Step 1: open the arm with its physics. `simulate` answers a Result: the
     // robot, or the reason of the failure. `require` takes the robot or throws.
     // `scene` is a std::unique_ptr<robotik::RobotScene>: it owns the robot and

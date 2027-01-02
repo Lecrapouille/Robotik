@@ -8,7 +8,7 @@
 // ****************************************************************************
 //! @file 24-CompiledRobot.cpp
 //! The program of a robot in service: a Mecanum base whose wheels, joints and
-//! limits are compiled in it. robotik-gen wrote robots/MecanumBase.hpp from
+//! limits are compiled in it. robotik-gen wrote generated/MecanumBase.hpp from
 //! the world file of the simulation, during the build. The program links
 //! librobotik-runtime alone: no YAML, no simulator.
 //!
@@ -19,7 +19,7 @@
 //! each wheel needs.
 // ****************************************************************************
 
-#include "robots/MecanumBase.hpp"
+#include "generated/MecanumBase.hpp"
 
 #include <cmath>
 #include <cstdio>

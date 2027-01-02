@@ -18,8 +18,8 @@
 //! printer) slide: their values are lengths.
 // ****************************************************************************
 
-#include "robots/Arm6.hpp"
-#include "robots/Gantry.hpp"
+#include "generated/Arm6.hpp"
+#include "generated/Gantry.hpp"
 
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
@@ -28,21 +28,20 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
-#include <memory>
 #include <optional>
-#include <string>
 
 using namespace robotik::literals;
 
 // -----------------------------------------------------------------------------
-//! Prints how far a link would go.
+//! Prints the change in position only. The orientation of the link and
+//! the individual joint angles are separate quantities.
 //! @param p_now Where it is. A Pose is a position in metres and a rotation,
 //!   relative to the base of the robot.
 //! @param p_then Where it would be.
 //! @return The displacement, in metres.
-static robotik::Vector3 compare(char const* p_link,
-                                robotik::Pose const& p_now,
-                                robotik::Pose const& p_then)
+static robotik::Vector3 displacement(char const* p_link,
+                                     robotik::Pose const& p_now,
+                                     robotik::Pose const& p_then)
 {
     robotik::Vector3 const move = p_then.position - p_now.position;
     std::cout << p_link << " would move by " << move.x << ", " << move.y << ", "
@@ -62,37 +61,37 @@ static int example()
     turned.joint2 = 0.3_rad;
     // `tool` is the link at the end of the arm. `pose` comes from the measured
     // joints, `poseAt` from a posture: it calculates, and nothing moves.
-    robotik::Vector3 const curve =
-        compare("The tool", arm.tool().pose(), arm.poseAt(arm.tool(), turned));
+    robotik::Vector3 const curve = displacement(
+        "The tool", arm.tool().pose(), arm.poseAt(arm.tool(), turned));
 
     // Step 2: the Cartesian robot. Its joints slide, so the fields of its posture
     // are lengths: 0.2_rad for joint_x does not compile, a slide has no angle.
-    // This robot needs no physics here: we only calculate.
-    std::unique_ptr<robotik::RobotScene> gantry =
-        robotik::require(robotik::RobotScene::open(
-            robots::gantry::MODEL, { .physics = std::nullopt }));
-    robots::gantry::View const slides =
-        robotik::require(robots::gantry::view(gantry->robot()));
+    // We open a second, independent scene. The first view can stay alive.
+    // Here we select geometry alone with physics disabled. RobotScene::open
+    // accepts this option. Bind the generated names to that same robot.
+    auto const gantry = robotik::require(robotik::RobotScene::open(
+        robots::gantry::MODEL, { .physics = std::nullopt }));
+    auto const slides = robotik::require(robots::gantry::view(gantry->robot()));
     robots::gantry::Posture moved;
     moved.joint_x = 0.2_m;
     moved.joint_y = 0.1_m;
     moved.joint_z = -0.05_m;
     robotik::Vector3 const line =
-        compare("link_z",
-                slides.link_z().pose(),
-                slides.poseAt(slides.link_z(), moved));
+        displacement("link_z",
+                     slides.link_z().pose(),
+                     slides.poseAt(slides.link_z(), moved));
 
     // Step 3: compare. For the Cartesian robot, the movement of the link is
     // the movement of the joints: one joint for each axis. For the arm, one
     // joint moves the tool on a circle: X and Z change together.
-    bool const same = std::abs(line.x - 0.2) < 1e-9 &&
-                      std::abs(line.y - 0.1) < 1e-9 &&
-                      std::abs(line.z + 0.05) < 1e-9;
+    robotik::Length const tolerance(1e-9);
+    bool const same =
+        robotik::isNear(robotik::Length(line.x), moved.joint_x, tolerance) &&
+        robotik::isNear(robotik::Length(line.y), moved.joint_y, tolerance) &&
+        robotik::isNear(robotik::Length(line.z), moved.joint_z, tolerance);
     bool const circle = std::abs(curve.x) > 0.01 && std::abs(curve.z) > 0.01;
-
-    // Step 4: the real joint did not move, because we only calculated.
-    robotik::Radians const angle = arm.shoulder().position();
-    bool const still = std::abs(angle.value()) < 1e-9;
+    bool const still = robotik::isNear(
+        arm.shoulder().position(), 0.0_rad, robotik::Radians(1e-9));
     return same && circle && still ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 

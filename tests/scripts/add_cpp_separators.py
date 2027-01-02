@@ -9,8 +9,8 @@
 
 Requires Python 3 and Universal Ctags with JSON support (Debian: universal-ctags).
 Run from the repository root, for example:
-    python3 scripts/add_cpp_separators.py demos/Painter/src
-    python3 scripts/add_cpp_separators.py --check src demos tests doc/tutorials
+    python3 tests/scripts/add_cpp_separators.py demos/Painter/src
+    python3 tests/scripts/add_cpp_separators.py --check src demos tests doc/tutorials
 
 Exit codes: 0 = success, 1 = --check found changes, 2 = input/parser error.
 Ctags parses definitions without a compilation database. Lambdas, declarations,

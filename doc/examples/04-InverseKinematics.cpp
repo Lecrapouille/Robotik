@@ -14,7 +14,7 @@
 //! (the seed). There can be several solutions, or none.
 // ****************************************************************************
 
-#include "robots/Arm6.hpp"
+#include "generated/Arm6.hpp"
 
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Simulation/Scene/RobotScene.hpp"
@@ -23,7 +23,6 @@
 
 #include <cstdlib>
 #include <iostream>
-#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -52,7 +51,9 @@ static int example()
     robots::arm6::Posture seed;
     seed.joint2 = 0.25_rad;
 
-    // Step 3: solve. IkGoal::Position asks for the point only: the tool can
+    // Step 3: the solver iterates inside inverseKinematics. It never commands
+    // a motor. Calling scene->run() would advance time without helping it solve.
+    // IkGoal::Position asks for the point only: the tool can
     // have any orientation. IkGoal::Whole asks for both. The answer is empty
     // when no solution is found: always test it.
     std::optional<std::vector<double>> const solution = robot.inverseKinematics(
@@ -63,7 +64,10 @@ static int example()
         return EXIT_FAILURE;
     }
 
-    // Step 4: check. The solution has one value for each joint, in the order
+    // Step 4: requireFramePose evaluates forward kinematics for the named
+    // tool and the candidate posture. It throws for an unknown frame or an
+    // invalid posture. The frame here comes from the same robot.
+    // The solution has one value for each joint, in the order
     // of the JointId. `postureOf` gives the names back. Different postures
     // can reach the same point, so compare positions, not angles.
     // To command this whole array, use robot.joints().moveTo(*solution).

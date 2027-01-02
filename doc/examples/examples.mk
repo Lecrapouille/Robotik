@@ -5,7 +5,7 @@
 #
 # Small programs that use the RobotIK libraries as an application would. They
 # are built with the project. Run the headless lessons with
-# make check-examples from the project root. Paths here are relative to examples/.
+# make check-examples from the project root. Paths here are relative to doc/examples/.
 
 ifeq ($(TARGET_OS),Linux)
 # One row per lesson, with the smallest library it needs. The number of a file is its
@@ -17,6 +17,7 @@ robotik-example-$(1).DEPENDS := robotik-$(3)
 robotik-example-$(1).DESCRIPTION := $(4)
 endef
 
+$(eval $(call ROBOTIK_LESSON,inspect,00-InspectRobot,simulation,List the joints and discover the shoulder alias))
 $(eval $(call ROBOTIK_LESSON,joint,01-MoveJoint,simulation,Command one joint and read its angle))
 $(eval $(call ROBOTIK_LESSON,ways,02-CommandJoints,simulation,Find a joint by its name and give it the four commands))
 $(eval $(call ROBOTIK_LESSON,fk,03-ForwardKinematics,simulation,Predict where an arm and a Cartesian robot go))
@@ -45,16 +46,16 @@ $(eval $(call ROBOTIK_LESSON,recover,26-RecoverHardware,runtime,Exchange two arm
 $(eval $(call ROBOTIK_LESSON,degraded,27-DegradedMode,autonomy,Welcome a person without a voice or an eye or an arm))
 
 # The robots of the lessons: robotik-gen writes one header per robot, from the
-# worlds of examples/robots. It gives names to the joints: arm.shoulder().
+# worlds of doc/examples/robots. It gives names to the joints: arm.shoulder().
 #   $(1): header   $(2): world   $(3): id of the robot   $(4): programs that read it
 define ROBOTIK_LESSON_ROBOT
-$(foreach one,$(4),$(eval robotik-example-$(one).GENERATED_HEADERS += robots/$(1).hpp))
-$(eval $(call ROBOTIK_GENERATE,robots/$(1).hpp,examples/robots/worlds/$(2).world.yaml,$(3),--strict))
+$(foreach one,$(4),$(eval robotik-example-$(one).GENERATED_HEADERS += generated/$(1).hpp))
+$(eval $(call ROBOTIK_GENERATE,generated/$(1).hpp,doc/examples/robots/worlds/$(2).world.yaml,$(3),--strict))
 endef
-$(call ROBOTIK_LESSON_ROBOT,Arm6,arm6,arm6,joint fk ik trajectory sensor straight cell skill fault backend same-mission calibrate)
+$(call ROBOTIK_LESSON_ROBOT,Arm6,arm6,arm6,inspect joint fk ik trajectory sensor straight cell skill fault backend same-mission calibrate)
 # One header for the two arms of a world.
-robotik-example-two-robots.GENERATED_HEADERS := cells/TwoArms.hpp
-$(eval $(call ROBOTIK_GENERATE_CELL,cells/TwoArms.hpp,examples/robots/worlds/two_arms.world.yaml,--strict))
+robotik-example-two-robots.GENERATED_HEADERS := generated/TwoArms.hpp
+$(eval $(call ROBOTIK_GENERATE_CELL,generated/TwoArms.hpp,doc/examples/robots/worlds/two_arms.world.yaml,--strict))
 $(call ROBOTIK_LESSON_ROBOT,Gantry,gantry,gantry,fk)
 $(call ROBOTIK_LESSON_ROBOT,Rover,rover,rover,base)
 $(call ROBOTIK_LESSON_ROBOT,SeeingArm,table,seeing_arm,camera)
@@ -73,6 +74,6 @@ TARGETS += robotik-example-compiled-robot
 robotik-example-compiled-robot.DESCRIPTION := A mobile base set up by generated C++, without YAML
 robotik-example-compiled-robot.SOURCES := 24-CompiledRobot.cpp
 robotik-example-compiled-robot.DEPENDS := robotik-runtime
-robotik-example-compiled-robot.GENERATED_HEADERS := robots/MecanumBase.hpp
-$(eval $(call ROBOTIK_GENERATE,robots/MecanumBase.hpp,demos/LineFollower/worlds/grid_mecanum.world.yaml,base))
+robotik-example-compiled-robot.GENERATED_HEADERS := generated/MecanumBase.hpp
+$(eval $(call ROBOTIK_GENERATE,generated/MecanumBase.hpp,demos/LineFollower/worlds/grid_mecanum.world.yaml,base))
 endif

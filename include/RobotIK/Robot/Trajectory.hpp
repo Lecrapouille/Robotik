@@ -65,7 +65,7 @@ struct JointWaypoint
     JointPosture posture;
     //! Time to come here from the waypoint before; none: the player
     //! computes it from the speed limits of the joints.
-    std::optional<Seconds> duration;
+    std::optional<Seconds> duration{};
 };
 
 // ****************************************************************************
@@ -89,7 +89,7 @@ struct CartesianWaypoint
     std::optional<JointPosture> seed;
     //! Time to come here from the waypoint before; none: computed by the
     //! player.
-    std::optional<Seconds> duration;
+    std::optional<Seconds> duration{};
 };
 
 // ****************************************************************************

@@ -1,18 +1,21 @@
 # 🧪 RobotIK C++ examples
 
-[⏫ RobotIK](../README.md)
+[⏫ RobotIK](../../README.md)
 
-## ▶ Move the shoulder of a simulated arm
+## ▶ Inspect a simulated arm, then move its shoulder
 
-After the [Linux setup](../doc/tutorials/01-getting-started.md#-build), run these commands from the repository root. The paths assume a GCC debug build.
+After the [Linux setup](../tutorials/01-getting-started.md#-build), run these commands from the repository root. The paths assume a GCC debug build.
 
 ```bash
-make robotik-example-joint
+make robotik-example-inspect robotik-example-joint
 build=build/linux-gcc-debug
+"$build/bin/robotik-example-inspect"
 "$build/bin/robotik-example-joint"
 ```
 
-The program prints the measured angle and the target. They should agree within 0.02 rad. Change `0.3_rad` in `01-MoveJoint.cpp`, rebuild and run it again.
+The first program lists the joints without moving them. Look for `joint2`. Why does the second program call it `shoulder()`? The [world file](robots/worlds/arm6.world.yaml) gives it that alias. Open `$build/gen/generated/Arm6.hpp` and search for `shoulder()` to see the mapping.
+
+The second program prints the measured angle and the target. They should agree within 0.02 rad. Change `0.3_rad` in `01-MoveJoint.cpp`, rebuild and run it again.
 
 ## 🧭 Choose where to go next
 
@@ -20,7 +23,7 @@ The lessons go from one joint to a whole robot, in the order of their numbers. L
 
 | Step | Lessons | You learn to |
 |---|---|---|
-| 1. [Command a joint](#-1-command-a-joint) | 01, 02 | Give a target and read the result |
+| 1. [Command a joint](#-1-command-a-joint) | 00 to 02 | Identify a joint, give a target and read the result |
 | 2. [Move the arm](#-2-move-the-arm) | 03 to 07 | Place the tool, choose its path and measure the movement |
 | 3. [Build a world](#-3-build-a-world) | 08 to 10 | Add objects, a mobile base and a camera |
 | 4. [Write skills](#-4-write-skills) | 11 to 14 | Give a name to a movement, run two at once and handle a fault |
@@ -39,14 +42,17 @@ Each file has its own `main`. In the tables, the suffix `ways` means `make robot
 
 ## 🎯 1. Command a joint
 
-Start with **01**. Read its three operations in order. `arm.shoulder().moveTo(0.3_rad)` stores a target. `scene->run(4.0_s)` lets the simulated motor move. `arm.shoulder().position()` reads the encoder. Try shortening the run to see why the last check matters.
+In **00** and **01**, `simulate<robots::arm6::View>()` returns a scene and a view. The scene owns the simulated robot and advances time. The view gives C++ names to its parts. It draws nothing. On hardware, use a driver and a cell as in **24**. [Choose how to open a robot](../guides/command-a-joint.md#-choose-how-to-open-a-robot).
+
+Read the three operations of **01** in order. `arm.shoulder().moveTo(0.3_rad)` stores a target. `scene->run(4.0_s)` lets the simulated motor move. `arm.shoulder().position()` reads the encoder. Try shortening the run to see why the last check matters.
 
 | Source | Suffix | What to look for |
 |---|---|---|
+| [00 InspectRobot](00-InspectRobot.cpp) | `inspect` | Read model names, positions and units. Check that the alias selects joint2 |
 | [01 MoveJoint](01-MoveJoint.cpp) | `joint` | The shoulder reaches 0.3 rad within 0.02 rad |
 | [02 CommandJoints](02-CommandJoints.cpp) | `ways` | The base follows 100 references, then tests speed and torque |
 
-**Where does the name come from?** The [arm description](robots/worlds/arm6.world.yaml) gives `joint2` the alias `shoulder`. Both routes below give you an `Axis<Radians>`. Keep it and use the same commands in the loop.
+**When do you know the model?** Both routes below give you an `Axis<Radians>`. Keep it and use the same commands in the loop.
 
 | When do you know the robot? | Get the axis | What can go wrong? |
 |---|---|---|
@@ -62,17 +68,17 @@ Start with **01**. Read its three operations in order. `arm.shoulder().moveTo(0.
 | A speed | `spin` | Turn a wheel |
 | A torque or force | `push` | Apply the effort computed by your controller |
 
-[Try the same controller with both setups](../doc/guides/command-a-joint.md). For several joints, see [when to use a posture or an array](../doc/guides/command-a-joint.md#-decide-which-joints-to-change).
+[Try the same controller with both setups](../guides/command-a-joint.md). For several joints, see [when to use a posture or an array](../guides/command-a-joint.md#-decide-which-joints-to-change).
 
 ## 🦾 2. Move the arm
 
-Compare **03 and 04**. First predict where the tool would be, then find angles that put it there. Neither calculation moves the arm. In **05 and 07**, watch the path between the endpoints. [Joint and linear moves](../doc/concepts/06-joint-and-linear-moves.md) explains why two paths to the same point differ.
+Compare **03 and 04**. First predict where the tool would be, then find angles that put it there. Neither calculation moves the arm. In **05 and 07**, watch the path between the endpoints. [Joint and linear moves](../concepts/06-joint-and-linear-moves.md) explains why two paths to the same point differ.
 
 | Source | Suffix | What to look for |
 |---|---|---|
 | [03 ForwardKinematics](03-ForwardKinematics.cpp) | `fk` | Compare a rotation in radians with a [gantry](robots/worlds/gantry.world.yaml) slide in metres |
 | [04 InverseKinematics](04-InverseKinematics.cpp) | `ik` | Check the solution by computing the tool position again, within 1 mm |
-| [05 FollowTrajectory](05-FollowTrajectory.cpp) | `trajectory` | How [two sets of limits and gains](../doc/guides/measure-arm-moves.md#-compare-two-moves) change the same motion |
+| [05 FollowTrajectory](05-FollowTrajectory.cpp) | `trajectory` | How [two sets of limits and gains](../guides/measure-arm-moves.md#-compare-two-moves) change the same motion |
 | [06 ReadSensor](06-ReadSensor.cpp) | `sensor` | The IMU lags by 20 ms. Its angle agrees with the encoder within 0.01 rad |
 | [07 MoveStraight](07-MoveStraight.cpp) | `straight` | MoveL stays within 10 mm of the line. Compare the MoveJ error |
 
@@ -88,16 +94,16 @@ In **08**, compare the C++ and YAML descriptions of the same world. In **09 and 
 
 ## 🧩 4. Write skills
 
-Compare **01 and 11**. In 01 you choose how long to run. In 11 a [skill](../doc/concepts/07-skills-and-behavior-trees.md) reserves the arm and reports when it finishes. In both, read the encoder to check the result.
+Compare **01 and 11**. In 01 you choose how long to run. In 11 a [skill](../concepts/07-skills-and-behavior-trees.md) reserves the arm and reports when it finishes. In both, read the encoder to check the result.
 
-For the difference between a robot, a cell and a mission, see [Four small programs](../doc/tutorials/02-four-small-programs.md).
+For the difference between a robot, a cell and a mission, see [Four small programs](../tutorials/02-four-small-programs.md).
 
 | Source | Suffix | What to look for |
 |---|---|---|
 | [11 RunSkill](11-RunSkill.cpp) | `skill` | Raise the shoulder to 0.5 rad with a 10 s deadline |
 | [12 WriteSkill](12-WriteSkill.cpp) | `write-skill` | The [Wave skill](Wave.hpp) finishes near −0.5 rad on both runs |
 | [13 TwoRobots](13-TwoRobots.cpp) | `two-robots` | In [one cell](robots/worlds/two_arms.world.yaml), the right arm mirrors the left and stops when the left fails |
-| [14 RecoverFromFault](14-RecoverFromFault.cpp) | `fault` | [Recover from a fault](../doc/guides/recover-from-a-fault.md) and request the skill again |
+| [14 RecoverFromFault](14-RecoverFromFault.cpp) | `fault` | [Recover from a fault](../guides/recover-from-a-fault.md) and request the skill again |
 
 ## 🎬 5. Chain the skills
 
@@ -106,7 +112,7 @@ In **15**, a behavior tree calls the skill of lesson 12. In **16**, a scenario f
 | Source | Suffix | What to look for |
 |---|---|---|
 | [15 BehaviorTree](15-BehaviorTree.cpp) | `tree` | A sequence calls Home, Wave, then Home |
-| [16 RunScenario](16-RunScenario.cpp) | `scenario` | The [HelloWorld scenario](../doc/tutorials/HelloWorld/scenarios/hello.scenario.yaml) reports `PASS` |
+| [16 RunScenario](16-RunScenario.cpp) | `scenario` | The [HelloWorld scenario](../tutorials/HelloWorld/scenarios/hello.scenario.yaml) reports `PASS` |
 | [28 ViewScenario](28-ViewScenario.cpp) | `view` | The same scenario, in a window |
 
 Lessons 16 and 28 need the HelloWorld plugin and the path of the scenario:
@@ -127,13 +133,13 @@ Compare **17 and 18**. In 17 the robot has moved while the planner was working. 
 
 | Source | Suffix | What to look for |
 |---|---|---|
-| [17 PlanAndReplan](17-PlanAndReplan.cpp) | `replan` | [The robot rejects an outdated plan](../doc/concepts/08-pddl-planner.md#-a-change-of-starting-point) |
-| [18 LearnFact](18-LearnFact.cpp) | `learn` | [Why the pear needs a second attempt](../doc/tutorials/13-a-robot-that-reasons.md#-the-same-robot-without-a-plugin) |
+| [17 PlanAndReplan](17-PlanAndReplan.cpp) | `replan` | [The robot rejects an outdated plan](../concepts/08-pddl-planner.md#-a-change-of-starting-point) |
+| [18 LearnFact](18-LearnFact.cpp) | `learn` | [Why the pear needs a second attempt](../tutorials/13-a-robot-that-reasons.md#-the-same-robot-without-a-plugin) |
 | [19 AskHuman](19-AskHuman.cpp) | `ask` | Add `--interactive` and answer `blue_cube` to change the choice without a server |
 
 ## 🎓 7. Score a policy
 
-In **20**, the policy is already written. RobotIK supplies observations, accepts actions and scores each run. Try the [pick and place demo](../doc/case-studies/pick-and-place-rl.md) to compare parallel runs and replay their results.
+In **20**, the policy is already written. RobotIK supplies observations, accepts actions and scores each run. Try the [pick and place demo](../case-studies/pick-and-place-rl.md) to compare parallel runs and replay their results.
 
 | Source | Suffix | What to look for |
 |---|---|---|
@@ -143,22 +149,22 @@ In **20**, the policy is already written. RobotIK supplies observations, accepts
 
 These programs use software drivers. No physical robot is required. The [driver code](common) is separate from the lessons.
 
-Compare **01 and 21** to see how a driver affects the measurement. Then run **22 and 26**. The first copies angles between two arms. In the second, someone moves the follower while the cable is out. Watch what happens on reconnection, after acknowledgement and on the first new command. See [how the driver handles feedback and recovery](../doc/architecture/07-backends.md#-compare-the-software-drivers).
+Compare **01 and 21** to see how a driver affects the measurement. Then run **22 and 26**. The first copies angles between two arms. In the second, someone moves the follower while the cable is out. Watch what happens on reconnection, after acknowledgement and on the first new command. See [how the driver handles feedback and recovery](../architecture/07-backends.md#-compare-the-software-drivers).
 
 | Source | Suffix | What to look for |
 |---|---|---|
 | [21 CustomBackend](21-CustomBackend.cpp) | `backend` | An ideal servo reports the target in one cycle |
 | [22 Teleoperate](22-Teleoperate.cpp) | `teleop` | Two SO-101 arms match joint angles with different gears |
 | [23 SameMission](23-SameMission.cpp) | `same-mission` | After reconnection the mission needs acknowledgement and a new request |
-| [24 CompiledRobot](24-CompiledRobot.cpp) | `compiled-robot` | A [compiled model](../doc/guides/compile-a-robot.md) drives four wheels |
-| [25 CalibrateRobot](25-CalibrateRobot.cpp) | `calibrate` | A different machine fails the [calibration check](../doc/guides/calibrate-a-robot.md) |
+| [24 CompiledRobot](24-CompiledRobot.cpp) | `compiled-robot` | A [compiled model](../guides/compile-a-robot.md) drives four wheels |
+| [25 CalibrateRobot](25-CalibrateRobot.cpp) | `calibrate` | A different machine fails the [calibration check](../guides/calibrate-a-robot.md) |
 | [26 RecoverHardware](26-RecoverHardware.cpp) | `recover` | A different machine is refused. With the right one, the arms close a 1.2 rad gap gradually |
 | [27 DegradedMode](27-DegradedMode.cpp) | `degraded` | Compare the greeting before and after a device fails |
 
-## ✅ Check all 27 lessons without a window
+## ✅ Check all 28 lessons without a window
 
 Run `make check-examples` from the repository root. If you set `PLUGINS`, include `HelloWorld`. Make stops at the first failure.
 
 - Lessons 05, 06 and 10 print the paths of their output files. Pass a directory as the first argument to save them there.
 - Lesson 10 needs OpenGL through EGL. For software rendering with Mesa, try `LIBGL_ALWAYS_SOFTWARE=1 make check-examples`.
-- Lesson 18 reads the [Sorter files](../doc/tutorials/Sorter). Keep the repository root as the working directory.
+- Lesson 18 reads the [Sorter files](../tutorials/Sorter). Keep the repository root as the working directory.

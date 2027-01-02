@@ -15,7 +15,7 @@
 //! MoveL). The planner then calculates the joints for many points of the line.
 // ****************************************************************************
 
-#include "robots/Arm6.hpp"
+#include "generated/Arm6.hpp"
 
 #include "RobotIK/Robot/Motion/MotionLimits.hpp"
 #include "RobotIK/Robot/Motion/MotionPlanning.hpp"

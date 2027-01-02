@@ -4,7 +4,7 @@
 
 Two robots of the same model do not read the same angles in the same posture, because nobody mounts an encoder at the exact same place twice. The **calibration** of a machine is the list of these errors. This guide measures them, keeps them in a file, and makes the program refuse the file of another machine.
 
-The program [25-CalibrateRobot.cpp](../../examples/25-CalibrateRobot.cpp) does all the steps without hardware.
+The program [25-CalibrateRobot.cpp](../examples/25-CalibrateRobot.cpp) does all the steps without hardware.
 
 ## 🗂 What goes where
 
@@ -106,4 +106,4 @@ If a joint is outside its limits and the file is the right one, move the arm by 
 
 [Backends](../architecture/07-backends.md#-the-contract-of-a-backend): how a real robot starts, and what its driver must do.
 
-[RecoverHardware](../../examples/26-RecoverHardware.cpp): two arms whose calibrations were exchanged, then one that was replaced while its cable was out.
+[RecoverHardware](../examples/26-RecoverHardware.cpp): two arms whose calibrations were exchanged, then one that was replaced while its cable was out.
