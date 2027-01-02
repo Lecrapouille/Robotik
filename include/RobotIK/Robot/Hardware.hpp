@@ -72,8 +72,14 @@ struct HardwareProfile
     //! The machine must give its number. Without it, nobody sees that a robot was
     //! replaced.
     bool needs_serial = false;
-    //! The program must give the @ref Calibration of this machine.
+    //! The program must give a @ref Calibration. With @ref needs_serial, it must
+    //! be the one of this machine: a calibration without a serial number is
+    //! refused.
     bool needs_calibration = false;
+    //! The driver must say which motors answer
+    //! (@c RobotBackend::Identity::motors): one that is missing stops the start.
+    //! Without it, they are compared when the driver says them.
+    bool needs_motors = false;
 };
 
 // ----------------------------------------------------------------------------

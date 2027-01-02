@@ -912,6 +912,9 @@ private:
     //! Except when it is @c UP, the actuators have a fault of
     //! @ref FaultCause::LINK.
     Link m_link = Link::UP;
+    //! An @ref acknowledge was refused, and none has succeeded since: no target
+    //! goes out, even when the link is lost and back again.
+    bool m_unchecked = false;
     //! The machine that started: another one after a loss is refused.
     RobotBackend::Identity m_machine;
     //! What a real machine must have to start.

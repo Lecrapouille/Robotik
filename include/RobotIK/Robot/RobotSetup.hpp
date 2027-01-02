@@ -346,7 +346,8 @@ struct RobotSetup
     }
     HardwareProfile const& hardware = p_setup.hardware;
     if (!hardware.motors.empty() || !hardware.revision.empty() ||
-        hardware.needs_serial || hardware.needs_calibration)
+        hardware.needs_serial || hardware.needs_calibration ||
+        hardware.needs_motors)
     {
         p_robot.setHardware(hardware);
     }

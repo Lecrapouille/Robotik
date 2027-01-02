@@ -20,8 +20,7 @@ namespace robotik
 //! Why a robot whose link works does not move (@ref RobotBackend::Health::why).
 static constexpr char const* WRONG_MACHINE =
     "the machine is not the one expected";
-static constexpr char const* NOT_CALIBRATED =
-    "the machine has no calibration";
+static constexpr char const* NOT_CALIBRATED = "the machine has no calibration";
 static constexpr char const* TO_ACKNOWLEDGE =
     "the link is back: look at the robot, then acknowledge";
 
@@ -80,9 +79,7 @@ Result<void> RobotRuntime::activate()
         return {};
     }
     auto const refuse = [this](std::string const& p_why)
-    {
-        return failure("robot '" + m_robot.id() + "' did not start: " + p_why);
-    };
+    { return failure("robot '" + m_robot.id() + "' did not start: " + p_why); };
     // Without power first: a wrong robot is refused before it can move, and the
     // drives start with the position that they must hold.
     Result<void> held = checkIdentity();
@@ -179,6 +176,40 @@ Result<void> RobotRuntime::setCalibration(Calibration p_calibration)
 }
 
 // -----------------------------------------------------------------------------
+//! Compares the motors that answer with those of the profile.
+static Result<void> checkMotorsOf(HardwareProfile const& p_profile,
+                                  RobotBackend::Identity const& p_machine)
+{
+    if (p_machine.motors.empty())
+    {
+        return p_profile.needs_motors
+                   ? failure("its hardware profile asks which motors answer, "
+                             "and the driver does not say it")
+                   : success();
+    }
+    for (HardwareProfile::Motor const& wanted : p_profile.motors)
+    {
+        std::string const which = "the motor " + std::to_string(wanted.id) +
+                                  " (" + wanted.joint + ") ";
+        auto const found = std::ranges::find(
+            p_machine.motors, wanted.id, &RobotBackend::Identity::Motor::id);
+        if (found == p_machine.motors.end())
+        {
+            return failure(which + "does not answer");
+        }
+        // A wrong ratio moves the joint to a wrong angle, without an error.
+        if (found->ratio != 0.0 &&
+            !(std::abs(found->ratio - wanted.ratio) <= 1e-3 * wanted.ratio))
+        {
+            return failure(
+                which + "has a gearbox of " + std::to_string(found->ratio) +
+                ", the program is for " + std::to_string(wanted.ratio));
+        }
+    }
+    return success();
+}
+
+// -----------------------------------------------------------------------------
 Result<void> RobotRuntime::checkIdentity()
 {
     if (!m_backend)
@@ -223,8 +254,21 @@ Result<void> RobotRuntime::checkIdentity()
         return failure("its hardware profile asks for a serial number, and the "
                        "machine does not give one");
     }
-    if (!m_hardware.revision.empty() &&
-        machine.revision != m_hardware.revision)
+    if (m_hardware.needs_serial && m_hardware.needs_calibration &&
+        m_calibration->serial.empty())
+    {
+        m_health = { false, NOT_CALIBRATED };
+        return failure(
+            "its calibration has no serial number: nothing says that "
+            "it is the one of the machine '" +
+            machine.serial + "'");
+    }
+    if (Result<void> const motors = checkMotorsOf(m_hardware, machine); !motors)
+    {
+        m_health = { false, WRONG_MACHINE };
+        return motors;
+    }
+    if (!m_hardware.revision.empty() && machine.revision != m_hardware.revision)
     {
         m_health = { false, WRONG_MACHINE };
         return failure("the program is for the revision '" +
@@ -295,13 +339,18 @@ Result<void> RobotRuntime::acknowledge()
         return {};
     }
     auto const refuse = [this](std::string const& p_why)
-    { return failure("robot '" + m_robot.id() + "' cannot move yet: " + p_why); };
+    {
+        return failure("robot '" + m_robot.id() +
+                       "' cannot move yet: " + p_why);
+    };
     if (m_link == Link::LOST || m_link == Link::BLIND)
     {
         return refuse(m_health.why);
     }
     // The same checks as at a start: during the loss, a person may have moved
-    // the arm, or plugged another one.
+    // the arm, or plugged another one. From here no target goes out, whatever
+    // the link does, before a check that is complete.
+    m_unchecked = true;
     Result<void> checked = checkIdentity();
     if (!m_backend->health().ok)
     {
@@ -346,6 +395,7 @@ void RobotRuntime::release()
         m_robot.m_resources->restore(id, FaultCause::MOTOR);
     }
     m_link = Link::UP;
+    m_unchecked = false;
     m_motor_fault = false;
     m_stage = Stage::CONFIGURED;
 }
@@ -355,7 +405,8 @@ void RobotRuntime::plug(std::unique_ptr<RobotBackend> p_backend)
 {
     m_backend = std::move(p_backend);
     m_physics = dynamic_cast<PhysicsWorld*>(m_backend.get());
-    m_simulated = !m_backend || m_physics != nullptr || m_backend->isSimulated();
+    m_simulated =
+        !m_backend || m_physics != nullptr || m_backend->isSimulated();
     m_io.reset();
     if (m_backend)
     {
@@ -497,10 +548,14 @@ void RobotRuntime::write(Seconds p_dt)
     {
         return;
     }
-    if (m_link == Link::BLIND || m_link == Link::REFUSED)
+    // The link is back, and no read has said yet where the robot is.
+    bool const unread =
+        m_link == Link::LOST && !m_simulated && m_backend->health().ok;
+    if (unread || m_unchecked || m_link == Link::BLIND ||
+        m_link == Link::REFUSED)
     {
-        // The only target known is the one of before the loss, or of another
-        // machine: none is better.
+        // The only target known is the one of before the loss, or of a machine
+        // that is not the right one, or not known: none is better.
         m_backend->standBy(*m_io, p_dt);
         return;
     }
@@ -606,6 +661,7 @@ void RobotRuntime::setLink(Link p_link)
     m_link = p_link;
     bool const up = p_link == Link::UP;
     m_health = up ? RobotBackend::Health{} : m_health;
+    m_unchecked = m_unchecked && !up;
     ResourceManager& resources = *m_robot.m_resources;
     ActuatorSet const& actuators = m_robot.m_actuators;
     for (std::size_t i = 0; i < actuators.countDevices(); ++i)

@@ -689,10 +689,14 @@ static Result<void> readHardware(EntityDesc& p_spec, ConfigNode const& p_node)
         {
             profile.needs_calibration = true;
         }
+        else if (need.scalar() == "motors")
+        {
+            profile.needs_motors = true;
+        }
         else
         {
             return failure("hardware.require: '" + need.scalar() +
-                           "' is not serial nor calibration");
+                           "' is not serial, calibration nor motors");
         }
     }
     ROBOTIK_TRY_LET(types, within("hardware", readJointTypes(p_spec.model)));

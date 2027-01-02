@@ -138,6 +138,10 @@ public:
     //! late if the hardware is slow to answer. The caller waits for it, @ref
     //! Settings::answer_patience at most; then the answer is empty and @ref
     //! health says that the drive does not answer.
+    //!
+    //! From the question on, the thread sends no target: @c standBy, until the
+    //! next @ref write. So a machine that is refused gets nothing more, even if
+    //! the program makes no other step.
     [[nodiscard]] Identity identity() const override;
     //! Starts the drives, then the thread. False, and the drives stopped again,
     //! when the first read after the power gives no valid position.
@@ -251,7 +255,7 @@ private:
     bool m_lost = false;         //!< No link, or no position to hold yet.
     //! Why, when the link itself works.
     char const* m_why = "";
-    bool m_silent = false;  //!< The mission has no target that may go out.
+    bool m_silent = false;  //!< No target may go out (@ref standBy, @ref identity).
     bool m_expired = false; //!< The last command is too old: joints stopped.
     std::uint32_t m_returns = 0U; //!< See @ref Measures::returns.
 
