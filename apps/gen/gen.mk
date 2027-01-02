@@ -24,8 +24,8 @@ ROBOTIK_GEN ?= $(BUILD)/bin/robotik-gen$(EXE_EXT)
 #   $(1): header, in GEN_DIR    $(2): world file, from the root of the project
 #   $(3): id of the robot       $(4): other options of robotik-gen (optional)
 #
-#   app.GENERATED_HEADERS := robots/Base.hpp
-#   $(eval $(call ROBOTIK_GENERATE,robots/Base.hpp,worlds/base.world.yaml,base,--strict))
+#   app.GENERATED_HEADERS := generated/robots/Base.hpp
+#   $(eval $(call ROBOTIK_GENERATE,generated/robots/Base.hpp,worlds/base.world.yaml,base,--strict))
 .PHONY: robotik-gen-again
 define ROBOTIK_GENERATE
 $$(GEN_DIR)/$(1): $(2) $$(ROBOTIK_GEN) $$(if $$(wildcard $$(GEN_DIR)/$(1:.hpp=.d)),,robotik-gen-again)
@@ -37,8 +37,8 @@ endef
 # The same for all the robots of a world (--cell).
 #   $(1): header, in GEN_DIR    $(2): world file    $(3): other options (optional)
 #
-#   app.GENERATED_HEADERS := cells/Table.hpp
-#   $(eval $(call ROBOTIK_GENERATE_CELL,cells/Table.hpp,worlds/table.world.yaml))
+#   app.GENERATED_HEADERS := generated/cells/Table.hpp
+#   $(eval $(call ROBOTIK_GENERATE_CELL,generated/cells/Table.hpp,worlds/table.world.yaml))
 define ROBOTIK_GENERATE_CELL
 $$(GEN_DIR)/$(1): $(2) $$(ROBOTIK_GEN) $$(if $$(wildcard $$(GEN_DIR)/$(1:.hpp=.d)),,robotik-gen-again)
 	$$(call print-to,Generating,$(2),$$@)

@@ -23,7 +23,7 @@ apps/                     the programs
 bindings/c/               robotik-c and robotik-viewer-c: the C interface for other languages
 demos/<Name>/             one plugin each; demos/plugin.mk is the shared build recipe
 data/packs/<id>/          shared asset packs (robots, tools)
-examples/                 small programs over the libraries
+doc/examples/             small programs over the libraries, in reading order
 tests/                    unit tests (GoogleTest); tests/scripts/ holds the checks of the build
 external/                 third-party sources (downloaded)
 ```

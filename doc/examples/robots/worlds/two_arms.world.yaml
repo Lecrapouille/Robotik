@@ -1,0 +1,14 @@
+# The two arms of lesson 15: the same arm two times. Only the name and the place are
+# different. During the build, robotik-gen writes one C++ structure for the whole
+# cell from this file, generated/cells/TwoArms.hpp: cell.left.shoulder().
+world:
+  id: two_arms
+  entities:
+    - id: left
+      use: robotik.robots.generic.arm6.arm_6axis
+      pose: { position: [0.0, 0.6, 0.0] }
+      aliases: { waist: joint1, shoulder: joint2 }
+    - id: right
+      use: robotik.robots.generic.arm6.arm_6axis
+      pose: { position: [0.0, -0.6, 0.0] }
+      aliases: { waist: joint1, shoulder: joint2 }

@@ -8,7 +8,7 @@ Read [Joint and linear moves](../concepts/06-joint-and-linear-moves.md) first: i
 
 ## 🧪 Compare two moves
 
-[FollowTrajectory](../../examples/05-FollowTrajectory.cpp) plays the same path with two sets of limits and gains. From the repository root, use a Linux GCC debug build.
+[FollowTrajectory](../examples/07-FollowTrajectory.cpp) plays the same path with two sets of limits and gains. From the repository root, use a Linux GCC debug build.
 
 ```bash
 make robotik-example-trajectory

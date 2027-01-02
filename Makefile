@@ -55,7 +55,7 @@ SUBMAKEFILES := external/external.mk \
     src/libraries.mk src/runtime/runtime.mk src/autonomy/autonomy.mk src/simulation/simulation.mk src/viewer/viewer.mk \
     extensions/llm-http/llm-http.mk extensions/prolog/prolog.mk extensions/onnx/onnx.mk \
     apps/sim/sim.mk apps/host/host.mk apps/run/run.mk apps/gen/gen.mk bindings/c/c.mk \
-    examples/examples.mk demos/plugin.mk \
+    doc/examples/examples.mk demos/plugin.mk \
     $(foreach p,$(PLUGINS),$(call plugin-dir,$p)$p.mk $(wildcard $(call plugin-dir,$p)app/app.mk)) \
     tests/tests.mk
 
@@ -164,9 +164,10 @@ check-links:
 	@python3 tests/scripts/check_links.py .
 
 ifeq ($(TARGET_OS),Linux)
-#? Build and run the headless C++ lessons from examples/ (needs HelloWorld).
+#? Build and run the headless C++ lessons from doc/examples/ (needs HelloWorld).
 .PHONY: check-examples
-check-examples: robotik-example-joint robotik-example-ways robotik-example-fk \
+check-examples: robotik-example-inspect robotik-example-open \
+                robotik-example-joint robotik-example-ways robotik-example-fk \
                 robotik-example-ik robotik-example-trajectory robotik-example-sensor \
                 robotik-example-straight robotik-example-cell robotik-example-base \
                 robotik-example-camera robotik-example-skill robotik-example-write-skill \
@@ -176,8 +177,10 @@ check-examples: robotik-example-joint robotik-example-ways robotik-example-fk \
                 robotik-example-teleop robotik-example-same-mission robotik-example-compiled-robot \
                 robotik-example-calibrate robotik-example-recover robotik-example-degraded \
                 robotik_hello_world
+	$(BUILD)/bin/robotik-example-inspect
 	$(BUILD)/bin/robotik-example-joint
 	$(BUILD)/bin/robotik-example-ways
+	$(BUILD)/bin/robotik-example-open
 	$(BUILD)/bin/robotik-example-fk
 	$(BUILD)/bin/robotik-example-ik
 	$(BUILD)/bin/robotik-example-trajectory

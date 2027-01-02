@@ -12,7 +12,7 @@ Size: S is one session, M is two or three, L is more.
 |---|---|
 | `Mission::cell()` gives access to the same robots on hardware and in simulation. | [Cell API](reference/api/robotic-cell.md) |
 | The examples distinguish a scene, a cell, a mission and a packaged scenario. | [Four small programs](tutorials/02-four-small-programs.md) |
-| A generated view and a joint found at startup use the same axis commands. | [Joint commands](reference/api/joints.md) and [C++ examples](../examples/README.md) |
+| A generated view and a joint found at startup use the same axis commands. | [Joint commands](reference/api/joints.md) and [C++ examples](examples/README.md) |
 | Read accessors use nouns. | [Migration guide](guides/migrate-cell-api.md) |
 | One final `Mission` borrows a cell. `Simulation` owns the world, mission, story, faults and verdict. | [Clock and reset tests](../tests/Runtime/TestStepTime.cpp) |
 | The hardware loop can keep its cell across jobs. | [Driver test](../tests/Mission/TestMissionWithoutSimulation.cpp) |

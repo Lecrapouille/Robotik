@@ -1,0 +1,12 @@
+# Lesson 12: an arm with a camera on its wrist. Its tool points down, so the camera
+# sees the table. The cube has a side of 4 cm.
+world:
+  id: table
+  entities:
+    - id: seeing_arm
+      use: robotik.robots.generic.arm6.arm_6axis_camera
+    - id: blue_cube
+      type: prop
+      shape: { type: box, size: [0.04, 0.04, 0.04] }
+      color: [0.1, 0.2, 0.9]
+      pose: { position: [0.45, 0.10, 0.02] }
