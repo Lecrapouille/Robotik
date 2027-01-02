@@ -117,7 +117,8 @@ static Measures play(Settings const& p_settings,
     robotik::MotionMeter const& meter = arm->runtime().motionMeter();
 
     // Step 5: the control loop, 10 ms per turn, 10 s at most. First the player
-    // writes the reference (way 5 of lesson 2), then the robot makes a step.
+    // writes a reference, as base.follow() does in lesson 2. The robot
+    // then advances one step.
     Measures measures;
     for (int tick = 0; tick < 1000; ++tick)
     {

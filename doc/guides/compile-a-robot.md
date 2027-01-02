@@ -65,26 +65,40 @@ You can also write this description by hand, without a world file: see [RobotSet
     robotik::AngularVelocity const speed = base.front_left_joint().velocity();
 ```
 
-A joint is a [`robotik::Axis`](../../include/RobotIK/Robot/Axis.hpp): `moveTo`, `follow`, `spin`, `push`, `hold`, `release`, `hasReached`, `position`, `velocity`, `effort`. Your editor proposes the names. A spelling mistake does not compile, and neither does an angle for a joint that slides. All the names are found when the view is made: a loop that uses it searches nothing and allocates nothing.
+Each named joint returns an [`Axis`](../reference/api/joints.md). The compiler checks the spelling and the unit. The view finds the parts once at startup.
 
-To try the same robot in the simulator, `robotik::simulate` opens it with its physics, its posture and its devices:
+### 🧪 Try the generated arm in simulation
+
+[Lesson 01](../../examples/01-MoveJoint.cpp) uses the [arm6 description](../../examples/robots/worlds/arm6.world.yaml). The build generates `robots/Arm6.hpp`. Include that header and `RobotIK/Simulation/Scene/RobotScene.hpp` in the program.
 
 ```cpp
-    auto const [scene, arm] = robotik::require(robotik::simulate<robots::arm6::View>());
-    arm.shoulder().moveTo(0.3_rad);
-    scene->run(4.0_s);
+using namespace robotik::literals;
+auto const [scene, arm] =
+    robotik::require(robotik::simulate<robots::arm6::View>());
+arm.shoulder().moveTo(0.3_rad);
+if (scene->run(4.0_s) != robotik::RobotRuntime::StepStatus::OK)
+{
+    return EXIT_FAILURE;
+}
+return robotik::isNear(arm.shoulder().position(), 0.3_rad, 0.02_rad)
+           ? EXIT_SUCCESS
+           : EXIT_FAILURE;
 ```
 
-`scene` owns the robot, so `arm` must not live longer. This function opens one robot alone, whose model is in an asset pack. A robot with its tool or its objects needs its whole world: open it with `Simulation::openWorld`.
+`scene` owns the robot. Keep it alive while using `arm`. This form opens one robot whose model is in an asset pack. If the tool is a separate entity, open the world with `Simulation::openWorld`. For several robots, [generate a cell](#-4-several-robots-in-one-header). If the model is only known at startup, use [lesson 02](../../examples/02-CommandJoints.cpp).
 
-The view also works on a simulated robot that has the same actuators: `robots::base::view(simulation->cell().robot())`. If a joint or an actuator is missing, `view` says which one. The view does not own the robot, which must live longer. For the rest, `base.robot()` gives the robot.
+If a simulation already owns the robot, bind the view once with `robots::arm6::view(simulation->cell().robot())`. [Lesson 11](../../examples/11-RunSkill.cpp) passes the resulting axis to a skill. A missing joint or actuator gives a failed `Result`.
+
+### 🔎 Read the generated names
+
+The methods depend on the parts in the world file.
 
 | Part | What the method returns | Example |
 |---|---|---|
 | Joint | [`Axis`](../../include/RobotIK/Robot/Axis.hpp) | `arm.shoulder().moveTo(0.3_rad)` |
 | Actuator | The actuator | `base.drive().drive({ ... })` |
-| Sensor | The sensor, read only | `arm.imu().reading()` |
-| Link | [`Frame`](../../include/RobotIK/Robot/Frame.hpp) | `arm.flange().pose()` |
+| Sensor | The sensor, read only | `rover.lidar().reading()` |
+| Link | [`Frame`](../../include/RobotIK/Robot/Frame.hpp) | `arm.link6().pose()` |
 | The link that works | `Frame` | `arm.tool().pose()` |
 | The whole robot | `Posture`, one field per joint | `arm.moveTo(arm.home())`, `arm.hold()`, `arm.release()` |
 

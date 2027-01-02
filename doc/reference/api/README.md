@@ -32,7 +32,7 @@ Only the headers of `include/RobotIK/` are public: the classes of this page. The
 | Step a robot, connect a backend, read ground truth, or write a driver | `RobotRuntime`, `RobotBackend`, `PhysicsWorld` | [The robot](robot.md#-robotruntime-the-methods-you-use-most) |
 | Create a robot without a cell | `RobotScene::open` | [The robot](robot.md#-get-a-robot-in-one-call) |
 | Create robots and objects in one physics, without a job | `SimulatedCell::open` | [`SimulatedCell`](robotic-cell.md#-opening-and-owning-a-world) |
-| Command joints or set a posture | `JointSet`, `JointPosture` | [Joints](joints.md) |
+| Command a joint or set a posture | `Axis`, `JointSet`, `JointPosture` | [Joints](joints.md) |
 | Jog the robot, save positions, replay a trajectory | `TeachPendant`, `TrajectoryPlayer` | [`TeachPendant` and `TrajectoryPlayer`](teach-pendant.md) |
 | Control a gripper or motor | actuators | [Actuators](actuators.md) |
 | Write, run, cancel, or inspect skills | `Skill`, `RobotContext`, `SkillScheduler` | [Skills](skills.md) |

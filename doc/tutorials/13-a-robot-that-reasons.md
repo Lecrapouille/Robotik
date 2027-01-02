@@ -264,9 +264,18 @@ Restore the files with `cp` from `doc/tutorials/Sorter/` when you have finished.
 
 ## 📦 The same robot without a plugin
 
-[18-LearnFact.cpp](../../examples/18-LearnFact.cpp) is a complete program for this section.
-From the repository root on Linux, build it with `make robotik-example-learn`.
-[Run the example](../../examples/README.md) to compare the same goal before and after the arm learns where the pear belongs.
+Run [LearnFact](../../examples/18-LearnFact.cpp) from the repository root on Linux. It uses the [Sorter world](Sorter/worlds/table.world.yaml) and [domain](Sorter/scenarios/sorter.domain.pddl).
+
+```bash
+make robotik-example-learn
+build/linux-gcc-debug/bin/robotik-example-learn
+```
+
+The arm sorts the apple. The first attempt to sort the pear should fail. The robot knows where the pear is, but only the apple has a destination. The goal `sorted` requires the object to be inside a box where it belongs.
+
+The program calls `mission().learn(...)` to add `(belongs pear fruit_box)`. It retries the same goal and checks the position of the pear in the simulator.
+
+Try adding `(belongs pear fruit_box)` beside the initial apple fact. Rebuild and run the program again. The first attempt now succeeds, so the example returns `EXIT_FAILURE`. Its test expects a missing fact. Remove the extra fact and rebuild.
 
 A plugin lets the simulator and `robotik-run` find your robot. A C++ program can do without it. It gives the same `setup` as a function, then goals, and waits. From `tests/Examples/TestReasoningRobot.cpp`:
 
