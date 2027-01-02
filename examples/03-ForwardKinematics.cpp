@@ -59,10 +59,8 @@ static int example()
     // `Posture`, from the model of the robot. Start from where the arm is, then
     // change the joint to test. `named` gives the names of the joints to the
     // functions that take any robot.
-    std::unique_ptr<robotik::RobotScene> scene =
-        robotik::require(robotik::RobotScene::open(robots::arm6::MODEL));
-    robots::arm6::View const arm =
-        robotik::require(robots::arm6::view(scene->robot()));
+    auto const [scene, arm] =
+        robotik::require(robotik::simulate<robots::arm6::View>());
     robots::arm6::Posture turned = arm.posture();
     turned.joint2 = 0.3_rad;
     // The tool is the link at the end of the arm.

@@ -110,7 +110,8 @@ public:
         //! simpler movement model. It receives the robot model file and tool
         //! settings. When provided, @ref physics is ignored. Empty by default.
         std::function<std::unique_ptr<RobotBackend>(
-            std::filesystem::path const& p_urdf, ToolMount const& p_tool)>
+            std::filesystem::path const& p_urdf,
+            ToolMount const& p_tool)>
             backend{};
         //! Adds the sensors and the actuators. It is called before the physics
         //! or the driver is connected, because these read the devices. No
@@ -163,10 +164,22 @@ public:
     }
 
     //! The robot and driver bound to this scene.
-    [[nodiscard]] Robot& robot() { return m_runtime.robot(); }
-    [[nodiscard]] Robot const& robot() const { return std::as_const(m_runtime).robot(); }
-    [[nodiscard]] RobotRuntime& runtime() { return m_runtime; }
-    [[nodiscard]] RobotRuntime const& runtime() const { return m_runtime; }
+    [[nodiscard]] Robot& robot()
+    {
+        return m_runtime.robot();
+    }
+    [[nodiscard]] Robot const& robot() const
+    {
+        return std::as_const(m_runtime).robot();
+    }
+    [[nodiscard]] RobotRuntime& runtime()
+    {
+        return m_runtime;
+    }
+    [[nodiscard]] RobotRuntime const& runtime() const
+    {
+        return m_runtime;
+    }
 
     // -------------------------------------------------------------------------
     //! What a view attaches to, for a scene made by @ref open. A robot of a
@@ -227,8 +240,7 @@ public:
     //! @return The drawn entity of a link, to hang something on it (a
     //!   marker, a camera); an empty handle when there is no such link.
     // -------------------------------------------------------------------------
-    [[nodiscard]] compages::world::Entity
-    link(std::string_view p_name) const;
+    [[nodiscard]] compages::world::Entity link(std::string_view p_name) const;
 
     // -------------------------------------------------------------------------
     //! @return The world of entities that draws the robot and its objects.
@@ -312,5 +324,41 @@ private:
     std::vector<Holder> m_holders;
     std::size_t m_bound = 0; //!< Sensors already checked for scanners.
 };
+
+// ----------------------------------------------------------------------------
+//! Opens a simulated robot that the program knows at the build, with the class
+//! that @c robotik-gen wrote for it. The robot has the posture, the actuators and
+//! the sensors of its world file, and MuJoCo for its physics.
+//!
+//! From examples/01-MoveJoint.cpp:
+//! @code
+//! // scene: std::unique_ptr<robotik::RobotScene>, arm: robots::arm6::View
+//! auto const [scene, arm] =
+//!     robotik::require(robotik::simulate<robots::arm6::View>());
+//! arm.shoulder().moveTo(0.3_rad);
+//! scene->run(4.0_s);
+//! @endcode
+//!
+//! Limits: one robot alone, whose model is in an asset pack. Its tool, if it is
+//! another entity of the world file, is refused: open the world instead
+//! (@c Simulation::openWorld). For other options (a tool, no physics), call
+//! @ref RobotScene::open, then the generated @c view.
+//! @tparam View The generated class.
+//! @return The scene, which owns the robot, and the robot by the names of its
+//!   parts, which must not live longer than the scene; or why not.
+// ----------------------------------------------------------------------------
+template <class View>
+[[nodiscard]] Result<std::pair<std::unique_ptr<RobotScene>, View>> simulate()
+{
+    RobotScene::Setup setup;
+    setup.devices = [](RobotRuntime& p_robot)
+    {
+        // open() turns what is thrown here into its own failure.
+        require(View::Source::configure(p_robot));
+    };
+    ROBOTIK_TRY_LET(scene, RobotScene::open(View::Source::model(), setup));
+    ROBOTIK_TRY_LET(view, View::Source::view(scene->robot()));
+    return std::pair<std::unique_ptr<RobotScene>, View>(std::move(scene), view);
+}
 
 } // namespace robotik

@@ -17,6 +17,7 @@
 #include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Simulation/Cell/RobotSource.hpp"
 #include "RobotIK/Simulation/Cell/SimulatedCell.hpp"
+#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 #include "RobotIK/Simulation/Scenario/World.hpp"
 
 #include <array>
@@ -269,6 +270,25 @@ TEST(RobotSource, AViewNamesTheJointsAndTheActuators)
         EXPECT_EQ(arm.wrist().name(), "wrist");
         EXPECT_EQ(&arm.robot(), robot);
     }
+}
+
+// -----------------------------------------------------------------------------
+//! One call opens the robot with the posture and the devices of its world file.
+TEST(RobotSource, SimulateOpensTheGeneratedRobot)
+{
+    using namespace robotik::literals;
+    auto const [scene, arm] =
+        robotik::require(robotik::simulate<robots::arm::View>());
+    EXPECT_EQ(&arm.robot(), &scene->robot());
+    EXPECT_NEAR(arm.shoulder().position().value(), 0.1, 1e-6) << "its home";
+    EXPECT_EQ(arm.wrist().name(), "wrist");
+    EXPECT_EQ(arm.wrist_camera().name(), "wrist_camera");
+    arm.shoulder().moveTo(0.3_rad);
+    ASSERT_EQ(scene->run(3.0_s), robotik::RobotRuntime::StepStatus::OK);
+    EXPECT_TRUE(arm.shoulder().hasReached(0.02_rad));
+
+    // The tool of this robot is another entity: say it, do not forget it.
+    EXPECT_FALSE(robotik::simulate<robots::picker::View>());
 }
 
 // -----------------------------------------------------------------------------

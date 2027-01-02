@@ -173,7 +173,7 @@ apps/sim/  robotik-sim (ImGui host over librobotik-viewer; --headless = robotik-
 apps/run/  robotik-run (CLI host)
 apps/host/  robotik-host, shared by the hosts: command line and printing of the headless run (its loops: Package/Play.hpp),
              TCP socket of another simulator (--external)
-apps/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`, `URDF`, the model as a text without shapes for `Urdf`, `Joints` + `bind(joints)`, one typed handle per joint, `View` + `view(robot)`, one method per joint (`robotik::Axis`, `aliases:` of the world), per device and per link (`robotik::Frame`), `Posture`, `hardware()` (`hardware:` of the world: `HardwareProfile`, checked by `activate` on a real robot), and `create(cell, driver)`) from its world file, during the build;
+apps/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`, `URDF`, the model as a text without shapes for `Urdf`, `Joints` + `bind(joints)`, one typed handle per joint, `View` + `view(robot)`, one method per joint (`robotik::Axis`, `aliases:` of the world), per device and per link (`robotik::Frame`), `Posture`, `hardware()` (`hardware:` of the world: `HardwareProfile`, checked by `activate` on a real robot), and `create(cell, driver)`, and `View::Source`, read by `robotik::simulate<View>()` of RobotScene.hpp) from its world file, during the build;
              the text is `writeRobotSource` (Simulation/Cell/RobotSource.hpp), make rule `ROBOTIK_GENERATE` (gen.mk; the files of a robot come from `EntityDesc::files`, written in a `.d`: a new file read for an entity goes there). No second YAML reader:
              it starts from `loadWorld`. It writes data (`RobotSetup`), no logic: `configure` of Robot/RobotSetup.hpp is the only place that builds an actuator, for the cell too: it checks all (`checkSetup`), then applies all (a new kind: its struct with its WORD, and its function in `configure`, `checkSetup` and RobotSource.cpp: the compiler asks for them; its keys in World.cpp); a sensor is built by `addSensor(runtime, SensorDesc)` alone, a new field of a sensor goes in `sensorText` (RobotSource.cpp)
 extensions/llm-http/  robotik-llm-http (shared, desktop): language models over HTTP, `addHttpLanguageModels()` in the
@@ -537,7 +537,7 @@ sources. At run time the hosts find the built packages with
   their methods. Events are `Signal`s (`SkillScheduler::changed`,
   `Simulation::ended`), not polling.
 - Hot loops use handles found once (`Revolute`, `Prismatic`, `JointId`, `LinkRef`, `ResourceId`),
-  never a name. Several joints: `bindJoints`, or `bind` of a generated header. A typed handle belongs to
+  never a name. One joint of a robot not known at the build: `robotik::axis<Radians>(joints, name)`. Several joints: `bindJoints`, or `bind` of a generated header. A typed handle belongs to
   its robot (private index + 32-bit owner): another `JointSet`, or an empty handle, throws. Nobody builds
   one from an index: `requireRevolute(id)` checks the kind, a backend loop writes `measureJoint(id, q, v)`. A posture: `posture.set("joint", 0.3_rad)`.
   What the libraries alone do with the joints is in `src/runtime/Robot/JointInternals.hpp`. Measure before changing a storage

@@ -395,7 +395,8 @@ static Result<BareModel> bareModel(EntityDesc const& p_robot,
 //! The names that the generated class has for itself.
 static constexpr std::string_view VIEW_NAMES[] = {
     "Joints", "Posture", "View",    "hasReached", "hold",  "home",
-    "moveTo", "named",   "posture", "release",    "robot", "tool",
+    "moveTo", "named",   "posture", "release",    "robot", "Source",
+    "tool",
 };
 
 // -----------------------------------------------------------------------------
@@ -894,7 +895,15 @@ static Result<std::string> viewOf(std::vector<JointField> const& p_fields,
            "class View\n{\n"
            "    // The only function that fills it.\n"
            "    friend robotik::Result<View> view(robotik::Robot& p_robot);\n\n"
-           "public:\n\n" +
+           "public:\n\n"
+           "    //! Where this class comes from, for robotik::simulate.\n"
+           "    struct Source\n    {\n"
+           "        static char const* model()\n        {\n"
+           "            return MODEL;\n        }\n"
+           "        static robotik::Result<void>\n"
+           "        configure(robotik::RobotRuntime& p_robot);\n"
+           "        static robotik::Result<View> view(robotik::Robot& "
+           "p_robot);\n    };\n\n" +
            wholeBody(p_fields) + view.methods +
            "    //! The link that works: the tip of the tool, or the last "
            "one.\n"
@@ -1144,7 +1153,17 @@ Result<RobotSource> writeRobotSource(CellDesc const& p_world,
                 names(group.members) + " });\n";
     }
     text += "    return robotik::configure(p_robot, setup);\n}\n\n" +
-            std::string(CREATE) + "} // namespace robots::" + name + "\n";
+            std::string(CREATE) +
+            "inline robotik::Result<void>\n"
+            "View::Source::configure(robotik::RobotRuntime& p_robot)\n{\n"
+            "    return ::robots::" +
+            name +
+            "::configure(p_robot);\n}\n\n"
+            "inline robotik::Result<View>\n"
+            "View::Source::view(robotik::Robot& p_robot)\n{\n"
+            "    return ::robots::" +
+            name + "::view(p_robot);\n}\n\n} // namespace robots::" + name +
+            "\n";
     return source;
 }
 

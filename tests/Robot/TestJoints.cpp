@@ -8,6 +8,7 @@
 #include "main.hpp"
 
 #include "RobotIK/Hal/RobotBackend.hpp"
+#include "RobotIK/Robot/Axis.hpp"
 #include "RobotIK/Robot/Joints.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "runtime/Robot/JointInternals.hpp"
@@ -240,6 +241,27 @@ TEST(JointPosture, TheKinematicsRefuseAWrongUnit)
     length.set("joint1", 0.1_m);
     EXPECT_THROW((void)arm.robot().requireFramePose(arm.robot().tool(), length),
                  std::invalid_argument);
+}
+
+// ----------------------------------------------------------------------------
+TEST(Joints, AnAxisIsFoundByItsNameOnce)
+{
+    using namespace robotik::literals;
+    robotik::JointSet joints = turnAndSlide();
+    robotik::Axis<robotik::Radians> const elbow =
+        robotik::require(robotik::axis<robotik::Radians>(joints, "elbow"));
+    robotik::Axis<robotik::Length> const finger =
+        robotik::require(robotik::axis<robotik::Length>(joints, "finger"));
+    elbow.follow(0.3_rad, 0.2_rad_per_s);
+    finger.moveTo(0.02_m);
+    EXPECT_EQ(joints.mode(elbow.handle().id()), robotik::JointMode::Track);
+    EXPECT_DOUBLE_EQ(joints.target(elbow.handle().id()), 0.3);
+    EXPECT_DOUBLE_EQ(joints.target(finger.handle().id()), 0.02);
+
+    auto const absent = robotik::axis<robotik::Radians>(joints, "knee");
+    ASSERT_FALSE(absent);
+    EXPECT_NE(absent.error().find("knee"), std::string::npos);
+    EXPECT_FALSE(robotik::axis<robotik::Length>(joints, "elbow"));
 }
 
 // ----------------------------------------------------------------------------

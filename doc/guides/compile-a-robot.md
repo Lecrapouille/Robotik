@@ -65,7 +65,17 @@ You can also write this description by hand, without a world file: see [RobotSet
     robotik::AngularVelocity const speed = base.front_left_joint().velocity();
 ```
 
-A joint is a [`robotik::Axis`](../../include/RobotIK/Robot/Axis.hpp): `moveTo`, `spin`, `push`, `hold`, `release`, `hasReached`, `position`, `velocity`, `effort`. Your editor proposes the names. A spelling mistake does not compile, and neither does an angle for a joint that slides. All the names are found when the view is made: a loop that uses it searches nothing and allocates nothing.
+A joint is a [`robotik::Axis`](../../include/RobotIK/Robot/Axis.hpp): `moveTo`, `follow`, `spin`, `push`, `hold`, `release`, `hasReached`, `position`, `velocity`, `effort`. Your editor proposes the names. A spelling mistake does not compile, and neither does an angle for a joint that slides. All the names are found when the view is made: a loop that uses it searches nothing and allocates nothing.
+
+To try the same robot in the simulator, `robotik::simulate` opens it with its physics, its posture and its devices:
+
+```cpp
+    auto const [scene, arm] = robotik::require(robotik::simulate<robots::arm6::View>());
+    arm.shoulder().moveTo(0.3_rad);
+    scene->run(4.0_s);
+```
+
+`scene` owns the robot, so `arm` must not live longer. This function opens one robot alone, whose model is in an asset pack. A robot with its tool or its objects needs its whole world: open it with `Simulation::openWorld`.
 
 The view also works on a simulated robot that has the same actuators: `robots::base::view(simulation->cell().robot())`. If a joint or an actuator is missing, `view` says which one. The view does not own the robot, which must live longer. For the rest, `base.robot()` gives the robot.
 
