@@ -14,9 +14,37 @@ build=build/linux-gcc-debug
 
 The program prints the measured angle and the target. They should agree within 0.02 rad. Change `0.3_rad` in `01-MoveJoint.cpp`, rebuild and run it again.
 
-## 🦾 How should I command a joint?
+## 🧭 Choose where to go next
+
+The lessons go from one joint to a whole robot, in the order of their numbers. Lesson 28 comes early, because it shows the scenario of lesson 16.
+
+| Step | Lessons | You learn to |
+|---|---|---|
+| 1. [Command a joint](#-1-command-a-joint) | 01, 02 | Give a target and read the result |
+| 2. [Move the arm](#-2-move-the-arm) | 03 to 07 | Place the tool, choose its path and measure the movement |
+| 3. [Build a world](#-3-build-a-world) | 08 to 10 | Add objects, a mobile base and a camera |
+| 4. [Write skills](#-4-write-skills) | 11 to 14 | Give a name to a movement, run two at once and handle a fault |
+| 5. [Chain the skills](#-5-chain-the-skills) | 15, 16, 28 | Put skills in a sequence and check a whole run |
+| 6. [Plan from a goal](#-6-plan-from-a-goal) | 17 to 19 | Let the robot find the sequence, or ask a person |
+| 7. [Score a policy](#-7-score-a-policy) | 20 | Prepare a simulation for reinforcement learning |
+| 8. [Prepare a real robot](#-8-prepare-a-real-robot) | 21 to 27 | Replace the simulator by a driver and survive its faults |
+
+You do not need all of them. After step 1:
+
+- To drive motors, do steps 2 and 8.
+- To write the behavior of a robot, do steps 3 to 6.
+- To train a policy, do steps 3 and 7.
+
+Each file has its own `main`. In the tables, the suffix `ways` means `make robotik-example-ways` and `"$build/bin/robotik-example-ways"`. See [examples.mk](examples.mk) for libraries and generated headers.
+
+## 🎯 1. Command a joint
 
 Start with **01**. Read its three operations in order. `arm.shoulder().moveTo(0.3_rad)` stores a target. `scene->run(4.0_s)` lets the simulated motor move. `arm.shoulder().position()` reads the encoder. Try shortening the run to see why the last check matters.
+
+| Source | Suffix | What to look for |
+|---|---|---|
+| [01 MoveJoint](01-MoveJoint.cpp) | `joint` | The shoulder reaches 0.3 rad within 0.02 rad |
+| [02 CommandJoints](02-CommandJoints.cpp) | `ways` | The base follows 100 references, then tests speed and torque |
 
 **Where does the name come from?** The [arm description](robots/worlds/arm6.world.yaml) gives `joint2` the alias `shoulder`. Both routes below give you an `Axis<Radians>`. Keep it and use the same commands in the loop.
 
@@ -36,58 +64,82 @@ Start with **01**. Read its three operations in order. `arm.shoulder().moveTo(0.
 
 [Try the same controller with both setups](../doc/guides/command-a-joint.md). For several joints, see [when to use a posture or an array](../doc/guides/command-a-joint.md#-decide-which-joints-to-change).
 
-## 🧭 Choose a lesson
-
-[Motion and sensors](#-move-a-robot-and-read-its-sensors) · [Missions](#-build-a-world-and-run-a-mission) · [Planning](#-plan-and-learn) · [Drivers and faults](#-test-drivers-and-faults-on-your-computer) · [Viewer](#-run-a-scenario)
-
-Each file has its own `main`. For example, the suffix `ways` means `make robotik-example-ways` and `"$build/bin/robotik-example-ways"`. See [examples.mk](examples.mk) for libraries and generated headers.
-
-### 🦾 Move a robot and read its sensors
+## 🦾 2. Move the arm
 
 Compare **03 and 04**. First predict where the tool would be, then find angles that put it there. Neither calculation moves the arm. In **05 and 07**, watch the path between the endpoints. [Joint and linear moves](../doc/concepts/06-joint-and-linear-moves.md) explains why two paths to the same point differ.
 
 | Source | Suffix | What to look for |
 |---|---|---|
-| [01 MoveJoint](01-MoveJoint.cpp) | `joint` | The shoulder reaches 0.3 rad within 0.02 rad |
-| [02 CommandJoints](02-CommandJoints.cpp) | `ways` | The base follows 100 references, then tests speed and torque |
 | [03 ForwardKinematics](03-ForwardKinematics.cpp) | `fk` | Compare a rotation in radians with a [gantry](robots/worlds/gantry.world.yaml) slide in metres |
 | [04 InverseKinematics](04-InverseKinematics.cpp) | `ik` | Check the solution by computing the tool position again, within 1 mm |
 | [05 FollowTrajectory](05-FollowTrajectory.cpp) | `trajectory` | How [two sets of limits and gains](../doc/guides/measure-arm-moves.md#-compare-two-moves) change the same motion |
 | [06 ReadSensor](06-ReadSensor.cpp) | `sensor` | The IMU lags by 20 ms. Its angle agrees with the encoder within 0.01 rad |
 | [07 MoveStraight](07-MoveStraight.cpp) | `straight` | MoveL stays within 10 mm of the line. Compare the MoveJ error |
 
-### 🏭 Build a world and run a mission
+## 🏭 3. Build a world
 
-In **08**, compare the C++ and YAML descriptions of the same world. Then compare **01 and 11**. In 01 you choose how long to run. In 11 a [skill](../doc/concepts/07-skills-and-behavior-trees.md) reserves the arm and reports when it finishes. In both, read the encoder to check the result.
-
-For the difference between a robot, a cell and a mission, see [Four small programs](../doc/tutorials/02-four-small-programs.md).
+In **08**, compare the C++ and YAML descriptions of the same world. In **09 and 10**, the robot uses its sensors to act: a lidar stops the base, and a camera finds an object.
 
 | Source | Suffix | What to look for |
 |---|---|---|
 | [08 DropCube](08-DropCube.cpp) | `cell` | After 3 s the cube rests on the floor in both worlds |
 | [09 DriveBase](09-DriveBase.cpp) | `base` | The base stops within 1 m of the wall with less than 2 cm of odometry error |
 | [10 FindWithCamera](10-FindWithCamera.cpp) | `camera` | Blue pixels locate the cube within 2 cm |
+
+## 🧩 4. Write skills
+
+Compare **01 and 11**. In 01 you choose how long to run. In 11 a [skill](../doc/concepts/07-skills-and-behavior-trees.md) reserves the arm and reports when it finishes. In both, read the encoder to check the result.
+
+For the difference between a robot, a cell and a mission, see [Four small programs](../doc/tutorials/02-four-small-programs.md).
+
+| Source | Suffix | What to look for |
+|---|---|---|
 | [11 RunSkill](11-RunSkill.cpp) | `skill` | Raise the shoulder to 0.5 rad with a 10 s deadline |
 | [12 WriteSkill](12-WriteSkill.cpp) | `write-skill` | The [Wave skill](Wave.hpp) finishes near −0.5 rad on both runs |
 | [13 TwoRobots](13-TwoRobots.cpp) | `two-robots` | In [one cell](robots/worlds/two_arms.world.yaml), the right arm mirrors the left and stops when the left fails |
 | [14 RecoverFromFault](14-RecoverFromFault.cpp) | `fault` | [Recover from a fault](../doc/guides/recover-from-a-fault.md) and request the skill again |
-| [15 BehaviorTree](15-BehaviorTree.cpp) | `tree` | A sequence calls Home, Wave, then Home |
-| [16 RunScenario](16-RunScenario.cpp) | `scenario` | The [HelloWorld scenario](#-run-a-scenario) reports `PASS` |
 
-### 🧠 Plan and learn
+## 🎬 5. Chain the skills
+
+In **15**, a behavior tree calls the skill of lesson 12. In **16**, a scenario file names the world and the conditions of success, and the program gives its path. Lesson 16 checks the result without a window. Lesson 28 opens the same scenario in a window and needs a display.
+
+| Source | Suffix | What to look for |
+|---|---|---|
+| [15 BehaviorTree](15-BehaviorTree.cpp) | `tree` | A sequence calls Home, Wave, then Home |
+| [16 RunScenario](16-RunScenario.cpp) | `scenario` | The [HelloWorld scenario](../doc/tutorials/HelloWorld/scenarios/hello.scenario.yaml) reports `PASS` |
+| [28 ViewScenario](28-ViewScenario.cpp) | `view` | The same scenario, in a window |
+
+Lessons 16 and 28 need the HelloWorld plugin and the path of the scenario:
+
+```bash
+make robotik_hello_world robotik-example-scenario robotik-example-view
+build=build/linux-gcc-debug
+hello="$build/lib/robotik/plugins/HelloWorld/scenarios/hello.scenario.yaml"
+"$build/bin/robotik-example-scenario" "$hello"
+"$build/bin/robotik-example-view" "$hello"
+```
+
+## 🧠 6. Plan from a goal
+
+In step 5 you wrote the sequence. Here you give a goal, and the planner finds the sequence.
 
 Compare **17 and 18**. In 17 the robot has moved while the planner was working. In 18 the planner never knew where the pear belonged. Replanning helps in the first case. In the second, someone must supply the missing fact.
-
-In **20**, the policy is already written. RobotIK supplies observations, accepts actions and scores each run. Try the [pick and place demo](../doc/case-studies/pick-and-place-rl.md) to compare parallel runs and replay their results.
 
 | Source | Suffix | What to look for |
 |---|---|---|
 | [17 PlanAndReplan](17-PlanAndReplan.cpp) | `replan` | [The robot rejects an outdated plan](../doc/concepts/08-pddl-planner.md#-a-change-of-starting-point) |
 | [18 LearnFact](18-LearnFact.cpp) | `learn` | [Why the pear needs a second attempt](../doc/tutorials/13-a-robot-that-reasons.md#-the-same-robot-without-a-plugin) |
 | [19 AskHuman](19-AskHuman.cpp) | `ask` | Add `--interactive` and answer `blue_cube` to change the choice without a server |
+
+## 🎓 7. Score a policy
+
+In **20**, the policy is already written. RobotIK supplies observations, accepts actions and scores each run. Try the [pick and place demo](../doc/case-studies/pick-and-place-rl.md) to compare parallel runs and replay their results.
+
+| Source | Suffix | What to look for |
+|---|---|---|
 | [20 LearningEnvironment](20-LearningEnvironment.cpp) | `learning` | The same policy earns the same score twice and beats random actions |
 
-### 🔌 Test drivers and faults on your computer
+## 🔌 8. Prepare a real robot
 
 These programs use software drivers. No physical robot is required. The [driver code](common) is separate from the lessons.
 
@@ -102,18 +154,6 @@ Compare **01 and 21** to see how a driver affects the measurement. Then run **22
 | [25 CalibrateRobot](25-CalibrateRobot.cpp) | `calibrate` | A different machine fails the [calibration check](../doc/guides/calibrate-a-robot.md) |
 | [26 RecoverHardware](26-RecoverHardware.cpp) | `recover` | A different machine is refused. With the right one, the arms close a 1.2 rad gap gradually |
 | [27 DegradedMode](27-DegradedMode.cpp) | `degraded` | Compare the greeting before and after a device fails |
-
-## 🎬 Run a scenario
-
-Lesson 16 checks the result without a window. [28 ViewScenario](28-ViewScenario.cpp) (suffix `view`) opens the same scenario in a window and needs a display.
-
-```bash
-make robotik_hello_world robotik-example-scenario robotik-example-view
-build=build/linux-gcc-debug
-hello="$build/lib/robotik/plugins/HelloWorld/scenarios/hello.scenario.yaml"
-"$build/bin/robotik-example-scenario" "$hello"
-"$build/bin/robotik-example-view" "$hello"
-```
 
 ## ✅ Check all 27 lessons without a window
 
