@@ -148,6 +148,8 @@ stateDiagram-v2
 
 A position is held only if it was measured, is a number and is inside the limits. Until then the state is `BLIND`. `JointSet::holdMeasured` makes this check, for the runtime and for the thread of the motors: there is no other way for a measure to become a target. `acknowledge` reads the robot again, because the measure of the last step may be old.
 
+When `acknowledge` refuses, no target goes out before an `acknowledge` that succeeds, even if the link is lost and comes back in between. With `ThreadedBackend`, the thread of the motors stops its targets by itself as soon as `acknowledge` asks which machine answers: the program does not have to make another step. It sends targets again with the first command that follows the agreement.
+
 In `BLIND` and `REFUSED`, the runtime does not call `write`: the only target it knows is the one of before the loss, or the one of another machine. It calls `standBy(io, dt)` instead. By default this method does nothing, and the drive reacts as when nobody talks to it. So give the drive a watchdog, or override `standBy`, and choose the reaction (brake, hold, slow stop) for the mechanics of the robot.
 
 ## 🛑 What a joint does in each fault
@@ -169,7 +171,7 @@ When a `RobotRuntime` of a real robot is destroyed while it is active, it stops 
 - RobotIK does not acknowledge the faults inside the drives: the driver, or the tool of the maker of the drives, does it.
 - The runtime checks that a position is a number. With a [calibration](../guides/calibrate-a-robot.md), it also checks the number of the machine. Without a number given by `identity()`, a machine replaced during a loss is not seen. It cannot see a small error of an encoder, nor a gearbox with another ratio.
 - The agreement of a person is asked for a lost link and an emergency stop, not for one motor in fault: the actuator works again when the driver says so.
-- After a loss, the first `write` can come before the first good `read`. The driver must not send its target (see **Start**): only the driver knows at this instant that the link is back.
+- When the cable comes back between two periods, the runtime asks `health()` before it sends a target: if the answer is good, it calls `standBy` until a `read` has given the position. A driver whose `health()` changes only in `read` still says that the link is lost, and the runtime calls `write` with the position held before the loss. Such a driver must not send this target.
 - The runtime knows that a joint was measured at the start, not that a later measure is fresh. A driver that gets nothing new for too long must say it in `health()`.
 - No hardware driver is written yet: neither for the motors nor for the sensors.
 - No network transport runs next to the cycle yet: the real-time and non-real-time threads, and their SPSC queues, are planned.
