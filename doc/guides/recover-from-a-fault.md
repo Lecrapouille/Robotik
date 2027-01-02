@@ -74,4 +74,4 @@ Look at what you did **not** write: no `if (arm_broken)` in the skill, no specia
 
 The HelloWorld experiment compares both trees on the same faulty scenario: see [The experiment file](../reference/08-experiment-file.md).
 
-To replace the action that is not possible by another one, see [DegradedMode](../../examples/27-DegradedMode.cpp): a robot without its voice, its camera or its arm still welcomes people. For a cable unplugged or a machine replaced, see [RecoverHardware](../../examples/26-RecoverHardware.cpp).
+To replace the action that is not possible by another one, see [DegradedMode](../examples/30-DegradedMode.cpp): a robot without its voice, its camera or its arm still welcomes people. For a cable unplugged or a machine replaced, see [RecoverHardware](../examples/29-RecoverHardware.cpp).

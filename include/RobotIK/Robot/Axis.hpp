@@ -66,13 +66,27 @@ public:
     {
     }
 
-    //! Goes to a position (@ref JointSet::moveTo).
+    //! Goes to a position (@ref JointSet::moveTo), at half of the largest speed
+    //! of the model, unless @ref JointGains::speed_ratio says another part.
     //! @param p_position An angle for a joint that turns (radians or degrees), a
     //!   length for one that slides.
     template <SameQuantity<Position> Quantity>
     void moveTo(Quantity p_position) const
     {
         m_joints->moveTo(m_joints->idOf(m_joint), Position(p_position).value());
+    }
+
+    //! The same, slower. For a move that lasts a given time, or that starts
+    //! softly, give a trajectory to a @ref TrajectoryPlayer.
+    //! @param p_position An angle or a length.
+    //! @param p_speed Largest speed for this move only. A motor with its own
+    //!   position loop limits its speed by itself: set it in its driver.
+    template <SameQuantity<Position> Quantity>
+    void moveTo(Quantity p_position, VelocityOf<Position> p_speed) const
+    {
+        m_joints->moveTo(m_joints->idOf(m_joint),
+                         Position(p_position).value(),
+                         p_speed.value());
     }
 
     //! @return True when the move is done and the joint is slow

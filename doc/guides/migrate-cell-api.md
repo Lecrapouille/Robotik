@@ -32,7 +32,7 @@ Pass `*simulation` to a function that borrows a simulation and
 `std::move(simulation)` to transfer ownership to a learning environment.
 
 See [the lifetime rules](../reference/api/robotic-cell.md#-opening-and-owning-a-world)
-and [the complete examples](../../examples/README.md).
+and [the complete examples](../examples/README.md).
 
 
 ## 🔄 One mission on both targets
@@ -134,3 +134,15 @@ Rebuild the applications and the plugins: the size of `JointHandle` and of `Join
 | `cell.findRobot(id)` to command a robot | `cell.findRuntime(id)->robot()`. `findRobot` answers a robot to read. |
 | `cell.physics()`, `cell.findCarrier(robot)`, `cell.setStartOfDay(hour)` | Not public on a `RoboticCell`: the simulated cell uses them. The physics of a robot: `runtime.physics()`. The hour: `clock:` in the scenario file. |
 | `robot.requireFramePose(link, posture.named())` | `view.poseAt(view.link3(), posture)`, without an allocation. |
+
+## 🧹 Fewer words in a small program
+
+| Previous C++ API | Current API |
+|---|---|
+| `if (scene->run(4.0_s) != RobotRuntime::StepStatus::OK)` | `robotik::require(scene->run(4.0_s));`. `run` of a `RobotScene` answers a `Result<void>` that says why the robot stopped. `step` keeps its status: it is for a control loop. |
+| `if (!player.play(robot, path, false)) player.error()` | `robotik::require(player.play(robot, path));`. `play` and `goTo` answer a `Result<void>`, and `loop` is false by default. |
+| `RobotScene::open(robots::arm6::MODEL, setup)`, then `robots::arm6::view(...)` | `robotik::simulate<robots::arm6::View>(setup)` |
+| `robot.inverseKinematics(robot.tool(), pose, seed.named())`, then `postureOf` | `arm.postureAt(arm.tool(), pose, seed)` |
+| `std::abs(a.x - b.x) < 1e-9 && ...` | `robotik::isNear(a, b, 0.001_m)`; for two orientations, `robotik::angleBetween` |
+| `MotionMeter`, `runtime.motionMeter()` | `MotionMonitor`, `runtime.motionMonitor()` |
+| `#include "robots/Arm6.hpp"` | `#include "generated/robots/Arm6.hpp"`, and the same prefix in `GENERATED_HEADERS` and `ROBOTIK_GENERATE` |

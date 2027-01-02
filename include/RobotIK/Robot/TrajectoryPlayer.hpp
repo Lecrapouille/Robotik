@@ -18,8 +18,8 @@
 //! - Expects: a @ref robotik::RobotRuntime steps after each @ref update,
 //!   and nothing else writes targets at the same time.
 //! - Errors: a trajectory that does not fit the robot, or a waypoint out of
-//!   reach, is refused by @ref play and @ref goTo (@c false) before the
-//!   robot moves. @ref error tells why.
+//!   reach, is refused by @ref play and @ref goTo before the robot moves, and
+//!   their @ref Result says why. A replay that started has no error.
 //! - Real time: @ref play and @ref goTo plan every move (they allocate);
 //!   @ref update only plays them and switches from one to the next, without
 //!   allocation.
@@ -64,18 +64,16 @@ class Robot;
 //!
 //! For @c Path::Linear, the selected part follows a straight line and the
 //! shorter rotation (MoveL, @ref planLinearMove): the whole line is planned
-//! before the move, so it cannot fail on the way; a line that cannot be
-//! done (out of reach, through a singular posture) stops the replay at its
-//! start, with @ref error.
+//! before the robot moves, so it cannot fail on the way. @ref play refuses a
+//! line that cannot be done (out of reach, through a singular posture).
 //!
 //! Limits: the poses of a cartesian trajectory must be in the robot base
 //! frame (its @c frame is the robot id; @c Mission::requireTrajectory moves
-//! them there). A linear move that goes near a singular posture can stop
-//! when the inverse kinematics does not converge.
+//! them there).
 //!
 //! @code
 //! robotik::TrajectoryPlayer player;
-//! player.play(robot, pendant.trajectory(), false);
+//! robotik::require(player.play(robot, pendant.trajectory()));
 //! while (player.isPlaying()) {
 //!     player.update(robot, dt);   // next targets of the move
 //!     runtime.step(dt);           // the physics moves the arm
@@ -95,22 +93,25 @@ public:
     //! before.
     //! @param p_robot Robot to move.
     //! @param p_trajectory Waypoints; copied, so it can change after.
-    //! @param p_loop After the last waypoint, go back to the first.
-    //! @return False, with @ref error, when the trajectory is empty or
-    //!   does not fit the robot (unknown joint, link or frame), or a move
-    //!   cannot be planned (a pose out of reach); the robot does not move.
+    //! @param p_loop After the last waypoint, go back to the first, until
+    //!   @ref stop.
+    //! @return A failure when the trajectory is empty or does not fit the robot
+    //!   (unknown joint, link or frame), or a move cannot be planned (a pose
+    //!   out of reach); the robot does not move.
     // -------------------------------------------------------------------------
-    bool play(Robot& p_robot, Trajectory p_trajectory, bool p_loop);
+    [[nodiscard]] Result<void>
+    play(Robot& p_robot, Trajectory p_trajectory, bool p_loop = false);
 
     // -------------------------------------------------------------------------
     //! Goes to one waypoint only, then stops.
     //! @param p_robot Robot to move.
     //! @param p_trajectory Waypoints; copied.
     //! @param p_index Waypoint to reach.
-    //! @return False, with @ref error, for an index out of the list or a
-    //!   trajectory that does not fit the robot.
+    //! @return A failure for an index out of the list or a trajectory that does
+    //!   not fit the robot.
     // -------------------------------------------------------------------------
-    bool goTo(Robot& p_robot, Trajectory p_trajectory, std::size_t p_index);
+    [[nodiscard]] Result<void>
+    goTo(Robot& p_robot, Trajectory p_trajectory, std::size_t p_index);
 
     // -------------------------------------------------------------------------
     //! Gives the motors the targets of the next step. Does nothing when no
@@ -141,15 +142,6 @@ public:
     [[nodiscard]] int targetIndex() const
     {
         return m_playing ? m_cursor : -1;
-    }
-
-    // -------------------------------------------------------------------------
-    //! @return Why the last command failed or the replay stopped; empty
-    //!   after a command that worked.
-    // -------------------------------------------------------------------------
-    [[nodiscard]] std::string const& error() const
-    {
-        return m_error;
     }
 
 private:
@@ -189,10 +181,10 @@ private:
                std::vector<double>& p_result) const;
 
     // -------------------------------------------------------------------------
-    //! The replay runs when it is ready; it keeps the error otherwise.
-    //! @return True when it runs.
+    //! The replay runs when it is ready.
+    //! @return @p p_ready.
     // -------------------------------------------------------------------------
-    bool start(Result<void> const& p_ready);
+    Result<void> start(Result<void> p_ready);
 
 private:
 
@@ -225,8 +217,6 @@ private:
     bool m_loop = false;
     //! Waypoint the robot goes to, or -1.
     int m_cursor = -1;
-    //! Why the last command failed (see @ref error).
-    std::string m_error;
 };
 
 } // namespace robotik

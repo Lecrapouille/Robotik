@@ -23,7 +23,7 @@ apps/                     the programs
 bindings/c/               robotik-c and robotik-viewer-c: the C interface for other languages
 demos/<Name>/             one plugin each; demos/plugin.mk is the shared build recipe
 data/packs/<id>/          shared asset packs (robots, tools)
-examples/                 small programs over the libraries
+doc/examples/             small programs over the libraries, in reading order
 tests/                    unit tests (GoogleTest); tests/scripts/ holds the checks of the build
 external/                 third-party sources (downloaded)
 ```
@@ -35,7 +35,7 @@ external/                 third-party sources (downloaded)
 | `Simulation/Backends/Mujoco/` | `MujocoBackend`: a `RobotBackend` and the `PhysicsWorld` of its world; it sees `Hal/` only, never a robot class; `MujocoRollers` hangs the rollers on the wheels of a mobile base |
 | `Simulation/Backends/External/` | `ExternalWorld`: the world of another simulator that owns the physics and the time; each robot measures what it sends ([Another simulator](../reference/10-external-simulator.md)) |
 | `Robot/` | `Robot` (and `Robot::Model`), `RobotRuntime` (stages, steps), `RoboticCell` (the robots that run together: resources, devices, clock, order of a step), `JointSet`, `LinkRef`, `Kinematics` (Pinocchio), `Devices`, `Resources`, `RobotSetup` (posture, joint limits and actuators as data), actuators (`Motor`, `JointGroup`, `VacuumGripper`, `Speaker`), `TeachPendant`, `Trajectory` (waypoints, `toCartesian`, `toJoint`), `TrajectoryPlayer`, `Fidelity` |
-| `Robot/Motion/` | planned moves: `MotionLimits`, `Motion`, `planJointMove`, `planLinearMove` (`MotionPlanning.hpp`), `MotionPlayer`, `MotionMeter`; only `src/runtime/Robot/Motion/Ruckig/` includes Ruckig |
+| `Robot/Motion/` | planned moves: `MotionLimits`, `Motion`, `planJointMove`, `planLinearMove` (`MotionPlanning.hpp`), `MotionPlayer`, `MotionMonitor`; only `src/runtime/Robot/Motion/Ruckig/` includes Ruckig |
 | `Robot/Sensors/` | `Sensor`, `TypedSensor` (reading, latency, source: the part shared by the IMU, the range scanner and the force sensor), `Camera`, `Imu`, `RangeScanner`, `ForceTorqueSensor`, `Microphone`, noise models and `LatencyBuffer` (`Noise.hpp`), `Image` |
 | `Simulation/Scene/` | `RobotScene` (the robot drawn in the 3D world), `SceneFeed` (what a view attaches to: the world, the steps, the cameras that wait for pictures), `RobotScene` (`RobotScene::open`) |
 | `Simulation/Assets/` | `AssetPack` (a `pack.yaml`), `AssetResolver` (`robotik.tools.vacuum` → file) |

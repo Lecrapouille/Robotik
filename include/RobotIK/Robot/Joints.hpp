@@ -453,8 +453,14 @@ public:
     //! @ref moveTo for code that walks joints of both kinds.
     //! @param p_id Joint.
     //! @param p_position Target in the unit of the joint (rad or m).
+    //! @param p_speed Largest speed of the target that the motor follows (rad/s
+    //!   or m/s), for this move only. It never goes above the usual one,
+    //!   @ref JointGains::speed_ratio times the limit of the model. A negative
+    //!   one is zero: the joint does not leave its place.
     // -------------------------------------------------------------------------
-    void moveTo(JointId p_id, double p_position);
+    void moveTo(JointId p_id,
+                double p_position,
+                double p_speed = std::numeric_limits<double>::infinity());
 
     // -------------------------------------------------------------------------
     //! Servos every joint toward its own position at once: the answer of
@@ -1234,6 +1240,8 @@ private:
     std::vector<double> m_targets;
     //! Rate-limited position references moving toward the targets.
     std::vector<double> m_references;
+    //! Speed asked for the move (@ref moveTo); infinity: the usual one.
+    std::vector<double> m_move_speeds;
     //! Reference speeds of the track mode.
     std::vector<double> m_reference_velocities;
     //! Reference accelerations of the track mode (feedforward).

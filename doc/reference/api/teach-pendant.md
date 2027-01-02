@@ -9,7 +9,7 @@ robotik::TeachPendant pendant;
 pendant.jogTool(robot, { 0.0_m, 0.0_m, 0.01_m }, robotik::Vector3rad::ZERO);
 pendant.record(robot, "above", 2.0_s);
 robotik::TrajectoryPlayer player;
-player.play(robot, pendant.trajectory(), true);
+robotik::require(player.play(robot, pendant.trajectory(), true));
 while (player.isPlaying())
 {
     player.update(robot, dt);   // next targets of the move
@@ -65,14 +65,14 @@ classDiagram
 
 | Method | Does |
 |--------|------|
-| `play(robot, trajectory, loop)` | Starts a move through all the waypoints, in order |
-| `goTo(robot, trajectory, index)` | Starts a move to one waypoint |
+| `play(robot, trajectory, loop)` | Plans the moves through all the waypoints, in order, and starts the first; `loop` is false by default. A failed `Result` says why not |
+| `goTo(robot, trajectory, index)` | The same for one waypoint |
 | `update(robot, dt)` | Gives the motors the targets of this step; call it at each step while `isPlaying()` |
 | `stop(robot)` | Stops a replay where the arm is |
-| `isPlaying()`, `targetIndex()`, `error()` | State of the replay, and why it failed or stopped |
+| `isPlaying()`, `targetIndex()` | State of the replay |
 | `MIN_DURATION`, `DEFAULT_DURATION` | 0.05 s, the shortest move; 2 s, a move without duration when no joint has a speed limit |
 
-`play` and `goTo` find the joints and the link once and refuse a trajectory that does not fit the robot: a joint it does not have, or poses that are not in its base frame. A linear move that the IK cannot follow stops the replay.
+`play` and `goTo` find the joints and the link once and refuse a trajectory that does not fit the robot: a joint it does not have, or poses that are not in its base frame. A linear move that the IK cannot follow is refused before the robot moves.
 
 ## 🔁 Free functions (`Trajectory.hpp`, Package for the files)
 

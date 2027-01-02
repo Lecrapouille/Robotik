@@ -1,0 +1,7 @@
+# The Cartesian robot of lesson 5: its three joints slide.
+world:
+  id: gantry
+  entities:
+    - id: gantry
+      type: robot
+      model: robotik.robots.generic.cartesian.cartesian_robot

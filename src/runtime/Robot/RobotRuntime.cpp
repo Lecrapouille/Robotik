@@ -40,7 +40,7 @@ Result<void> RobotRuntime::prepare()
     {
         return {};
     }
-    m_motion_meter.reserve(m_robot.m_joints.countJoints());
+    m_motion_monitor.reserve(m_robot.m_joints.countJoints());
     // The sensors find their links now: a sample searches no name.
     for (std::size_t i = 0; i < m_robot.m_sensors.countDevices(); ++i)
     {
@@ -471,7 +471,7 @@ void RobotRuntime::placeBase(Pose const& p_pose)
 void RobotRuntime::restart()
 {
     m_time = Seconds{};
-    m_motion_meter.reset();
+    m_motion_monitor.reset();
     m_robot.m_base = BaseState{ m_start, {} };
     m_true_base = m_robot.m_base;
     for (JointId id = 0; id < m_robot.m_joints.countJoints(); ++id)
@@ -716,7 +716,7 @@ void RobotRuntime::checkMotors()
 // -----------------------------------------------------------------------------
 void RobotRuntime::sense()
 {
-    m_motion_meter.update(m_robot.m_joints, m_time);
+    m_motion_monitor.update(m_robot.m_joints, m_time);
 
     for (std::size_t i = 0; i < m_robot.m_sensors.countDevices(); ++i)
     {

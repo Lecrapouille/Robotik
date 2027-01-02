@@ -348,7 +348,7 @@ The generated tree is the tree of the run: the **Execution graph** panel shows i
 
 ### 🧪 A change of starting point
 
-[PlanAndReplan](../../examples/17-PlanAndReplan.cpp) asks the robot to go from `a` to `b`. While the planner searches, the observed position changes to `c`. Both plans end at `b`. The accepted action `(go c b)` shows that the executor used the latest observation.
+[PlanAndReplan](../examples/20-PlanAndReplan.cpp) asks the robot to go from `a` to `b`. While the planner searches, the observed position changes to `c`. Both plans end at `b`. The accepted action `(go c b)` shows that the executor used the latest observation.
 
 Try removing `place = "c";` from the example. Rebuild with `make robotik-example-replan` and run it again. The action becomes `(go a b)`. The example reports a failure because it checks the departure too. Restore the assignment after the test.
 

@@ -89,7 +89,7 @@ namespace robotik
 //! pendant.record(robot, "turned", 1.0_s);
 //! // The robot replays the two positions, again and again.
 //! robotik::TrajectoryPlayer player;
-//! player.play(robot, pendant.trajectory(), true);
+//! robotik::require(player.play(robot, pendant.trajectory(), true));
 //! while (player.isPlaying()) {
 //!     player.update(robot, dt);    // next targets of the move
 //!     runtime.step(dt);            // the physics moves the arm
@@ -196,8 +196,7 @@ public:
     //! @param p_rotation True for a turn, false for a straight move.
     //! @return What the inverse kinematics must reach.
     // -------------------------------------------------------------------------
-    [[nodiscard]] IkGoal jogGoal(Robot const& p_robot,
-                                    bool p_rotation) const;
+    [[nodiscard]] IkGoal jogGoal(Robot const& p_robot, bool p_rotation) const;
 
     // -------------------------------------------------------------------------
     //! @return The recorded waypoints, in the order of replay.

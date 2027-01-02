@@ -10,7 +10,7 @@ For a working example, [use the same controller with two different setups](../..
 
 Both examples below select the same joint on the six-axis arm. They use `robotik::literals` for the units.
 
-**With a generated view.** The [arm model](../../../examples/robots/worlds/arm6.world.yaml) gives `joint2` the alias `shoulder`. The [generator](../../guides/compile-a-robot.md) writes the accessor in `robots/Arm6.hpp`.
+**With a generated view.** The [arm model](../../examples/robots/worlds/arm6.world.yaml) gives `joint2` the alias `shoulder`. The [generator](../../guides/compile-a-robot.md) writes the accessor in `generated/robots/Arm6.hpp`.
 
 ```cpp
 auto const [scene, arm] =
@@ -38,7 +38,7 @@ The scene owns the robot. Keep it alive while using its view or axes. An axis st
 | What you already have | How to use it |
 |---|---|
 | A [motor](actuators.md) | `motor.axis()` gives the same axis interface. |
-| A typed handle and its joint set | Construct `robotik::Axis(joints, handle)`. [Lesson 20](../../../examples/20-LearningEnvironment.cpp) keeps the handle across calls to the policy. |
+| A typed handle and its joint set | Construct `robotik::Axis(joints, handle)`. [Lesson 23](../../examples/23-LearningEnvironment.cpp) keeps the handle across calls to the policy. |
 | A joint group | The group identifies the resource a skill reserves. Command the axes belonging to that group. |
 | A driver implementing `RobotBackend` | Read commands and report measurements through [RobotIo](../../architecture/07-backends.md#-what-a-backend-sees-robotio). The application uses the axes. |
 
@@ -48,7 +48,8 @@ Binding an axis resolves its identity. It does not reserve the actuator. A write
 
 | Call on an axis | What the controller receives | When to use it |
 |---|---|---|
-| `moveTo(position)` | A position target | Move to an angle or distance at a limited speed. |
+| `moveTo(position)` | A position target | Move to an angle or distance, at half of the largest speed that the model gives to this joint (`JointGains::speed_ratio`). |
+| `moveTo(position, speed)` | A position target and its largest speed | The same, slower. For a duration or a soft start, use a [trajectory](teach-pendant.md#-trajectoryplayer). |
 | `follow(position, velocity, acceleration)` | A reference for the end of the next step | Supply a smooth path at each step. Acceleration defaults to zero. |
 | `spin(velocity)` | A speed | Drive a wheel or slide at a requested speed. |
 | `push(effort)` | A torque or force | Compute the effort in your own controller. |
@@ -57,7 +58,7 @@ Binding an axis resolves its identity. It does not reserve the actuator. A write
 
 Use `moveTo` for a single destination. Repeating it with sampled positions makes the position controller apply its rate limit to each new target. For a trajectory that already respects the limits, `follow` passes the reference through without that rate limit. Supply a fresh reference each period. If updates stop, the controller brakes the reference. See [how the joint follows its plan](../../concepts/06-joint-and-linear-moves.md#-how-a-joint-follows-its-plan).
 
-A command changes a target. The robot moves when the program advances time. [Lesson 01](../../../examples/01-MoveJoint.cpp) compares the encoder reading with the target after four simulated seconds. [Lesson 02](../../../examples/02-CommandJoints.cpp) also tests speed and effort.
+A command changes a target. The robot moves when the program advances time. [Lesson 02](../../examples/02-MoveJoint.cpp) compares the encoder reading with the target after four simulated seconds. [Lesson 03](../../examples/03-CommandJoints.cpp) also tests speed and effort.
 
 | Measurement | Joint that turns | Joint that slides |
 |---|---|---|
@@ -105,14 +106,14 @@ The robot checks each name and unit when it uses the posture. `RobotRuntime::hol
 | `countJoints()` | Valid indices start at zero and end before this count. |
 | `positions()`, `velocities()`, `efforts()` | Read the current arrays in joint order. |
 | `moveTo(positions)` | Give one value per joint, for example a solution from inverse kinematics. A size mismatch throws. |
-| `moveTo(id, value)`, `hasReached(id, tolerance)` | Command a position or check arrival by index. |
+| `moveTo(id, value, speed)`, `hasReached(id, tolerance)` | Command a position or check arrival by index. |
 | `follow(id, position, velocity, acceleration)`, `spin(id, speed)`, `push(id, effort)` | Supply references or commands in SI units. |
 | `hold(id)`, `hold()`, `release(id)` | Hold one joint, hold all joints or release one. |
 | `target(id)`, `mode(id)` | Inspect the command. |
 | `name(id)`, `type(id)`, `isPrismatic(id)` | Identify the joint and its kind. |
 | `find(name)`, `require(name)` | Return an index. A missing name gives `NO_JOINT` or throws, respectively. |
 
-[Lesson 04](../../../examples/04-InverseKinematics.cpp) calculates a solution. [Lesson 20](../../../examples/20-LearningEnvironment.cpp) shows how a policy supplies commands.
+[Lesson 06](../../examples/06-InverseKinematics.cpp) calculates a solution. [Lesson 23](../../examples/23-LearningEnvironment.cpp) shows how a policy supplies commands.
 
 ### 🏷 Typed handles
 

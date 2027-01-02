@@ -8,13 +8,13 @@
 // The C++ that robotik-gen writes during the build, against the robot that the
 // simulation reads from the same world file.
 
-#include "cells/TestCarrier.hpp"
-#include "cells/TestPair.hpp"
+#include "generated/cells/TestCarrier.hpp"
+#include "generated/cells/TestPair.hpp"
+#include "generated/robots/MecanumBase.hpp"
+#include "generated/robots/TestArm.hpp"
+#include "generated/robots/TestCart.hpp"
+#include "generated/robots/TestPicker.hpp"
 #include "main.hpp"
-#include "robots/MecanumBase.hpp"
-#include "robots/TestArm.hpp"
-#include "robots/TestCart.hpp"
-#include "robots/TestPicker.hpp"
 
 #include "RobotIK/Robot/RoboticCell.hpp"
 #include "RobotIK/Simulation/Cell/RobotSource.hpp"
@@ -288,8 +288,25 @@ TEST(RobotSource, SimulateOpensTheGeneratedRobot)
     EXPECT_EQ(arm.wrist().name(), "wrist");
     EXPECT_EQ(arm.wrist_camera().name(), "wrist_camera");
     arm.shoulder().moveTo(0.3_rad);
-    ASSERT_EQ(scene->run(3.0_s), robotik::RobotRuntime::StepStatus::OK);
+    robotik::require(scene->run(3.0_s));
     EXPECT_TRUE(arm.shoulder().hasReached(0.02_rad));
+
+    // Other options: no physics, and a sensor that is not in the world file.
+    robotik::RobotScene::Setup options;
+    options.physics = std::nullopt;
+    options.devices = [](robotik::RobotRuntime& p_robot)
+    {
+        robotik::ImuDesc desc;
+        desc.parent = "link6";
+        p_robot.addSensor<robotik::Imu>("extra", desc);
+    };
+    auto const [bench, still] =
+        robotik::require(robotik::simulate<robots::arm::View>(options));
+    EXPECT_NE(bench->robot().findSensor<robotik::Imu>("extra"), nullptr);
+    robotik::Radians const before = still.joint2().position();
+    still.joint2().moveTo(before + 0.3_rad);
+    robotik::require(bench->run(1.0_s));
+    EXPECT_EQ(still.joint2().position(), before) << "no physics";
 
     // The tool of this robot is another entity: say it, do not forget it.
     EXPECT_FALSE(robotik::simulate<robots::picker::View>());
@@ -569,6 +586,17 @@ TEST(RobotSource, AViewHasThePostureTheSensorsAndTheLinks)
                 robot->requireFramePose(robot->tool(), goal.named()).position)
                 .value(),
             1e-12);
+        // The way back: a posture that puts the tool there.
+        robotik::Pose const there = picker.poseAt(picker.tool(), goal);
+        auto const found = picker.postureAt(
+            picker.tool(), there, picker.posture(), robotik::IkGoal::Position);
+        ASSERT_TRUE(found);
+        EXPECT_TRUE(
+            robotik::isNear(picker.poseAt(picker.tool(), *found).position,
+                            there.position,
+                            0.001_m));
+        EXPECT_FALSE(picker.postureAt(
+            picker.tool(), { { 9.0, 0.0, 0.0 }, there.rotation }, goal));
         picker.moveTo(goal);
         EXPECT_EQ(robot->joints().target(1U), 0.5);
         EXPECT_EQ(robot->joints().target(6U), 0.01);

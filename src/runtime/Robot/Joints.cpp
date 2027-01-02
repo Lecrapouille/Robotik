@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -53,6 +54,7 @@ JointSet::append(std::string p_name, JointType p_type, Bounds const& p_bounds)
     m_efforts.push_back(0.0);
     m_targets.push_back(0.0);
     m_references.push_back(0.0);
+    m_move_speeds.push_back(std::numeric_limits<double>::infinity());
     m_reference_velocities.push_back(0.0);
     m_reference_accelerations.push_back(0.0);
     m_track_ages.push_back(0.0);
@@ -151,6 +153,7 @@ void JointSet::rest(JointId p_id, double p_position) noexcept
     m_track_ages[p_id] = 0.0;
     m_track_periods[p_id] = 0.0;
     m_targets[p_id] = p_position;
+    m_move_speeds[p_id] = std::numeric_limits<double>::infinity();
     m_modes[p_id] = JointMode::Position;
     m_stopped[p_id] = 0U;
 }
@@ -225,7 +228,7 @@ void JointSet::holdAt(std::span<double const> p_positions) noexcept
 }
 
 // -----------------------------------------------------------------------------
-void JointSet::moveTo(JointId p_id, double p_position)
+void JointSet::moveTo(JointId p_id, double p_position, double p_speed)
 {
     checkWrite(p_id);
     m_stopped[p_id] = 0U;
@@ -239,6 +242,7 @@ void JointSet::moveTo(JointId p_id, double p_position)
     }
     m_modes[p_id] = JointMode::Position;
     m_targets[p_id] = p_position;
+    m_move_speeds[p_id] = std::max(p_speed, 0.0);
 }
 
 // -----------------------------------------------------------------------------
@@ -401,16 +405,18 @@ void JointSet::control(Seconds p_dt)
             case JointMode::Position:
             {
                 // Slewing the reference avoids a torque step on a new target.
-                if (std::isinf(gains.speed_ratio))
+                double const usual = std::isinf(gains.speed_ratio)
+                                         ? gains.speed_ratio
+                                     : std::isfinite(bounds.velocity)
+                                         ? bounds.velocity * gains.speed_ratio
+                                         : DEFAULT_SLEW_RATE;
+                double const speed = std::min(usual, m_move_speeds[i]);
+                if (std::isinf(speed))
                 {
                     m_references[i] = m_targets[i];
                 }
                 else
                 {
-                    double const speed =
-                        std::isfinite(bounds.velocity)
-                            ? bounds.velocity * gains.speed_ratio
-                            : DEFAULT_SLEW_RATE;
                     double const step = speed * dt;
                     m_references[i] +=
                         std::clamp(m_targets[i] - m_references[i], -step, step);

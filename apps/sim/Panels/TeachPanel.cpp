@@ -7,11 +7,11 @@
 
 #include "UI/Ui.hpp"
 
-#include "RobotIK/Robot/Kinematics.hpp"
-#include "RobotIK/Simulation/Scene/Components/Robots.hpp"
 #include "RobotIK/Robot/Actuators.hpp"
+#include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Robot/Trajectory.hpp"
 #include "RobotIK/Simulation/Scenario/Trajectory.hpp"
+#include "RobotIK/Simulation/Scene/Components/Robots.hpp"
 
 #include "Compages/Renderer/Scene/Scene.hpp"
 
@@ -94,9 +94,9 @@ void syncTeachAxes(App& p_app, bool p_visible)
     constexpr float THICKNESS = 0.004F;
     robotik::Pose const pose = robot.requireFramePose(frame);
     compages::Quatf const rotation(static_cast<float>(pose.rotation.w),
-                                         static_cast<float>(pose.rotation.x),
-                                         static_cast<float>(pose.rotation.y),
-                                         static_cast<float>(pose.rotation.z));
+                                   static_cast<float>(pose.rotation.x),
+                                   static_cast<float>(pose.rotation.y),
+                                   static_cast<float>(pose.rotation.z));
     for (std::size_t i = 0; i < 3U; ++i)
     {
         robotik::Vector3 half = robotik::Vector3::ZERO;
@@ -125,10 +125,13 @@ static void syncMarkers(App& p_app)
     }
     // Where the moved frame is at each waypoint (forward kinematics).
     robotik::Robot const& robot = shownRobot(p_app);
-    robotik::Result<robotik::CartesianTrajectory> poses = robotik::toCartesian(
-        robot, p_app.teach.pendant.trajectory(), p_app.teach.pendant.frame(robot));
+    robotik::Result<robotik::CartesianTrajectory> poses =
+        robotik::toCartesian(robot,
+                             p_app.teach.pendant.trajectory(),
+                             p_app.teach.pendant.frame(robot));
     std::vector<robotik::CartesianWaypoint> const points =
-        poses ? poses.take().waypoints : std::vector<robotik::CartesianWaypoint>{};
+        poses ? poses.take().waypoints
+              : std::vector<robotik::CartesianWaypoint>{};
     std::vector<compages::world::Entity>& markers = p_app.teach.markers;
     compages::world::Entity const root = shownScene(p_app).root();
     for (std::size_t i = 0; i < points.size(); ++i)
@@ -318,8 +321,8 @@ static void triggerDrill(App& p_app, robotik::Robot& p_robot)
         else
         {
             // The speed of the URDF, 20 rad/s at most: enough to see it turn.
-            double speed = joints.limits(joints.requireRevolute(spindle))
-                               .velocity.value();
+            double speed =
+                joints.limits(joints.requireRevolute(spindle)).velocity.value();
             if (!(speed > 0.0))
             {
                 speed = 20.0;
@@ -336,8 +339,8 @@ static void triggerDrill(App& p_app, robotik::Robot& p_robot)
 static void triggerTool(App& p_app, robotik::Robot& p_robot)
 {
     // Kind of tool: the model key of its asset id (robotik.tools.vacuum).
-    robotik::EntityDesc const* tool = robotik::mountedTool(
-        p_app.simulation->scenario().cell, p_robot.id());
+    robotik::EntityDesc const* tool =
+        robotik::mountedTool(p_app.simulation->scenario().cell, p_robot.id());
     std::string mounted;
     if (tool != nullptr)
     {
@@ -414,12 +417,11 @@ static void frameChoice(App& p_app)
     robotik::Robot& robot = shownRobot(p_app);
     robotik::TeachPendant& pendant = p_app.teach.pendant;
     std::string const& current = pendant.frame(robot);
-    std::string const work = robot.tool().empty()
-                                 ? std::string("(none)")
-                                 : robot.tool() + "  (tool)";
+    std::string const work = robot.tool().empty() ? std::string("(none)")
+                                                  : robot.tool() + "  (tool)";
     if (!ImGui::BeginCombo("##frame",
                            current == robot.tool() ? work.c_str()
-                                                      : current.c_str()))
+                                                   : current.c_str()))
     {
         return;
     }
@@ -534,6 +536,13 @@ static void cartesianJog(App& p_app)
 }
 
 // -----------------------------------------------------------------------------
+//! What the panel writes after a command: why it was refused, or nothing.
+static std::string reasonOf(robotik::Result<void> const& p_done)
+{
+    return p_done ? std::string() : p_done.error();
+}
+
+// -----------------------------------------------------------------------------
 //! Record, edit and play the pendant waypoints.
 static void waypoints(App& p_app)
 {
@@ -606,7 +615,8 @@ static void waypoints(App& p_app)
             if (ImGui::SmallButton("Go"))
             {
                 takeArm(p_app);
-                player.goTo(robot, pendant.trajectory(), i);
+                p_app.teach.refusal =
+                    reasonOf(player.goTo(robot, pendant.trajectory(), i));
             }
             ImGui::SameLine();
             if (ImGui::SmallButton("Delete"))
@@ -630,7 +640,8 @@ static void waypoints(App& p_app)
     if (ImGui::Button(player.isPlaying() ? "Playing..." : "Play waypoints"))
     {
         takeArm(p_app);
-        player.play(robot, pendant.trajectory(), p_app.teach.loop);
+        p_app.teach.refusal = reasonOf(
+            player.play(robot, pendant.trajectory(), p_app.teach.loop));
     }
     ImGui::SameLine();
     ImGui::Checkbox("Loop", &p_app.teach.loop);
@@ -654,8 +665,10 @@ static void waypoints(App& p_app)
         robotik::Result<void> const saved = robotik::saveTrajectory(
             p_app.teach.save_path, robotik::Trajectory(pendant.trajectory()));
         p_app.teach.save_status =
-            saved ? "Saved in " + std::filesystem::absolute(p_app.teach.save_path).string()
-                  : saved.error();
+            saved
+                ? "Saved in " +
+                      std::filesystem::absolute(p_app.teach.save_path).string()
+                : saved.error();
     }
     ImGui::SetItemTooltip("Write the waypoints in a x.trajectory.yaml file. "
                           "Name it under trajectories: in a scenario.");
@@ -666,7 +679,7 @@ static void waypoints(App& p_app)
     {
         ImGui::TextWrapped("%s", p_app.teach.save_status.c_str());
     }
-    for (std::string const* error : { &pendant.error(), &player.error() })
+    for (std::string const* error : { &pendant.error(), &p_app.teach.refusal })
     {
         if (!error->empty())
         {

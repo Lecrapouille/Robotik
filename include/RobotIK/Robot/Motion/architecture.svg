@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1082 692" role="img" aria-labelledby="title desc">
 <!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-RobotIK-Commercial -->
 <title id="title">Robot/Motion: plan a move once, play it at each step</title>
-<desc id="desc">UML class diagram. planJointMove and planLinearMove read the MotionLimits and fill a Motion, a table of MotionState samples, before the robot moves. A MotionPlayer holds a Motion and gives the joint targets at each step. A LinePlanner calls planLinearMove in its own thread, on its own copy of the robot model. A JointMover does joint moves without a table. A MotionMeter measures the acceleration, the jerk and the error to the reference. Only the private Ruckig code includes the Ruckig library.</desc>
+<desc id="desc">UML class diagram. planJointMove and planLinearMove read the MotionLimits and fill a Motion, a table of MotionState samples, before the robot moves. A MotionPlayer holds a Motion and gives the joint targets at each step. A LinePlanner calls planLinearMove in its own thread, on its own copy of the robot model. A JointMover does joint moves without a table. A MotionMonitor measures the acceleration, the jerk and the error to the reference. Only the private Ruckig code includes the Ruckig library.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#52657a"/></marker><marker id="tri" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13Z" fill="#fff" stroke="#52657a" stroke-width="1.6"/></marker>
 <marker id="open" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 13 7 1 13" fill="none" stroke="#52657a" stroke-width="1.8"/></marker>
 <marker id="diam" viewBox="0 0 18 12" refX="1" refY="6" markerWidth="18" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 6 9 1 17 6 9 11Z" fill="#52657a" stroke="#52657a" stroke-width="1.4"/></marker>
@@ -81,7 +81,7 @@ text {font-family: sans-serif; font-size: 18px; fill: #20334b;}
 <text x="364.4" y="576" class="member">+ stop()</text>
 <text x="364.4" y="596" class="member">+ isPlaying()</text>
 <rect x="567.2" y="474" width="200.0" height="108" rx="4" class="box"/>
-<text x="667.2" y="498" class="name" text-anchor="middle">MotionMeter</text>
+<text x="667.2" y="498" class="name" text-anchor="middle">MotionMonitor</text>
 <path d="M567.2 510H767.2" class="box sep"/>
 <text x="581.2" y="536" class="member">+ update(joints, dt)</text>
 <text x="581.2" y="556" class="member">+ maxJerk()</text>

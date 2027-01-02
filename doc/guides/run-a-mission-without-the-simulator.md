@@ -120,7 +120,7 @@ The complete test, with a second case where a person talks to the robot through 
 
 ## 🚧 Limits
 
-- No driver for real motors is written yet. The perfect servo of this guide does not model speed limits, delays or a lost link. [23-SameMission.cpp](../../examples/23-SameMission.cpp) does: it runs one mission in the simulator, then on a virtual drive that is late and that can be unplugged.
+- No driver for real motors is written yet. The perfect servo of this guide does not model speed limits, delays or a lost link. [26-SameMission.cpp](../examples/26-SameMission.cpp) does: it runs one mission in the simulator, then on a virtual drive that is late and that can be unplugged.
 - Without a simulated world there is no truth: `mission.requireQuery("inside", ...)` throws, because the truth queries belong to the simulated cell. The beliefs come only from the detectors and from what the skills write.
 - The decisions and the motors run in the same thread and the same step. A slow planner or language model delays the motors ([The real-time core](../architecture/14-the-real-time-core.md#-limits)).
 - A `Speaker` keeps its sentences until a program calls `takeSaid()`. On a robot, the voice driver must take them at each step.

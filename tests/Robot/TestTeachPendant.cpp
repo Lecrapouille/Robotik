@@ -7,13 +7,13 @@
 
 #include "main.hpp"
 
-#include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
 #include "RobotIK/Robot/Kinematics.hpp"
 #include "RobotIK/Robot/RobotRuntime.hpp"
-#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 #include "RobotIK/Robot/TeachPendant.hpp"
 #include "RobotIK/Robot/Trajectory.hpp"
 #include "RobotIK/Robot/TrajectoryPlayer.hpp"
+#include "RobotIK/Simulation/Backends/Mujoco/MujocoBackend.hpp"
+#include "RobotIK/Simulation/Scene/RobotScene.hpp"
 
 #include <algorithm>
 #include <array>
@@ -34,8 +34,8 @@ static std::unique_ptr<robotik::RobotScene> readyArm(bool p_physics)
     {
         setup.physics = std::nullopt;
     }
-    return robotik::require(
-        robotik::RobotScene::open("robotik.robots.generic.arm6.robot_6axis", setup));
+    return robotik::require(robotik::RobotScene::open(
+        "robotik.robots.generic.arm6.robot_6axis", setup));
 }
 
 // -----------------------------------------------------------------------------
@@ -102,8 +102,7 @@ TEST(TeachPendant, AnyLinkCanBeTheMovedFrame)
 {
     auto arm = readyArm(false);
     robotik::Robot& robot = arm->robot();
-    std::vector<std::string> const links =
-        robot.kinematics().linkFrames();
+    std::vector<std::string> const links = robot.kinematics().linkFrames();
     ASSERT_NE(std::ranges::find(links, "link3"), links.end());
 
     robotik::TeachPendant pendant;
@@ -277,7 +276,8 @@ TEST(TeachPendant, AWaypointOfOtherJointsIsRefusedWithTheSameCount)
 {
     // Two arms with six joints each, but named joint1.. and joint_1..: the
     // angles of one mean nothing on the other.
-    robotik::RobotRuntime first(assetFile("robotik.robots.generic.arm6.robot_6axis"));
+    robotik::RobotRuntime first(
+        assetFile("robotik.robots.generic.arm6.robot_6axis"));
     robotik::RobotRuntime second(assetFile("robotik.robots.abb.irb2400"));
     ASSERT_EQ(first.robot().joints().countJoints(),
               second.robot().joints().countJoints());
@@ -290,9 +290,11 @@ TEST(TeachPendant, AWaypointOfOtherJointsIsRefusedWithTheSameCount)
     robotik::TrajectoryPlayer player;
     EXPECT_TRUE(player.goTo(first.robot(), pendant.trajectory(), 0));
     player.stop(first.robot());
-    EXPECT_FALSE(player.goTo(second.robot(), pendant.trajectory(), 0));
+    robotik::Result<void> const wrong =
+        player.goTo(second.robot(), pendant.trajectory(), 0);
+    EXPECT_FALSE(wrong);
     EXPECT_FALSE(player.isPlaying());
-    EXPECT_FALSE(player.error().empty());
+    EXPECT_FALSE(wrong.error().empty());
 }
 
 // -----------------------------------------------------------------------------
@@ -367,10 +369,11 @@ TEST(TrajectoryPlayer, LinearPathKeepsTheToolOnTheLine)
     line.waypoints.push_back({ "end", end, std::nullopt, 1.0_s });
 
     robotik::TrajectoryPlayer player;
-    ASSERT_TRUE(player.play(robot, line, false)) << player.error();
+    robotik::require(player.play(robot, line));
     double worst = 0.0;
     robotik::Vector3 const direction =
-        (end.position - start.position) * (1.0 / robotik::norm(end.position - start.position));
+        (end.position - start.position) *
+        (1.0 / robotik::norm(end.position - start.position));
     for (int i = 0; i < 100 && player.isPlaying(); ++i)
     {
         player.update(robot, 0.01_s);
@@ -380,7 +383,7 @@ TEST(TrajectoryPlayer, LinearPathKeepsTheToolOnTheLine)
         double const along = compages::vector::dot(offset, direction);
         worst = std::max(worst, robotik::norm(offset - direction * along));
     }
-    EXPECT_FALSE(player.isPlaying()) << player.error();
+    EXPECT_FALSE(player.isPlaying());
     EXPECT_LT(worst, 1e-3);
     robotik::Vector3 const reached =
         robot.requireFramePose(tool, commanded(robot)).position;
@@ -428,10 +431,13 @@ TEST(TrajectoryPlayer, AWaypointOutOfReachIsRefusedBeforeTheRobotMoves)
     robotik::JointPosture const before = commanded(robot);
 
     robotik::TrajectoryPlayer player;
-    EXPECT_FALSE(player.play(robot, path, false));
+    robotik::Result<void> const refused = player.play(robot, path);
+    EXPECT_FALSE(refused);
     EXPECT_FALSE(player.isPlaying());
-    EXPECT_NE(player.error().find("waypoint 1"), std::string::npos) << player.error();
-    EXPECT_EQ(commanded(robot).angles, before.angles) << "the robot did not move";
+    EXPECT_NE(refused.error().find("waypoint 1"), std::string::npos)
+        << refused.error();
+    EXPECT_EQ(commanded(robot).angles, before.angles)
+        << "the robot did not move";
 }
 
 // -----------------------------------------------------------------------------
@@ -440,10 +446,12 @@ TEST(TrajectoryPlayer, ALoopGoesBackToTheFirstWaypointAndOn)
     auto arm = readyArm(false);
     robotik::Robot& robot = arm->robot();
     robotik::JointTrajectory move;
-    move.waypoints.push_back({ "a", { .angles = { { "joint1", 0.2_rad } } }, 0.1_s });
-    move.waypoints.push_back({ "b", { .angles = { { "joint1", 0.4_rad } } }, 0.1_s });
+    move.waypoints.push_back(
+        { "a", { .angles = { { "joint1", 0.2_rad } } }, 0.1_s });
+    move.waypoints.push_back(
+        { "b", { .angles = { { "joint1", 0.4_rad } } }, 0.1_s });
     robotik::TrajectoryPlayer player;
-    ASSERT_TRUE(player.play(robot, move, true)) << player.error();
+    robotik::require(player.play(robot, move, true));
     std::vector<int> visited{ player.targetIndex() };
     for (int i = 0; i < 400 && visited.size() < 5U; ++i)
     {

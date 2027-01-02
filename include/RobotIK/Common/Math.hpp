@@ -216,6 +216,44 @@ isNear(Q p_a, std::type_identity_t<Q> p_b, std::type_identity_t<Q> p_error)
 }
 
 // ----------------------------------------------------------------------------
+//! Tells whether two points, or two displacements, are at the same place, up to
+//! an error that you accept.
+//! @code
+//! if (robotik::isNear(tool.position, cube.position, 0.01_m)) ...
+//! @endcode
+//! @return True when their distance is @p p_error at most.
+// ----------------------------------------------------------------------------
+[[nodiscard]] inline bool
+isNear(Vector3 const& p_a, Vector3 const& p_b, Length p_error)
+{
+    return distance(p_a, p_b) <= p_error;
+}
+
+// ----------------------------------------------------------------------------
+//! How much a frame must turn to have the orientation of another one: one angle,
+//! by the shorter way, about the axis that does it in one turn.
+//! @code
+//! robotik::Radians const turn = robotik::angleBetween(now.rotation, goal.rotation);
+//! @endcode
+//! @param p_a First orientation (unit quaternion).
+//! @param p_b Second orientation, in the same frame.
+//! @return Between 0 and pi.
+// ----------------------------------------------------------------------------
+[[nodiscard]] inline Radians angleBetween(Quaternion const& p_a,
+                                          Quaternion const& p_b)
+{
+    // The rotation from one to the other: its vector part is the sine of the
+    // half angle, its w the cosine. atan2 stays exact for a small angle.
+    Vector3 const sine(
+        p_a.w * p_b.x - p_a.x * p_b.w - p_a.y * p_b.z + p_a.z * p_b.y,
+        p_a.w * p_b.y + p_a.x * p_b.z - p_a.y * p_b.w - p_a.z * p_b.x,
+        p_a.w * p_b.z - p_a.x * p_b.y + p_a.y * p_b.x - p_a.z * p_b.w);
+    double const cosine =
+        p_a.w * p_b.w + p_a.x * p_b.x + p_a.y * p_b.y + p_a.z * p_b.z;
+    return Radians(2.0 * std::atan2(norm(sine), std::abs(cosine)));
+}
+
+// ----------------------------------------------------------------------------
 //! Straight distance between the origins of two frames; the rotations are
 //! not compared.
 //! @param p_a First frame.

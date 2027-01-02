@@ -59,13 +59,13 @@ class Robot;
 struct JointWaypoint
 {
     //! Name shown to the operator ("above", "wp 2"); may be empty.
-    std::string label;
+    std::string label{};
     //! Value of each named joint. A joint not named keeps the value it has
     //! at the waypoint before.
-    JointPosture posture;
+    JointPosture posture{};
     //! Time to come here from the waypoint before; none: the player
     //! computes it from the speed limits of the joints.
-    std::optional<Seconds> duration;
+    std::optional<Seconds> duration{};
 };
 
 // ****************************************************************************
@@ -80,16 +80,16 @@ struct JointWaypoint
 struct CartesianWaypoint
 {
     //! Name shown to the operator; may be empty.
-    std::string label;
+    std::string label{};
     //! Pose of @ref CartesianTrajectory::tool_frame in
     //! @ref CartesianTrajectory::frame.
-    Pose pose;
+    Pose pose{};
     //! Posture where the inverse kinematics starts: the solution keeps its
     //! shape (elbow up). None: the search starts where the robot is.
-    std::optional<JointPosture> seed;
+    std::optional<JointPosture> seed{};
     //! Time to come here from the waypoint before; none: computed by the
     //! player.
-    std::optional<Seconds> duration;
+    std::optional<Seconds> duration{};
 };
 
 // ****************************************************************************
@@ -98,7 +98,7 @@ struct CartesianWaypoint
 //!
 //! @code
 //! robotik::JointTrajectory const taught = pendant.trajectory();
-//! player.play(robot, taught, false);
+//! robotik::require(player.play(robot, taught));
 //! @endcode
 // ****************************************************************************
 struct JointTrajectory

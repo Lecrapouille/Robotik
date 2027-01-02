@@ -9,7 +9,7 @@ If words like *joint*, *frame* or *gripper* are new to you, read [Robotics in te
 | I want to… | Start here | Then try |
 |---|---|---|
 | Change a test without compiling | [A cube in a box](tutorials/03-a-cube-in-a-box.md) | [Design a scenario](guides/design-a-scenario.md) |
-| Write a robot program in C++ | [Four small programs](tutorials/02-four-small-programs.md) | [Move an arm](tutorials/05-move-the-arm.md) |
+| Write a robot program in C++ | [C++ examples](examples/README.md) | [Four small programs](tutorials/02-four-small-programs.md) |
 | Add my own behavior | [Your first plugin](tutorials/04-your-first-plugin.md) | [Write a skill and run it in a tree](tutorials/06-skills-and-a-behavior-tree.md) |
 | Find out why a grasp failed | [See and grasp](tutorials/09-see-and-grasp.md) | [Disable the camera and recover](guides/recover-from-a-fault.md) |
 | Give the robot a goal | [A planned pick and place](tutorials/08-a-planned-pick-and-place.md) | [Ask the robot in words](tutorials/11-a-robot-that-talks.md) |
@@ -28,6 +28,7 @@ If words like *joint*, *frame* or *gripper* are new to you, read [Robotics in te
 ## 📖 Browse by topic
 
 - [Tutorials](tutorials/README.md) walk through working examples in order.
+- [C++ examples](examples/README.md) are small programs, from one joint to a real robot.
 - [Guides](guides/README.md) give the steps for a particular task in an existing project.
 - [Concepts](concepts/README.md) explain how robots sense, decide and move.
 - [Roadmap of the missions](roadmap-missions.md) says what is done, what comes next and why.

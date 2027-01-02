@@ -30,8 +30,7 @@ TEST(OpenRobotScene, MovesAJointInAFewLines)
     robotik::JointSet& joints = arm->robot().joints();
     robotik::Revolute const joint = joints.requireRevolute("joint2");
     robotik::Axis(joints, joint).moveTo(robotik::Radians(0.3));
-    EXPECT_EQ(arm->run(robotik::Seconds(4.0)),
-              robotik::RobotRuntime::StepStatus::OK);
+    EXPECT_TRUE(arm->run(robotik::Seconds(4.0)));
     EXPECT_NEAR(joints.position(joint).value(), 0.3, 0.02);
     EXPECT_NEAR(arm->runtime().time().value(), 4.0, 1e-9);
 }

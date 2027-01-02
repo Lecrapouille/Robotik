@@ -264,7 +264,7 @@ Restore the files with `cp` from `doc/tutorials/Sorter/` when you have finished.
 
 ## 📦 The same robot without a plugin
 
-Run [LearnFact](../../examples/18-LearnFact.cpp) from the repository root on Linux. It uses the [Sorter world](Sorter/worlds/table.world.yaml) and [domain](Sorter/scenarios/sorter.domain.pddl).
+Run [LearnFact](../examples/21-LearnFact.cpp) from the repository root on Linux. It uses the [Sorter world](Sorter/worlds/table.world.yaml) and [domain](Sorter/scenarios/sorter.domain.pddl).
 
 ```bash
 make robotik-example-learn

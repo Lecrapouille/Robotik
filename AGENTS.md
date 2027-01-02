@@ -173,7 +173,7 @@ apps/sim/  robotik-sim (ImGui host over librobotik-viewer; --headless = robotik-
 apps/run/  robotik-run (CLI host)
 apps/host/  robotik-host, shared by the hosts: command line and printing of the headless run (its loops: Package/Play.hpp),
              TCP socket of another simulator (--external)
-apps/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`, `URDF`, the model as a text without shapes for `Urdf`, `Joints` + `bind(joints)`, one typed handle per joint, `View` + `view(robot)`, one method per joint (`robotik::Axis`, `aliases:` of the world), per device and per link (`robotik::Frame`), `Posture`, `hardware()` (`hardware:` of the world: `HardwareProfile`, checked by `activate` on a real robot), and `create(cell, driver)`, and `View::Source`, read by `robotik::simulate<View>()` of RobotScene.hpp for one robot) from its world file, during the build;
+apps/gen/  robotik-gen: writes the C++ that sets up a robot (`robots::<id>::configure`, `URDF`, the model as a text without shapes for `Urdf`, `Joints` + `bind(joints)`, one typed handle per joint, `View` + `view(robot)`, one method per joint (`robotik::Axis`, `aliases:` of the world), per device and per link (`robotik::Frame`), `Posture`, `hardware()` (`hardware:` of the world: `HardwareProfile`, checked by `activate` on a real robot), and `create(cell, driver)`, and `View::Source`, read by `robotik::simulate<View>(setup)` of RobotScene.hpp for one robot; `View::poseAt(link, posture)` and its opposite `postureAt(link, pose, near)`) from its world file, during the build;
              the text is `writeRobotSource` (Simulation/Cell/RobotSource.hpp), make rule `ROBOTIK_GENERATE` (gen.mk; the files of a robot come from `EntityDesc::files`, written in a `.d`: a new file read for an entity goes there). No second YAML reader:
              it starts from `loadWorld`. `--cell` (`writeCellSource`, rule `ROBOTIK_GENERATE_CELL`) writes all the robots of a world in `cells::<id>`: `View` (a field per robot), `Drivers`, `create(cell, drivers)`, `objects::`, opened by `robotik::simulate<cells::x::View>()` of Package/Simulation.hpp. It writes data (`RobotSetup`), no logic: `configure` of Robot/RobotSetup.hpp is the only place that builds an actuator, for the cell too: it checks all (`checkSetup`), then applies all (a new kind: its struct with its WORD, and its function in `configure`, `checkSetup` and RobotSource.cpp: the compiler asks for them; its keys in World.cpp); a sensor is built by `addSensor(runtime, SensorDesc)` alone, a new field of a sensor goes in `sensorText` (RobotSource.cpp)
 extensions/llm-http/  robotik-llm-http (shared, desktop): language models over HTTP, `addHttpLanguageModels()` in the
@@ -194,9 +194,9 @@ bindings/c/  robotik-c (shared, desktop): the C interface `robotik_c.h` (`rk_*`,
 demos/<Name>/  a demo plugin: plugin.yaml, <Name>.mk, src/, worlds/, scenarios/, experiments/, factories/, data/
 doc/tutorials/HelloWorld/  the tutorial plugin (read by tutorials 3-6)
 demos/plugin.mk  shared plugin build recipe        data/packs/<id>/  asset packs (URDF)
-examples/    small programs over the libraries, run by `make check-examples` (robotik-example-view: a window, not run);
-             a lesson is a `static int example()` called by `lesson::run` (Lesson.hpp); an invented machine goes in examples/common/; its robot is a world of examples/robots/,
-             its header a `ROBOTIK_LESSON_ROBOT` row of examples.mk; a new lesson goes in examples.mk, the Makefile and README.md
+doc/examples/  small programs over the libraries, run by `make check-examples` (robotik-example-view: a window, not run);
+             a lesson is a `static int example()` called by `lesson::run` (Lesson.hpp); an invented machine goes in doc/examples/common/; its robot is a world of doc/examples/robots/,
+             its header a `ROBOTIK_LESSON_ROBOT` row of examples.mk, read as `"generated/robots/X.hpp"` (what robotik-gen writes is in `$(GEN_DIR)/generated/`); a new lesson goes in examples.mk, the Makefile and README.md
 tests/       GoogleTest; tests/Plugin uses doc/tutorials/HelloWorld as fixture
 external/    third-party sources (do not edit)      build/  outputs (generated)
 external/cmake/  CMake superbuild of MuJoCo + Pinocchio (+Eigen, Boost, urdfdom), desktop and Emscripten;

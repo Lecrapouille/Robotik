@@ -28,9 +28,8 @@ std::vector<double> TrajectoryPlayer::command(Robot const& p_robot) const
     std::vector<double> values(joints.countJoints());
     for (JointId id = 0; id < joints.countJoints(); ++id)
     {
-        values[id] = isPositionMode(joints.mode(id))
-                         ? joints.target(id)
-                         : joints.position(id);
+        values[id] = isPositionMode(joints.mode(id)) ? joints.target(id)
+                                                     : joints.position(id);
     }
     return values;
 }
@@ -115,7 +114,6 @@ Result<void> TrajectoryPlayer::prepare(Robot const& p_robot,
         }
     }
     m_trajectory = std::move(p_trajectory);
-    m_error.clear();
     return success();
 }
 
@@ -234,21 +232,19 @@ Result<void> TrajectoryPlayer::planMoves(Robot const& p_robot,
 }
 
 // ----------------------------------------------------------------------------
-bool TrajectoryPlayer::start(Result<void> const& p_ready)
+Result<void> TrajectoryPlayer::start(Result<void> p_ready)
 {
     m_playing = static_cast<bool>(p_ready);
     if (!m_playing)
     {
         m_cursor = -1;
-        m_error = p_ready.error();
     }
-    return m_playing;
+    return p_ready;
 }
 
 // ----------------------------------------------------------------------------
-bool TrajectoryPlayer::play(Robot& p_robot,
-                            Trajectory p_trajectory,
-                            bool p_loop)
+Result<void>
+TrajectoryPlayer::play(Robot& p_robot, Trajectory p_trajectory, bool p_loop)
 {
     // Every move is planned now: the replay finds no error on its way and
     // plans nothing in the cycle. A loop adds the move from the last
@@ -266,13 +262,13 @@ bool TrajectoryPlayer::play(Robot& p_robot,
         m_sequence = true;
         ready = planMoves(p_robot, std::move(order));
     }
-    return start(ready);
+    return start(std::move(ready));
 }
 
 // ----------------------------------------------------------------------------
-bool TrajectoryPlayer::goTo(Robot& p_robot,
-                            Trajectory p_trajectory,
-                            std::size_t p_index)
+Result<void> TrajectoryPlayer::goTo(Robot& p_robot,
+                                    Trajectory p_trajectory,
+                                    std::size_t p_index)
 {
     Result<void> ready = p_index < countWaypoints(p_trajectory)
                              ? prepare(p_robot, std::move(p_trajectory))
@@ -283,7 +279,7 @@ bool TrajectoryPlayer::goTo(Robot& p_robot,
         m_sequence = false;
         ready = planMoves(p_robot, { p_index });
     }
-    return start(ready);
+    return start(std::move(ready));
 }
 
 // ----------------------------------------------------------------------------

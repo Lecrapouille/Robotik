@@ -39,7 +39,7 @@ You can also write this description by hand, without a world file: see [RobotSet
 
 ## 🧱 2. Call it in the program of the robot
 
-`examples/24-CompiledRobot.cpp` is a complete program. This is its main part:
+`doc/examples/27-CompiledRobot.cpp` is a complete program. This is its main part:
 
 ```cpp
     robotik::RoboticCell cell;
@@ -69,25 +69,26 @@ Each named joint returns an [`Axis`](../reference/api/joints.md). The compiler c
 
 ### 🧪 Try the generated arm in simulation
 
-[Lesson 01](../../examples/01-MoveJoint.cpp) uses the [arm6 description](../../examples/robots/worlds/arm6.world.yaml). The build generates `robots/Arm6.hpp`. Include that header and `RobotIK/Simulation/Scene/RobotScene.hpp` in the program.
+[Lesson 02](../examples/02-MoveJoint.cpp) uses the [arm6 description](../examples/robots/worlds/arm6.world.yaml). The build generates `generated/robots/Arm6.hpp`. Include that header and `RobotIK/Simulation/Scene/RobotScene.hpp` in the program.
 
 ```cpp
 using namespace robotik::literals;
 auto const [scene, arm] =
     robotik::require(robotik::simulate<robots::arm6::View>());
 arm.shoulder().moveTo(0.3_rad);
-if (scene->run(4.0_s) != robotik::RobotRuntime::StepStatus::OK)
-{
-    return EXIT_FAILURE;
-}
+robotik::require(scene->run(4.0_s));
 return robotik::isNear(arm.shoulder().position(), 0.3_rad, 0.02_rad)
            ? EXIT_SUCCESS
            : EXIT_FAILURE;
 ```
 
-`scene` owns the robot. Keep it alive while using `arm`. This form opens one robot whose model is in an asset pack. If the tool is a separate entity, open the world with `Simulation::openWorld`. For several robots, [generate a cell](#-4-several-robots-in-one-header). If the model is only known at startup, use [lesson 02](../../examples/02-CommandJoints.cpp).
+`scene` owns the robot. Keep it alive while using `arm`. This form opens one robot whose model is in an asset pack. If the tool is a separate entity, open the world with `Simulation::openWorld`. For several robots, [generate a cell](#-4-several-robots-in-one-header). If the model is only known at startup, use [lesson 03](../examples/03-CommandJoints.cpp).
 
-If a simulation already owns the robot, bind the view once with `robots::arm6::view(simulation->cell().robot())`. [Lesson 11](../../examples/11-RunSkill.cpp) passes the resulting axis to a skill. A missing joint or actuator gives a failed `Result`.
+If a simulation already owns the robot, bind the view once with `robots::arm6::view(simulation->cell().robot())`. [Lesson 13](../examples/13-RunSkill.cpp) passes the resulting axis to a skill. A missing joint or actuator gives a failed `Result`.
+
+`View` is the class that `robotik-gen` wrote for this robot. It is a view because it owns nothing: it keeps the place of each joint, device and link of a robot that the scene, or the cell, owns. On a real robot there is no scene: `create` gives the same `View` ([the ways to open a robot](../examples/04-OpenRobot.cpp)).
+
+The file is in the folder of the build: `build/linux-gcc-debug/gen/generated/robots/Arm6.hpp`. The word `generated` in the `#include` says that nobody writes it by hand.
 
 ### 🔎 Read the generated names
 
@@ -111,7 +112,7 @@ A `Posture` knows the unit of each joint:
     arm.moveTo(goal);
 ```
 
-`poseAt` predicts the place of a link and allocates nothing: a program can check a posture at each step.
+`poseAt` predicts the place of a link and allocates nothing: a program can check a posture at each step. `postureAt` does the opposite (inverse kinematics): it finds a posture that puts a link at a pose, near one that you give. It answers a `std::optional`, empty when no posture is found.
 
 A joint and its link often have one name. The joint keeps it, and the link gets a `_` at its end: `gripper()` and `gripper_()`.
 
@@ -123,7 +124,7 @@ The maker of a model often calls its joints `joint1` to `joint6`. In the world f
       aliases: { waist: joint1, shoulder: joint2, elbow: joint3 }
 ```
 
-The view then has `arm.shoulder()` beside `arm.joint2()`. The [first lesson](../../examples/01-MoveJoint.cpp) does this. An alias that C++ refuses, or that a joint or an actuator has already, stops the build. Only the generated C++ uses these names: the world files, the trees and the skills keep the names of the model.
+The view then has `arm.shoulder()` beside `arm.joint2()`. The [first lesson](../examples/02-MoveJoint.cpp) does this. An alias that C++ refuses, or that a joint or an actuator has already, stops the build. Only the generated C++ uses these names: the world files, the trees and the skills keep the names of the model.
 
 ### 🔩 The functions below
 
@@ -186,8 +187,8 @@ Replace `NoMotor` by your driver ([Run a mission without the simulator](run-a-mi
 Two lines in the `.mk` file of your program generate the header before the compiler needs it. They generate it again when one of the files that this robot comes from changes: the world file, its robot files wherever they are, its URDF, their `pack.yaml`. `robotik-gen` writes this list beside the header (`robots/Base.d`), as a compiler does for a source:
 
 ```makefile
-app.GENERATED_HEADERS := robots/Base.hpp
-$(eval $(call ROBOTIK_GENERATE,robots/Base.hpp,worlds/base.world.yaml,base))
+app.GENERATED_HEADERS := generated/robots/Base.hpp
+$(eval $(call ROBOTIK_GENERATE,generated/robots/Base.hpp,worlds/base.world.yaml,base))
 ```
 
 A mistake in the YAML now stops the build. Here `max_speed` has a wrong spelling:
@@ -208,11 +209,11 @@ The fourth argument of `ROBOTIK_GENERATE` gives other options:
 With `--cell`, `robotik-gen` writes all the robots of a world. In a `.mk` file:
 
 ```makefile
-app.GENERATED_HEADERS := cells/TwoArms.hpp
-$(eval $(call ROBOTIK_GENERATE_CELL,cells/TwoArms.hpp,worlds/two_arms.world.yaml,--strict))
+app.GENERATED_HEADERS := generated/cells/TwoArms.hpp
+$(eval $(call ROBOTIK_GENERATE_CELL,generated/cells/TwoArms.hpp,worlds/two_arms.world.yaml,--strict))
 ```
 
-The namespace is `cells::<id of the world>`. `View` has one field per robot, and each field is the view of its robot. In the simulator, one call opens the world ([lesson 13](../../examples/13-TwoRobots.cpp)):
+The namespace is `cells::<id of the world>`. `View` has one field per robot, and each field is the view of its robot. In the simulator, one call opens the world ([lesson 15](../examples/15-TwoRobots.cpp)):
 
 ```cpp
     auto const [simulation, arms] =

@@ -14,6 +14,7 @@
 #include "runtime/Robot/JointInternals.hpp"
 #include "runtime/Robot/RuntimeInternals.hpp"
 
+#include <cmath>
 #include <limits>
 #include <stdexcept>
 #include <type_traits>
@@ -40,6 +41,28 @@ TEST(Joints, PositionLoopSlewsTheReference)
 {
     // 2 rad/s x 0.5 x 1 ms: the reference moves 1 mrad toward the target.
     robotik::JointSet joints = oneJoint(0.5);
+    robotik::JointInternals::control(joints, robotik::Seconds(0.001));
+    EXPECT_NEAR(joints.effort(0), 100.0 * 0.001, 1e-9);
+}
+
+// -----------------------------------------------------------------------------
+TEST(Joints, AMoveCanBeSlowerThanUsualAndNeverFaster)
+{
+    auto const effortAfter = [](double p_speed)
+    {
+        robotik::JointSet joints = oneJoint(0.5);
+        joints.moveTo(0, 1.0, p_speed);
+        robotik::JointInternals::control(joints, robotik::Seconds(0.001));
+        return joints.effort(0);
+    };
+    EXPECT_NEAR(effortAfter(0.2), 100.0 * 0.0002, 1e-9);
+    EXPECT_NEAR(effortAfter(50.0), 100.0 * 0.001, 1e-9) << "2 rad/s x 0.5";
+    EXPECT_NEAR(effortAfter(-1.0), 0.0, 1e-9);
+
+    // For this move only.
+    robotik::JointSet joints = oneJoint(0.5);
+    joints.moveTo(0, 1.0, 0.2);
+    joints.moveTo(0, 1.0);
     robotik::JointInternals::control(joints, robotik::Seconds(0.001));
     EXPECT_NEAR(joints.effort(0), 100.0 * 0.001, 1e-9);
 }
@@ -100,6 +123,27 @@ TEST(Math, DistancesHaveAUnit)
     robotik::Pose const from{ a, robotik::Quaternion{} };
     robotik::Pose const to{ b, robotik::Quaternion{} };
     EXPECT_DOUBLE_EQ(robotik::distance(from, to).value(), 13.0);
+    EXPECT_TRUE(robotik::isNear(a, b, robotik::Length(13.1)));
+    EXPECT_FALSE(robotik::isNear(a, b, robotik::Length(12.9)));
+}
+
+// -----------------------------------------------------------------------------
+TEST(Math, AngleBetweenTwoOrientations)
+{
+    auto const aboutZ = [](double p_angle)
+    {
+        return robotik::Quaternion(
+            std::cos(p_angle / 2.0), 0.0, 0.0, std::sin(p_angle / 2.0));
+    };
+    EXPECT_NEAR(
+        robotik::angleBetween(aboutZ(0.5), aboutZ(0.2)).value(), 0.3, 1e-12);
+    EXPECT_NEAR(
+        robotik::angleBetween(aboutZ(0.0), aboutZ(1e-9)).value(), 1e-9, 1e-15);
+    // The shorter way: a turn of 350 degrees is one of 10 degrees.
+    double const turn = 350.0 * std::acos(-1.0) / 180.0;
+    EXPECT_NEAR(robotik::angleBetween(aboutZ(0.0), aboutZ(turn)).value(),
+                10.0 * std::acos(-1.0) / 180.0,
+                1e-12);
 }
 
 // -----------------------------------------------------------------------------

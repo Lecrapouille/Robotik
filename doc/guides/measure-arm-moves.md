@@ -8,7 +8,7 @@ Read [Joint and linear moves](../concepts/06-joint-and-linear-moves.md) first: i
 
 ## 🧪 Compare two moves
 
-[FollowTrajectory](../../examples/05-FollowTrajectory.cpp) plays the same path with two sets of limits and gains. From the repository root, use a Linux GCC debug build.
+[FollowTrajectory](../examples/07-FollowTrajectory.cpp) plays the same path with two sets of limits and gains. From the repository root, use a Linux GCC debug build.
 
 ```bash
 make robotik-example-trajectory
@@ -31,7 +31,7 @@ The program checks that the quick run finishes sooner with a larger peak acceler
 
 ## 📐 The metrics
 
-After each step, the runtime of each robot measures its joints (`MotionMeter`, `RobotRuntime::motionMeter`). It reads the measured speed of each joint, never the command. The acceleration is the change of the speed per second, and the jerk the change of the acceleration per second. Two differences make the noise of each contact larger, so a low-pass filter of 20 ms smooths both values. The tracking error is the distance between the planned position and the measured position. It counts only the joints in track mode: a `moveTo` is a jump of the target, not a planned move.
+After each step, the runtime of each robot measures its joints (`MotionMonitor`, `RobotRuntime::motionMonitor`). It reads the measured speed of each joint, never the command. The acceleration is the change of the speed per second, and the jerk the change of the acceleration per second. Two differences make the noise of each contact larger, so a low-pass filter of 20 ms smooths both values. The tracking error is the distance between the planned position and the measured position. It counts only the joints in track mode: a `moveTo` is a jump of the target, not a planned move.
 
 The mission publishes the largest values since the start of the run:
 
@@ -127,7 +127,7 @@ The metrics give one number per run. To see when and where it happens, open the 
 - Press **Save CSV** to write `joints_<robot>.csv` in the current folder: the last 3000 samples, in SI units.
   It has one `time` column, then eight columns per joint: `<joint>.position`, `.velocity`, `.acceleration`, `.jerk`, `.effort`, `.reference_position`, `.reference_velocity`, `.reference_acceleration`.
 
-The largest speed of a joint is the highest point of its velocity curve. The panel computes its jerk without the filter of `MotionMeter`, so its curve is noisier than the metric.
+The largest speed of a joint is the highest point of its velocity curve. The panel computes its jerk without the filter of `MotionMonitor`, so its curve is noisier than the metric.
 
 ## 🔍 Find the cause of a peak
 
@@ -174,7 +174,7 @@ The jerk of 25.1 came from joint5 at the end of the first Approach, and from joi
 
 The jerk of 20.0 that remains is on joint6 at 1.83 s, at the end of the first Approach. There, the reference acceleration goes down by 0.1875 every 10 ms: 18.75 rad/s³, the limit of joint6. The measure goes 6 % over it during about 40 ms, and no other joint changes its phase at that time. This is the second row of the table: the plan uses all of its limit.
 
-The values were read with temporary prints in `MotionMeter::update` at each new maximum: the joint, the time, the measure and the reference. The Joint plots panel shows the same values without a change of the code.
+The values were read with temporary prints in `MotionMonitor::update` at each new maximum: the joint, the time, the measure and the reference. The Joint plots panel shows the same values without a change of the code.
 
 ## 🚧 Limits
 

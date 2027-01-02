@@ -40,7 +40,7 @@
 #include "RobotIK/Hal/RobotBackend.hpp"
 #include "RobotIK/Robot/Calibration.hpp"
 #include "RobotIK/Robot/Hardware.hpp"
-#include "RobotIK/Robot/Motion/MotionMeter.hpp"
+#include "RobotIK/Robot/Motion/MotionMonitor.hpp"
 #include "RobotIK/Hal/ToolMount.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 
@@ -644,9 +644,9 @@ public:
     //! @return Acceleration, jerk and tracking error of the measured joints,
     //!   updated after each step, cleared by @ref reset.
     // -------------------------------------------------------------------------
-    [[nodiscard]] MotionMeter const& motionMeter() const
+    [[nodiscard]] MotionMonitor const& motionMonitor() const
     {
-        return m_motion_meter;
+        return m_motion_monitor;
     }
 
     // -------------------------------------------------------------------------
@@ -928,7 +928,7 @@ private:
     //! until the backend says that it works.
     bool m_motor_fault = false;
     //! Acceleration, jerk and tracking error measured after each step.
-    MotionMeter m_motion_meter;
+    MotionMonitor m_motion_monitor;
     //! True base, written by the backend (the simulator side reads it).
     BaseState m_true_base;
     //! Base pose restored by @ref reset.

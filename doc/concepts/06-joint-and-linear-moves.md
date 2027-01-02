@@ -127,9 +127,9 @@ The planner refuses a blend before it moves, with the code `moving_start`, in fo
 
 ## 📏 Measure the moves
 
-The plan respects its limits on paper; the arm can still shake (a contact, a gain too high, a blend). After each step, the runtime measures the acceleration, the jerk and the error to the reference of each joint (`MotionMeter`). The mission publishes their largest values as metrics: `motion.<robot>.max_acceleration`, `motion.<robot>.max_jerk` and `motion.<robot>.max_tracking_error`. [Measure and check the moves of an arm](../guides/measure-arm-moves.md) tells how to read them and where to put the assertions. It also tells how to find the cause of a peak.
+The plan respects its limits on paper; the arm can still shake (a contact, a gain too high, a blend). After each step, the runtime measures the acceleration, the jerk and the error to the reference of each joint (`MotionMonitor`). The mission publishes their largest values as metrics: `motion.<robot>.max_acceleration`, `motion.<robot>.max_jerk` and `motion.<robot>.max_tracking_error`. [Measure and check the moves of an arm](../guides/measure-arm-moves.md) tells how to read them and where to put the assertions. It also tells how to find the cause of a peak.
 
-[Compare two moves](../guides/measure-arm-moves.md#-compare-two-moves) to see how acceleration and jerk change the recorded motion in lesson 05.
+[Compare two moves](../guides/measure-arm-moves.md#-compare-two-moves) to see how acceleration and jerk change the recorded motion in lesson 07.
 
 ## 🚧 Limits
 
