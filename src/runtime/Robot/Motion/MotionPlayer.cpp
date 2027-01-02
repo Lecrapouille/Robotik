@@ -35,6 +35,13 @@ Motion MotionPlayer::replace(Motion p_motion)
 }
 
 // ----------------------------------------------------------------------------
+void MotionPlayer::restart() noexcept
+{
+    m_time = Seconds(0.0);
+    m_playing = countSamples(m_motion) > 0U;
+}
+
+// ----------------------------------------------------------------------------
 bool MotionPlayer::update(JointSet& p_joints, Seconds p_dt)
 {
     if (!m_playing)

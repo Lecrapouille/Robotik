@@ -133,9 +133,8 @@ static bool isInZone(Robot const& p_robot,
                      Pose const& p_target,
                      Length p_zone)
 {
-    return p_zone.value() > 0.0 &&
-           distance(p_robot.framePose(p_link).position,
-                    p_target.position) <= p_zone;
+    return p_zone.value() > 0.0 && distance(p_robot.framePose(p_link).position,
+                                            p_target.position) <= p_zone;
 }
 
 // -----------------------------------------------------------------------------
@@ -258,6 +257,17 @@ MoveJointSkill::needs(Robot const& p_robot) const
 // -----------------------------------------------------------------------------
 void MoveJointSkill::prepare(Robot const& p_robot)
 {
+    // Two robots of one kind have the same names. The handle knows its robot,
+    // and throws on another one: a mistake in the code.
+    std::visit(
+        [&p_robot]<class Joint>(Joint const& p_joint)
+        {
+            if constexpr (!std::is_same_v<Joint, std::monostate>)
+            {
+                (void)p_robot.joints().name(p_joint);
+            }
+        },
+        m_joint);
     m_move.prepare(p_robot);
 }
 
@@ -298,7 +308,8 @@ void MoveJointsSkill::setTargets(JointPosture p_targets)
 // -----------------------------------------------------------------------------
 //! Changes a value of a table that has the joint already.
 template <class Table, class Position>
-static bool change(Table& p_table, std::string const& p_joint, Position p_target)
+static bool
+change(Table& p_table, std::string const& p_joint, Position p_target)
 {
     auto const found = p_table.find(p_joint);
     if (found == p_table.end())
@@ -468,8 +479,7 @@ void MoveTCPSkill::setGoal(Pose const& p_target)
 }
 
 // -----------------------------------------------------------------------------
-std::vector<ResourceRequirement>
-MoveTCPSkill::needs(Robot const& p_robot) const
+std::vector<ResourceRequirement> MoveTCPSkill::needs(Robot const& p_robot) const
 {
     std::string const& frame = m_frame.empty() ? p_robot.tool() : m_frame;
     return p_robot.kinematics().hasFrame(frame)
@@ -583,6 +593,46 @@ void MoveLinearSkill::setGoal(Pose const& p_target)
 {
     m_target = p_target;
     m_planned = false;
+    m_start.clear();
+}
+
+// -----------------------------------------------------------------------------
+Result<void> MoveLinearSkill::plan(Robot const& p_robot,
+                                   JointPosture const& p_from)
+{
+    prepare(p_robot);
+    JointSet const& joints = p_robot.joints();
+    MotionState from = commandedState(joints, allJoints(joints));
+    std::ranges::fill(from.velocity, 0.0);
+    std::ranges::fill(from.acceleration, 0.0);
+    m_start.clear();
+    m_planned = false;
+    auto const place = [&](auto const& p_table, bool p_slides) -> Result<void>
+    {
+        for (auto const& [name, position] : p_table)
+        {
+            JointId const id = joints.find(name);
+            if (id == NO_JOINT || joints.isPrismatic(id) != p_slides)
+            {
+                return robotik::failure("no joint '" + name + "' that " +
+                                        (p_slides ? "slides" : "turns"));
+            }
+            from.position[id] = position.value();
+        }
+        return success();
+    };
+    ROBOTIK_TRY(place(p_from.angles, false));
+    ROBOTIK_TRY(place(p_from.lengths, true));
+    ROBOTIK_TRY_LET(motion,
+                    planLinearMove(p_robot,
+                                   from,
+                                   m_frame.empty() ? p_robot.tool() : m_frame,
+                                   m_target,
+                                   m_limits.velocity.empty() ? limitsOf(joints)
+                                                             : m_limits));
+    m_player.start(std::move(motion));
+    m_start = std::move(from.position);
+    return success();
 }
 
 // -----------------------------------------------------------------------------
@@ -590,6 +640,16 @@ std::vector<ResourceRequirement>
 MoveLinearSkill::needs(Robot const& p_robot) const
 {
     return needsOf(p_robot.joints(), allJoints(p_robot.joints()));
+}
+
+// -----------------------------------------------------------------------------
+void MoveLinearSkill::prepare(Robot const& p_robot)
+{
+    std::string const& frame = m_frame.empty() ? p_robot.tool() : m_frame;
+    if (p_robot.kinematics().hasFrame(frame)) // else the run says it
+    {
+        m_link = p_robot.requireLink(frame);
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -603,9 +663,30 @@ Status MoveLinearSkill::tick(RobotContext& p_context, Seconds p_dt)
 {
     Robot& robot = p_context.robot;
     JointSet& joints = robot.joints();
-    std::string const& frame = m_frame.empty() ? robot.tool() : m_frame;
+    if (!m_planned && !m_start.empty())
+    {
+        for (JointId id = 0; id < m_start.size(); ++id)
+        {
+            bool const slides = joints.isPrismatic(id);
+            double const error = std::abs(joints.position(id) - m_start[id]);
+            if (!(error <= (slides ? m_tolerance.length.value()
+                                   : m_tolerance.angle.value())) ||
+                !(std::abs(joints.velocity(id)) <=
+                  (slides ? m_tolerance.linear_speed.value()
+                          : m_tolerance.angular_speed.value())))
+            {
+                return fail("not_at_start",
+                            "joint " + joints.name(id) +
+                                " is not where the planned line starts");
+            }
+        }
+        m_player.restart();
+        m_planned = true;
+    }
     if (!m_planned)
     {
+        prepare(robot);
+        std::string const& frame = m_frame.empty() ? robot.tool() : m_frame;
         MotionLimits const limits =
             m_limits.velocity.empty() ? limitsOf(joints) : m_limits;
         // Moving (the move before had a zone): the planner turns from the
@@ -631,8 +712,8 @@ Status MoveLinearSkill::tick(RobotContext& p_context, Seconds p_dt)
                std::span<JointId const>(motion.ids).first(goal.size()),
                goal,
                m_tolerance);
-    if (status == Status::RUNNING &&
-        isInZone(robot, robot.requireLink(frame), m_target, m_zone))
+    if (status == Status::RUNNING && m_zone.value() > 0.0 &&
+        isInZone(robot, m_link, m_target, m_zone))
     {
         return Status::SUCCESS;
     }

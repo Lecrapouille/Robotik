@@ -40,6 +40,7 @@
 
 #include <string>
 #include <type_traits>
+#include <variant>
 #include <vector>
 
 namespace robotik
@@ -215,12 +216,17 @@ public:
     //! skills.add<robotik::MoveJointSkill>(
     //!     { .name = "Raise" }, arm.shoulder(), 0.5_rad);
     //! @endcode
+    //! @param p_joint The joint. The scheduler refuses the skill (@c
+    //!   std::logic_error) if it is a joint of another robot than the one of the
+    //!   skill, even with the same name.
+    //! @param p_target Its position at the end.
     // -------------------------------------------------------------------------
     template <class Position>
     MoveJointSkill(Axis<Position> const& p_joint,
                    std::type_identity_t<Position> p_target)
         : MoveJointSkill(p_joint.name(), p_target)
     {
+        m_joint = p_joint.handle();
     }
 
     // -------------------------------------------------------------------------
@@ -248,6 +254,8 @@ private:
 
     //! Joint name.
     std::string m_name;
+    //! The joint, when the program gave it: it says which robot it is of.
+    std::variant<std::monostate, Revolute, Prismatic> m_joint;
     //! One target, driven by the group implementation.
     MoveJointsSkill m_move;
 };
@@ -360,8 +368,10 @@ private:
 //! hit it (approach, grasp, insertion, a stroke).
 //!
 //! The whole line is planned at the first tick, because it starts where the
-//! robot is. This step is longer than the others and allocates: a loop that
-//! must be on time needs the motors in their own thread (@ref ThreadedBackend).
+//! robot is. This step is much longer than the others and allocates. When you
+//! know where the line starts, call @ref plan before the movement: the run then
+//! plays a table, without an allocation. Otherwise, a loop that must be on time
+//! needs the motors in their own thread (@ref ThreadedBackend).
 //! The plan (@ref planLinearMove) is the inverse kinematics at each millimetre, then a
 //! time law under the speed of the tool and of each joint. A line that
 //! cannot be done fails before the arm moves, with the code of the reason:
@@ -374,6 +384,12 @@ private:
 //! goal.position.z -= 0.05; // 5 cm straight down onto the object
 //! scheduler.add<robotik::MoveLinearSkill>(
 //!     { .name = "Descend" }, "", goal);
+//! @endcode
+//! With the calculation before the movement:
+//! @code
+//! robotik::MoveLinearSkill& line =
+//!     static_cast<robotik::MoveLinearSkill&>(scheduler.skill(id));
+//! robotik::require(line.plan(robot, above)); // above: where the line starts
 //! @endcode
 // ****************************************************************************
 class MoveLinearSkill final: public Skill
@@ -399,6 +415,22 @@ public:
     void setGoal(Pose const& p_target);
 
     // -------------------------------------------------------------------------
+    //! Plans the line now, from a posture at rest. Each run then plays this
+    //! line, until @ref setGoal. It takes long and allocates: call it in the
+    //! setup or between two steps without a deadline, not in a skill. Not while
+    //! the line is played.
+    //!
+    //! A run fails with the code @c not_at_start, before the arm moves, when the
+    //! arm is not at this posture: it does not plan another line by itself.
+    //! @param p_robot The robot.
+    //! @param p_from Where the line starts. A joint that is not there starts
+    //!   where it is commanded now; empty for the whole posture of now.
+    //! @return Nothing, or why the line cannot be done (@ref planLinearMove).
+    //!   The line planned before is then forgotten.
+    // -------------------------------------------------------------------------
+    Result<void> plan(Robot const& p_robot, JointPosture const& p_from = {});
+
+    // -------------------------------------------------------------------------
     //! Lets the line end before its goal, without a stop (see
     //! @ref MoveTCPSkill::setZone): a joint move next cuts the corner, a
     //! straight line next turns into it by an arc (see @ref planLinearMove).
@@ -412,11 +444,13 @@ public:
     //! The actuators of the joints that it moves.
     [[nodiscard]] std::vector<ResourceRequirement>
     needs(Robot const& p_robot) const override;
-    //! Plans again at the next tick.
+    //! Finds the link.
+    void prepare(Robot const& p_robot) override;
+    //! Starts again at the next tick: the line of @ref plan, or a new one.
     void reset() override;
-    //! Plans the line once, from where the joints are commanded, then plays
-    //! it; fails with the code of @ref planLinearMove if the line cannot be
-    //! done.
+    //! Plays the line of @ref plan. Without it, plans the line once, from where
+    //! the joints are commanded; fails with the code of @ref planLinearMove if
+    //! the line cannot be done.
     Status tick(RobotContext& p_context, Seconds p_dt) override;
     //! Holds the joints where they are.
     void cancel(RobotContext& p_context) override;
@@ -435,7 +469,12 @@ private:
     MotionPlayer m_player;
     //! Distance to the goal where the line may end (0: exact stop).
     Length m_zone{ 0.0 };
-    //! The line to @ref m_target is planned.
+    //! The link, found once.
+    LinkRef m_link;
+    //! Position of every joint at the start of the line of @ref plan; empty
+    //! without it.
+    std::vector<double> m_start;
+    //! The line is planned, and this run plays it.
     bool m_planned = false;
 };
 

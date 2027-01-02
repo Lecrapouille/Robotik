@@ -243,6 +243,10 @@ SkillId SkillScheduler::add(SkillSpec p_description,
     entry.queued.reserve(KEPT_ENDS);
     m_queue.reserve(m_entries.size());
     m_victims.reserve(m_entries.size());
+    if (m_trace_limit != 0U && m_trace_limit < 2U * m_entries.size() + 2U)
+    {
+        limitTrace(m_trace_limit);
+    }
     return static_cast<SkillId>(m_entries.size() - 1U);
 }
 
@@ -603,47 +607,95 @@ void SkillScheduler::reset()
         entry.queued.clear();
         entry.ended.clear();
     }
-    m_trace.clear();
+    // A limited trace keeps its memory.
+    m_trace.assign(2U * m_trace_limit, SkillRun{});
+    m_recorded = 0U;
     m_order = 0;
+}
+
+// -----------------------------------------------------------------------------
+std::span<SkillRun const> SkillScheduler::trace() const
+{
+    if (m_trace_limit == 0U)
+    {
+        return m_trace;
+    }
+    // Each phase is written twice, one limit apart: the last ones always follow
+    // each other in one of the two halves, or across the middle.
+    bool const full = m_recorded > m_trace_limit;
+    return { m_trace.data() + (full ? m_recorded % m_trace_limit : 0U),
+             full ? m_trace_limit : m_recorded };
 }
 
 // -----------------------------------------------------------------------------
 void SkillScheduler::limitTrace(std::size_t p_phases)
 {
+    std::span<SkillRun const> const known = trace();
+    std::vector<SkillRun> const phases(known.begin(), known.end());
+    std::size_t const first = m_recorded - phases.size();
     // At least a phase for each skill and as many to forget.
     m_trace_limit =
         p_phases == 0U ? 0U : std::max(p_phases, 2U * m_entries.size() + 2U);
-    m_trace.reserve(m_trace_limit);
+    m_trace.assign(2U * m_trace_limit, SkillRun{});
+    m_recorded = 0U;
+    std::size_t extra = m_trace_limit != 0U && phases.size() > m_trace_limit
+                            ? phases.size() - m_trace_limit
+                            : 0U;
+    for (std::size_t i = 0; i < phases.size(); ++i)
+    {
+        Run& owner = m_entries[phases[i].skill].run;
+        bool const goes_on = isActive(owner.state) && owner.phase == first + i;
+        if (extra > 0U && !goes_on)
+        {
+            --extra;
+            continue;
+        }
+        std::size_t const phase = append(phases[i]);
+        if (goes_on)
+        {
+            owner.phase = phase;
+        }
+    }
 }
 
 // -----------------------------------------------------------------------------
-void SkillScheduler::forgetOldPhases()
+std::size_t SkillScheduler::append(SkillRun const& p_phase)
 {
-    std::size_t const old = m_trace.size() / 2U;
-    std::size_t kept = 0U;
-    for (std::size_t i = 0; i < m_trace.size(); ++i)
+    if (m_trace_limit == 0U)
     {
-        auto const owner = std::ranges::find_if(
-            m_entries,
-            [i](Entry const& p_entry) noexcept
-            { return isActive(p_entry.run.state) && p_entry.run.phase == i; });
-        bool const goes_on = owner != m_entries.end();
-        if (i < old && !goes_on)
-        {
-            continue;
-        }
-        if (goes_on)
-        {
-            owner->run.phase = kept;
-        }
-        if (kept != i)
-        {
-            m_trace[kept] = std::move(m_trace[i]);
-        }
-        ++kept;
+        m_trace.push_back(p_phase);
+        return m_recorded++;
     }
-    m_trace.erase(m_trace.begin() + static_cast<std::ptrdiff_t>(kept),
-                  m_trace.end());
+    // The oldest phase gives its place. One that goes on keeps it, and becomes
+    // the newest: at most one turn for each skill that runs.
+    while (m_recorded >= m_trace_limit)
+    {
+        std::size_t const oldest = m_recorded - m_trace_limit;
+        Run& owner = m_entries[m_trace[oldest % m_trace_limit].skill].run;
+        if (!isActive(owner.state) || owner.phase != oldest)
+        {
+            break;
+        }
+        owner.phase = m_recorded++;
+    }
+    std::size_t const place = m_recorded % m_trace_limit;
+    m_trace[place] = p_phase;
+    m_trace[place + m_trace_limit] = p_phase;
+    return m_recorded++;
+}
+
+// -----------------------------------------------------------------------------
+template <class Change>
+void SkillScheduler::amend(std::size_t p_phase, Change const& p_change)
+{
+    if (m_trace_limit == 0U)
+    {
+        p_change(m_trace[p_phase]);
+        return;
+    }
+    std::size_t const place = p_phase % m_trace_limit;
+    p_change(m_trace[place]);
+    p_change(m_trace[place + m_trace_limit]);
 }
 
 // -----------------------------------------------------------------------------
@@ -654,35 +706,36 @@ void SkillScheduler::record(SkillId p_id, Seconds p_now)
     SkillReason const reason =
         run.state == SkillState::Stopping ? run.stop_reason : run.reason;
     // Keep the waiting interval on the timeline. The next phase starts here.
-    bool const waited = run.phase &&
-                        m_trace[*run.phase].state == SkillState::Waiting &&
-                        run.state != SkillState::Waiting;
-    if (waited)
+    bool waited = false;
+    if (run.phase && run.state != SkillState::Waiting)
     {
-        m_trace[*run.phase].end = p_now;
+        amend(*run.phase,
+              [&waited, p_now](SkillRun& p_phase)
+              {
+                  waited = p_phase.state == SkillState::Waiting;
+                  p_phase.end = p_now;
+              });
     }
     if (!run.phase || waited)
     {
-        if (m_trace_limit != 0U && m_trace.size() >= m_trace_limit)
-        {
-            run.phase.reset(); // Ended: this run begins another one.
-            forgetOldPhases();
-        }
-        run.phase = m_trace.size();
-        m_trace.push_back(
+        run.phase.reset(); // Ended: this run begins another one.
+        run.phase = append(
             { p_id, run.state, reason, run.blocker, run.other, p_now, p_now });
         return;
     }
-    SkillRun& phase = m_trace[*run.phase];
-    phase.state = run.state;
-    phase.reason = reason;
-    phase.blocker = run.blocker;
-    phase.other = run.other;
-    phase.end = p_now;
-    if (run.reason == SkillReason::Failed)
-    {
-        phase.failure = m_entries[p_id].skill->failure();
-    }
+    amend(*run.phase,
+          [&](SkillRun& p_phase)
+          {
+              p_phase.state = run.state;
+              p_phase.reason = reason;
+              p_phase.blocker = run.blocker;
+              p_phase.other = run.other;
+              p_phase.end = p_now;
+              if (run.reason == SkillReason::Failed)
+              {
+                  p_phase.failure = m_entries[p_id].skill->failure();
+              }
+          });
 }
 
 // -----------------------------------------------------------------------------
@@ -836,7 +889,8 @@ void SkillScheduler::stopping(SkillId p_id)
         }
         if (entry.run.phase)
         {
-            m_trace[*entry.run.phase].forced = true;
+            amend(*entry.run.phase,
+                  [](SkillRun& p_phase) { p_phase.forced = true; });
         }
     }
     finish(p_id, entry.run.stop_state, entry.run.stop_reason, now);

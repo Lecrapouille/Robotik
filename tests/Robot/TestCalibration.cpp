@@ -114,7 +114,8 @@ TEST(Calibration, ItsTextIsReadBackWithoutAChange)
     robotik::Calibration calibration;
     calibration.model = "my arm";
     calibration.serial = "A 7";
-    calibration.offsets.set("b", robotik::Radians(1.0 / 3.0)).set("a", -0.1_rad);
+    calibration.offsets.set("b", robotik::Radians(1.0 / 3.0))
+        .set("a", -0.1_rad);
     calibration.offsets.set("rail", 0.002_m);
     std::string const text = robotik::toText(calibration);
     robotik::Calibration const read =
@@ -137,8 +138,9 @@ TEST(Calibration, AWrongLineIsNamed)
     };
     EXPECT_NE(why("serial 1\n").find("'model <name>' is missing"),
               std::string::npos);
-    EXPECT_NE(why("model a\noffset j 1 deg\n").find("line 2: unknown unit 'deg'"),
-              std::string::npos);
+    EXPECT_NE(
+        why("model a\noffset j 1 deg\n").find("line 2: unknown unit 'deg'"),
+        std::string::npos);
     EXPECT_NE(why("model a\noffset j rad\n").find("line 2: expected"),
               std::string::npos);
     EXPECT_NE(why("model a\noffset j nan rad\n").find("line 2: expected"),
@@ -170,7 +172,8 @@ TEST(Calibration, TheRobotHasThePositionsOfItsModel)
         for (int i = 0; i < 5000 && bench.machine->truth < 0.4; ++i)
         {
             bench.runtime.step(0.01_s);
-            std::this_thread::sleep_for(std::chrono::milliseconds(apart ? 1 : 0));
+            std::this_thread::sleep_for(
+                std::chrono::milliseconds(apart ? 1 : 0));
         }
         EXPECT_NEAR(bench.machine->truth, 0.5, 1e-12);
         bench.runtime.deactivate();
@@ -235,12 +238,44 @@ TEST(Hardware, ARealMachineMustHaveWhatTheProfileAsks)
     robotik::require(runtime.setCalibration(calibration));
     machine.machine = { "", "", "B" };
     EXPECT_THAT(why(), HasSubstr("asks for a serial number"));
+    machine.machine = { "", "A0042", "B" };
+    EXPECT_THAT(why(), HasSubstr("its calibration has no serial number"));
+    calibration.serial = "A0042";
+    robotik::require(runtime.setCalibration(calibration));
     machine.machine = { "", "A0042", "" };
     EXPECT_THAT(why(), HasSubstr("does not give its own"));
     machine.machine = { "", "A0042", "A" };
     EXPECT_THAT(why(), HasSubstr("revision 'B', the machine is 'A'"));
     EXPECT_FALSE(machine.powered);
     machine.machine.revision = "B";
+    EXPECT_EQ(why(), "started");
+}
+
+// ----------------------------------------------------------------------------
+TEST(Hardware, TheMotorsThatAnswerAreThoseOfTheProfile)
+{
+    robotik::RobotRuntime runtime(
+        repoFile("tests/data/robots/simple_revolute_robot.urdf"));
+    auto owned = std::make_unique<WrongEncoder>();
+    WrongEncoder& machine = *owned;
+    robotik::RobotSetup setup;
+    setup.hardware.motors.push_back({ "revolute_joint", 7, 100.0, false });
+    setup.hardware.needs_motors = true;
+    robotik::require(robotik::configure(runtime, setup));
+    runtime.connect(std::move(owned));
+    auto const why = [&runtime]
+    {
+        robotik::Result<void> const started = runtime.activate();
+        return started ? std::string("started") : started.error();
+    };
+    EXPECT_THAT(why(), HasSubstr("the driver does not say it"));
+    machine.machine.motors = { { 3, 100.0 } };
+    EXPECT_THAT(why(),
+                HasSubstr("the motor 7 (revolute_joint) does not answer"));
+    machine.machine.motors = { { 3, 100.0 }, { 7, 50.0 } };
+    EXPECT_THAT(why(), HasSubstr("has a gearbox of 50"));
+    EXPECT_FALSE(machine.powered);
+    machine.machine.motors[1].ratio = 0.0; // it answers, and does not know
     EXPECT_EQ(why(), "started");
 }
 
@@ -272,8 +307,8 @@ TEST(Hardware, AGearIsBetweenTheMotorAndItsJoint)
 {
     robotik::HardwareProfile::Motor const motor{ "j", 1, 100.0, true };
     EXPECT_DOUBLE_EQ(robotik::toMotor(motor, 0.5_rad).value(), -50.0);
-    EXPECT_DOUBLE_EQ(
-        robotik::toJoint(motor, robotik::Radians(-50.0)).value(), 0.5);
+    EXPECT_DOUBLE_EQ(robotik::toJoint(motor, robotik::Radians(-50.0)).value(),
+                     0.5);
 }
 
 // ----------------------------------------------------------------------------

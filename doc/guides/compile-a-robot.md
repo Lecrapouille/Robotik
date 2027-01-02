@@ -129,7 +129,7 @@ A joint is not a motor: there is a gearbox between them, and a motor may turn th
 ```yaml
       hardware:
         revision: B
-        require: [serial, calibration]
+        require: [serial, calibration, motors]
         motors:
           shoulder: { id: 1, ratio: 345.0 }
           elbow: { id: 2, ratio: 191.0, reversed: true }
@@ -137,7 +137,7 @@ A joint is not a motor: there is a gearbox between them, and a motor may turn th
 
 Your driver receives `robots::arm::hardware().motors`. `robotik::toMotor(motor, angle)` gives the angle of the shaft, and `toJoint` the reverse ([Hardware.hpp](../../include/RobotIK/Robot/Hardware.hpp)).
 
-`require` and `revision` are for the start. `activate` refuses a real machine that does not give its serial number, a program without [calibration](calibrate-a-robot.md), or a machine with another revision. The motors have no power yet. Without `hardware`, nothing of this is asked: an example stays short. A simulation does not use this section.
+`require` and `revision` are for the start. `activate` refuses a real machine that does not give its serial number, a program without [calibration](calibrate-a-robot.md), or a machine with another revision. With `serial` and `calibration` together, the calibration must have the serial number of this machine. With `motors`, the driver must say which motors answer: it asks each one on the bus, and puts the numbers in `Identity::motors`, with the ratio of the gearbox if the motor knows it. A motor that does not answer, or that has another ratio, stops the start. The motors have no power yet. Without `hardware`, nothing of this is asked: an example stays short. A simulation does not use this section.
 
 ### ▶ Run it
 

@@ -420,7 +420,7 @@ sources. At run time the hosts find the built packages with
 - A skill finds its joints and links, and takes its memory, in `Skill::prepare(Robot const&)`: once, called by
   `SkillScheduler::add`; a child ticked by hand is prepared by its parent, or at its first tick. Then `reset` and `tick`
   of `Home`, `MoveJoint(s)`, `MoveTCP` allocate nothing (`make rt-witness`): they use `JointMover`, no table.
-  `MoveLinear` still plans its line in its first tick (it starts where the robot is).
+  `MoveLinear` plans its line in its first tick (it starts where the robot is), unless `plan(robot, start)` did it before the movement: then no allocation, and `not_at_start` if the arm is elsewhere.
 - A tick that fails is stopped as a cancelled run (`cancel`, `stopping`).
 - What needs longer than a step (a learned model, a server) never blocks `tick`:
   the pattern is `tests/Runtime/TestSlowModelSkill.cpp`.

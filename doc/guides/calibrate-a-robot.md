@@ -89,7 +89,7 @@ Call `setCalibration` before `activate`. Then the whole program uses the positio
 | A file for another model, an unknown joint, a joint without its line, a wrong unit | `setCalibration` | no |
 | A machine of another model | `activate` | no |
 | A machine with another serial number, or that does not give it | `activate` | no |
-| A machine without what the hardware profile asks: a calibration, a serial number, a revision | `activate` | no |
+| A machine without what the hardware profile asks: a calibration with the serial number, a serial number, its motors, a revision | `activate` | no |
 | A joint that the driver does not measure, or without a valid position | `activate` | no |
 | A joint outside its limits by more than 0.05 rad or 5 mm | `activate` | no |
 

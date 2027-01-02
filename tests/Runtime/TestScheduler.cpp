@@ -261,6 +261,31 @@ TEST_F(SchedulerTest, ALimitedTraceForgetsWhatEnded)
     ASSERT_NE(kept, phases.end());
     EXPECT_LT(kept->start.value(), 0.02);
     EXPECT_GT(kept->end.value(), 0.9);
+
+    // The others are the last ones, in the order of their start.
+    double before = -1.0;
+    for (robotik::SkillRun const& run : phases)
+    {
+        if (run.skill == brief)
+        {
+            EXPECT_GT(run.start.value(), before);
+            EXPECT_GT(run.start.value(), 0.85);
+            before = run.start.value();
+        }
+    }
+    EXPECT_NEAR(before, 0.99, 1e-9);
+
+    // Without a limit again: what is known stays, and the trace grows.
+    std::size_t const known = phases.size();
+    skills.limitTrace(0U);
+    EXPECT_EQ(skills.trace().size(), known);
+    for (int i = 0; i < 20; ++i)
+    {
+        skills.request(brief);
+        skills.update(context);
+        context.time += robotik::Seconds(0.01);
+    }
+    EXPECT_EQ(skills.trace().size(), known + 20U);
 }
 
 // -----------------------------------------------------------------------------

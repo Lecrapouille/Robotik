@@ -62,6 +62,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace robotik
 {
@@ -145,6 +146,13 @@ public:
     // ************************************************************************
     struct Identity
     {
+        //! A motor that answers on the bus.
+        struct Motor
+        {
+            int id = 0;         //!< Its number.
+            double ratio = 0.0; //!< Of its gearbox; 0 when it cannot say.
+        };
+
         //! Model that the machine says it is, as @c <robot name="..."> of the
         //! URDF; empty when it cannot say.
         std::string model;
@@ -152,6 +160,8 @@ public:
         std::string serial;
         //! Revision of its mechanics; empty when it cannot say.
         std::string revision{};
+        //! The motors that answer now; empty when the driver did not look.
+        std::vector<Motor> motors{};
     };
 
     virtual ~RobotBackend() = default;

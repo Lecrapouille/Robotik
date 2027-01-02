@@ -17,7 +17,9 @@
 #include "RobotIK/Robot/RobotRuntime.hpp"
 #include "RobotIK/Robot/Sensors/Camera.hpp"
 #include "RobotIK/Autonomy/Context.hpp"
+#include "RobotIK/Autonomy/Skills/MotionSkills.hpp"
 
+#include <stdexcept>
 #include <type_traits>
 
 //! The holder can give a camera another image source, noise seed, or
@@ -81,4 +83,18 @@ static_assert(
 TEST(SkillAccess, TheCompilerChecksWhatASkillReaches)
 {
     SUCCEED() << "checked by the static_assert of this file";
+}
+
+// ----------------------------------------------------------------------------
+TEST(SkillAccess, ASkillMovesTheJointOfItsOwnRobotOnly)
+{
+    // Two robots of one kind: their joints have the same names.
+    auto const urdf = repoFile("tests/data/robots/simple_revolute_robot.urdf");
+    robotik::RobotRuntime left(urdf);
+    robotik::RobotRuntime right(urdf);
+    robotik::JointSet& joints = left.robot().joints();
+    robotik::Axis const joint(joints, joints.requireRevolute("revolute_joint"));
+    robotik::MoveJointSkill skill(joint, robotik::Radians(0.3));
+    EXPECT_NO_THROW(skill.prepare(left.robot()));
+    EXPECT_THROW(skill.prepare(right.robot()), std::logic_error);
 }

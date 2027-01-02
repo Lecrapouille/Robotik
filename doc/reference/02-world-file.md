@@ -63,7 +63,7 @@ world:
 |---|---|
 | `motors` | For each joint: `id` (its number on the bus, required), `ratio` (turns of the motor for one turn of the joint, 1 by default), `reversed` |
 | `revision` | Revision of the mechanics that the machine must give |
-| `require` | A list: `serial`, `calibration` |
+| `require` | A list: `serial`, `calibration`, `motors` (the driver says which motors answer) |
 
 `joints` gives the largest acceleration and jerk of some joints, for the planner of the moves ([Joint and linear moves](../concepts/06-joint-and-linear-moves.md#-the-time-law-speed-acceleration-and-jerk)). A URDF file gives the speed of a joint, but not these two values. Take them from the data sheet of the motor, or compute them ([Size the motors of an arm](../guides/size-arm-motors.md)). The unit is the unit of the joint: rad/s² and rad/s³ for a joint that turns, m/s² and m/s³ for a joint that slides.
 

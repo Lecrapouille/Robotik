@@ -635,6 +635,8 @@ static std::string hardwareText(HardwareProfile const& p_profile)
            (p_profile.needs_serial ? "true" : "false") +
            ";\n    profile.needs_calibration = " +
            (p_profile.needs_calibration ? "true" : "false") +
+           ";\n    profile.needs_motors = " +
+           (p_profile.needs_motors ? "true" : "false") +
            ";\n    return profile;\n}\n\n";
 }
 
@@ -934,12 +936,19 @@ static constexpr char const* CREATE =
     "//! driver. Then call RoboticCell::activate: nothing has power before.\n"
     "//! @param p_driver What moves the motors.\n"
     "//! @param p_id Its name in the cell, for two robots of this kind.\n"
-    "//! @return The robot by the names of its parts.\n"
+    "//! @return The robot by the names of its parts, or why it cannot be made:\n"
+    "//!   the cell has then no robot more.\n"
     "//! @throws std::invalid_argument when the cell has this name already.\n"
     "[[nodiscard]] inline robotik::Result<View>\n"
     "create(robotik::RoboticCell& p_cell,\n"
     "       std::unique_ptr<robotik::RobotBackend> p_driver,\n"
     "       std::string const& p_id = ID)\n{\n"
+    "    if (p_driver == nullptr)\n    {\n"
+    "        return robotik::failure(\"create: there is no driver\");\n    }\n"
+    "    // All the checks on a robot of trial: the cell takes none that fails.\n"
+    "    robotik::RobotRuntime trial(robotik::Urdf{ URDF });\n"
+    "    ROBOTIK_TRY(configure(trial));\n"
+    "    ROBOTIK_TRY(view(trial.robot()));\n"
     "    robotik::RobotRuntime& robot =\n"
     "        p_cell.addRobot(p_id, robotik::Urdf{ URDF });\n"
     "    ROBOTIK_TRY(configure(robot));\n"
