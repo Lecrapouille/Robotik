@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include "RobotIK/Robot/Axis.hpp"
 #include "RobotIK/Robot/Robot.hpp"
 
 #include <algorithm>
